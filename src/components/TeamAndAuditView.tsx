@@ -11,6 +11,7 @@ import {
   type OrganizationInvitation,
 } from '../lib/dataService';
 import { countActiveAdmins, evaluateMemberChange } from '../lib/governance';
+import { copyTextToClipboard } from '../lib/clipboard';
 import { hasPermission } from '../lib/rbac';
 import {
   ROLE_LABELS,
@@ -120,10 +121,10 @@ export function TeamAndAuditView({
 
   const handleCopyInvitationLink = async () => {
     try {
-      await navigator.clipboard.writeText(inviteLink);
+      await copyTextToClipboard(inviteLink);
       setFeedback({ type: 'info', text: 'Link do convite copiado.' });
-    } catch {
-      setFeedback({ type: 'error', text: 'Não foi possível copiar o link. Selecione e copie o endereço manualmente.' });
+    } catch (err) {
+      setFeedback({ type: 'error', text: err instanceof Error ? `${err.message} Selecione e copie o endereço manualmente.` : 'Não foi possível copiar o link. Selecione e copie o endereço manualmente.' });
     }
   };
 
