@@ -253,8 +253,8 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(domain).toContain('isDemo?: boolean;');
     expect(dataService).toContain('p_is_demo: Boolean(input.isDemo)');
     expect(migration).toContain('p_is_demo boolean DEFAULT false');
-    expect(migration).toContain('COALESCE(p_is_demo, false)');
-    expect(migration).toContain("AND (i.expires_at IS NULL OR i.expires_at > now())");
+    expect(migration).toContain('COALESCE(p_is_demo,false)');
+    expect(migration).toContain("AND (expires_at IS NULL OR expires_at > now())");
   });
 
   it('17. Trocar para novo cliente ou imóvel limpa o vínculo anterior para impedir atualização acidental', () => {
