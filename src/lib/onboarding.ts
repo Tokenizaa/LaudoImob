@@ -113,7 +113,7 @@ export interface OnboardingDraft {
   };
   jobId?: string;
   jobForm?: {
-    family: 'avaliacao' | 'vistoria';
+    family: 'avaliacao' | 'vistoria' | 'pericia';
     modality: JobModality;
     title: string;
     purpose: string;

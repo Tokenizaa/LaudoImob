@@ -253,7 +253,7 @@ export function FirstAccessOnboarding({
 
   // Step 5: Operation / Job
   const [jobForm, setJobForm] = useState({
-    family: initialDraft.jobForm?.family ?? ('avaliacao' as 'avaliacao' | 'vistoria'),
+    family: initialDraft.jobForm?.family ?? ('avaliacao' as 'avaliacao' | 'vistoria' | 'pericia'),
     modality: initialDraft.jobForm?.modality ?? ('avaliacao_urbana' as JobModality),
     title: initialDraft.jobForm?.title ?? '',
     purpose: initialDraft.jobForm?.purpose ?? 'Determinação do valor de mercado',
@@ -425,13 +425,15 @@ export function FirstAccessOnboarding({
   }, [step, org?.id]);
 
   // Keep modality aligned with selected family
-  const handleSelectFamily = (family: 'avaliacao' | 'vistoria') => {
+  const handleSelectFamily = (family: 'avaliacao' | 'vistoria' | 'pericia') => {
     const defaultModality: JobModality =
       family === 'avaliacao'
         ? propertyForm.category === 'rural'
           ? 'avaliacao_rural'
           : 'avaliacao_urbana'
-        : 'vistoria_constatacao';
+        : family === 'pericia'
+          ? 'pericia'
+          : 'vistoria_constatacao';
     setJobForm((prev) => ({
       ...prev,
       family,
@@ -439,7 +441,9 @@ export function FirstAccessOnboarding({
       purpose:
         family === 'avaliacao'
           ? 'Determinação do valor de mercado'
-          : 'Registro técnico das condições físicas',
+          : family === 'pericia'
+            ? 'Análise pericial de engenharia'
+            : 'Registro técnico das condições físicas',
     }));
   };
 
@@ -451,6 +455,8 @@ export function FirstAccessOnboarding({
     savedPropertyRecord ??
     existingProperties.find((p) => p.id === selectedPropertyId) ??
     null;
+  const jobFamilyLabel =
+    jobForm.family === 'avaliacao' ? 'Avaliação' : jobForm.family === 'pericia' ? 'Perícia' : 'Vistoria';
 
   const persistStepProgress = async (targetOrgId: string, nextStep: OnboardingStepNumber) => {
     try {
@@ -662,7 +668,7 @@ export function FirstAccessOnboarding({
       if (!jobForm.title.trim()) {
         setJobForm((prev) => ({
           ...prev,
-          title: `${prev.family === 'avaliacao' ? 'Avaliação' : 'Vistoria'} — ${found.title}`,
+          title: `${jobFamilyLabel} — ${found.title}`,
         }));
       }
       await persistStepProgress(org.id, 5);
@@ -732,11 +738,13 @@ export function FirstAccessOnboarding({
             ? propertyForm.category === 'rural'
               ? 'avaliacao_rural'
               : 'avaliacao_urbana'
-            : jobForm.modality;
+            : jobForm.family === 'pericia'
+              ? 'pericia'
+              : jobForm.modality;
         setJobForm((prev) => ({
           ...prev,
           modality,
-          title: `${prev.family === 'avaliacao' ? 'Avaliação' : 'Vistoria'} — ${record.title}`,
+          title: `${jobFamilyLabel} — ${record.title}`,
         }));
       }
       await persistStepProgress(org.id, 5);
@@ -950,11 +958,18 @@ export function FirstAccessOnboarding({
       const nextJob =
         jobForm.family === 'vistoria'
           ? demoData.step5JobFormInspection
-          : demoData.step5JobFormValuation;
+          : jobForm.family === 'pericia'
+            ? {
+                ...demoData.step5JobFormValuation,
+                family: 'pericia' as const,
+                modality: 'pericia' as JobModality,
+                purpose: 'Análise pericial de engenharia',
+              }
+            : demoData.step5JobFormValuation;
       setJobForm(nextJob);
       markDemoStep(5);
       setInfoMessage(
-        `Dados fictícios de ${nextJob.family === 'vistoria' ? 'vistoria' : 'avaliação'} preenchidos (${DEMO_PREFIX}). Revise e clique em "Criar trabalho e avançar".`,
+        `Dados fictícios de ${jobForm.family === 'vistoria' ? 'vistoria' : jobForm.family === 'pericia' ? 'perícia' : 'avaliação'} preenchidos (${DEMO_PREFIX}). Revise e clique em "Criar trabalho e avançar".`,
       );
       return;
     }
@@ -1164,12 +1179,18 @@ export function FirstAccessOnboarding({
         selectedFields,
         allowOverwrite,
       );
-      const nextFamily: 'avaliacao' | 'vistoria' = nextForm.family === 'vistoria' ? 'vistoria' : 'avaliacao';
+      const nextModality = (nextForm.modality || jobForm.modality) as JobModality;
+      const nextFamily: 'avaliacao' | 'vistoria' | 'pericia' =
+        nextModality === 'pericia' || nextModality === 'exame_tecnico'
+          ? 'pericia'
+          : nextModality.startsWith('vistoria')
+            ? 'vistoria'
+            : 'avaliacao';
       setJobForm({
         ...jobForm,
         ...nextForm,
         family: nextFamily,
-        modality: (nextForm.modality || jobForm.modality) as JobModality,
+        modality: nextModality,
       });
       if (appliedFields.length > 0) {
         setInfoMessage(`${appliedFields.length} sugestão(ões) aplicada(s) aos dados do trabalho.`);
@@ -1857,7 +1878,7 @@ export function FirstAccessOnboarding({
           {/* STEP 5 — Primeira Operação */}
           {step === 5 && (
             <div className="space-y-5">
-              <div className="grid sm:grid-cols-2 gap-3.5">
+              <div className="grid sm:grid-cols-3 gap-3.5">
                 <button
                   type="button"
                   onClick={() => handleSelectFamily('avaliacao')}
@@ -1892,6 +1913,23 @@ export function FirstAccessOnboarding({
                     Constatacão, conformidade ou causalidade em campo com evidências organizadas.
                   </p>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectFamily('pericia')}
+                  className={`rounded-xl border p-4 text-left transition-colors cursor-pointer space-y-2 ${
+                    jobForm.family === 'pericia'
+                      ? 'border-[var(--accent-primary)] bg-[var(--accent-primary-soft)]'
+                      : 'border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] hover:bg-[var(--bg-surface-hover)]'
+                  }`}
+                >
+                  <Scale className="h-5 w-5 text-[var(--accent-primary-fg)]" aria-hidden="true" />
+                  <p className="font-semibold text-[16px] text-[var(--text-primary)]">
+                    Perícia e exame técnico
+                  </p>
+                  <p className="text-[13px] text-[var(--text-secondary)]">
+                    Investigação técnica, análise pericial e respostas a quesitos.
+                  </p>
+                </button>
               </div>
 
               <div className="grid sm:grid-cols-2 gap-4">
@@ -1908,11 +1946,16 @@ export function FirstAccessOnboarding({
                         <option value="avaliacao_urbana">{MODALITY_LABELS.avaliacao_urbana}</option>
                         <option value="avaliacao_rural">{MODALITY_LABELS.avaliacao_rural}</option>
                       </>
-                    ) : (
+                    ) : jobForm.family === 'vistoria' ? (
                       <>
                         <option value="vistoria_constatacao">{MODALITY_LABELS.vistoria_constatacao}</option>
                         <option value="vistoria_conformidade">{MODALITY_LABELS.vistoria_conformidade}</option>
                         <option value="vistoria_causalidade">{MODALITY_LABELS.vistoria_causalidade}</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="pericia">{MODALITY_LABELS.pericia}</option>
+                        <option value="exame_tecnico">{MODALITY_LABELS.exame_tecnico}</option>
                       </>
                     )}
                   </Select>
@@ -1936,12 +1979,15 @@ export function FirstAccessOnboarding({
                     </Select>
                   </Field>
                 ) : (
-                  <Field label="Finalidade da vistoria" htmlFor="onb-job-purpose">
+                  <Field
+                    label={jobForm.family === 'pericia' ? 'Finalidade da perícia' : 'Finalidade da vistoria'}
+                    htmlFor="onb-job-purpose"
+                  >
                     <Input
                       id="onb-job-purpose"
                       value={jobForm.purpose}
                       onChange={(e) => setJobForm((p) => ({ ...p, purpose: e.target.value }))}
-                      placeholder="Ex.: Entrega de obra, cautelar de vizinhança"
+                      placeholder={jobForm.family === 'pericia' ? 'Ex.: Apuração de danos, avaliação de causa, resposta a quesitos' : 'Ex.: Entrega de obra, cautelar de vizinhança'}
                     />
                   </Field>
                 )}
