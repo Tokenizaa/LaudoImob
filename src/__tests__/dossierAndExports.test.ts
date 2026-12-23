@@ -234,15 +234,15 @@ describe('generateConsolidatedDossierPdf', () => {
 
 describe('Supabase schema & RLS static checks for dossier tables', () => {
   const schemaText = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222000001_initial_schema.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223060635_20261222000001_initial_schema.sql'),
     'utf8',
   );
   const rlsText = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222000002_rls_and_rbac.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql'),
     'utf8',
   );
   const storageSqlText = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222000003_storage.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223060646_20261222000003_storage.sql'),
     'utf8',
   );
 
