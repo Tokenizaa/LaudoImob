@@ -131,11 +131,11 @@ describe('First-access onboarding routing & resumable progress', () => {
 
 describe('Contratos de segurança em migrations Supabase e RBAC', () => {
   const schemaText = readFileSync(
-    resolve(process.cwd(), 'supabase/migrations/20261222000001_initial_schema.sql'),
+    resolve(process.cwd(), 'supabase/migrations/20261223060635_20261222000001_initial_schema.sql'),
     'utf8',
   );
   const rlsText = readFileSync(
-    resolve(process.cwd(), 'supabase/migrations/20261222000002_rls_and_rbac.sql'),
+    resolve(process.cwd(), 'supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql'),
     'utf8',
   );
 
