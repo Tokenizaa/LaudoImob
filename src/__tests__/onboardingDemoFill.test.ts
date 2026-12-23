@@ -238,19 +238,23 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(catalog.match(/thumbnailPath: new URL/g)?.length).toBe(10);
   });
 
-  it('16. Dados fictícios não sobrescrevem organização existente nem criam empresa real com dados demo', () => {
+  it('16. Primeiro acesso permite criar empresa demo marcada, sem dispensar o convite nem alterar organizações reais', () => {
     const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
     const domain = readProjectFile('src/types/domain.ts');
     const dataService = readProjectFile('src/lib/dataService.ts');
-    expect(onboarding).toContain('if (demoFilledSteps.has(1))');
+    const migration = readProjectFile('supabase/migrations/20261223160000_allow_demo_company_first_access.sql');
     expect(onboarding).toContain('Sua organização existente foi preservada sem alterações.');
     expect(onboarding).toContain('acceptPlatformInvitation({');
-    expect(onboarding).toContain('Os dados de demonstração não podem criar uma empresa real.');
-    expect(onboarding).not.toContain('isDemo: demoFilledSteps.has(1) || undefined');
+    expect(onboarding).toContain('isDemo: demoFilledSteps.has(1)');
+    expect(onboarding).toContain("demoFilledSteps.has(1) ? 'Criar empresa de demonstração'");
+    expect(onboarding).not.toContain('Os dados de demonstração não podem criar uma empresa real.');
     expect(onboarding).not.toContain('createOrganization(');
     expect(onboarding).toContain('!demoFilledSteps.has(1) && !propertyForm.city && orgForm.city');
     expect(domain).toContain('isDemo?: boolean;');
     expect(dataService).toContain('p_is_demo: Boolean(input.isDemo)');
+    expect(migration).toContain('p_is_demo boolean DEFAULT false');
+    expect(migration).toContain('COALESCE(p_is_demo, false)');
+    expect(migration).toContain("AND (i.expires_at IS NULL OR i.expires_at > now())");
   });
 
   it('17. Trocar para novo cliente ou imóvel limpa o vínculo anterior para impedir atualização acidental', () => {
