@@ -628,7 +628,7 @@ export function AuthGate({
                       : 'O cadastro de novos administradores é feito por convite do Super Admin.'}
                   </p>
 
-                  {!platformInvitationToken ? (
+                  {!hasInvitationToken ? (
                     <AlertBanner tone="warning" className="mt-5">
                       Esta conta só pode ser criada a partir de um convite empresarial válido. Solicite ao Super Admin um link enviado para o e-mail que será usado no acesso.
                     </AlertBanner>
