@@ -319,11 +319,11 @@ describe('Hybrid RAG engine — comparability filters, embeddings & reranking', 
 
   it('declares append-only AI logs and immutable valuation evidence with RLS in Supabase SQL', () => {
     const schema = fs.readFileSync(
-      path.resolve(process.cwd(), 'supabase/migrations/20261222000001_initial_schema.sql'),
+      path.resolve(process.cwd(), 'supabase/migrations/20261223060635_20261222000001_initial_schema.sql'),
       'utf8',
     );
     const rls = fs.readFileSync(
-      path.resolve(process.cwd(), 'supabase/migrations/20261222000002_rls_and_rbac.sql'),
+      path.resolve(process.cwd(), 'supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql'),
       'utf8',
     );
     expect(schema).toContain('CREATE TABLE IF NOT EXISTS public.ai_execution_logs');
