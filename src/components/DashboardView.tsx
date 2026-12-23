@@ -42,6 +42,8 @@ interface DashboardViewProps {
   onCloseDemoResult?: () => void;
   loadingDemo: boolean;
   demoSeedResult?: DemoSeedResult | null;
+  canManageMembers?: boolean;
+  onNavigate?: (target: 'clients' | 'jobs' | 'documents' | 'team') => void;
 }
 
 export function DashboardView({
@@ -61,6 +63,8 @@ export function DashboardView({
   onCloseDemoResult,
   loadingDemo,
   demoSeedResult,
+  canManageMembers = false,
+  onNavigate,
 }: DashboardViewProps) {
   const totalJobs = jobs.length;
   const jobsInProgress = jobs.filter(
@@ -187,6 +191,39 @@ export function DashboardView({
               </div>
             </Card>
           ))}
+        </div>
+      </section>
+
+      <section aria-label="Acessos rápidos" className="space-y-3">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">Acessos rápidos</h2>
+            <p className="text-[13px] text-[var(--text-muted)]">Entre diretamente nas áreas de gestão da empresa.</p>
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <button type="button" onClick={() => onNavigate?.('clients')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><Users className="h-5 w-5"/></span>
+            <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Clientes e projetos</strong><span className="text-xs text-[var(--text-muted)]">{clientsCount} cliente(s) cadastrados</span></span>
+            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
+          </button>
+          <button type="button" onClick={() => onNavigate?.('jobs')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><ClipboardCheck className="h-5 w-5"/></span>
+            <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Trabalhos técnicos</strong><span className="text-xs text-[var(--text-muted)]">{totalJobs} trabalho(s) registrados</span></span>
+            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
+          </button>
+          <button type="button" onClick={() => onNavigate?.('documents')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><FolderOpen className="h-5 w-5"/></span>
+            <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Documentos e dossiês</strong><span className="text-xs text-[var(--text-muted)]">{documents.length} documento(s) no acervo</span></span>
+            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
+          </button>
+          {canManageMembers && (
+            <button type="button" onClick={() => onNavigate?.('team')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><Users className="h-5 w-5"/></span>
+              <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Equipe e acessos</strong><span className="text-xs text-[var(--text-muted)]">Funcionários, convites e permissões</span></span>
+              <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
+            </button>
+          )}
         </div>
       </section>
 

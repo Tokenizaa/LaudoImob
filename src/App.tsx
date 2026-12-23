@@ -1476,6 +1476,8 @@ export default function App() {
                 clientsCount={clients.length}
                 onCreateJob={handleCreateJob}
                 onOpenJob={openJobDetail}
+                canManageMembers={hasPermission(role, 'members.manage')}
+                onNavigate={(target) => navigateTo(target)}
               />
             ) : nav === 'properties' ? (
               <PropertiesView
