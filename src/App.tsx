@@ -5,6 +5,9 @@ import {
   Building2,
   Camera,
   ChevronDown,
+  CreditCard,
+  Mail,
+  FolderKanban,
   FileText,
   GraduationCap,
   Home,
@@ -125,6 +128,8 @@ type NavKey =
   | 'platformRecords'
   | 'platformUsers'
   | 'platformAgents'
+  | 'platformInvitations'
+  | 'platformBilling'
   | 'platformAudit';
 
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
@@ -142,21 +147,23 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
 const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'platformOverview', label: 'Visão geral', icon: LayoutDashboard },
   { key: 'platformCompanies', label: 'Empresas', icon: Building2 },
-  { key: 'platformProjects', label: 'Projetos', icon: Briefcase },
-  { key: 'platformJobs', label: 'Trabalhos técnicos', icon: FileText },
-  { key: 'platformRecords', label: 'Cadastros e documentos', icon: Building2 },
+  { key: 'platformProjects', label: 'Projetos', icon: FolderKanban },
+  { key: 'platformJobs', label: 'Trabalhos técnicos', icon: Briefcase },
   { key: 'platformUsers', label: 'Usuários e equipes', icon: Users },
+  { key: 'platformInvitations', label: 'Convites', icon: Mail },
   { key: 'platformAgents', label: 'Agentes de IA', icon: BrainCircuit },
+  { key: 'platformBilling', label: 'Financeiro e assinaturas', icon: CreditCard },
+  { key: 'platformRecords', label: 'Cadastros e documentos', icon: FileText },
   { key: 'platformAudit', label: 'Auditoria global', icon: ShieldCheck },
 ];
 
 const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
   { key: 'platformOverview', shortLabel: 'Visão geral', icon: LayoutDashboard },
   { key: 'platformCompanies', shortLabel: 'Empresas', icon: Building2 },
-  { key: 'platformProjects', shortLabel: 'Projetos', icon: Briefcase },
-  { key: 'platformJobs', shortLabel: 'Trabalhos', icon: FileText },
-  { key: 'platformRecords', shortLabel: 'Cadastros', icon: Building2 },
+  { key: 'platformProjects', shortLabel: 'Projetos', icon: FolderKanban },
   { key: 'platformUsers', shortLabel: 'Usuários', icon: Users },
+  { key: 'platformInvitations', shortLabel: 'Convites', icon: Mail },
+  { key: 'platformBilling', shortLabel: 'Financeiro', icon: CreditCard },
 ];
 
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
@@ -1255,7 +1262,7 @@ export default function App() {
             }
           >
             {isSuperadmin ? (
-              <SuperAdminWorkspace section={nav} />
+              <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} />
             ) : loadingOrgData &&
             jobs.length === 0 &&
             clients.length === 0 &&
