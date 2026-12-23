@@ -53,6 +53,7 @@ import {
   livenessHealth,
   readinessHealth,
 } from './src/lib/healthChecks.ts';
+import { getSupabasePublicRuntimeConfig } from './src/server/supabaseAdmin.ts';
 
 dotenv.config();
 
@@ -355,6 +356,21 @@ export async function createApp(options: CreateAppOptions = {}) {
     limiter: createSlidingWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 }),
     verifyToken: options.verifyToken,
     lookupMember: options.lookupMember,
+  });
+
+  // Public runtime config: only URL + publishable/anon key are exposed.
+  // Service-role credentials are never returned by this endpoint.
+  app.get('/api/config', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
+    const config = getSupabasePublicRuntimeConfig();
+    if (!config) {
+      res.status(503).json({
+        error: 'Configuração pública do Supabase ausente no ambiente do servidor.',
+        code: 'SUPABASE_PUBLIC_CONFIG_MISSING',
+      });
+      return;
+    }
+    res.json({ supabase: config });
   });
 
   // Health endpoints (public liveness/readiness). Registrados ANTES de qualquer
