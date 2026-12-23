@@ -9,13 +9,14 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   formatStructuredAddress,
   getAdaptiveFieldsForType,
   hasSufficientLocationForSearch,
 } from '../engine/dossierIntelligence';
 import { lookupAddressFree } from '../lib/autoResearchClient';
+import { getSupabaseClient } from '../lib/supabase';
 import {
   createPropertyDocument,
   createPropertyEvidence,
@@ -89,6 +90,8 @@ export function PropertyOnboardingModal({
   const [purpose, setPurpose] = useState<string>('');
   const [defaultModality, setDefaultModality] = useState<JobModality | ''>('');
   const [clientId, setClientId] = useState('');
+  const [projectId, setProjectId] = useState('');
+  const [businessProjects, setBusinessProjects] = useState<Array<{id:string;name:string;status:string}>>([]);
   const [requesterName, setRequesterName] = useState('');
   const [matricula, setMatricula] = useState('');
   const [inscricaoImobiliaria, setInscricaoImobiliaria] = useState('');
@@ -133,6 +136,17 @@ export function PropertyOnboardingModal({
   const [attTitle, setAttTitle] = useState('');
   const [attDocCat, setAttDocCat] = useState<PropertyDocumentCategory>('matricula_registro');
   const [attEvKind, setAttEvKind] = useState<EvidenceKind>('fotografia');
+
+  useEffect(() => {
+    let active = true;
+    void getSupabaseClient().from('business_projects').select('id,name,status').eq('organization_id', orgId).not('status','in','(archived,cancelled)').order('updated_at',{ascending:false})
+      .then(({data,error}) => {
+        if (!active) return;
+        if (error) { console.warn('Não foi possível carregar projetos para o cadastro do imóvel:', error); return; }
+        setBusinessProjects(data ?? []);
+      });
+    return () => { active = false; };
+  }, [orgId]);
 
   const adaptive = useMemo(
     () => getAdaptiveFieldsForType(category, propertyType),
@@ -302,6 +316,7 @@ export function PropertyOnboardingModal({
         defaultModality: defaultModality || undefined,
         requesterName: requesterName.trim() || selectedClient?.name || undefined,
         clientId: clientId || undefined,
+        projectId: projectId || undefined,
         matricula: matricula.trim() || undefined,
         cartorio: cartorio.trim() || undefined,
         inscricaoImobiliaria: inscricaoImobiliaria.trim() || undefined,
@@ -411,6 +426,7 @@ export function PropertyOnboardingModal({
             modality: defaultModality,
             status: 'planejamento',
             propertyId,
+            projectId: projectId || undefined,
             clientId: clientId || undefined,
             purpose: purpose || undefined,
             referenceDate: new Date().toISOString().slice(0, 10),
@@ -541,6 +557,16 @@ export function PropertyOnboardingModal({
                 </div>
               </div>
 
+              {businessProjects.length > 0 && (
+                <div>
+                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Projeto empresarial</label>
+                  <select value={projectId} onChange={(e)=>setProjectId(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]">
+                    <option value="">Sem projeto / vincular depois</option>
+                    {businessProjects.map((project)=><option key={project.id} value={project.id}>{project.name}</option>)}
+                  </select>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">Documentos, evidências e o trabalho inicial herdarão o projeto selecionado.</p>
+                </div>
+              )}
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Finalidade</label>
