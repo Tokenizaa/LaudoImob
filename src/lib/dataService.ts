@@ -551,9 +551,6 @@ export async function saveClient(
   try {
     const client = getSupabaseClient();
     const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
-    const jobLink = await client.from('jobs').select('project_id').eq('organization_id', orgId).eq('id', jobId).maybeSingle();
-    if (jobLink.error) throw jobLink.error;
-    row.project_id = data.projectId || jobLink.data?.project_id || null;
     if (existingId) {
       const { error } = await client.from('clients').update(row).eq('id', id).eq('organization_id', orgId);
       if (error) throw error;
@@ -1284,6 +1281,9 @@ export async function saveReport(
   try {
     const client = getSupabaseClient();
     const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
+    const jobLink = await client.from('jobs').select('project_id').eq('organization_id', orgId).eq('id', jobId).maybeSingle();
+    if (jobLink.error) throw jobLink.error;
+    row.project_id = data.projectId || jobLink.data?.project_id || null;
     if (existingId) {
       const { error } = await client
         .from('reports')
