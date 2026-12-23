@@ -20,6 +20,7 @@ export const PLATFORM_NAV_ITEMS = [
   { key: 'platformJobs', label: 'Trabalhos técnicos', shortLabel: 'Trabalhos', icon: BriefcaseBusiness, group: 'OPERAÇÃO' },
   { key: 'platformChat', label: 'Chat / Central de Inteligência', shortLabel: 'Chat', icon: MessageSquare, group: 'INTELIGÊNCIA ARTIFICIAL' },
   { key: 'platformAgents', label: 'Equipe de agentes', shortLabel: 'Agentes', icon: Bot, group: 'INTELIGÊNCIA ARTIFICIAL' },
+  { key: 'platformExecutions', label: 'Execuções e aprovações', shortLabel: 'Execuções', icon: Activity, group: 'INTELIGÊNCIA ARTIFICIAL' },
   { key: 'platformInvitations', label: 'Convites', shortLabel: 'Convites', icon: Mail, group: 'ACESSO E IDENTIDADE' },
   { key: 'platformUsers', label: 'Usuários e equipes', shortLabel: 'Usuários', icon: Users, group: 'ACESSO E IDENTIDADE' },
   { key: 'platformBilling', label: 'Financeiro e assinaturas', shortLabel: 'Financeiro', icon: CreditCard, group: 'FINANCEIRO' },
