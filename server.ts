@@ -452,12 +452,18 @@ export async function createApp(options: CreateAppOptions = {}) {
       if (approvalResult.error) throw approvalResult.error;
 
       const result = await handleAgentsChat({
-        message,
+        message: `Canal: chat administrativo global do Super Admin. Este canal é consultivo e não possui um botão de execução de planos. Não oriente o usuário a clicar em botões inexistentes e não afirme que executou operações. Organize respostas e próximos passos com base nos dados informados.\\n\\nSolicitação: ${message}`,
         propertyTitle: organizationName,
         summaryCounts: { organizations, projects, jobs, properties, clients, agentProjects, agentTasks, pendingApprovals: pendingApprovalsCount },
         recentProjects: (recentResult.data ?? []).map((project) => `${project.name} (${project.status})`),
         pendingApprovals: (approvalResult.data ?? []).map((approval) => approval.title),
       });
+      if ('reply' in result.payload && result.payload.modelVersion === 'deterministic-chief-of-staff-v1') {
+        result.payload.reply = result.payload.reply.replace(
+          /Se quiser avançar, use \"Criar e executar plano\"[^.]*\\. Nenhuma tarefa foi executada ainda\\./,
+          'Posso organizar as próximas etapas, mas nenhuma operação foi executada nesta conversa.'
+        );
+      }
       res.status(result.status).json(result.payload);
     } catch (error: unknown) {
       console.error('Erro em /api/platform/chat:', error);
