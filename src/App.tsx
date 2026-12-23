@@ -48,6 +48,7 @@ import { PropertiesView } from './components/PropertiesView';
 import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
 import { SuperAdminWorkspace } from './components/SuperAdminWorkspace';
+import { PlatformChatWorkspace } from './components/PlatformChatWorkspace';
 import { TeamAndAuditView } from './components/TeamAndAuditView';
 import { TutorialsView } from './components/TutorialsView';
 import { TUTORIAL_CATEGORIES, type TutorialCategoryId } from './data/tutorialsCatalog';
@@ -61,6 +62,7 @@ import {
   type PublicRoute,
 } from './lib/publicRoutes';
 import { applySeoMetadata } from './lib/seoHead';
+import { PLATFORM_NAV_ITEMS } from './lib/platformNavigation';
 import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
 import {
   determineInitialOnboardingStep,
@@ -122,6 +124,8 @@ type NavKey =
   | 'team'
   | 'settings'
   | 'platformOverview'
+  | 'platformClients'
+  | 'platformChat'
   | 'platformCompanies'
   | 'platformProjects'
   | 'platformJobs'
@@ -143,28 +147,11 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
   { key: 'settings', label: 'Configurações', icon: Settings },
 ];
 
-// Matches MOBILE_BOTTOM_ITEMS (5 primary destinations, aligned with grid-cols-5)
-const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard; group: string }> = [
-  { key: 'platformOverview', label: 'Visão geral', icon: LayoutDashboard, group: 'PLATAFORMA' },
-  { key: 'platformCompanies', label: 'Empresas', icon: Building2, group: 'CLIENTES E OPERAÇÃO' },
-  { key: 'platformProjects', label: 'Projetos', icon: FolderKanban, group: 'CLIENTES E OPERAÇÃO' },
-  { key: 'platformJobs', label: 'Trabalhos técnicos', icon: Briefcase, group: 'CLIENTES E OPERAÇÃO' },
-  { key: 'platformRecords', label: 'Cadastros e documentos', icon: FileText, group: 'CLIENTES E OPERAÇÃO' },
-  { key: 'platformUsers', label: 'Usuários e equipes', icon: Users, group: 'ACESSO E CONVITES' },
-  { key: 'platformInvitations', label: 'Convites', icon: Mail, group: 'ACESSO E CONVITES' },
-  { key: 'platformAgents', label: 'Agentes de IA', icon: BrainCircuit, group: 'INTELIGÊNCIA ARTIFICIAL' },
-  { key: 'platformBilling', label: 'Financeiro e assinaturas', icon: CreditCard, group: 'FINANCEIRO' },
-  { key: 'platformAudit', label: 'Auditoria global', icon: ShieldCheck, group: 'GOVERNANÇA' },
-];
+const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard; group: string }> =
+  PLATFORM_NAV_ITEMS.map((item) => ({ ...item, key: item.key as NavKey }));
 
-const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
-  { key: 'platformOverview', shortLabel: 'Visão geral', icon: LayoutDashboard },
-  { key: 'platformCompanies', shortLabel: 'Empresas', icon: Building2 },
-  { key: 'platformProjects', shortLabel: 'Projetos', icon: FolderKanban },
-  { key: 'platformUsers', shortLabel: 'Usuários', icon: Users },
-  { key: 'platformInvitations', shortLabel: 'Convites', icon: Mail },
-  { key: 'platformBilling', shortLabel: 'Financeiro', icon: CreditCard },
-];
+const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> =
+  PLATFORM_NAV_ITEMS.map((item) => ({ key: item.key as NavKey, shortLabel: item.shortLabel, icon: item.icon }));
 
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
@@ -1273,12 +1260,14 @@ export default function App() {
           )}
           <main
             className={
-              nav === 'intelligence' && !selectedJob && !selectedProperty
+              (nav === 'intelligence' || nav === 'platformChat') && !selectedJob && !selectedProperty
                 ? 'flex-1 w-full max-w-none p-0 min-h-0 min-w-0 overflow-hidden'
                 : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
             }
           >
-            {isSuperadmin ? (
+            {isSuperadmin && nav === 'platformChat' ? (
+              <PlatformChatWorkspace currentUserName={user.displayName || user.email || 'Super Admin'} />
+            ) : isSuperadmin ? (
               <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} />
             ) : loadingOrgData &&
             jobs.length === 0 &&
@@ -1549,7 +1538,7 @@ export default function App() {
         {/* Mobile Bottom Tab Bar — exactly 5 destinations matching grid-cols-5 */}
         <nav
           aria-label="Navegação móvel"
-          className={`lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line grid ${isSuperadmin ? 'grid-cols-6' : 'grid-cols-5'}`}
+          className={`lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line ${isSuperadmin ? 'flex overflow-x-auto' : 'grid grid-cols-5'}`}
         >
           {visibleMobileNav.map((item) => {
             const Icon = item.icon;
@@ -1562,7 +1551,7 @@ export default function App() {
                 key={item.key}
                 type="button"
                 onClick={() => navigateTo(item.key)}
-                className={`flex flex-col items-center justify-center gap-1 min-h-16 px-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-1 min-h-16 px-2 text-[11px] font-medium transition-colors cursor-pointer ${isSuperadmin ? 'min-w-[84px] shrink-0' : ''} ${
                   active ? 'text-brand-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
