@@ -281,7 +281,7 @@ describe('Alinhamento estático entre migrations Supabase RLS e rbac.ts', () => 
     'utf8',
   );
   const seedsSql = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222000004_seeds.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223060649_20261222000004_seeds.sql'),
     'utf8',
   );
 
