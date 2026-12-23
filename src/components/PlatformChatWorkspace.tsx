@@ -121,11 +121,11 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
       if(!response.ok)throw new Error(result?.error||'A Central de Inteligência não conseguiu responder.');
       const answer=String(result.reply||'Não foi possível gerar uma resposta.');
       const assistantNow=new Date().toISOString();
-      const {error:assistantError}=await db.from('platform_messages').insert({conversation_id:conversationId,created_by:uid,sender_type:'assistant',sender_name:'Coordenador Executivo',content:answer,model_version:result.modelVersion||null,status:'sent'});
+      const {error:assistantError}=await db.from('platform_messages').insert({conversation_id:currentConversationId,created_by:uid,sender_type:'assistant',sender_name:'Coordenador Executivo',content:answer,model_version:result.modelVersion||null,status:'sent'});
       if(assistantError)throw assistantError;
-      const {error:assistantConversationError}=await db.from('platform_conversations').update({last_message_preview:answer.slice(0,180),last_message_at:assistantNow,updated_at:assistantNow}).eq('id',conversationId);
+      const {error:assistantConversationError}=await db.from('platform_conversations').update({last_message_preview:answer.slice(0,180),last_message_at:assistantNow,updated_at:assistantNow}).eq('id',currentConversationId);
       if(assistantConversationError)throw assistantConversationError;
-      await Promise.all([refreshMessages(conversationId),refreshConversations()]);
+      await Promise.all([refreshMessages(currentConversationId),refreshConversations()]);
       return true;
     } catch(e) {
       const message=e instanceof Error?e.message:'Falha ao enviar mensagem.';
