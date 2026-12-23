@@ -799,6 +799,7 @@ export default function App() {
           activeOrg.onboardingStep <= 7
         ? (activeOrg.onboardingStep as OnboardingStepNumber)
         : null;
+  const activeOnboardingStep = activeOrg?.onboardingStep;
   const shouldResumeFirstAccess =
     !isSuperadmin &&
     !acceptedOrganizationInvitation &&
@@ -807,9 +808,9 @@ export default function App() {
     (role === 'owner' || role === 'admin') &&
     activeOrg?.onboardingCompleted !== true &&
     (recommendedOnboardingStep !== null ||
-      (typeof activeOrg?.onboardingStep === 'number' &&
-        activeOrg.onboardingStep >= 2 &&
-        activeOrg.onboardingStep < 7));
+      (typeof activeOnboardingStep === 'number' &&
+        activeOnboardingStep >= 2 &&
+        activeOnboardingStep < 7));
 
   if (!activeOrg && !isSuperadmin && platformInvitationToken) {
     return (
