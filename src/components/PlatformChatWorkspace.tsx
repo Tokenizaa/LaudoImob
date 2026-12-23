@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles } from 'lucide-react';
 import { CHIEF_OF_STAFF_ID } from '../agents/catalog';
 import { getAccessToken, getSupabaseClient } from '../lib/supabase';
-import type { AgentConversationMessage } from '../types/agents';
+import type { AgentConversation, AgentConversationMessage } from '../types/agents';
+import { ConversationSidebar } from './intelligence/ConversationSidebar';
 import { MessageBubble } from './intelligence/MessageBubble';
 import { MessageComposer } from './intelligence/MessageComposer';
 
@@ -91,6 +92,24 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
     if(el) el.scrollTo({top:el.scrollHeight,behavior:'smooth'});
   }, [messages.length, sending]);
 
+  const sidebarConversations = useMemo<AgentConversation[]>(() => conversations.map(c => ({
+    conversationId: c.id,
+    organizationId: 'platform',
+    title: c.title || 'Nova conversa',
+    contextType: 'general',
+    propertyTitle: c.context_organization_id ? organizations.find(o=>o.id===c.context_organization_id)?.name || 'Empresa selecionada' : 'Plataforma global',
+    participantAgentIds: [CHIEF_OF_STAFF_ID],
+    createdBy: c.created_by,
+    createdByName: currentUserName,
+    lastMessagePreview: c.last_message_preview || undefined,
+    lastSenderName: undefined,
+    lastMessageAtIso: c.last_message_at || undefined,
+    unreadCount: 0,
+    archived: Boolean(c.archived),
+    createdAt: c.created_at,
+    updatedAt: c.updated_at,
+  })), [conversations, organizations, currentUserName]);
+
   const activeConversation = conversations.find(c=>c.id===activeId) ?? null;
   const filtered = useMemo(()=>{
     const q=query.trim().toLocaleLowerCase('pt-BR');
@@ -160,6 +179,14 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
     } finally {setSending(false);}
   };
 
+  const toggleArchiveConversation = async (conversation: AgentConversation) => {
+    const nextArchived = !conversation.archived;
+    const {error:e}=await db.from('platform_conversations').update({archived:nextArchived,updated_at:new Date().toISOString()}).eq('id',conversation.conversationId);
+    if(e){setError(e.message);return;}
+    if(nextArchived && activeId===conversation.conversationId)setActiveId(null);
+    await refreshConversations();
+  };
+
   const archiveConversation=async()=>{
     if(!activeId)return;
     const {error:e}=await db.from('platform_conversations').update({archived:true,updated_at:new Date().toISOString()}).eq('id',activeId);
@@ -168,12 +195,16 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
   };
 
   return <div className="flex h-full min-h-[560px] w-full overflow-hidden bg-canvas">
-    <aside className="hidden w-[280px] shrink-0 flex-col border-r border-line bg-surface md:flex">
-      <div className="border-b border-line p-4"><div className="flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-brand">Plataforma</p><h2 className="mt-1 text-base font-semibold text-ink">Conversas</h2></div><button onClick={()=>void createConversation()} disabled={creating||!uid} aria-label="Nova conversa" className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand text-white disabled:opacity-50"><Plus className="h-4 w-4"/></button></div><div className="relative mt-4"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar conversas" className="h-9 w-full rounded-lg border border-line bg-surface-subtle pl-9 pr-3 text-xs text-ink"/></div></div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">{loading?<p className="p-4 text-xs text-ink-muted">Carregando conversas…</p>:filtered.filter(c=>!c.archived).map(c=><button key={c.id} onClick={()=>setActiveId(c.id)} className={`mb-1 w-full rounded-xl p-3 text-left transition ${activeId===c.id?'bg-brand/10 ring-1 ring-brand/20':'hover:bg-surface-hover'}`}><div className="flex items-center gap-2"><MessageSquare className="h-4 w-4 shrink-0 text-brand"/><span className="truncate text-sm font-semibold text-ink">{c.title||'Nova conversa'}</span></div><p className="mt-1 line-clamp-2 pl-6 text-[11px] text-ink-muted">{c.last_message_preview||'Sem mensagens ainda'}</p><p className="mt-1 pl-6 text-[10px] text-brand">{c.context_organization_id?organizations.find(o=>o.id===c.context_organization_id)?.name||'Empresa selecionada':'Contexto global'}</p><p className="mt-2 pl-6 text-[10px] text-ink-muted">{c.last_message_at?new Date(c.last_message_at).toLocaleString('pt-BR'):'Nova'}</p></button>)}
-      {!loading&&!filtered.some(c=>!c.archived)&&<p className="p-5 text-center text-xs text-ink-muted">Nenhuma conversa encontrada.</p>}</div>
-      <div className="border-t border-line p-3"><div className="flex items-center gap-2 rounded-xl bg-surface-subtle p-3"><ShieldCheck className="h-4 w-4 text-emerald-600"/><div><p className="text-xs font-semibold text-ink">Escopo administrativo</p><p className="text-[10px] text-ink-muted">Histórico privado do Super Admin</p></div></div></div>
-    </aside>
+    <div className="hidden w-[280px] shrink-0 md:flex">
+      <ConversationSidebar
+        conversations={sidebarConversations}
+        activeConversationId={activeId}
+        creating={creating}
+        onSelect={(conversation) => setActiveId(conversation.conversationId)}
+        onCreateNew={() => void createConversation()}
+        onToggleArchive={(conversation) => void toggleArchiveConversation(conversation)}
+      />
+    </div>
     <section className="flex min-w-0 flex-1 flex-col">
       <header className="flex h-[60px] shrink-0 items-center justify-between border-b border-line bg-surface px-4 sm:px-6"><div className="flex min-w-0 items-center gap-3"><div className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand/10 text-brand"><Sparkles className="h-5 w-5"/></div><div className="min-w-0"><h1 className="truncate text-sm font-semibold text-ink">{activeConversation?.title||'Central de Inteligência'}</h1><p className="text-[11px] text-ink-muted">Coordenador Executivo · {contextOrgId ? organizations.find(o=>o.id===contextOrgId)?.name || 'empresa selecionada' : 'contexto global da plataforma'}</p></div></div><div className="flex items-center gap-2"><select aria-label="Contexto da conversa" value={contextOrgId} onChange={e=>void changeContext(e.target.value)} className="h-9 max-w-[180px] rounded-lg border border-line bg-surface px-2 text-[11px] text-ink sm:max-w-[240px]"><option value="">Plataforma · global</option>{organizations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select><select aria-label="Selecionar conversa" value={activeId||''} onChange={e=>setActiveId(e.target.value||null)} className="h-9 max-w-[130px] rounded-lg border border-line bg-surface px-2 text-[11px] text-ink md:hidden"><option value="">Nova conversa</option>{conversations.filter(c=>!c.archived).map(c=><option key={c.id} value={c.id}>{c.title||'Conversa'}</option>)}</select><button onClick={()=>void createConversation()} disabled={creating||!uid} className="inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-xs font-semibold text-ink md:hidden"><Plus className="h-4 w-4"/> Nova</button><button onClick={()=>void archiveConversation()} disabled={!activeId} title="Arquivar conversa" className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-hover disabled:opacity-30"><Archive className="h-4 w-4"/></button></div></header>
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8">
