@@ -191,6 +191,11 @@ export function AuthGate({
       return;
     }
     setSubmitting(true);
+    if (!platformInvitationToken) {
+      setError('Cadastro disponível somente por convite empresarial. Solicite um link ao Super Admin.');
+      return;
+    }
+    setSubmitting(true);
     try {
       const result = await signUpWithEmail({ fullName, email, password });
       setPassword('');
@@ -590,16 +595,22 @@ export function AuthGate({
                     {googleLoading ? 'Conectando ao Google...' : 'Continuar com Google'}
                   </Button>
 
-                  <p className="mt-6 text-center text-[14px] text-[var(--text-secondary)]">
-                    Não tem uma conta?{' '}
-                    <button
-                      type="button"
-                      onClick={() => switchSubView('register')}
-                      className="font-semibold text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
-                    >
-                      Criar conta
-                    </button>
-                  </p>
+                  {platformInvitationToken ? (
+                    <p className="mt-6 text-center text-[14px] text-[var(--text-secondary)]">
+                      Recebeu um convite empresarial?{' '}
+                      <button
+                        type="button"
+                        onClick={() => switchSubView('register')}
+                        className="font-semibold text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
+                      >
+                        Criar conta pelo convite
+                      </button>
+                    </p>
+                  ) : (
+                    <p className="mt-6 text-center text-[13px] text-[var(--text-muted)]">
+                      Novos acessos são liberados por convite empresarial.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -609,9 +620,17 @@ export function AuthGate({
                     Criar sua conta
                   </h2>
                   <p className="mt-2 text-[15px] text-[var(--text-secondary)] leading-relaxed">
-                    Após confirmar seu e-mail, você configurará sua organização no onboarding guiado.
+                    {platformInvitationToken
+                      ? 'Confirme seu e-mail e conclua o cadastro da empresa usando este convite.'
+                      : 'O cadastro de novos administradores é feito por convite do Super Admin.'}
                   </p>
 
+                  {!platformInvitationToken ? (
+                    <AlertBanner tone="warning" className="mt-5">
+                      Esta conta só pode ser criada a partir de um convite empresarial válido. Solicite ao Super Admin um link enviado para o e-mail que será usado no acesso.
+                    </AlertBanner>
+                  ) : (
+                    <>
                   {error && (
                     <AlertBanner tone="error" className="mt-4">
                       {error}
@@ -804,6 +823,8 @@ export function AuthGate({
                       Voltar para o login
                     </button>
                   </p>
+                    </>
+                  )}
                 </div>
               )}
 

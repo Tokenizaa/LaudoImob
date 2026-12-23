@@ -718,6 +718,7 @@ export default function App() {
         <AuthGate
           mode="login"
           initialSubView={route.kind === 'auth_register' ? 'register' : 'login'}
+          platformInvitationToken={platformInvitationToken}
           onNavigatePublic={navigateToPath}
           onOrgReady={(org) => {
             setActiveOrg(org);
@@ -862,7 +863,7 @@ export default function App() {
               <AlertBanner tone="error">{organizationInvitationError}</AlertBanner>
             ) : (
               <AlertBanner tone="warning">
-                Esta conta ainda não possui uma organização. Para iniciar uma empresa, acesse o convite empresarial enviado pelo Super Admin. Para entrar em uma equipe, utilize o convite da organização.
+                Esta conta já existe, mas ainda não está vinculada a uma empresa. O Super Admin precisa emitir um convite para este mesmo e-mail. Não crie outra conta: depois de receber o link, entre com este acesso e conclua o vínculo empresarial.
               </AlertBanner>
             )}
             {availableOrgs.map((org) => (

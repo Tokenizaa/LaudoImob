@@ -68,6 +68,10 @@ const rlsText = fs.readFileSync(
   path.resolve(process.cwd(), 'supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql'),
   'utf8',
 );
+const invitationGuardText = fs.readFileSync(
+  path.resolve(process.cwd(), 'supabase/migrations/20261223153000_require_invitation_for_new_users.sql'),
+  'utf8',
+);
 
 describe('Contrato de segurança Supabase: organizações e anti-escalação', () => {
   it('tabela organizations suporta is_demo e RLS bloqueia criação direta privilegiada', () => {
@@ -85,6 +89,15 @@ describe('Contrato de segurança Supabase: organizações e anti-escalação', (
 });
 
 describe('Fluxo de autenticação Supabase', () => {
+  it('exige convite pendente antes de inserir novas contas e mantém o aceite por e-mail', () => {
+    expect(invitationGuardText).toContain('BEFORE INSERT ON auth.users');
+    expect(invitationGuardText).toContain("i.status = 'pending'");
+    expect(invitationGuardText).toContain("i.status = 'pendente'");
+    expect(invitationGuardText).toContain('public.platform_global_invitations');
+    expect(invitationGuardText).toContain('public.organization_invitations');
+    expect(invitationGuardText).toContain('Cadastro disponível somente por convite empresarial');
+  });
+
   it('expõe signUpWithEmail, resendVerificationEmail e refreshVerifiedUser', () => {
     expect(typeof signUpWithEmail).toBe('function');
     expect(typeof resendVerificationEmail).toBe('function');
