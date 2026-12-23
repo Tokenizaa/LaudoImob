@@ -259,7 +259,7 @@ export function SuperAdminWorkspace({ section }: { section: string }) {
       {loading && !overview.organizations.length && !overview.projects.length ? (
         <div className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-ink-muted"><Clock3 className="mx-auto mb-2 h-5 w-5" />Carregando dados globais...</div>
       ) : content()}
-      <p className="text-xs text-ink-muted">Dados consultados diretamente do banco. Listagens limitadas aos registros mais recentes retornados pelo painel; os indicadores refletem a contagem total.</p>
+      <p className="text-xs text-ink-muted">Dados consultados diretamente do banco. As listagens operacionais incluem os registros disponíveis para o escopo global; o histórico de atividade mostra os eventos mais recentes.</p>
     </div>
   );
 }
