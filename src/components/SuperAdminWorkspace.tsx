@@ -11,6 +11,7 @@ type Overview = {
   projects: Array<Record<string, any>>;
   jobs: Array<Record<string, any>>;
   users: Array<Record<string, any>>;
+  memberships: Array<Record<string, any>>;
   agents: Array<Record<string, any>>;
   properties: Array<Record<string, any>>;
   clients: Array<Record<string, any>>;
@@ -21,7 +22,7 @@ type Overview = {
 };
 
 const EMPTY: Overview = {
-  counts: {}, organizations: [], projects: [], jobs: [], users: [], agents: [],
+  counts: {}, organizations: [], projects: [], jobs: [], users: [], memberships: [], agents: [],
   properties: [], clients: [], reports: [], documents: [],
   recentActivity: [], platformActivity: [],
 };
@@ -165,7 +166,7 @@ export function SuperAdminWorkspace({ section }: { section: string }) {
       return table(['Usuário', 'E-mail', 'Acesso', 'Situação', 'Criado em'], filterRows(overview.users).map((item) => [
         <span className="font-semibold">{item.display_name ?? '—'}</span>,
         item.email ?? '—',
-        item.is_superadmin ? 'Super Admin' : (orgNames.get(String(item.default_org_id)) ?? 'Usuário'),
+        item.is_superadmin ? 'Super Admin' : (overview.memberships.filter((membership) => String(membership.user_id) === String(item.id)).map((membership) => `${membership.organization_name} · ${statusLabel(membership.role)}`).join(', ') || orgNames.get(String(item.default_org_id)) || 'Sem vínculo'),
         statusLabel(item.status),
         formatDate(item.created_at),
       ]));
