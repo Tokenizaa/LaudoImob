@@ -13,7 +13,7 @@ describe('Round 3 security & SSRF checks (Supabase)', () => {
     'utf8',
   );
   const storageSql = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222000003_storage.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223060646_20261222000003_storage.sql'),
     'utf8',
   );
 
