@@ -32,7 +32,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   buildDemoScenario,
   DEMO_NOTE,
@@ -58,6 +58,7 @@ import {
   type ValuationMethod,
 } from '../types/domain';
 import { Button } from './ui/DesignSystem';
+import { getSupabaseClient } from '../lib/supabase';
 
 type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -109,6 +110,19 @@ export function JobCreationOnboarding({
 
   const [modality, setModality] = useState<JobModality>(initialModality ?? 'avaliacao_urbana');
   const [propertyId, setPropertyId] = useState(initialPropertyId ?? '');
+  const [businessProjects, setBusinessProjects] = useState<Array<{id:string;name:string;status:string}>>([]);
+  const [projectId, setProjectId] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    void getSupabaseClient().from('business_projects').select('id,name,status').eq('organization_id', orgId).not('status','in','(archived,cancelled)').order('updated_at',{ascending:false})
+      .then(({data,error}) => {
+        if (!active) return;
+        if (error) { console.warn('Projetos empresariais indisponíveis no onboarding:', error); return; }
+        setBusinessProjects(data ?? []);
+      });
+    return () => { active = false; };
+  }, [orgId]);
 
   // Campos preenchidos com dados de teste, por etapa. Deriva se dados de teste foram usados.
   const [demoFilled, setDemoFilled] = useState<Map<OnboardingStep, Set<string>>>(new Map());
@@ -416,6 +430,12 @@ export function JobCreationOnboarding({
         createdClient = { id, type: newClientType, name: newClientName.trim(), document: newClientDocument.trim() || undefined, createdBy: '' } as Client;
       }
 
+      const existingProperty = properties.find((item) => item.id === resolvedPropertyId);
+      if (existingProperty?.projectId && projectId && existingProperty.projectId !== projectId) {
+        throw new Error('O imóvel já pertence a outro projeto. Selecione o projeto correspondente ou mantenha o vínculo atual.');
+      }
+      const resolvedProjectId = projectId || existingProperty?.projectId || undefined;
+
       // 3. Imovel (novo, se nao selecionou existente).
       if (!resolvedPropertyId && newPropTitle.trim()) {
         const privateAreaNum = Number(newPropPrivateArea.replace(',', '.')) || undefined;
@@ -423,6 +443,7 @@ export function JobCreationOnboarding({
         const usefulAreaNum = Number(newPropUsefulArea.replace(',', '.')) || undefined;
         const id = await saveProperty(orgId, {
           title: newPropTitle.trim(),
+          projectId: projectId || undefined,
           category: newPropCategory,
           propertyType: newPropType.trim() || 'Apartamento',
           purpose,
@@ -463,6 +484,7 @@ export function JobCreationOnboarding({
         status: 'planejamento' as JobStatus,
         clientId: resolvedClientId,
         propertyId: resolvedPropertyId,
+        projectId: resolvedProjectId,
         purpose: purpose.trim() || undefined,
         objective: jobDescription.trim() || objective.trim() || undefined,
         referenceDate,
@@ -481,6 +503,7 @@ export function JobCreationOnboarding({
         status: 'planejamento',
         clientId: resolvedClientId,
         propertyId: resolvedPropertyId,
+        projectId: resolvedProjectId,
         purpose: purpose.trim() || undefined,
         objective: jobDescription.trim() || objective.trim() || undefined,
         referenceDate,
@@ -729,6 +752,16 @@ export function JobCreationOnboarding({
             className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none"
           />
         </div>
+        {businessProjects.length > 0 && (
+          <div>
+            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Projeto empresarial</label>
+            <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]">
+              <option value="">Sem projeto / vincular depois</option>
+              {businessProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+            </select>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">O trabalho e o imóvel novo serão associados ao projeto selecionado.</p>
+          </div>
+        )}
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">
