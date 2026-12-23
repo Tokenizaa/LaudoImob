@@ -12,7 +12,7 @@ CREATE FUNCTION public.accept_platform_invitation(
 RETURNS public.organizations
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
+SET search_path TO 'public','auth'
 AS $function$
 DECLARE
   v_uid uuid := auth.uid();
