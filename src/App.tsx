@@ -44,6 +44,7 @@ import {
 import { PropertiesView } from './components/PropertiesView';
 import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
+import { SuperAdminWorkspace } from './components/SuperAdminWorkspace';
 import { TeamAndAuditView } from './components/TeamAndAuditView';
 import { TutorialsView } from './components/TutorialsView';
 import { TUTORIAL_CATEGORIES, type TutorialCategoryId } from './data/tutorialsCatalog';
@@ -116,7 +117,14 @@ type NavKey =
   | 'tutorials'
   | 'documents'
   | 'team'
-  | 'settings';
+  | 'settings'
+  | 'platformOverview'
+  | 'platformCompanies'
+  | 'platformProjects'
+  | 'platformJobs'
+  | 'platformUsers'
+  | 'platformAgents'
+  | 'platformAudit';
 
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -130,6 +138,24 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
 ];
 
 // Matches MOBILE_BOTTOM_ITEMS (5 primary destinations, aligned with grid-cols-5)
+const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
+  { key: 'platformOverview', label: 'Visão geral', icon: LayoutDashboard },
+  { key: 'platformCompanies', label: 'Empresas', icon: Building2 },
+  { key: 'platformProjects', label: 'Projetos', icon: Briefcase },
+  { key: 'platformJobs', label: 'Trabalhos técnicos', icon: FileText },
+  { key: 'platformUsers', label: 'Usuários e equipes', icon: Users },
+  { key: 'platformAgents', label: 'Agentes de IA', icon: BrainCircuit },
+  { key: 'platformAudit', label: 'Auditoria global', icon: ShieldCheck },
+];
+
+const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
+  { key: 'platformOverview', shortLabel: 'Visão geral', icon: LayoutDashboard },
+  { key: 'platformCompanies', shortLabel: 'Empresas', icon: Building2 },
+  { key: 'platformProjects', shortLabel: 'Projetos', icon: Briefcase },
+  { key: 'platformJobs', shortLabel: 'Trabalhos', icon: FileText },
+  { key: 'platformUsers', shortLabel: 'Usuários', icon: Users },
+];
+
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
   { key: 'properties', shortLabel: 'Imóveis', icon: Building2 },
@@ -153,6 +179,7 @@ export default function App() {
   const [availableOrgs, setAvailableOrgs] = useState<Organization[]>([]);
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
+  const [isSuperadmin, setIsSuperadmin] = useState(false);
 
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
@@ -197,6 +224,9 @@ export default function App() {
   const loadVerifiedUserOrgs = useCallback(async () => {
     try {
       const profile = await getOrCreateUserProfile();
+      const superadmin = Boolean(profile?.isSuperadmin);
+      setIsSuperadmin(superadmin);
+      if (superadmin) setNav('platformOverview');
       const orgIds = Array.from(
         new Set([
           ...(profile?.orgIds ?? []),
@@ -259,6 +289,7 @@ export default function App() {
           setActiveOrg(null);
           setAvailableOrgs([]);
           setMembershipStatus('unknown');
+          setIsSuperadmin(false);
           setHasLoadedOrgData(false);
           setAuthReady(true);
           return;
@@ -267,6 +298,7 @@ export default function App() {
       } else {
         setActiveOrg(null);
         setAvailableOrgs([]);
+        setIsSuperadmin(false);
         setEmailVerifiedOverride(false);
         setMembershipStatus('unknown');
         setOnboardingStepOverride(null);
@@ -527,6 +559,8 @@ export default function App() {
   };
 
   const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
+  const visibleSidebarNav = isSuperadmin ? SUPERADMIN_NAV : SIDEBAR_NAV;
+  const visibleMobileNav = isSuperadmin ? SUPERADMIN_MOBILE_NAV : MOBILE_NAV;
 
   if (route.kind === 'landing') {
     return (
@@ -705,7 +739,7 @@ export default function App() {
     );
   }
 
-  if (!activeOrg) {
+  if (!activeOrg && !isSuperadmin) {
     return (
       <ErrorBoundary>
         <AuthGate
@@ -729,7 +763,7 @@ export default function App() {
     );
   }
 
-  if (membershipStatus === 'ausente' || membershipStatus === 'suspenso') {
+  if (!isSuperadmin && (membershipStatus === 'ausente' || membershipStatus === 'suspenso')) {
     return (
       <ErrorBoundary>
         <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
@@ -760,6 +794,7 @@ export default function App() {
   }
 
   if (
+    !isSuperadmin &&
     hasLoadedOrgData &&
     !loadingOrgData &&
     membershipStatus === 'ativo' &&
@@ -807,7 +842,7 @@ export default function App() {
 
           <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
             <nav className="px-3 py-3 space-y-0.5" aria-label="Navegação principal">
-              {SIDEBAR_NAV.map((item) => {
+              {visibleSidebarNav.map((item) => {
                 const Icon = item.icon;
                 const isActive =
                   (nav === item.key && !selectedJob && !selectedProperty) ||
@@ -1103,9 +1138,9 @@ export default function App() {
               </div>
               <ThemeSwitcher variant="sidebar" className="w-full" />
               <div className="px-1 text-xs">
-                <p className="font-medium text-white truncate">{activeOrg.name}</p>
+                <p className="font-medium text-white truncate">{isSuperadmin ? 'Administração da plataforma' : activeOrg?.name}</p>
                 <p className="text-[var(--text-sidebar-muted)] truncate mt-0.5">
-                  {ROLE_LABELS[role]} · {user.email}
+                  {isSuperadmin ? 'Super Admin' : ROLE_LABELS[role]} · {user?.email}
                 </p>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -1173,20 +1208,22 @@ export default function App() {
             </div>
           </header>
 
-          <OfflineBanner
-            pendingCount={offlineQueue.filter((item) => item.status === 'pendente').length}
-            conflictCount={offlineQueue.filter((item) => item.status === 'conflito').length}
-          />
-          <OfflineConflictReview
-            items={offlineQueue}
-            onResolved={async () => {
-              await refreshQueue();
-              await refreshOrgData();
-            }}
-          />
+          {!isSuperadmin && <>
+            <OfflineBanner
+              pendingCount={offlineQueue.filter((item) => item.status === 'pendente').length}
+              conflictCount={offlineQueue.filter((item) => item.status === 'conflito').length}
+            />
+            <OfflineConflictReview
+              items={offlineQueue}
+              onResolved={async () => {
+                await refreshQueue();
+                await refreshOrgData();
+              }}
+            />
+          </>}
 
           {/* Main Viewport — Intelligence Center gets full edge-to-edge workspace width & height */}
-          {nav === 'intelligence' && !selectedJob && !selectedProperty && (
+          {!isSuperadmin && nav === 'intelligence' && !selectedJob && !selectedProperty && (
             <div className="lg:hidden shrink-0 border-b border-line bg-surface px-3 py-2 flex items-center gap-2 overflow-x-auto">
               <label htmlFor="mobile-intel-section" className="text-xs font-medium text-ink-muted whitespace-nowrap">
                 Central:
@@ -1214,7 +1251,9 @@ export default function App() {
                 : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
             }
           >
-            {loadingOrgData &&
+            {isSuperadmin ? (
+              <SuperAdminWorkspace section={nav} />
+            ) : loadingOrgData &&
             jobs.length === 0 &&
             clients.length === 0 &&
             properties.length === 0 ? (
@@ -1429,7 +1468,7 @@ export default function App() {
         </div>
 
         {/* Compact icon-only global shortcut to Intelligence chat */}
-        {!intelligenceOpen && nav !== 'intelligence' && (
+        {!isSuperadmin && !intelligenceOpen && nav !== 'intelligence' && (
           <button
             type="button"
             onClick={() => setIntelligenceOpen(true)}
@@ -1442,7 +1481,7 @@ export default function App() {
         )}
 
         {/* Full-height collaborative chat overlay */}
-        {intelligenceOpen && (
+        {!isSuperadmin && intelligenceOpen && (
           <div
             className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] lg:p-4 flex justify-end"
             role="dialog"
@@ -1485,7 +1524,7 @@ export default function App() {
           aria-label="Navegação móvel"
           className="lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line grid grid-cols-5"
         >
-          {MOBILE_NAV.map((item) => {
+          {visibleMobileNav.map((item) => {
             const Icon = item.icon;
             const active =
               (nav === item.key && !selectedJob && !selectedProperty) ||
