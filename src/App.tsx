@@ -122,6 +122,7 @@ type NavKey =
   | 'platformCompanies'
   | 'platformProjects'
   | 'platformJobs'
+  | 'platformRecords'
   | 'platformUsers'
   | 'platformAgents'
   | 'platformAudit';
@@ -143,6 +144,7 @@ const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDas
   { key: 'platformCompanies', label: 'Empresas', icon: Building2 },
   { key: 'platformProjects', label: 'Projetos', icon: Briefcase },
   { key: 'platformJobs', label: 'Trabalhos técnicos', icon: FileText },
+  { key: 'platformRecords', label: 'Cadastros e documentos', icon: Building2 },
   { key: 'platformUsers', label: 'Usuários e equipes', icon: Users },
   { key: 'platformAgents', label: 'Agentes de IA', icon: BrainCircuit },
   { key: 'platformAudit', label: 'Auditoria global', icon: ShieldCheck },
@@ -153,6 +155,7 @@ const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: type
   { key: 'platformCompanies', shortLabel: 'Empresas', icon: Building2 },
   { key: 'platformProjects', shortLabel: 'Projetos', icon: Briefcase },
   { key: 'platformJobs', shortLabel: 'Trabalhos', icon: FileText },
+  { key: 'platformRecords', shortLabel: 'Cadastros', icon: Building2 },
   { key: 'platformUsers', shortLabel: 'Usuários', icon: Users },
 ];
 
