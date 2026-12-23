@@ -472,7 +472,7 @@ export function JobCreationOnboarding({
           isDemo: demoDataUsed,
         });
         resolvedPropertyId = id;
-        createdProperty = { id, title: newPropTitle.trim(), category: newPropCategory, propertyType: newPropType.trim(), city: newPropCity.trim(), state: newPropState.trim(), createdBy: '' } as Property;
+        createdProperty = { id, title: newPropTitle.trim(), projectId: projectId || undefined, category: newPropCategory, propertyType: newPropType.trim(), city: newPropCity.trim(), state: newPropState.trim(), createdBy: '' } as Property;
       }
 
       // 1. Trabalho tecnico.
