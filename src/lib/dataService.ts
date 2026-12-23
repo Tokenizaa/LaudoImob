@@ -308,6 +308,7 @@ export async function acceptPlatformInvitation(input: {
   cnpj?: string;
   city?: string;
   state?: string;
+  isDemo?: boolean;
 }): Promise<Organization> {
   const client = getSupabaseClient();
   const { data, error } = await client.rpc('accept_platform_invitation', {
@@ -316,6 +317,7 @@ export async function acceptPlatformInvitation(input: {
     p_cnpj: input.cnpj?.trim().slice(0, 32) || null,
     p_city: input.city?.trim().slice(0, 100) || null,
     p_state: input.state?.trim().slice(0, 10) || null,
+    p_is_demo: Boolean(input.isDemo),
   });
   if (error) throw error;
   if (!data) throw new Error('O convite não retornou a empresa criada.');
