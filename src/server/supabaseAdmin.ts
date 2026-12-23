@@ -41,20 +41,20 @@ export function getSupabaseServiceRoleKey(): string {
 export function getSupabasePublicRuntimeConfig(): { url: string; anonKey: string } | null {
   const url = getSupabaseServerUrl();
   const anonKey = getSupabaseAnonServerKey();
-  if (!url || !anonKey || !/^https?:\\/\\//i.test(url)) return null;
+  if (!url || !anonKey || !/^https?:\/\/i.test(url)) return null;
   return { url, anonKey };
 }
 
 export function isSupabaseServerConfigured(): boolean {
   const url = getSupabaseServerUrl();
   const key = getSupabaseAnonServerKey() || getSupabaseServiceRoleKey();
-  return Boolean(url && key && /^https?:\/\//i.test(url));
+  return Boolean(url && key && /^https?:\/\/i.test(url));
 }
 
 export function isSupabaseAdminConfigured(): boolean {
   const url = getSupabaseServerUrl();
   const key = getSupabaseServiceRoleKey();
-  return Boolean(url && key && /^https?:\/\//i.test(url));
+  return Boolean(url && key && /^https?:\/\/i.test(url));
 }
 
 export function getSupabasePublicConfigSummary(): {
