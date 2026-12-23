@@ -1,0 +1,275 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  buildDemoReportDraft,
+  buildDemoScenario,
+  DEMO_DATA_ORIGIN,
+  DEMO_DOCUMENT_BANNER,
+  DEMO_PREFIX,
+  getFirstAccessOnboardingDemoData,
+  isDemoMarked,
+} from '../data/demoFixtures.ts';
+import { generateConsolidatedDossierPdf } from '../engine/dossierExportEngine.ts';
+import { generateTechnicalReportPdf } from '../engine/reportPdfEngine.ts';
+
+function readProjectFile(relativePath: string): string {
+  return fs.readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
+}
+
+function pdfContainsText(pdfBuffer: Uint8Array, text: string): boolean {
+  const raw = Buffer.from(pdfBuffer).toString('latin1');
+  return raw.includes(text);
+}
+
+describe('Delegação — Preenchimento com dados fictícios realistas no onboarding (12 testes)', () => {
+  it('1. Botão "Preencher com dados de teste" é renderizado em todas as 7 etapas reais do onboarding', () => {
+    const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    expect(code).toContain('Preencher com dados de teste');
+    expect(code).toContain('data-testid={`fill-demo-step-${step}`}');
+    // Inside the common active step card header (present for steps 1, 2, 3, 4, 5, 6, 7)
+    expect(code).toContain('if (step === 1)');
+    expect(code).toContain('if (step === 2)');
+    expect(code).toContain('if (step === 3)');
+    expect(code).toContain('if (step === 4)');
+    expect(code).toContain('if (step === 5)');
+    expect(code).toContain('if (step === 6)');
+    expect(code).toContain('setDemoReviewPreview(true)');
+  });
+
+  it('2. Cada botão preenche apenas os dados correspondentes à sua etapa atual', () => {
+    const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    const handlerStart = code.indexOf('const handleFillDemoForCurrentStep');
+    const handlerEnd = code.indexOf('const handlePersistStagedDemoDocs');
+    const handlerBody = code.slice(handlerStart, handlerEnd);
+
+    expect(handlerBody).toContain('setOrgForm(demoData.step1OrgForm)');
+    expect(handlerBody).toContain('setDemoResponsiblePreview(true)');
+    expect(handlerBody).toContain('setClientForm(nextClient)');
+    expect(handlerBody).toContain('setPropertyForm(demoData.step4PropertyForm)');
+    expect(handlerBody).toContain('setJobForm(nextJob)');
+    expect(handlerBody).toContain('setStagedDemoDocs(demoData.step6DocumentForm.previewDocs)');
+    expect(handlerBody).toContain('setDemoReviewPreview(true)');
+  });
+
+  it('3. Todos os campos obrigatórios das etapas ficam devidamente preenchidos', () => {
+    const scenario = buildDemoScenario('org_demo_test', 'uid_demo_test');
+    const data = getFirstAccessOnboardingDemoData(scenario);
+
+    expect(data.step1OrgForm.name.length).toBeGreaterThanOrEqual(2);
+    expect(data.step3ClientFormPF.name.length).toBeGreaterThanOrEqual(2);
+    expect(data.step3ClientFormPJ.name.length).toBeGreaterThanOrEqual(2);
+    expect(data.step4PropertyForm.title.length).toBeGreaterThanOrEqual(2);
+    expect(data.step4PropertyForm.city.length).toBeGreaterThanOrEqual(2);
+    expect(data.step4PropertyForm.state).toHaveLength(2);
+    expect(data.step5JobFormValuation.title.length).toBeGreaterThanOrEqual(2);
+    expect(data.step5JobFormInspection.title.length).toBeGreaterThanOrEqual(2);
+    expect(data.step6DocumentForm.previewDocs.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('4. E-mails usam domínio reservado @example.invalid, telefones são zerados e identificadores respeitam formato sem expor dados reais', () => {
+    const scenario = buildDemoScenario('org_demo_test', 'uid_demo_test');
+
+    expect(scenario.organization.email).toMatch(/@example\.invalid$/);
+    expect(scenario.technicalResponsible.email).toMatch(/@example\.invalid$/);
+    expect(scenario.demoUser.email).toMatch(/@example\.invalid$/);
+    expect(scenario.client.email).toMatch(/@example\.invalid$/);
+    expect(scenario.clientPJ.email).toMatch(/@example\.invalid$/);
+
+    expect(scenario.organization.phone).toMatch(/^\(00\)/);
+    expect(scenario.client.phone).toMatch(/^\(00\)/);
+    expect(scenario.clientPJ.phone).toMatch(/^\(00\)/);
+
+    expect(scenario.organization.cnpj).toBe('00.000.000/0000-00');
+    expect(scenario.client.document).toBe('000.000.000-00');
+    expect(scenario.technicalResponsible.registrationNumber).toContain('DEMO-CREA');
+    expect(scenario.property.matricula).toContain('Fictícia');
+  });
+
+  it('5. Cenário permanece coerente entre empresa, responsável, cliente, proprietário distinto, imóvel e trabalhos', () => {
+    const scenario = buildDemoScenario('org_demo_test', 'uid_demo_test');
+    const data = getFirstAccessOnboardingDemoData(scenario);
+
+    expect(data.step1OrgForm.technicalResponsible).toBe(data.step2ResponsiblePreview.displayName);
+    expect(scenario.property.clientId).toBe(scenario.client.id);
+    expect(scenario.property.requesterName).toBe(scenario.client.name);
+    // Proprietário registral é fictício e distinto do cliente contratante
+    expect(scenario.property.ownerName).toBe(scenario.ownerName);
+    expect(scenario.property.ownerName).not.toBe(scenario.client.name);
+
+    expect(scenario.job.clientId).toBe(scenario.client.id);
+    expect(scenario.job.propertyId).toBe(scenario.property.id);
+    expect(scenario.inspectionJob.clientId).toBe(scenario.client.id);
+    expect(scenario.inspectionJob.propertyId).toBe(scenario.property.id);
+
+    // Imóvel comercial opcional vinculado ao cliente PJ
+    expect(scenario.commercialProperty.clientId).toBe(scenario.clientPJ.id);
+  });
+
+  it('6. Usuário continua podendo editar qualquer campo preenchido (sem manipular DOM nem bloquear inputs)', () => {
+    const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    expect(code).not.toContain('document.getElementById');
+    expect(code).not.toContain('document.querySelector');
+    expect(code).toContain('setOrgForm(demoData.step1OrgForm)');
+    expect(code).toContain('onChange={(e) => setClientForm');
+    expect(code).toContain('onChange={(e) => setPropertyForm');
+    expect(code).toContain('onChange={(e) => setJobForm');
+  });
+
+  it('7. Preenchimento não salva automaticamente nem avança etapa sem ação do usuário', () => {
+    const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    const handlerStart = code.indexOf('const handleFillDemoForCurrentStep');
+    const handlerEnd = code.indexOf('const handlePersistStagedDemoDocs');
+    const handlerBody = code.slice(handlerStart, handlerEnd);
+
+    expect(handlerBody).not.toContain('createOrganization(');
+    expect(handlerBody).not.toContain('updateOrganization(');
+    expect(handlerBody).not.toContain('saveClient(');
+    expect(handlerBody).not.toContain('saveProperty(');
+    expect(handlerBody).not.toContain('saveJob(');
+    expect(handlerBody).not.toContain('createPropertyDocument(');
+    expect(handlerBody).not.toContain('setStep(');
+  });
+
+  it('8 & 9. Gera Laudo Técnico PDF e Dossiê Consolidado PDF reais contendo a tarja permanente de demonstração', async () => {
+    const scenario = buildDemoScenario('org_demo_test', 'uid_demo_test');
+    const report = buildDemoReportDraft(scenario);
+
+    const reportPdf = await generateTechnicalReportPdf({
+      organization: scenario.organization,
+      job: scenario.job,
+      report,
+      client: scenario.client,
+      property: scenario.property,
+      samples: scenario.samples,
+      calculations: [scenario.calculation],
+      findings: scenario.findings,
+      photos: [],
+    });
+
+    const reportBytes = new Uint8Array(reportPdf.output('arraybuffer'));
+    expect(reportBytes.byteLength).toBeGreaterThan(4000);
+    expect(String.fromCharCode(...reportBytes.slice(0, 5))).toBe('%PDF-');
+    expect(reportPdf.getNumberOfPages()).toBeGreaterThanOrEqual(2);
+    expect(pdfContainsText(reportBytes, 'DEMONSTRA')).toBe(true);
+    expect(pdfContainsText(reportBytes, 'SEM VALIDADE OFICIAL')).toBe(true);
+    expect(pdfContainsText(reportBytes, 'Maria Almeida Campos')).toBe(true);
+    expect(pdfContainsText(reportBytes, 'Apartamento Residencial')).toBe(true);
+
+    const dossierPdf = await generateConsolidatedDossierPdf({
+      organization: scenario.organization,
+      property: scenario.property,
+      documents: scenario.documents,
+      evidence: scenario.evidence,
+      jobs: [scenario.job, scenario.inspectionJob],
+    });
+    const dossierBytes = new Uint8Array(dossierPdf.output('arraybuffer'));
+    expect(dossierBytes.byteLength).toBeGreaterThan(4000);
+    expect(String.fromCharCode(...dossierBytes.slice(0, 5))).toBe('%PDF-');
+    expect(pdfContainsText(dossierBytes, 'SEM VALIDADE OFICIAL')).toBe(true);
+    expect(pdfContainsText(dossierBytes, 'DEMO-U01')).toBe(true);
+  });
+
+  it('10. Registros de demonstração são explicitamente distinguidos dos reais (isDemo + demo_seed + [DEMO])', () => {
+    const scenario = buildDemoScenario('org_demo_test', 'uid_demo_test');
+
+    expect(scenario.origin).toBe(DEMO_DATA_ORIGIN);
+    expect(scenario.bannerText).toBe(DEMO_DOCUMENT_BANNER);
+    expect(isDemoMarked(scenario.client)).toBe(true);
+    expect(isDemoMarked(scenario.clientPJ)).toBe(true);
+    expect(isDemoMarked(scenario.property)).toBe(true);
+    expect(isDemoMarked(scenario.commercialProperty)).toBe(true);
+    expect(isDemoMarked(scenario.job)).toBe(true);
+    expect(isDemoMarked(scenario.inspectionJob)).toBe(true);
+
+    expect(scenario.documents.every((d) => d.isDemo && d.sourceOrigin === DEMO_DATA_ORIGIN)).toBe(true);
+    expect(scenario.evidence.every((e) => e.isDemo && e.origin === DEMO_DATA_ORIGIN)).toBe(true);
+
+    // Registro real NÃO é confundido com demonstração
+    expect(
+      isDemoMarked({
+        name: 'Construtora Horizonte Real Ltda.',
+        isDemo: false,
+        notes: 'Cliente real de contrato anual.',
+      }),
+    ).toBe(false);
+    expect(scenario.client.name).toContain(DEMO_PREFIX);
+  });
+
+  it('11. Salvamento de registros demo nunca sobrescreve IDs de registros reais existentes', () => {
+    const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    expect(code).toContain('(!isDemoClient || Boolean(savedClientRecord.isDemo))');
+    expect(code).toContain('(!isDemoProperty || Boolean(savedPropertyRecord.isDemo))');
+    expect(code).toContain('(!isDemoJob || Boolean(savedJobRecord.isDemo))');
+  });
+
+  it('13. A continuidade preserva os campos de documento selecionados e o preenchimento demo é idempotente', () => {
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    const draft = readProjectFile('src/lib/onboarding.ts');
+    expect(draft).toContain('documentForm?:');
+    expect(draft).toContain("clientMode?: 'new' | 'existing'");
+    expect(draft).toContain("propertyMode?: 'new' | 'existing'");
+    expect(onboarding).toContain('clientMode,');
+    expect(onboarding).toContain('propertyMode,');
+    expect(onboarding).toContain('documentForm: { scope: docScope, category: docCategory, label: docLabel }');
+    expect(onboarding).toContain('}, item.id);');
+    expect(onboarding).toContain('stagedDemoDocs.filter((item) => !existingDemoDocIds.has(item.id))');
+    expect(onboarding).toContain('const byId = new Map(prev.map((doc) => [doc.id, doc]))');
+  });
+
+  it('14. O fluxo de novo trabalho preenche campos condicionais e não mistura registros reais selecionados com dados demo', () => {
+    const code = readProjectFile('src/components/JobCreationOnboarding.tsx');
+    expect(code).toContain("setClientId('')");
+    expect(code).toContain("setPropertyId('')");
+    expect(code).toContain('setPurpose(scenario.job.purpose ||');
+    expect(code).toContain('setConstructiveStandard(scenario.property.constructiveStandard ||');
+    expect(code).toContain('objective: jobDescription.trim() || objective.trim() || undefined');
+    expect(code).toContain('valuationMethod,');
+    expect(readProjectFile('src/types/domain.ts')).toContain('marketInfo?: string;');
+  });
+
+  it('18. Imagens demo usam URLs processadas pelo Vite e não caminhos internos de desenvolvimento', () => {
+    const catalog = readProjectFile('src/data/demoImageCatalog.ts');
+    expect(catalog).not.toContain("storagePath: '/src/assets/images/");
+    expect(catalog).not.toContain("thumbnailPath: '/src/assets/images/");
+    expect(catalog).toContain("storagePath: new URL('../assets/images/");
+    expect(catalog).toContain("thumbnailPath: new URL('../assets/images/");
+    expect(catalog.match(/storagePath: new URL/g)?.length).toBe(10);
+    expect(catalog.match(/thumbnailPath: new URL/g)?.length).toBe(10);
+  });
+
+  it('16. Dados fictícios não sobrescrevem organização existente e nova organização demo fica marcada', () => {
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    const domain = readProjectFile('src/types/domain.ts');
+    const dataService = readProjectFile('src/lib/dataService.ts');
+    expect(onboarding).toContain('if (demoFilledSteps.has(1))');
+    expect(onboarding).toContain('Sua organização existente foi preservada sem alterações.');
+    expect(onboarding).toContain('isDemo: demoFilledSteps.has(1) || undefined');
+    expect(onboarding).toContain('!demoFilledSteps.has(1) && !propertyForm.city && orgForm.city');
+    expect(domain).toContain('isDemo?: boolean;');
+    expect(dataService).toContain('p_is_demo: Boolean(input.isDemo)');
+  });
+
+  it('17. Trocar para novo cliente ou imóvel limpa o vínculo anterior para impedir atualização acidental', () => {
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    expect(onboarding).toContain("setClientMode('new');\n                      setSelectedClientId('');");
+    expect(onboarding).toContain("setPropertyMode('new');\n                      setSelectedPropertyId('');");
+  });
+
+  it('15. Prévia documental isolada não transforma cliente, imóvel e trabalho reais em registros demo', () => {
+    const code = readProjectFile('src/components/JobCreationOnboarding.tsx');
+    expect(code).toContain('stepNum !== 5 && fields.size > 0');
+    expect(code).toContain("setClientId('');");
+    expect(code).toContain("setPropertyId('');");
+    expect(code).toContain('[demoFilled]');
+    expect(code).toContain('onChange={(e) => setRequesterName(e.target.value)}');
+  });
+
+  it('12. Botão global de carga demo (seedExplicitDemoData) continua compatível com a mesma fonte central', () => {
+    const dataService = readProjectFile('src/lib/dataService.ts');
+    expect(dataService).toContain('const scenario = buildDemoScenario(orgId, user.id);');
+    expect(dataService).toContain('DEMO_IDS.client');
+    expect(dataService).toContain('DEMO_IDS.property');
+    expect(dataService).toContain('DEMO_IDS.job');
+  });
+});

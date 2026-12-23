@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest';
+import {
+  classifyPrecision,
+  computeInputHash,
+  runCapitalizacaoRenda,
+  runEvolutivo,
+  runFactorHomogenization,
+  runInvolutivo,
+  runMultipleLinearRegression,
+  tCritical80,
+  tCritical90,
+} from '../engine/valuationEngine';
+import type { MarketSample } from '../types/domain';
+
+const sampleSet: MarketSample[] = [
+  { id: '1', code: 'A1', source: 'S1', transactionType: 'oferta', totalPrice: 1000000, area: 100, locationIndex: 1.0, ageYears: 10, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '2', code: 'A2', source: 'S2', transactionType: 'oferta', totalPrice: 1188000, area: 120, locationIndex: 1.05, ageYears: 8, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '3', code: 'A3', source: 'S3', transactionType: 'oferta', totalPrice: 891000, area: 90, locationIndex: 0.98, ageYears: 12, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '4', code: 'A4', source: 'S4', transactionType: 'oferta', totalPrice: 1320000, area: 130, locationIndex: 1.06, ageYears: 6, factorOffer: 0.92, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '5', code: 'A5', source: 'S5', transactionType: 'oferta', totalPrice: 1080000, area: 108, locationIndex: 1.01, ageYears: 9, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '6', code: 'A6', source: 'S6', transactionType: 'transacao', totalPrice: 1250000, area: 125, locationIndex: 1.04, ageYears: 7, factorOffer: 1.0, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+];
+
+describe('valuationEngine (ABNT NBR 14653)', () => {
+  it('blocks factor estimation when fewer than 3 valid samples exist', () => {
+    const res = runFactorHomogenization(sampleSet.slice(0, 2), 110);
+    expect(res.canReportCentralEstimate).toBe(false);
+    expect(res.warnings.length).toBeGreaterThan(0);
+  });
+
+  it('computes Student-t critical values accurately across exact table and Cornish-Fisher range', () => {
+    expect(tCritical80(1)).toBeCloseTo(3.0777, 4);
+    expect(tCritical80(5)).toBeCloseTo(1.4759, 4);
+    expect(tCritical80(10)).toBeCloseTo(1.3722, 4);
+    expect(tCritical80(30)).toBeCloseTo(1.3104, 4);
+    expect(tCritical80(60)).toBeGreaterThan(1.2815);
+    expect(tCritical80(60)).toBeLessThan(1.3104);
+
+    expect(tCritical90(1)).toBeCloseTo(6.3138, 4);
+    expect(tCritical90(5)).toBeCloseTo(2.015, 4);
+    expect(tCritical90(10)).toBeCloseTo(1.8125, 4);
+    expect(tCritical90(30)).toBeCloseTo(1.6973, 4);
+    expect(tCritical90(120)).toBeGreaterThan(1.6448);
+    expect(tCritical90(120)).toBeLessThan(1.6973);
+  });
+
+  it('classifies NBR 14653-2 precision thresholds without automatic certification', () => {
+    expect(classifyPrecision(0)).toBe('Não aplicável');
+    expect(classifyPrecision(25)).toContain('Grau III');
+    expect(classifyPrecision(30)).toContain('Grau III');
+    expect(classifyPrecision(30.1)).toContain('Grau II');
+    expect(classifyPrecision(40)).toContain('Grau II');
+    expect(classifyPrecision(40.1)).toContain('Grau I');
+    expect(classifyPrecision(50)).toContain('Grau I');
+    expect(classifyPrecision(50.1)).toContain('Sem grau de precisão');
+    expect(classifyPrecision(28)).toContain('validar requisitos');
+  });
+
+  it('computes factor homogenization, sanitization diagnostics, offer/transaction breakdown, and IC/IP 80%', () => {
+    const withOutlier: MarketSample[] = [
+      ...sampleSet,
+      { id: '7', code: 'A7', source: '[DEMO] Base local', isDemo: true, transactionType: 'oferta', totalPrice: 2400000, area: 100, locationIndex: 1.0, ageYears: 5, factorOffer: 1, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+    ];
+    const res = runFactorHomogenization(withOutlier, 110);
+    expect(res.canReportCentralEstimate).toBe(true);
+    expect(res.offerCount).toBe(6);
+    expect(res.transactionCount).toBe(1);
+    expect(res.demoSamplesCount).toBe(1);
+    expect(res.warnings.some((w) => w.includes('[DEMO]'))).toBe(true);
+    expect(res.warnings.some((w) => w.includes('Base mista'))).toBe(true);
+    expect(res.sanitizationDiagnostics).toBeDefined();
+    expect(res.sanitizationDiagnostics!.excludedItems.some((e) => e.code === 'A7')).toBe(true);
+    expect(res.estimatedTotalValue).toBeCloseTo(res.estimatedUnitValue * 110, 2);
+    expect(res.predictionInterval80!.max).toBeGreaterThan(res.confidenceInterval80!.max);
+    expect(res.inputHash.startsWith('BT-')).toBe(true);
+  });
+
+  it('matches an independent simple linear regression reference and guarantees prediction interval > confidence interval', () => {
+    // Independent dataset with constant locationIndex and ageYears so OLS reduces to Y = beta0 + beta1 * area
+    // Y (unitPrice) = [10000, 9900, 9600, 9300, 9000, 8800], X (area) = [80, 90, 100, 110, 120, 130]
+    const areas = [80, 90, 100, 110, 120, 130];
+    const unitPrices = [10000, 9900, 9600, 9300, 9000, 8800];
+    const refSamples: MarketSample[] = areas.map((area, idx) => ({
+      id: `r${idx + 1}`,
+      code: `R${idx + 1}`,
+      source: 'Referência de cálculo',
+      transactionType: 'transacao',
+      totalPrice: area * unitPrices[idx],
+      area,
+      locationIndex: 1.0,
+      ageYears: 10,
+      factorOffer: 1,
+      factorLocation: 1,
+      factorConservation: 1,
+      factorArea: 1,
+      createdBy: 'u1',
+    }));
+
+    const xMean = areas.reduce((a, b) => a + b, 0) / areas.length;
+    const yMean = unitPrices.reduce((a, b) => a + b, 0) / unitPrices.length;
+    const sxx = areas.reduce((s, x) => s + (x - xMean) ** 2, 0);
+    const sxy = areas.reduce((s, x, i) => s + (x - xMean) * (unitPrices[i] - yMean), 0);
+    const beta1 = sxy / sxx;
+    const beta0 = yMean - beta1 * xMean;
+    const sse = areas.reduce((s, x, i) => s + (unitPrices[i] - (beta0 + beta1 * x)) ** 2, 0);
+    const sst = unitPrices.reduce((s, y) => s + (y - yMean) ** 2, 0);
+    const r2 = 1 - sse / sst;
+    const df = areas.length - 2;
+    const s = Math.sqrt(sse / df);
+    const x0 = 105;
+    const h0 = 1 / areas.length + (x0 - xMean) ** 2 / sxx;
+    const expectedMeanSe = s * Math.sqrt(h0);
+    const expectedPredSe = s * Math.sqrt(1 + h0);
+
+    const res = runMultipleLinearRegression(refSamples, { area: x0, locationIndex: 1.0, ageYears: 10 });
+    expect(res.canReportCentralEstimate).toBe(true);
+    expect(res.coefficients).toHaveLength(2);
+    expect(res.coefficients![0].estimate).toBeCloseTo(beta0, 4);
+    expect(res.coefficients![1].estimate).toBeCloseTo(beta1, 4);
+    expect(res.rSquared!).toBeCloseTo(r2, 5);
+    expect(res.adjustedRSquared!).toBeCloseTo(1 - (sse / df) / (sst / (areas.length - 1)), 5);
+    expect(res.meanSe!).toBeCloseTo(expectedMeanSe, 4);
+    expect(res.predictionSe!).toBeCloseTo(expectedPredSe, 4);
+    expect(res.predictionSe!).toBeGreaterThan(res.meanSe!);
+    // Precision classification uses the confidence interval around the central estimate.
+    expect(res.interval80.min).toBeCloseTo(res.confidenceInterval80!.min, 4);
+    expect(res.interval80.max).toBeCloseTo(res.confidenceInterval80!.max, 4);
+    expect(res.predictionInterval80!.amplitudePct).toBeGreaterThan(res.confidenceInterval80!.amplitudePct);
+    expect(res.extrapolatedVariables).toEqual([]);
+  });
+
+  it('detects extrapolation across area, locationIndex, and ageYears', () => {
+    const res = runMultipleLinearRegression(sampleSet, { area: 180, locationIndex: 1.25, ageYears: 25 });
+    expect(res.extrapolatedVariables).toEqual(
+      expect.arrayContaining(['Área (m²)', 'Índice Localização', 'Idade (anos)']),
+    );
+    expect(res.warnings.some((w) => w.includes('Extrapolação detectada'))).toBe(true);
+    expect(computeInputHash({ a: 1 })).toBe(computeInputHash({ a: 1 }));
+  });
+
+  it('rejects OLS cleanly when degrees of freedom are insufficient', () => {
+    const res = runMultipleLinearRegression(sampleSet.slice(0, 4), { area: 110, locationIndex: 1.0, ageYears: 9 });
+    expect(res.canReportCentralEstimate).toBe(false);
+    expect(res.warnings.some((w) => w.includes('Graus de liberdade insuficientes'))).toBe(true);
+  });
+
+  it('computes Ross-Heidecke Evolutivo method accurately', () => {
+    const res = runEvolutivo({
+      landValue: 400000,
+      builtArea: 200,
+      unitConstructionCost: 3000,
+      apparentAge: 15,
+      usefulLife: 60,
+      heideckeCode: 'C',
+      commercializationFactor: 1.05,
+    });
+    expect(res.reproductionCostNew).toBe(600000);
+    expect(res.depreciationCoeff).toBeGreaterThan(0);
+    expect(res.depreciationCoeff).toBeLessThan(0.5);
+    expect(res.estimatedTotalValue).toBeGreaterThan(400000);
+  });
+
+  it('computes Involutivo residual value and warns on unfeasible scenarios', () => {
+    const feasible = runInvolutivo({
+      vgvTotal: 5000000,
+      builtArea: 1000,
+      constructionCostPerSqm: 2500,
+      bdiPct: 15,
+      taxesAndSalesPct: 8,
+      developerMarginPct: 15,
+      projectMonths: 24,
+      monthlyDiscountRatePct: 0.8,
+    });
+    expect(feasible.presentResidualLand).toBeGreaterThan(0);
+
+    const unfeasible = runInvolutivo({
+      vgvTotal: 1000000,
+      builtArea: 1000,
+      constructionCostPerSqm: 3000,
+      bdiPct: 15,
+      taxesAndSalesPct: 8,
+      developerMarginPct: 15,
+      projectMonths: 12,
+      monthlyDiscountRatePct: 0.8,
+    });
+    expect(unfeasible.warnings.length).toBeGreaterThan(0);
+  });
+
+  it('computes Income Capitalization and DCF sensitivity curve', () => {
+    const res = runCapitalizacaoRenda({
+      monthlyGrossRent: 20000,
+      vacancyRatePct: 10,
+      operatingExpensesPct: 10,
+      monthlyCapRatePct: 0.6,
+      projectionMonths: 60,
+      discountRateMonthlyPct: 0.8,
+      residualSaleValue: 2500000,
+    });
+    expect(res.monthlyNetOperatingIncome).toBeCloseTo(16200, 2);
+    expect(res.directCapitalizationValue).toBeCloseTo(2700000, 2);
+    expect(res.sensitivity.length).toBe(5);
+  });
+});

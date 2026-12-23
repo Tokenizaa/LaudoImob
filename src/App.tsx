@@ -1,0 +1,1511 @@
+import {
+  BookOpen,
+  BrainCircuit,
+  Briefcase,
+  Building2,
+  Camera,
+  ChevronDown,
+  FileText,
+  GraduationCap,
+  Home,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  ShieldCheck,
+  Users,
+  X,
+} from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { AuthGate } from './components/AuthGate';
+import { ClientsView } from './components/ClientsView';
+import { CreationFlow } from './components/CreationFlow';
+import { DashboardView } from './components/DashboardView';
+import { DocumentCenterView } from './components/DocumentCenterView';
+import { EmailVerificationScreen } from './components/EmailVerificationScreen';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { FieldMobileMode } from './components/FieldMobileMode';
+import { JobCreationOnboarding } from './components/JobCreationOnboarding';
+import {
+  IntelligenceCenterView,
+  type IntelligenceMetaCounts,
+  type IntelligenceSection,
+} from './components/IntelligenceCenterView';
+import { JobDetailView } from './components/JobDetailView';
+import { JobsListView } from './components/JobsListView';
+import { LandingPageView } from './components/LandingPageView';
+import { OfflineConflictReview } from './components/OfflineConflictReview';
+import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
+import { PublicShell } from './components/public/PublicShell';
+import {
+  NotFoundPublicView,
+  PublicDocsCenterView,
+  PublicGuideDetailView,
+} from './components/PublicDocsCenterView';
+import { PropertiesView } from './components/PropertiesView';
+import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
+import { SettingsView } from './components/SettingsView';
+import { TeamAndAuditView } from './components/TeamAndAuditView';
+import { TutorialsView } from './components/TutorialsView';
+import { TUTORIAL_CATEGORIES, type TutorialCategoryId } from './data/tutorialsCatalog';
+import { AlertBanner, Button, Card, ThemeSwitcher } from './components/ui/DesignSystem';
+import { isEmailVerificationPending } from './lib/authValidation';
+import {
+  getTutorialPublicPath,
+  navigateToPath,
+  parseAppRoute,
+  PUBLIC_STATIC_PATHS,
+  type PublicRoute,
+} from './lib/publicRoutes';
+import { applySeoMetadata } from './lib/seoHead';
+import { triggerPropertyAutoResearch } from './lib/autoResearchClient';
+import {
+  determineInitialOnboardingStep,
+  loadOnboardingDraft,
+  type OnboardingStepNumber,
+} from './lib/onboarding';
+import { subscribeDataChangedEvent } from './lib/businessOperations';
+import { toUserFriendlyError } from './lib/userMessages';
+import {
+  clearDemoData,
+  fetchOrganization,
+  getOrCreateUserProfile,
+  listAllOrgDocuments,
+  listAllOrgEvidence,
+  listAuditLogs,
+  listClients,
+  listJobs,
+  listMembers,
+  listOrgTemplates,
+  listProfessionals,
+  listProperties,
+  seedExplicitDemoData,
+  emptySeedResult,
+  type DemoSeedResult,
+} from './lib/dataService';
+import {
+  type AuthUser,
+  logOutUser,
+  onAuthChange,
+  testSupabaseConnection,
+} from './lib/supabase';
+import { listOfflineItems, type OfflineQueueItem } from './lib/offlineSync';
+import { syncPendingOfflineItems } from './lib/offlineSyncWorker';
+import {
+  ROLE_LABELS,
+  type AuditLog,
+  type Client,
+  type JobModality,
+  type MemberRole,
+  type OrgMember,
+  type Organization,
+  type Professional,
+  type Property,
+  type PropertyDocument,
+  type PropertyEvidence,
+  type ReportTemplate,
+  type TechnicalJob,
+} from './types/domain';
+
+type NavKey =
+  | 'dashboard'
+  | 'properties'
+  | 'clients'
+  | 'jobs'
+  | 'field'
+  | 'intelligence'
+  | 'tutorials'
+  | 'documents'
+  | 'team'
+  | 'settings';
+
+const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
+  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { key: 'properties', label: 'Imóveis', icon: Building2 },
+  { key: 'clients', label: 'Clientes', icon: Users },
+  { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
+  { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
+  { key: 'tutorials', label: 'Academia', icon: GraduationCap },
+  { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
+  { key: 'settings', label: 'Configurações', icon: Settings },
+];
+
+// Matches MOBILE_BOTTOM_ITEMS (5 primary destinations, aligned with grid-cols-5)
+const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
+  { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
+  { key: 'properties', shortLabel: 'Imóveis', icon: Building2 },
+  { key: 'documents', shortLabel: 'Documentos', icon: FileText },
+  { key: 'field', shortLabel: 'Campo', icon: Camera },
+  { key: 'jobs', shortLabel: 'Trabalhos', icon: Briefcase },
+];
+
+export default function App() {
+  const [route, setRoute] = useState<PublicRoute>(() =>
+    typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : { kind: 'landing', path: '/' },
+  );
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [passwordRecoveryMode, setPasswordRecoveryMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('auth_mode') === 'reset_confirm';
+  });
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [emailVerifiedOverride, setEmailVerifiedOverride] = useState(false);
+  const [availableOrgs, setAvailableOrgs] = useState<Organization[]>([]);
+  const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
+  const [role, setRole] = useState<MemberRole>('admin');
+
+  const [nav, setNav] = useState<NavKey>('dashboard');
+  const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
+  const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
+  const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
+  const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
+  const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(true);
+  const [tutorialsMenuOpen, setTutorialsMenuOpen] = useState(true);
+  const [tutorialCategory, setTutorialCategory] = useState<TutorialCategoryId | null>(null);
+  const [intelligenceSection, setIntelligenceSection] = useState<IntelligenceSection>('chat');
+  const [intelligenceCounts, setIntelligenceCounts] = useState<IntelligenceMetaCounts>({
+    activeAgents: 0,
+    tasks: 0,
+    pendingApprovals: 0,
+  });
+  const [intelligenceOpen, setIntelligenceOpen] = useState(false);
+
+  const [clients, setClients] = useState<Client[]>([]);
+  const [properties, setProperties] = useState<Property[]>([]);
+  const [jobs, setJobs] = useState<TechnicalJob[]>([]);
+  const [professionals, setProfessionals] = useState<Professional[]>([]);
+  const [members, setMembers] = useState<OrgMember[]>([]);
+  const [templates, setTemplates] = useState<ReportTemplate[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [allDocuments, setAllDocuments] = useState<PropertyDocument[]>([]);
+  const [allEvidence, setAllEvidence] = useState<PropertyEvidence[]>([]);
+  const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
+  const [loadingOrgData, setLoadingOrgData] = useState(false);
+  const [hasLoadedOrgData, setHasLoadedOrgData] = useState(false);
+  const [membershipStatus, setMembershipStatus] = useState<'unknown' | 'ativo' | 'ausente' | 'suspenso'>('unknown');
+  const [onboardingStepOverride, setOnboardingStepOverride] = useState<OnboardingStepNumber | null>(null);
+  const [onboardingPausedForSession, setOnboardingPausedForSession] = useState(false);
+  const [showCreationFlow, setShowCreationFlow] = useState(false);
+  const [clientCreateRequest, setClientCreateRequest] = useState(0);
+  const [propertyCreateRequest, setPropertyCreateRequest] = useState(0);
+  const [loadingDemo, setLoadingDemo] = useState(false);
+  const [showJobOnboarding, setShowJobOnboarding] = useState(false);
+  const [onboardingInitialModality, setOnboardingInitialModality] = useState<JobModality | null>(null);
+  const [demoSeedResult, setDemoSeedResult] = useState<DemoSeedResult | null>(null);
+
+  const loadVerifiedUserOrgs = useCallback(async () => {
+    try {
+      const profile = await getOrCreateUserProfile();
+      const orgIds = Array.from(
+        new Set([
+          ...(profile?.orgIds ?? []),
+          ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
+        ]),
+      );
+      const loadedOrgs: Organization[] = [];
+      for (const oid of orgIds) {
+        try {
+          const o = await fetchOrganization(oid);
+          if (o) loadedOrgs.push(o);
+        } catch {
+          // ignore inaccessible org id
+        }
+      }
+      setAvailableOrgs(loadedOrgs);
+      if (loadedOrgs.length > 0) {
+        const preferred =
+          loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
+        setActiveOrg(preferred);
+      }
+    } catch (err) {
+      console.error('Erro ao carregar perfil:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    const syncRoute = () => {
+      setRoute(parseAppRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', syncRoute);
+    return () => window.removeEventListener('popstate', syncRoute);
+  }, []);
+
+  useEffect(() => {
+    applySeoMetadata(route);
+  }, [route]);
+
+  useEffect(() => {
+    if (
+      authReady &&
+      user &&
+      (!isEmailVerificationPending(user) || emailVerifiedOverride) &&
+      (route.kind === 'auth_login' || route.kind === 'auth_register')
+    ) {
+      navigateToPath(PUBLIC_STATIC_PATHS.app, true);
+    }
+  }, [authReady, user, emailVerifiedOverride, route.kind]);
+
+  useEffect(() => {
+    void testSupabaseConnection();
+    const unsub = onAuthChange(async (u, event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecoveryMode(true);
+      }
+      setUser(u);
+      setEmailVerified(!!u?.emailVerified);
+      if (u) {
+        if (isEmailVerificationPending(u)) {
+          setActiveOrg(null);
+          setAvailableOrgs([]);
+          setMembershipStatus('unknown');
+          setHasLoadedOrgData(false);
+          setAuthReady(true);
+          return;
+        }
+        await loadVerifiedUserOrgs();
+      } else {
+        setActiveOrg(null);
+        setAvailableOrgs([]);
+        setEmailVerifiedOverride(false);
+        setMembershipStatus('unknown');
+        setOnboardingStepOverride(null);
+        setOnboardingPausedForSession(false);
+        setHasLoadedOrgData(false);
+      }
+      setAuthReady(true);
+    });
+    return unsub;
+  }, [loadVerifiedUserOrgs]);
+
+  const refreshQueue = useCallback(async () => {
+    if (!activeOrg) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine) {
+      await syncPendingOfflineItems(activeOrg.id);
+    }
+    const q = await listOfflineItems(activeOrg.id);
+    setOfflineQueue(q);
+  }, [activeOrg]);
+
+  useEffect(() => {
+    if (!activeOrg) return;
+    const refreshAndSync = () => {
+      void refreshQueue().catch((error) =>
+        console.warn('Registros locais preservados:', error),
+      );
+    };
+    window.addEventListener('online', refreshAndSync);
+    window.addEventListener('basetecnica:offline-queue-updated', refreshAndSync);
+    refreshAndSync();
+    return () => {
+      window.removeEventListener('online', refreshAndSync);
+      window.removeEventListener('basetecnica:offline-queue-updated', refreshAndSync);
+    };
+  }, [activeOrg?.id, refreshQueue]);
+
+  const refreshOrgData = useCallback(async () => {
+    if (!activeOrg || !user) return;
+    setLoadingOrgData(true);
+    setHasLoadedOrgData(false);
+    try {
+      const [cli, prop, jbs, profs, mems, tpls] = await Promise.all([
+        listClients(activeOrg.id),
+        listProperties(activeOrg.id),
+        listJobs(activeOrg.id),
+        listProfessionals(activeOrg.id),
+        listMembers(activeOrg.id),
+        listOrgTemplates(activeOrg.id),
+      ]);
+      setClients(cli);
+      setProperties(prop);
+      setJobs(jbs);
+      setProfessionals(profs);
+      setMembers(mems);
+      setTemplates(tpls);
+
+      const [docs, evs] = await Promise.all([
+        listAllOrgDocuments(activeOrg.id, prop),
+        listAllOrgEvidence(activeOrg.id, prop),
+      ]);
+      setAllDocuments(docs);
+      setAllEvidence(evs);
+
+      const me = mems.find((m) => m.uid === user.uid);
+      if (!me) {
+        setMembershipStatus('ausente');
+        setAuditLogs([]);
+        return;
+      }
+      if (me.status !== 'ativo') {
+        setMembershipStatus('suspenso');
+        setAuditLogs([]);
+        return;
+      }
+      setMembershipStatus('ativo');
+      const myRole = me.role;
+      setRole(myRole);
+
+      if (myRole === 'admin' || myRole === 'revisor') {
+        try {
+          const logs = await listAuditLogs(activeOrg.id);
+          setAuditLogs(logs);
+        } catch {
+          setAuditLogs([]);
+        }
+      } else {
+        setAuditLogs([]);
+      }
+
+      if (selectedJob) {
+        const updatedJob = jbs.find((j) => j.id === selectedJob.id);
+        if (updatedJob) setSelectedJob(updatedJob);
+      }
+      if (selectedProperty) {
+        const updatedProp = prop.find((p) => p.id === selectedProperty.id);
+        if (updatedProp) setSelectedProperty(updatedProp);
+      }
+
+      await refreshQueue();
+    } catch (err) {
+      console.error('Erro ao atualizar dados da organização:', err);
+    } finally {
+      setLoadingOrgData(false);
+      setHasLoadedOrgData(true);
+    }
+  }, [activeOrg, user, selectedJob?.id, selectedProperty?.id, refreshQueue]);
+
+  useEffect(() => {
+    if (activeOrg) {
+      refreshOrgData();
+    }
+  }, [activeOrg?.id]);
+
+  // Automatic UI & form synchronization when an agent executes a mutation via chat
+  useEffect(() => {
+    if (!activeOrg?.id) return;
+    return subscribeDataChangedEvent((detail) => {
+      if (detail.orgId !== activeOrg.id) return;
+      if (detail.domain === 'organization') {
+        void fetchOrganization(activeOrg.id).then((fresh) => {
+          if (fresh) {
+            setActiveOrg(fresh);
+            setAvailableOrgs((prev) =>
+              prev.map((item) => (item.id === fresh.id ? fresh : item)),
+            );
+          }
+        });
+      }
+      void refreshOrgData();
+    });
+  }, [activeOrg?.id, refreshOrgData]);
+
+  const handleLoadDemo = async () => {
+    if (!activeOrg) return;
+    setLoadingDemo(true);
+    setDemoSeedResult(null);
+    try {
+      const result = await seedExplicitDemoData(activeOrg.id);
+      setDemoSeedResult(result);
+      await refreshOrgData();
+    } catch (err) {
+      console.error('Erro ao carregar exemplos:', err);
+      setDemoSeedResult({
+        ...emptySeedResult(),
+        failures: [toUserFriendlyError(err, 'Falha ao carregar dados de demonstração.')],
+      });
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
+
+  const handleClearDemo = async () => {
+    if (!activeOrg) return;
+    setLoadingDemo(true);
+    try {
+      await clearDemoData(activeOrg.id);
+      setDemoSeedResult(null);
+      await refreshOrgData();
+    } catch (err) {
+      console.error('Erro ao limpar dados de demonstracao:', err);
+    } finally {
+      setLoadingDemo(false);
+    }
+  };
+
+  const handleCreateJob = (modality?: JobModality | null) => {
+    setOnboardingInitialPropertyId(null);
+    setOnboardingInitialModality(modality ?? null);
+    setShowCreationFlow(true);
+  };
+
+  const startWorkCreation = (modality: JobModality | null, propertyId?: string | null) => {
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(modality);
+    setOnboardingInitialPropertyId(propertyId ?? null);
+    setShowJobOnboarding(true);
+  };
+
+  const startClientCreation = () => {
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav('clients');
+    setClientCreateRequest((value) => value + 1);
+  };
+
+  const startPropertyCreation = () => {
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav('properties');
+    setPropertyCreateRequest((value) => value + 1);
+  };
+
+  const startDocumentCreation = (propertyId: string) => {
+    const property = properties.find((item) => item.id === propertyId);
+    if (!property) return;
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setSelectedJob(null);
+    setSelectedProperty(property);
+    setDossierTab('documentacao');
+    setNav('properties');
+  };
+
+  const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
+    setOnboardingInitialPropertyId(propertyId);
+    setOnboardingInitialModality(modality);
+    setShowCreationFlow(true);
+  };
+
+  const handleJobCreated = async (
+    job: TechnicalJob,
+    createdProperty?: Property,
+    createdClient?: Client,
+  ) => {
+    setShowJobOnboarding(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    await refreshOrgData();
+    setSelectedProperty(null);
+    setSelectedJob(job);
+  };
+
+  const recommendedOnboardingStep =
+    activeOrg && user && hasLoadedOrgData && !loadingOrgData && membershipStatus === 'ativo'
+      ? determineInitialOnboardingStep({
+          org: activeOrg,
+          clients,
+          properties,
+          jobs,
+          draft: loadOnboardingDraft(user.uid),
+        })
+      : null;
+
+  const openPropertyDossier = (property: Property) => {
+    setSelectedJob(null);
+    setSelectedProperty(property);
+    setDossierTab('visao_geral');
+    setPropertiesMenuOpen(true);
+    setNav('properties');
+  };
+
+  const openJobDetail = (job: TechnicalJob) => {
+    setSelectedProperty(null);
+    setSelectedJob(job);
+  };
+
+  const navigateTo = (key: NavKey) => {
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav(key);
+  };
+
+  const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
+
+  if (route.kind === 'landing') {
+    return (
+      <ErrorBoundary>
+        <LandingPageView isAuthenticated={isVerifiedSession} onNavigate={navigateToPath} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'docs_home') {
+    return (
+      <ErrorBoundary>
+        <PublicDocsCenterView isAuthenticated={isVerifiedSession} onNavigate={navigateToPath} />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'guide_detail') {
+    return (
+      <ErrorBoundary>
+        <PublicGuideDetailView
+          slug={route.slug}
+          isAuthenticated={isVerifiedSession}
+          onNavigate={navigateToPath}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'tutorials_index' || route.kind === 'tutorial_detail') {
+    return (
+      <ErrorBoundary>
+        <PublicShell
+          isAuthenticated={isVerifiedSession}
+          activeSection="tutorials"
+          onNavigate={navigateToPath}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+            <TutorialsView
+              mode="public"
+              initialTutorialId={route.kind === 'tutorial_detail' ? route.slug : null}
+              onSelectTutorialRoute={(tutId) =>
+                navigateToPath(tutId ? getTutorialPublicPath(tutId) : PUBLIC_STATIC_PATHS.tutorials)
+              }
+              onBackToDocs={() => navigateToPath(PUBLIC_STATIC_PATHS.docs)}
+            />
+          </div>
+        </PublicShell>
+      </ErrorBoundary>
+    );
+  }
+
+  if (route.kind === 'not_found') {
+    return (
+      <ErrorBoundary>
+        <NotFoundPublicView
+          path={route.path}
+          isAuthenticated={isVerifiedSession}
+          onNavigate={navigateToPath}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-canvas text-sm text-ink-muted">
+        Carregando plataforma...
+      </div>
+    );
+  }
+
+  if (passwordRecoveryMode) {
+    return (
+      <ErrorBoundary>
+        <AuthGate
+          mode="login"
+          initialSubView="reset_confirm"
+          pendingUser={user}
+          onNavigatePublic={navigateToPath}
+          onPasswordResetComplete={() => {
+            setPasswordRecoveryMode(false);
+            if (typeof window !== 'undefined' && window.location.search.includes('auth_mode=reset_confirm')) {
+              const url = new URL(window.location.href);
+              url.searchParams.delete('auth_mode');
+              window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+            }
+            if (user) {
+              void loadVerifiedUserOrgs();
+            }
+          }}
+          onOrgReady={(org) => {
+            setPasswordRecoveryMode(false);
+            setActiveOrg(org);
+            navigateToPath(PUBLIC_STATIC_PATHS.app, true);
+          }}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (!user) {
+    return (
+      <ErrorBoundary>
+        <AuthGate
+          mode="login"
+          initialSubView={route.kind === 'auth_register' ? 'register' : 'login'}
+          onNavigatePublic={navigateToPath}
+          onOrgReady={(org) => {
+            setActiveOrg(org);
+            navigateToPath(PUBLIC_STATIC_PATHS.app, true);
+          }}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (isEmailVerificationPending(user) && !emailVerifiedOverride) {
+    return (
+      <ErrorBoundary>
+        <AuthGate
+          mode="verify_email"
+          pendingUser={user}
+          onVerified={(verifiedUser) => {
+            setEmailVerifiedOverride(true);
+            setUser(verifiedUser);
+            void loadVerifiedUserOrgs();
+          }}
+          onOrgReady={(org) => setActiveOrg(org)}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  // Usuário autenticado, mas e-mail ainda não verificado:
+  // bloqueia o onboarding e exibe a tela de confirmação.
+  if (!emailVerified) {
+    return (
+      <ErrorBoundary>
+        <EmailVerificationScreen
+          onVerified={async () => {
+            // Após confirmação, força recarregamento do perfil e orgs.
+            try {
+              const profile = await getOrCreateUserProfile();
+              const orgIds = Array.from(
+                new Set([
+                  ...(profile?.orgIds ?? []),
+                  ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
+                ]),
+              );
+              const loadedOrgs: Organization[] = [];
+              for (const oid of orgIds) {
+                try {
+                  const o = await fetchOrganization(oid);
+                  if (o) loadedOrgs.push(o);
+                } catch {
+                  // ignore inaccessible org id
+                }
+              }
+              setAvailableOrgs(loadedOrgs);
+              if (loadedOrgs.length > 0) {
+                const preferred =
+                  loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
+                setActiveOrg(preferred);
+              }
+            } catch (err) {
+              console.error('Erro ao recarregar perfil após verificação:', err);
+            }
+          }}
+          onBackToLogin={() => {
+            // Não desloga o usuário durante a confirmação de e-mail.
+            // O usuário permanece autenticado; apenas aguarda verificação.
+          }}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  if (!activeOrg) {
+    return (
+      <ErrorBoundary>
+        <div className="p-6 text-center">
+          <h2 className="text-xl font-semibold mb-2">Selecione ou crie uma organização</h2>
+          <p className="text-muted-foreground mb-4">Você precisa de uma organização para continuar.</p>
+          <button
+            type="button"
+            onClick={() => {
+              // Criar organização via dialog (placeholder)
+              setMembershipStatus('ativo');
+              setRole('admin');
+            }}
+            className="btn-primary"
+          >
+            Criar organização
+          </button>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (membershipStatus === 'ausente' || membershipStatus === 'suspenso') {
+    return (
+      <ErrorBoundary>
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
+          <Card className="max-w-lg w-full p-6 sm:p-8 space-y-5">
+            <h1 className="font-display text-[24px] font-bold">
+              {membershipStatus === 'suspenso'
+                ? 'Vínculo temporariamente suspenso'
+                : 'Acesso ainda não confirmado'}
+            </h1>
+            <AlertBanner tone="warning">
+              {membershipStatus === 'suspenso'
+                ? 'Seu acesso à organização está suspenso. Solicite a reativação ao administrador para continuar.'
+                : 'Não localizamos seu vínculo ativo nesta organização. Verifique novamente ou saia e entre com outra conta.'}
+            </AlertBanner>
+            <div className="flex flex-wrap gap-2.5 justify-end">
+              <Button variant="secondary" onClick={() => logOutUser()}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Sair
+              </Button>
+              <Button variant="primary" onClick={() => void refreshOrgData()}>
+                Verificar novamente
+              </Button>
+            </div>
+          </Card>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (
+    hasLoadedOrgData &&
+    !loadingOrgData &&
+    membershipStatus === 'ativo' &&
+    !onboardingPausedForSession &&
+    (onboardingStepOverride !== null || recommendedOnboardingStep !== null)
+  ) {
+    return (
+      <ErrorBoundary>
+        <JobCreationOnboarding
+          orgId={activeOrg?.id ?? ''}
+          clients={clients}
+          properties={properties}
+          professionals={[]}
+          onClose={() => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+          }}
+          onCreated={(createdJob, createdProperty, createdClient) => {
+            setOnboardingPausedForSession(true);
+            setOnboardingStepOverride(null);
+            setActiveOrg(activeOrg ?? undefined);
+            if (createdJob) setSelectedJob(createdJob);
+            if (createdProperty && !properties.some((p) => p.id === createdProperty.id)) {
+              // property was created, refresh data
+            }
+            if (createdClient && !clients.some((c) => c.id === createdClient.id)) {
+              // client was created, refresh data
+            }
+          }}
+        />
+      </ErrorBoundary>
+    );
+  }
+
+  return (
+    <ErrorBoundary>
+      <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)]">
+          <div className="px-5 h-15 flex items-center border-b border-[var(--border-sidebar)] shrink-0">
+            <span className="font-display text-[17px] font-semibold text-white tracking-tight">
+              BaseTécnica
+            </span>
+          </div>
+
+          <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
+            <nav className="px-3 py-3 space-y-0.5" aria-label="Navegação principal">
+              {SIDEBAR_NAV.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  (nav === item.key && !selectedJob && !selectedProperty) ||
+                  (item.key === 'properties' && Boolean(selectedProperty) && nav !== 'documents');
+                if (item.key === 'properties') {
+                  return (
+                    <div key={item.key} className="space-y-0.5">
+                      <button
+                        type="button"
+                        aria-expanded={propertiesMenuOpen}
+                        onClick={() => {
+                          setPropertiesMenuOpen((open) => !open);
+                          if (!selectedProperty) navigateTo('properties');
+                        }}
+                        className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                            : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 text-left">Imóveis</span>
+                        <ChevronDown
+                          className={`h-4 w-4 transition-transform duration-150 ${
+                            propertiesMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {propertiesMenuOpen && (
+                        <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => navigateTo('properties')}
+                            className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors cursor-pointer ${
+                              !selectedProperty && nav === 'properties'
+                                ? 'bg-[var(--bg-sidebar-hover)] text-white'
+                                : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                            }`}
+                          >
+                            Todos os imóveis
+                          </button>
+                          {selectedProperty && (
+                            <>
+                              <p className="px-2.5 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">
+                                Dossiê aberto
+                              </p>
+                              <p
+                                className="px-2.5 pb-1 text-xs font-medium text-white truncate"
+                                title={selectedProperty.title}
+                              >
+                                {selectedProperty.title}
+                              </p>
+                              {DOSSIER_TABS.map((section) => (
+                                <button
+                                  key={section.key}
+                                  type="button"
+                                  onClick={() => {
+                                    setNav('properties');
+                                    setDossierTab(section.key);
+                                  }}
+                                  className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                    nav !== 'documents' && dossierTab === section.key
+                                      ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                      : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                                  }`}
+                                >
+                                  {section.label}
+                                </button>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => setNav('documents')}
+                                className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                  nav === 'documents'
+                                    ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                    : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                                }`}
+                              >
+                                Gestão documental
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                if (item.key === 'tutorials') {
+                  return (
+                    <div key={item.key} className="space-y-0.5">
+                      <button
+                        type="button"
+                        aria-expanded={tutorialsMenuOpen}
+                        onClick={() => {
+                          setTutorialsMenuOpen((open) => !open);
+                          setSelectedJob(null);
+                          setSelectedProperty(null);
+                          setNav('tutorials');
+                          setTutorialCategory(null);
+                        }}
+                        className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                            : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 text-left">Academia</span>
+                        <ChevronDown className={`h-4 w-4 shrink-0 transition-transform duration-150 ${tutorialsMenuOpen ? 'rotate-180' : ''}`} />
+                      </button>
+                      {tutorialsMenuOpen && (
+                        <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedJob(null);
+                              setSelectedProperty(null);
+                              setTutorialCategory(null);
+                              setNav('tutorials');
+                            }}
+                            className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                              nav === 'tutorials' && !tutorialCategory
+                                ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                            }`}
+                          >
+                            Visão geral
+                          </button>
+                          {TUTORIAL_CATEGORIES.map((course) => (
+                            <button
+                              key={course.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedJob(null);
+                                setSelectedProperty(null);
+                                setTutorialCategory(course.id);
+                                setNav('tutorials');
+                              }}
+                              className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                nav === 'tutorials' && tutorialCategory === course.id
+                                  ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                  : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                              }`}
+                            >
+                              {course.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                if (item.key === 'intelligence') {
+                  const subItems: Array<{
+                    key: IntelligenceSection;
+                    label: string;
+                    count?: number;
+                    highlight?: boolean;
+                  }> = [
+                    { key: 'chat', label: 'Conversas' },
+                    {
+                      key: 'team',
+                      label: 'Equipe de especialistas',
+                      count: intelligenceCounts.activeAgents || undefined,
+                    },
+                    {
+                      key: 'activity',
+                      label: 'Atividades',
+                      count: intelligenceCounts.tasks || undefined,
+                    },
+                    {
+                      key: 'approvals',
+                      label: 'Aprovações',
+                      count: intelligenceCounts.pendingApprovals || undefined,
+                      highlight: intelligenceCounts.pendingApprovals > 0,
+                    },
+                    { key: 'history', label: 'Histórico' },
+                  ];
+                  return (
+                    <div key={item.key} className="space-y-0.5">
+                      <button
+                        type="button"
+                        aria-expanded={intelligenceMenuOpen}
+                        onClick={() => {
+                          setIntelligenceMenuOpen((open) => !open);
+                          if (nav !== 'intelligence') navigateTo('intelligence');
+                        }}
+                        className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                          isActive
+                            ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                            : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        <span className="flex-1 text-left truncate">Central de Inteligência</span>
+                        {intelligenceCounts.pendingApprovals > 0 && !intelligenceMenuOpen && (
+                          <span className="text-[11px] font-semibold tabular-nums text-[var(--status-warning-fg)]">
+                            {intelligenceCounts.pendingApprovals}
+                          </span>
+                        )}
+                        <ChevronDown
+                          className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                            intelligenceMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+                      {intelligenceMenuOpen && (
+                        <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
+                          {subItems.map((sub) => {
+                            const subActive =
+                              nav === 'intelligence' &&
+                              !selectedJob &&
+                              !selectedProperty &&
+                              intelligenceSection === sub.key;
+                            return (
+                              <button
+                                key={sub.key}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedJob(null);
+                                  setSelectedProperty(null);
+                                  setIntelligenceSection(sub.key);
+                                  setNav('intelligence');
+                                }}
+                                className={`w-full flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                  subActive
+                                    ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
+                                    : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                                }`}
+                              >
+                                <span className="truncate">{sub.label}</span>
+                                {typeof sub.count === 'number' && sub.count > 0 && (
+                                  <span
+                                    className={`text-[11px] tabular-nums shrink-0 ${
+                                      sub.highlight
+                                        ? 'font-semibold text-amber-300'
+                                        : 'text-[var(--text-sidebar-muted)]'
+                                    }`}
+                                  >
+                                    {sub.count}
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => navigateTo(item.key)}
+                    className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                        : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className="px-3 pt-2 pb-3 border-t border-[var(--border-sidebar)] mt-auto space-y-2.5">
+              <div className="flex items-center gap-1.5">
+                <a
+                  href={PUBLIC_STATIC_PATHS.home}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPath(PUBLIC_STATIC_PATHS.home);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white transition-colors"
+                >
+                  <Home className="h-3.5 w-3.5" aria-hidden="true" />
+                  Início
+                </a>
+                <a
+                  href={PUBLIC_STATIC_PATHS.docs}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateToPath(PUBLIC_STATIC_PATHS.docs);
+                  }}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white transition-colors"
+                >
+                  <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+                  Docs
+                </a>
+              </div>
+              <ThemeSwitcher variant="sidebar" className="w-full" />
+              <div className="px-1 text-xs">
+                <p className="font-medium text-white truncate">{activeOrg.name}</p>
+                <p className="text-[var(--text-sidebar-muted)] truncate mt-0.5">
+                  {ROLE_LABELS[role]} · {user.email}
+                </p>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <PWAInstallButton />
+                <button
+                  type="button"
+                  onClick={() => logOutUser()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--border-sidebar)] px-3 py-1.5 text-xs font-medium text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)] transition-colors cursor-pointer flex-1"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sair
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Column */}
+        <div className={nav === 'intelligence' && !selectedJob && !selectedProperty ? 'flex-1 lg:pl-60 flex flex-col h-dvh min-h-0 min-w-0 overflow-hidden' : 'flex-1 lg:pl-60 flex flex-col min-h-screen min-w-0'}>
+          {/* Mobile utility strip. Primary mobile navigation stays in the bottom bar. */}
+          <header className="lg:hidden h-13 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
+            <span className="font-display font-semibold text-ink tracking-tight">BaseTécnica</span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => navigateTo('intelligence')}
+                aria-label="Abrir Central de Inteligência"
+                title="Central de Inteligência"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
+                  nav === 'intelligence'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
+                }`}
+              >
+                <BrainCircuit className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedJob(null);
+                  setSelectedProperty(null);
+                  setTutorialCategory(null);
+                  setNav('tutorials');
+                }}
+                aria-label="Abrir Academia"
+                title="Academia"
+                className={`inline-flex h-10 w-10 items-center justify-center rounded-lg cursor-pointer ${
+                  nav === 'tutorials'
+                    ? 'bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]'
+                    : 'text-ink-muted hover:text-ink hover:bg-surface-hover'
+                }`}
+              >
+                <GraduationCap className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <ThemeSwitcher variant="compact" />
+              <PWAInstallButton />
+              <button
+                type="button"
+                onClick={() => logOutUser()}
+                aria-label="Sair da conta"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-ink-muted hover:text-ink hover:bg-surface-hover cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+          </header>
+
+          <OfflineBanner
+            pendingCount={offlineQueue.filter((item) => item.status === 'pendente').length}
+            conflictCount={offlineQueue.filter((item) => item.status === 'conflito').length}
+          />
+          <OfflineConflictReview
+            items={offlineQueue}
+            onResolved={async () => {
+              await refreshQueue();
+              await refreshOrgData();
+            }}
+          />
+
+          {/* Main Viewport — Intelligence Center gets full edge-to-edge workspace width & height */}
+          {nav === 'intelligence' && !selectedJob && !selectedProperty && (
+            <div className="lg:hidden shrink-0 border-b border-line bg-surface px-3 py-2 flex items-center gap-2 overflow-x-auto">
+              <label htmlFor="mobile-intel-section" className="text-xs font-medium text-ink-muted whitespace-nowrap">
+                Central:
+              </label>
+              <select
+                id="mobile-intel-section"
+                value={intelligenceSection}
+                onChange={(e) => setIntelligenceSection(e.target.value as IntelligenceSection)}
+                className="flex-1 min-w-0 h-8 rounded-lg border border-line bg-surface-subtle px-2.5 text-xs font-medium text-ink"
+              >
+                <option value="chat">Conversas</option>
+                <option value="team">Equipe de especialistas</option>
+                <option value="activity">Atividades</option>
+                <option value="approvals">
+                  Aprovações{intelligenceCounts.pendingApprovals > 0 ? ` (${intelligenceCounts.pendingApprovals})` : ''}
+                </option>
+                <option value="history">Histórico</option>
+              </select>
+            </div>
+          )}
+          <main
+            className={
+              nav === 'intelligence' && !selectedJob && !selectedProperty
+                ? 'flex-1 w-full max-w-none p-0 min-h-0 min-w-0 overflow-hidden'
+                : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
+            }
+          >
+            {loadingOrgData &&
+            jobs.length === 0 &&
+            clients.length === 0 &&
+            properties.length === 0 ? (
+              <div className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-ink-muted">
+                Carregando registros da organização...
+              </div>
+            ) : selectedJob ? (
+              <JobDetailView
+                org={activeOrg}
+                role={role}
+                job={selectedJob}
+                clients={clients}
+                properties={properties}
+                professionals={professionals}
+                templates={templates}
+                onBack={() => setSelectedJob(null)}
+                onOpenPropertyDossier={openPropertyDossier}
+                onJobUpdated={refreshOrgData}
+                onQueueChanged={refreshQueue}
+              />
+            ) : selectedProperty && nav === 'documents' ? (
+              <DocumentCenterView
+                org={activeOrg}
+                properties={[selectedProperty]}
+                jobs={jobs.filter((job) => job.propertyId === selectedProperty.id)}
+                documents={allDocuments.filter((doc) => doc.propertyId === selectedProperty.id)}
+                evidence={allEvidence.filter((item) => item.propertyId === selectedProperty.id)}
+                initialPropertyFilter={selectedProperty.id}
+                onOpenPropertyDossier={() => setNav('properties')}
+                onRefresh={refreshOrgData}
+              />
+            ) : selectedProperty ? (
+              <PropertyDossierView
+                org={activeOrg}
+                role={role}
+                property={selectedProperty}
+                clients={clients}
+                jobs={jobs}
+                onBack={() => setSelectedProperty(null)}
+                onPropertyUpdated={refreshOrgData}
+                onOpenJob={openJobDetail}
+                onCreateJobForProperty={(propId, mod) => {
+                  setSelectedProperty(null);
+                  handleCreateJobForProperty(propId, mod);
+                }}
+                activeTab={dossierTab}
+                onTabChange={setDossierTab}
+                onOpenDocumentCenter={() => setNav('documents')}
+              />
+            ) : nav === 'dashboard' ? (
+              <DashboardView
+                properties={properties}
+                documents={allDocuments}
+                evidence={allEvidence}
+                jobs={jobs}
+                professionals={professionals}
+                auditLogs={auditLogs}
+                loadingDemo={loadingDemo}
+                demoSeedResult={demoSeedResult}
+                onCloseDemoResult={() => setDemoSeedResult(null)}
+                onLoadDemo={handleLoadDemo}
+                onClearDemo={handleClearDemo}
+                clientsCount={clients.length}
+                onCreateJob={handleCreateJob}
+                onOpenJob={openJobDetail}
+              />
+            ) : nav === 'properties' ? (
+              <PropertiesView
+                orgId={activeOrg.id}
+                role={role}
+                properties={properties}
+                clients={clients}
+                jobs={jobs}
+                documents={allDocuments}
+                evidence={allEvidence}
+                onOpenDossier={openPropertyDossier}
+                openCreateRequest={propertyCreateRequest}
+                onRequestCreate={handleCreateJob}
+                onCreateRequestHandled={() => setPropertyCreateRequest(0)}
+                onPropertyCreated={async (created, options) => {
+                  openPropertyDossier(created);
+                  if (options.startAutoResearch) {
+                    void triggerPropertyAutoResearch({
+                      orgId: activeOrg.id,
+                      property: created,
+                      triggerReason: 'cadastro_inicial',
+                    })
+                      .then(() => refreshOrgData())
+                      .catch(() => {});
+                  }
+                  await refreshOrgData();
+                }}
+                onRefresh={refreshOrgData}
+              />
+            ) : nav === 'documents' ? (
+              <DocumentCenterView
+                org={activeOrg}
+                properties={properties}
+                jobs={jobs}
+                documents={allDocuments}
+                evidence={allEvidence}
+                onOpenPropertyDossier={openPropertyDossier}
+                onRefresh={refreshOrgData}
+              />
+            ) : nav === 'field' ? (
+              <FieldMobileMode
+                orgId={activeOrg.id}
+                jobs={jobs}
+                properties={properties}
+                queue={offlineQueue}
+                onRefreshQueue={refreshQueue}
+                onRefreshJobs={refreshOrgData}
+              />
+            ) : nav === 'clients' ? (
+              <ClientsView
+                orgId={activeOrg.id}
+                role={role}
+                clients={clients}
+                jobs={jobs}
+                openCreateRequest={clientCreateRequest}
+                onRequestCreate={handleCreateJob}
+                onCreateRequestHandled={() => setClientCreateRequest(0)}
+                onRefresh={refreshOrgData}
+              />
+            ) : nav === 'jobs' ? (
+              <JobsListView
+                orgId={activeOrg.id}
+                role={role}
+                jobs={jobs}
+                clients={clients}
+                properties={properties}
+                professionals={professionals}
+                onCreateJob={handleCreateJob}
+                onOpenJob={openJobDetail}
+                onOpenPropertyDossier={openPropertyDossier}
+                onRefresh={refreshOrgData}
+              />
+            ) : nav === 'intelligence' ? (
+              <IntelligenceCenterView
+                org={activeOrg}
+                role={role}
+                currentUserName={user.displayName || user.email || 'Você'}
+                properties={properties}
+                jobs={jobs}
+                activeSection={intelligenceSection}
+                onSectionChange={setIntelligenceSection}
+                onCountsChange={setIntelligenceCounts}
+                initialPropertyId={null}
+                onOpenPropertyDossier={openPropertyDossier}
+              />
+            ) : nav === 'tutorials' ? (
+              <TutorialsView
+                org={activeOrg}
+                userId={user.uid}
+                initialCategory={tutorialCategory}
+                onSelectCategory={setTutorialCategory}
+                onNavigateToSection={(target) => navigateTo(target)}
+              />
+            ) : nav === 'team' ? (
+              <TeamAndAuditView
+                org={activeOrg}
+                role={role}
+                currentUserUid={user.uid}
+                members={members}
+                professionals={professionals}
+                auditLogs={auditLogs}
+                onRefresh={refreshOrgData}
+              />
+            ) : (
+              <SettingsView
+                org={activeOrg}
+                role={role}
+                templates={templates}
+                onRefresh={refreshOrgData}
+              />
+            )}
+          </main>
+
+          {showCreationFlow && (
+            <CreationFlow
+              properties={properties}
+              initialModality={onboardingInitialModality}
+              initialPropertyId={onboardingInitialPropertyId}
+              onClose={() => {
+                setShowCreationFlow(false);
+                setOnboardingInitialModality(null);
+                setOnboardingInitialPropertyId(null);
+              }}
+              onCreateClient={startClientCreation}
+              onCreateProperty={startPropertyCreation}
+              onCreateWork={startWorkCreation}
+              onAddDocument={startDocumentCreation}
+            />
+          )}
+
+          {showJobOnboarding && (
+            <JobCreationOnboarding
+              orgId={activeOrg.id}
+              clients={clients}
+              properties={properties}
+              professionals={professionals}
+              initialModality={onboardingInitialModality}
+              initialPropertyId={onboardingInitialPropertyId}
+              onClose={() => {
+                setShowJobOnboarding(false);
+                setOnboardingInitialModality(null);
+                setOnboardingInitialPropertyId(null);
+              }}
+              onCreated={handleJobCreated}
+            />
+          )}
+        </div>
+
+        {/* Compact icon-only global shortcut to Intelligence chat */}
+        {!intelligenceOpen && nav !== 'intelligence' && (
+          <button
+            type="button"
+            onClick={() => setIntelligenceOpen(true)}
+            aria-label="Abrir Central de Inteligência"
+            title="Central de Inteligência"
+            className="fixed z-40 bottom-20 right-4 lg:bottom-6 lg:right-6 inline-flex h-11 w-11 items-center justify-center rounded-full bg-brand text-white shadow-md hover:bg-brand-hover transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] cursor-pointer"
+          >
+            <BrainCircuit className="h-5 w-5" aria-hidden="true" />
+          </button>
+        )}
+
+        {/* Full-height collaborative chat overlay */}
+        {intelligenceOpen && (
+          <div
+            className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] lg:p-4 flex justify-end"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Central de Inteligência"
+          >
+            <section className="flex h-full w-full flex-col overflow-hidden bg-surface shadow-2xl lg:max-w-5xl lg:rounded-2xl lg:border lg:border-line">
+              <div className="flex h-13 shrink-0 items-center justify-between border-b border-line bg-surface px-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <BrainCircuit className="h-4 w-4 text-brand-ink" />
+                  <span>Central de Inteligência</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIntelligenceOpen(false)}
+                  aria-label="Fechar Central de Inteligência"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-surface-hover hover:text-ink transition-colors cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 bg-canvas">
+                <IntelligenceCenterView
+                  org={activeOrg}
+                  role={role}
+                  currentUserName={user.displayName || user.email || 'Você'}
+                  properties={properties}
+                  jobs={jobs}
+                  initialPropertyId={selectedProperty?.id || selectedJob?.propertyId || null}
+                  onOpenPropertyDossier={openPropertyDossier}
+                  compact
+                />
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* Mobile Bottom Tab Bar — exactly 5 destinations matching grid-cols-5 */}
+        <nav
+          aria-label="Navegação móvel"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line grid grid-cols-5"
+        >
+          {MOBILE_NAV.map((item) => {
+            const Icon = item.icon;
+            const active =
+              (nav === item.key && !selectedJob && !selectedProperty) ||
+              (item.key === 'properties' && Boolean(selectedProperty) && nav !== 'documents') ||
+              (item.key === 'documents' && nav === 'documents');
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => navigateTo(item.key)}
+                className={`flex flex-col items-center justify-center gap-1 min-h-16 px-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                  active ? 'text-brand-ink' : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="truncate max-w-full">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </ErrorBoundary>
+  );
+}
+// FirstAccessOnboarding (integrado ao JobCreationOnboarding)

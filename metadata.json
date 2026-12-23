@@ -1,0 +1,10 @@
+{
+  "name": "Remix Laudo Fácil — Avaliações, Vistorias e Perícias",
+  "description": "Plataforma profissional multiempresa para avaliações imobiliárias (ABNT NBR 14653), vistorias e perícias de engenharia (ABNT NBR 13752), com modelos nativos, motor estatístico, modo campo PWA offline e assistente técnico revisável.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

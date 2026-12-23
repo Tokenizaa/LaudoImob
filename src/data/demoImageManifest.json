@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "isDemoCatalog": true,
+  "updatedAt": "2026-12-22T14:09:30.733Z",
+  "totalItems": 10,
+  "items": {
+    "demo_img_fachada_residencial_01": {
+      "id": "demo_img_fachada_residencial_01",
+      "file": "src/assets/images/property_urban_demo_1797737135782.jpg",
+      "category": "imoveis_caracterizacao",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 970528,
+      "sha256": "835596e963a1f66ef1de2f3b090f49431684a896dfa93d123cbd0ff237efab4e",
+      "isDemo": true
+    },
+    "demo_img_sala_estar_01": {
+      "id": "demo_img_sala_estar_01",
+      "file": "src/assets/images/demo_living_room_1797948430761.jpg",
+      "category": "ambientes_internos",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 689063,
+      "sha256": "2441e8363d542c351730832bf5dad680f5774fb3d9890553585271372776a513",
+      "isDemo": true
+    },
+    "demo_img_cozinha_01": {
+      "id": "demo_img_cozinha_01",
+      "file": "src/assets/images/demo_kitchen_modern_1797948430932.jpg",
+      "category": "ambientes_internos",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 672868,
+      "sha256": "079c348a821cde33c3e7227d01193786a2143b824a80161f57acbc6dde7ee54e",
+      "isDemo": true
+    },
+    "demo_img_quarto_01": {
+      "id": "demo_img_quarto_01",
+      "file": "src/assets/images/demo_bedroom_clean_1797948431859.jpg",
+      "category": "ambientes_internos",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 649558,
+      "sha256": "a10d29c20232fbb17c95bfc6d2b8e59c0c1522e94f1f8fb0d989ffa0bf5f16c7",
+      "isDemo": true
+    },
+    "demo_img_banheiro_01": {
+      "id": "demo_img_banheiro_01",
+      "file": "src/assets/images/demo_bathroom_tiled_1797948431132.jpg",
+      "category": "ambientes_internos",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 672544,
+      "sha256": "e3292521cccdd5e36cf158a5b15549ef4b4b1e0eaba967380b28b46c81eb7d32",
+      "isDemo": true
+    },
+    "demo_img_escritorio_comercial_01": {
+      "id": "demo_img_escritorio_comercial_01",
+      "file": "src/assets/images/demo_commercial_office_1797948432074.jpg",
+      "category": "ambientes_internos",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 866511,
+      "sha256": "57e894c4f815fbed51b6572041151fa616761ac28ac9401226b96a7f7e5ae845",
+      "isDemo": true
+    },
+    "demo_img_imovel_rural_01": {
+      "id": "demo_img_imovel_rural_01",
+      "file": "src/assets/images/property_rural_demo_1797737137336.jpg",
+      "category": "imoveis_caracterizacao",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 1030765,
+      "sha256": "7f0d49ec14aeba0ce53ab5d995c8b6f28d46b48612f22aaf891c30b4eda02407",
+      "isDemo": true
+    },
+    "demo_img_fissura_verga_fachada_01": {
+      "id": "demo_img_fissura_verga_fachada_01",
+      "file": "src/assets/images/inspection_facade_demo_1797737137078.jpg",
+      "category": "patologias_manifestacoes",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 873792,
+      "sha256": "90a608b3cb1c40946f1675499c0f2d5e4216905575a95d89dae2920dc54ca0fb",
+      "isDemo": true
+    },
+    "demo_img_fissura_umidade_rodape_01": {
+      "id": "demo_img_fissura_umidade_rodape_01",
+      "file": "src/assets/images/demo_pathology_crack_moisture_1797948432022.jpg",
+      "category": "patologias_manifestacoes",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 768644,
+      "sha256": "f68dda59e8b77f8be69cc061b47b9bfe12c2a7b864f003ce93cc9307e4301873",
+      "isDemo": true
+    },
+    "demo_img_estudio_tecnico_01": {
+      "id": "demo_img_estudio_tecnico_01",
+      "file": "src/assets/images/hero_engineering_studio_1797737137403.jpg",
+      "category": "vistoria_evidencias",
+      "mimeType": "image/jpeg",
+      "width": 1376,
+      "height": 768,
+      "bytes": 772667,
+      "sha256": "6cc25864ecebfcd7569f6fc00d869951ab6e94354bfaed4eff88bb16d1fde79f",
+      "isDemo": true
+    }
+  }
+}

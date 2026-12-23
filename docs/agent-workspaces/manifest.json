@@ -1,0 +1,606 @@
+{
+  "version": "3.0.0",
+  "source": "src/agents/catalog.ts",
+  "agentCount": 37,
+  "agents": [
+    {
+      "id": "market_research_lead",
+      "name": "Chefe de Pesquisa de Mercado",
+      "department": "market_research",
+      "manager": "technical_director",
+      "workspace": "docs/agent-workspaces/market_research_lead",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "property_market_researcher",
+      "name": "Pesquisador de Comparáveis",
+      "department": "market_research",
+      "manager": "market_research_lead",
+      "workspace": "docs/agent-workspaces/property_market_researcher",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "public_data_researcher",
+      "name": "Pesquisador de Dados Públicos",
+      "department": "market_research",
+      "manager": "market_research_lead",
+      "workspace": "docs/agent-workspaces/public_data_researcher",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "private_data_researcher",
+      "name": "Integrador de Fontes Privadas",
+      "department": "market_research",
+      "manager": "market_research_lead",
+      "workspace": "docs/agent-workspaces/private_data_researcher",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "geospatial_analyst",
+      "name": "Analista Geoespacial",
+      "department": "market_research",
+      "manager": "market_research_lead",
+      "workspace": "docs/agent-workspaces/geospatial_analyst",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "comparable_data_analyst",
+      "name": "Analista de Dados Comparáveis",
+      "department": "market_research",
+      "manager": "market_research_lead",
+      "workspace": "docs/agent-workspaces/comparable_data_analyst",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "valuation_engineering_lead",
+      "name": "Chefe de Engenharia de Avaliações",
+      "department": "valuation_engineering",
+      "manager": "technical_director",
+      "workspace": "docs/agent-workspaces/valuation_engineering_lead",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "comparative_method_specialist",
+      "name": "Especialista em Método Comparativo",
+      "department": "valuation_engineering",
+      "manager": "valuation_engineering_lead",
+      "workspace": "docs/agent-workspaces/comparative_method_specialist",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "evolution_method_specialist",
+      "name": "Especialista em Método Evolutivo",
+      "department": "valuation_engineering",
+      "manager": "valuation_engineering_lead",
+      "workspace": "docs/agent-workspaces/evolution_method_specialist",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "statistical_analyst",
+      "name": "Analista Estatístico",
+      "department": "valuation_engineering",
+      "manager": "valuation_engineering_lead",
+      "workspace": "docs/agent-workspaces/statistical_analyst",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "valuation_calculation_reviewer",
+      "name": "Revisor de Cálculos",
+      "department": "valuation_engineering",
+      "manager": "valuation_engineering_lead",
+      "workspace": "docs/agent-workspaces/valuation_calculation_reviewer",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "documentation_lead",
+      "name": "Chefe de Documentação e Evidências",
+      "department": "documentation",
+      "manager": "technical_director",
+      "workspace": "docs/agent-workspaces/documentation_lead",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "document_reader",
+      "name": "Leitor de Documentos",
+      "department": "documentation",
+      "manager": "documentation_lead",
+      "workspace": "docs/agent-workspaces/document_reader",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "document_data_extractor",
+      "name": "Extrator de Dados Documentais",
+      "department": "documentation",
+      "manager": "documentation_lead",
+      "workspace": "docs/agent-workspaces/document_data_extractor",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "property_document_reviewer",
+      "name": "Revisor Documental do Imóvel",
+      "department": "documentation",
+      "manager": "documentation_lead",
+      "workspace": "docs/agent-workspaces/property_document_reviewer",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "evidence_manager",
+      "name": "Gestor de Evidências",
+      "department": "documentation",
+      "manager": "documentation_lead",
+      "workspace": "docs/agent-workspaces/evidence_manager",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "compliance_lead",
+      "name": "Chefe de Normas e Conformidade",
+      "department": "compliance",
+      "manager": "technical_director",
+      "workspace": "docs/agent-workspaces/compliance_lead",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "technical_standards_researcher",
+      "name": "Pesquisador de Normas Técnicas",
+      "department": "compliance",
+      "manager": "compliance_lead",
+      "workspace": "docs/agent-workspaces/technical_standards_researcher",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "technical_compliance_reviewer",
+      "name": "Revisor de Conformidade Técnica",
+      "department": "compliance",
+      "manager": "compliance_lead",
+      "workspace": "docs/agent-workspaces/technical_compliance_reviewer",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "report_requirements_analyst",
+      "name": "Analista de Requisitos de Laudo",
+      "department": "compliance",
+      "manager": "compliance_lead",
+      "workspace": "docs/agent-workspaces/report_requirements_analyst",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "inspection_lead",
+      "name": "Chefe de Vistorias e Perícias",
+      "department": "inspection",
+      "manager": "technical_director",
+      "workspace": "docs/agent-workspaces/inspection_lead",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "property_characterization_specialist",
+      "name": "Especialista em Caracterização",
+      "department": "inspection",
+      "manager": "inspection_lead",
+      "workspace": "docs/agent-workspaces/property_characterization_specialist",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "photo_evidence_analyst",
+      "name": "Analista de Evidências Fotográficas",
+      "department": "inspection",
+      "manager": "inspection_lead",
+      "workspace": "docs/agent-workspaces/photo_evidence_analyst",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "building_condition_analyst",
+      "name": "Analista de Conservação e Anomalias",
+      "department": "inspection",
+      "manager": "inspection_lead",
+      "workspace": "docs/agent-workspaces/building_condition_analyst",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "inspection_report_specialist",
+      "name": "Especialista em Relato de Vistoria",
+      "department": "inspection",
+      "manager": "inspection_lead",
+      "workspace": "docs/agent-workspaces/inspection_report_specialist",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "technical_reports_lead",
+      "name": "Chefe de Laudos e Produção Técnica",
+      "department": "technical_reports",
+      "manager": "technical_director",
+      "workspace": "docs/agent-workspaces/technical_reports_lead",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "report_composer",
+      "name": "Compositor de Laudos",
+      "department": "technical_reports",
+      "manager": "technical_reports_lead",
+      "workspace": "docs/agent-workspaces/report_composer",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "valuation_memorial_writer",
+      "name": "Redator de Memória de Cálculo",
+      "department": "technical_reports",
+      "manager": "technical_reports_lead",
+      "workspace": "docs/agent-workspaces/valuation_memorial_writer",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "technical_editor",
+      "name": "Editor Técnico",
+      "department": "technical_reports",
+      "manager": "technical_reports_lead",
+      "workspace": "docs/agent-workspaces/technical_editor",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "annexes_organizer",
+      "name": "Organizador de Anexos",
+      "department": "technical_reports",
+      "manager": "technical_reports_lead",
+      "workspace": "docs/agent-workspaces/annexes_organizer",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "quality_audit_lead",
+      "name": "Chefe de Auditoria e Qualidade",
+      "department": "quality_audit",
+      "manager": "technical_director",
+      "workspace": "docs/agent-workspaces/quality_audit_lead",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "source_auditor",
+      "name": "Auditor de Fontes e Evidências",
+      "department": "quality_audit",
+      "manager": "quality_audit_lead",
+      "workspace": "docs/agent-workspaces/source_auditor",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "calculation_auditor",
+      "name": "Auditor de Cálculos",
+      "department": "quality_audit",
+      "manager": "quality_audit_lead",
+      "workspace": "docs/agent-workspaces/calculation_auditor",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "technical_consistency_auditor",
+      "name": "Auditor de Consistência Técnica",
+      "department": "quality_audit",
+      "manager": "quality_audit_lead",
+      "workspace": "docs/agent-workspaces/technical_consistency_auditor",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "report_quality_auditor",
+      "name": "Auditor de Qualidade do Laudo",
+      "department": "quality_audit",
+      "manager": "quality_audit_lead",
+      "workspace": "docs/agent-workspaces/report_quality_auditor",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "technical_director",
+      "name": "Diretor Técnico",
+      "department": "executive",
+      "manager": "human_responsible_technician",
+      "workspace": "docs/agent-workspaces/technical_director",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    },
+    {
+      "id": "chief_of_staff",
+      "name": "Coordenador Executivo",
+      "department": "executive",
+      "manager": "human_responsible_technician",
+      "workspace": "docs/agent-workspaces/chief_of_staff",
+      "documents": [
+        "AGENTS.md",
+        "SOUL.md",
+        "IDENTITY.md",
+        "HEARTBEAT.md",
+        "TOOLS.md",
+        "MEMORY.md",
+        "WORKFLOWS.md"
+      ]
+    }
+  ],
+  "shared": [
+    "docs/agent-workspaces/SHARED/USER.md",
+    "docs/agent-workspaces/SHARED/PROTOCOLS.md",
+    "docs/agent-workspaces/SHARED/DECISION_POLICY.md",
+    "docs/agent-workspaces/SHARED/MEMORY_MODEL.md",
+    "docs/agent-workspaces/SHARED/GUARDRAILS.md"
+  ]
+}

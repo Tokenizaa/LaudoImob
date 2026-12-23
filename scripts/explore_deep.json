@@ -1,0 +1,1169 @@
+{
+ "portals": [
+  {
+   "name": "ZAP Imóveis",
+   "url": "https://www.zapimoveis.com.br/",
+   "host": "zapimoveis.com.br",
+   "homepage": {
+    "status": 200,
+    "url": "https://www.zapimoveis.com.br/",
+    "title": "Apartamentos, Casas e Imóveis a Venda e para Alugar - ZAP Imóveis"
+   },
+   "sections": [
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/apartamentos/sp+sao-paulo/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/casas/sp+sao-paulo/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/apartamentos/rj+rio-de-janeiro/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/casas/rj+rio-de-janeiro/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/apartamentos/mg+belo-horizonte/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/casas/mg+belo-horizonte/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/apartamentos/es+vitoria/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/casas/es+vitoria/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/apartamentos/pr+curitiba/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/casas/pr+curitiba/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/apartamentos/rs+porto-alegre/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/casas/rs+porto-alegre/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/apartamentos/sp+sao-paulo/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/casas/sp+sao-paulo/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/apartamentos/rj+rio-de-janeiro/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/casas/rj+rio-de-janeiro/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/apartamentos/mg+belo-horizonte/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/casas/mg+belo-horizonte/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/apartamentos/es+vitoria/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/casas/es+vitoria/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/apartamentos/pr+curitiba/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/casas/pr+curitiba/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/apartamentos/rs+porto-alegre/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/casas/rs+porto-alegre/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/simulador-minha-casa-minha-vida/",
+     "text": "Simular Minha Casa Minha Vida"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/guia-de-cidades/pr+curitiba/",
+     "text": "Curitiba"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/guia-de-bairros/sp+sao-paulo+casa-verde/",
+     "text": "Casa Verde"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/apartamentos/sp+sao-paulo/",
+     "text": "Apartamentos à venda em São Paulo"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/venda/casas/sp+sao-paulo/",
+     "text": "Casas à venda em São Paulo"
+    },
+    {
+     "href": "https://www.zapimoveis.com.br/aluguel/quitinetes/sp+sao-paulo/",
+     "text": "Kitnets para alugar em São Paulo"
+    }
+   ],
+   "searchPages": [
+    {
+     "url": "https://www.zapimoveis.com.br/venda/apartamentos/sp-sao-paulo/",
+     "status": 404,
+     "title": "",
+     "bodyLen": 954,
+     "listingLinks": [
+      {
+       "href": "https://www.zapimoveis.com.br/simulador-minha-casa-minha-vida/",
+       "text": "Simulador Minha Casa Minha Vida"
+      }
+     ],
+     "totalLinks": 35
+    }
+   ],
+   "listing": {
+    "url": "https://www.zapimoveis.com.br/simulador-minha-casa-minha-vida/",
+    "status": 403,
+    "title": "Attention Required! | Cloudflare",
+    "bodyLen": 694,
+    "jsonLd": [],
+    "og": {},
+    "imageCount": 0,
+    "images": []
+   },
+   "errors": []
+  },
+  {
+   "name": "QuintoAndar",
+   "url": "https://www.quintoandar.com.br/",
+   "host": "quintoandar.com.br",
+   "homepage": {
+    "status": 200,
+    "url": "https://www.quintoandar.com.br/",
+    "title": "Abra as portas para um novo morar - QuintoAndar"
+   },
+   "sections": [
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil/apartamento",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil/casa",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil",
+     "text": "Todos os imóveis para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/rio-de-janeiro-rj-brasil/apartamento",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/rio-de-janeiro-rj-brasil/casa",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/rio-de-janeiro-rj-brasil",
+     "text": "Todos os imóveis para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/belo-horizonte-mg-brasil/apartamento",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/belo-horizonte-mg-brasil/casa",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/belo-horizonte-mg-brasil",
+     "text": "Todos os imóveis para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/porto-alegre-rs-brasil/apartamento",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/porto-alegre-rs-brasil/casa",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/porto-alegre-rs-brasil",
+     "text": "Todos os imóveis para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/campinas-sp-brasil/apartamento",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/campinas-sp-brasil/casa",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/campinas-sp-brasil",
+     "text": "Todos os imóveis para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/curitiba-pr-brasil/apartamento",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/curitiba-pr-brasil/casa",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/alugar/imovel/curitiba-pr-brasil",
+     "text": "Todos os imóveis para alugar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/sao-paulo-sp-brasil/apartamento",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/sao-paulo-sp-brasil/casa",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/sao-paulo-sp-brasil",
+     "text": "Todos os imóveis para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/rio-de-janeiro-rj-brasil/apartamento",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/rio-de-janeiro-rj-brasil/casa",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/rio-de-janeiro-rj-brasil",
+     "text": "Todos os imóveis para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/belo-horizonte-mg-brasil/apartamento",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/belo-horizonte-mg-brasil/casa",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/belo-horizonte-mg-brasil",
+     "text": "Todos os imóveis para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/porto-alegre-rs-brasil/apartamento",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/porto-alegre-rs-brasil/casa",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.quintoandar.com.br/comprar/imovel/porto-alegre-rs-brasil",
+     "text": "Todos os imóveis para comprar"
+    }
+   ],
+   "searchPages": [
+    {
+     "url": "https://www.quintoandar.com.br/venda-imoveis/sao-paulo-sp",
+     "status": 404,
+     "title": "Eita! Não encontramos essa página - QuintoAndar",
+     "bodyLen": 1111,
+     "listingLinks": [
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil/apartamento",
+       "text": "Apartamentos para alugar"
+      },
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil/casa",
+       "text": "Casas para alugar"
+      },
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil/kitnet",
+       "text": "Studios e kitnets para alugar"
+      },
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/rio-de-janeiro-rj-brasil/apartamento",
+       "text": "Apartamentos para alugar"
+      },
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/rio-de-janeiro-rj-brasil/casa",
+       "text": "Casas para alugar"
+      },
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/rio-de-janeiro-rj-brasil/kitnet",
+       "text": "Studios e kitnets para alugar"
+      },
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/belo-horizonte-mg-brasil/apartamento",
+       "text": "Apartamentos para alugar"
+      },
+      {
+       "href": "https://www.quintoandar.com.br/alugar/imovel/belo-horizonte-mg-brasil/casa",
+       "text": "Casas para alugar"
+      }
+     ],
+     "totalLinks": 123
+    }
+   ],
+   "listing": {
+    "url": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil/apartamento",
+    "status": 200,
+    "title": "Apartamentos para alugar em São Paulo, SP - QuintoAndar",
+    "bodyLen": 9893,
+    "jsonLd": [
+     "{\"@context\":\"https://schema.org\",\"@graph\":[{\"@type\":\"WebSite\",\"name\":\"QuintoAndar\",\"url\":\"https://www.quintoandar.com.br\"},{\"@type\":\"BreadcrumbList\",\"itemListElement\":[{\"@type\":\"ListItem\",\"position\":1,\"name\":\"QuintoAndar\",\"item\":\"https://www.quintoandar.com.br\"},{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Aluguel em São Paulo\",\"item\":\"https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil\"},{\"@type\":\"ListItem\",\"position\":3,\"name\":\"Apartamentos para alugar em São Paulo\"}]},{\"@type\":\"Product\",\"name\":\"Apartamentos para alugar em São Paulo, SP\",\"description\":\"No QuintoAndar você possui mais"
+    ],
+    "og": {
+     "fb:app_id": "<470098246380961>",
+     "og:type": "product.group",
+     "og:site_name": "QuintoAndar",
+     "og:url": "https://www.quintoandar.com.br/alugar/imovel/sao-paulo-sp-brasil/apartamento",
+     "og:title": "Apartamentos para alugar em São Paulo, SP - QuintoAndar",
+     "og:description": "No QuintoAndar você possui mais de 46.659 opções em apartamentos para alugar em São Paulo de forma online, SEM fiador e SEM caução!",
+     "og:image": "https://cozy-assets.quintoandar.com.br/cozy-static/v2/latest/default/images/open-graph.jpg",
+     "og:image:alt": "Logo do QuintoAndar em azul, centralizado sobre fundo branco. Embaixo, ilustrações coloridas do Cristo Redentor, da Ponte Estaiada e do MASP, com prédios e casas em volta."
+    },
+    "imageCount": 282,
+    "images": [
+     {
+      "src": "https://cozy-assets.quintoandar.com.br/cozy-static/v3/latest/default/logo/QuintoAndar/default/complete.pt-BR.svg",
+      "alt": "Logo do QuintoAndar",
+      "w": 184,
+      "h": 25,
+      "cls": "Cozy__Logo"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-670.382637937327Imagem4.jpg",
+      "alt": "Apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-420.2867864904173Imagem.jpg",
+      "alt": "Sala de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-918.0681241808494Imagem20.jpg",
+      "alt": "Cozinha de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-21.27488491080287Imagem23.jpg",
+      "alt": "Cozinha de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-968.202626740404Imagem8.jpg",
+      "alt": "Quarto 1 de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-764.5272767862749Imagem14.jpg",
+      "alt": "Banheiro de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-625.3397247896172Imagem24.jpg",
+      "alt": "Área de Serviço de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-222.83284220788235Imagem36.jpg",
+      "alt": "Fachada do Prédio de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-138.30834361721722Imagem29.jpg",
+      "alt": "Área Comum de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 0,
+      "h": 0,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-548.4684629814627Imagem31.jpg",
+      "alt": "Área Comum de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 0,
+      "h": 0,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-529.0587027803151Imagem32.jpg",
+      "alt": "Área Comum de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 0,
+      "h": 0,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895418510-726.1405287947608Imagem28.jpg",
+      "alt": "Área Comum de apartamento para alugar com 2 quartos, 70m² em Cidade Tiradentes, São Paulo",
+      "w": 0,
+      "h": 0,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895919183-572.8778611153516Imagem55.jpg",
+      "alt": "Apartamento para alugar com 2 quartos, 42m² em Vila Cosmopolita, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895919183-981.4211240611991Imagem57.jpg",
+      "alt": "Sala de apartamento para alugar com 2 quartos, 42m² em Vila Cosmopolita, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895919183-25.945743929129293Imagem86.jpg",
+      "alt": "Cozinha de apartamento para alugar com 2 quartos, 42m² em Vila Cosmopolita, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895919183-367.8734494123205Imagem68.jpg",
+      "alt": "Vista do Quarto 2 de apartamento para alugar com 2 quartos, 42m² em Vila Cosmopolita, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895919183-464.1672153482833Imagem62.jpg",
+      "alt": "Quarto 1 de apartamento para alugar com 2 quartos, 42m² em Vila Cosmopolita, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895919183-432.66457430644914Imagem82.jpg",
+      "alt": "Banheiro de apartamento para alugar com 2 quartos, 42m² em Vila Cosmopolita, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     },
+     {
+      "src": "https://www.quintoandar.com.br/img/crop/landscape/540x360/original895919183-437.48995320619423Imagem80.jpg",
+      "alt": "Área de Serviço de apartamento para alugar com 2 quartos, 42m² em Vila Cosmopolita, São Paulo",
+      "w": 273,
+      "h": 182,
+      "cls": "Image_image__PZv6E"
+     }
+    ]
+   },
+   "errors": [
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings.",
+    "pageerror: Minified React error #421; visit https://reactjs.org/docs/error-decoder.html?invariant=421 for the full message or use the non-minified dev environment for full errors and additional helpful warnings."
+   ]
+  },
+  {
+   "name": "Chaves na Mão",
+   "url": "https://www.chavesnamao.com.br/",
+   "host": "chavesnamao.com.br",
+   "homepage": {
+    "status": 200,
+    "url": "https://www.chavesnamao.com.br/",
+    "title": "Classificados de imóveis, carros e motos | Chaves na Mão"
+   },
+   "sections": [
+    {
+     "href": "https://www.chavesnamao.com.br/imoveis-para-alugar/brasil/",
+     "text": "Aluguel"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-para-alugar/brasil/",
+     "text": "Apartamentos"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-para-alugar/brasil/",
+     "text": "Casas"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/imoveis-a-venda/brasil/",
+     "text": "Venda"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-a-venda/brasil/",
+     "text": "Apartamentos"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-a-venda/brasil/",
+     "text": "Casas"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/anunciar-carros-e-motos/pessoa-juridica/",
+     "text": "Lojas, revendas e concessionárias"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos/brasil/",
+     "text": "Apartamento"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas/brasil/",
+     "text": "Casas e sobrados"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-em-condominio/brasil/",
+     "text": "Casa em condomínio"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-com-piscina-a-venda/brasil/",
+     "text": "Casas com piscina Encontre casas com piscina para comprar e aproveite lazer e conforto no dia a dia."
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-mobiliados-para-alugar/brasil/?filtro=tim:[4],are:[17]",
+     "text": "Mobiliados Casas e apartamentos mobiliados para alugar, prontos para morar com praticidade e economia na mudança."
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/imoveis-novos/brasil/",
+     "text": "Apartamentos na planta Garanta seu imóvel novo, moderno e personalizável, aproveitando condições exclusivas de compra."
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-com-varanda-a-venda/brasil/?filtro=tim:[4],are:[13]",
+     "text": "Apartamento com varanda Compre casas e apartamentos com varanda aconchegantes para aproveitar luz natural e ar livre."
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-a-venda/brasil/?filtro=are:[18]",
+     "text": "Casas com quintal Casas com quintal para comprar, perfeitas para momentos especiais ao ar livre."
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/blog/imobiliario/",
+     "text": "Blog imobiliário Dicas de decoração, guias para comprar ou vender imóveis e as últimas notícias do mercado imobiliário b"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/?city=pr-curitiba",
+     "text": "Curitiba"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/?city=ba-salvador",
+     "text": "Salvador"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-a-venda/sp-sao-paulo/",
+     "text": "Apartamentos à venda em São Paulo"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-a-venda/sp-sao-paulo/",
+     "text": "Casas à venda em São Paulo"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-para-alugar/sp-sao-paulo/",
+     "text": "Apartamentos para alugar em São Paulo"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-para-alugar/sp-sao-paulo/",
+     "text": "Casas para alugar em São Paulo"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/imoveis/pr-curitiba/",
+     "text": "Imóveis em Curitiba"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-a-venda/pr-curitiba/",
+     "text": "Apartamentos à venda em Curitiba"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-a-venda/pr-curitiba/",
+     "text": "Casas à venda em Curitiba"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-para-alugar/pr-curitiba/",
+     "text": "Apartamentos para alugar em Curitiba"
+    },
+    {
+     "href": "https://chavesnamao.com.br/casas-para-alugar/pr-curitiba/",
+     "text": "Casas para alugar em Curitiba"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-a-venda/rj-rio-de-janeiro/",
+     "text": "Apartamentos à venda no Rio de Janeiro"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/casas-a-venda/rj-rio-de-janeiro/",
+     "text": "Casas à venda no Rio de Janeiro"
+    },
+    {
+     "href": "https://www.chavesnamao.com.br/apartamentos-para-alugar/rj-rio-de-janeiro/",
+     "text": "Apartamentos para alugar no Rio de Janeiro"
+    }
+   ],
+   "searchPages": [
+    {
+     "url": "https://www.chavesnamao.com.br/imovel/venda/apartamento/sao-paulo-sp",
+     "status": 404,
+     "title": "Página não encontrada | Chaves na Mão",
+     "bodyLen": 3272,
+     "listingLinks": [
+      {
+       "href": "https://www.chavesnamao.com.br/imoveis-a-venda/brasil/",
+       "text": "Imóveis à venda\nCasas e apartamentos em todo o Brasil\nVer ofertas"
+      },
+      {
+       "href": "https://www.chavesnamao.com.br/apartamentos-a-venda/sp-sao-paulo/",
+       "text": "Apartamentos à venda em São Paulo"
+      },
+      {
+       "href": "https://www.chavesnamao.com.br/casas-a-venda/sp-sao-paulo/",
+       "text": "Casas à venda em São Paulo"
+      },
+      {
+       "href": "https://www.chavesnamao.com.br/apartamentos-para-alugar/sp-sao-paulo/",
+       "text": "Apartamentos para alugar em São Paulo"
+      },
+      {
+       "href": "https://www.chavesnamao.com.br/casas-para-alugar/sp-sao-paulo/",
+       "text": "Casas para alugar em São Paulo"
+      },
+      {
+       "href": "https://www.chavesnamao.com.br/apartamentos-a-venda/pr-curitiba/",
+       "text": "Apartamentos à venda em Curitiba"
+      },
+      {
+       "href": "https://www.chavesnamao.com.br/casas-a-venda/pr-curitiba/",
+       "text": "Casas à venda em Curitiba"
+      },
+      {
+       "href": "https://www.chavesnamao.com.br/apartamentos-para-alugar/pr-curitiba/",
+       "text": "Apartamentos para alugar em Curitiba"
+      }
+     ],
+     "totalLinks": 165
+    }
+   ],
+   "listing": {
+    "url": "https://www.chavesnamao.com.br/imoveis-a-venda/brasil/",
+    "status": 200,
+    "title": "Imóveis à venda em todo o Brasil | Chaves na Mão",
+    "bodyLen": 3999,
+    "jsonLd": [
+     "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"RealEstateListing\",\n  \"name\": \"3.897.883 Imóveis à venda em todo o Brasil\",\n  \"description\": \"3.897.883 Imóveis à venda em todo o Brasil. Acesse o Chaves na Mão e confira as melhores ofertas de imóveis para comprar em todo o Brasil.\",\n  \"primaryImageOfPage\": \"https://www.chavesnamao.com.br/imn/0340X0250/N/80/imoveis/128869/47352106/rj-araruama-hospicio-rua-pau-brasil-casa-sobrado-a-venda-3-quartos-6ac00f17-1.jpg\",\n  \"url\": \"https://www.chavesnamao.com.br/imoveis-a-venda/brasil/\",\n  \"dateModified\": \"2026-12-17T00:00:00-03:00\",\n  \"image\": [\n    \"",
+     "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"BreadcrumbList\",\n  \"itemListElement\": [\n    {\n      \"@type\": \"ListItem\",\n      \"position\": 1,\n      \"item\": {\n        \"@id\": \"https://www.chavesnamao.com.br/imoveis-a-venda/brasil/\",\n        \"name\": \"Imóveis à venda\"\n      }\n    },\n    {\n      \"@type\": \"ListItem\",\n      \"position\": 2,\n      \"item\": {\n        \"@id\": \"https://www.chavesnamao.com.br\",\n        \"name\": \"Em todo Brasil\"\n      }\n    }\n  ]\n}",
+     "{\n  \"@context\": \"http://schema.org\",\n  \"@type\": \"Product\",\n  \"image\": [\n    \"https://www.chavesnamao.com.br/imn/0340X0250/N/80/imoveis/128869/47352106/rj-araruama-hospicio-rua-pau-brasil-casa-sobrado-a-venda-3-quartos-6ac00f17-1.jpg\",\n    \"https://www.chavesnamao.com.br/imn/0340X0250/N/80/imoveis/1508397/49568591/pr-rolandia-rua-willie-davids-a-venda-1-6b135522-1.jpg\",\n    \"https://www.chavesnamao.com.br/imn/0340X0250/N/80/imoveis/488310/19310251/sp-ribeirao-preto-jardim-canada-rua-geraldo-xavier-terreno-em-condominio-fechado-a-venda-65d4782a-1.jpg\",\n    \"https://www.chavesnamao.com.br/imn/034",
+     "\n                {\n                    \"@context\": \"https://schema.org\",\n                    \"@type\": \"Organization\",\n                    \"logo\":\"https://cdn.chavesnamao.com.br/common/logos/logo-400x400.jpg\",\n                    \"name\": \"Chaves na Mão\",\n                    \"slogan\": \"Procurou, virou.\",\n                    \"description\": \"No Chaves na Mão você encontra imóveis, casas para alugar, apartamentos à venda, terrenos, kitnet, carros usados e seminovos, motos, tabela fipe e muito mais.\",\n                    \"url\": \"https://www.chavesnamao.com.br/\" ,\n                    \"foundingDate\": "
+    ],
+    "og": {
+     "og:title": "Imóveis à venda em todo o Brasil",
+     "og:description": "3.897.883 Imóveis à venda em todo o Brasil. Acesse o Chaves na Mão e confira as melhores ofertas de imóveis para comprar em todo o Brasil. ",
+     "og:url": "https://www.chavesnamao.com.br/imoveis-a-venda/brasil/",
+     "og:site_name": "Chaves Na Mão",
+     "og:locale": "pt_BR",
+     "og:image": "https://www.chavesnamao.com.br/imn/0400X0262/N/60/imoveis/128869/47352106/rj-araruama-hospicio-rua-pau-brasil-casa-sobrado-a-venda-3-quartos-6ac00f17-1.jpg",
+     "og:type": "website",
+     "al:ios:url": "/imoveis-a-venda/brasil/",
+     "al:ios:app_store_id": "6443436581",
+     "al:android:package": "br.com.chavesnamao.www",
+     "al:android:url": "/imoveis-a-venda/brasil/",
+     "al:android:app_name": "Chaves na mão",
+     "al:web:url": "/imoveis-a-venda/brasil/",
+     "al:web:should_fallback": "true"
+    },
+    "imageCount": 36,
+    "images": [
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400X0262/N/60/imoveis/128869/47352106/rj-araruama-hospicio-rua-pau-brasil-casa-sobrado-a-venda-3-quartos-6ac00f17-1.jpg",
+      "alt": "Casa com 3 quartos à venda na Rua Pau brasil, sem numero, Hospício, Araruama",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/128869/47352106/rj-araruama-hospicio-rua-pau-brasil-casa-sobrado-a-venda-3-quartos-6ac00f17-2.jpg",
+      "alt": "Casa com 3 quartos à venda na Rua Pau brasil, sem numero, Hospício, Araruama",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400X0262/N/60/imoveis/1508397/49568591/pr-rolandia-rua-willie-davids-a-venda-1-6b135522-1.jpg",
+      "alt": "Chácara / sítio com 1 quarto à venda na Rua Willie Davids, S/N, Arnaldo Buzato, Rolândia",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/1508397/49568591/pr-rolandia-rua-willie-davids-a-venda-1-6b135522-2.jpg",
+      "alt": "Chácara / sítio com 1 quarto à venda na Rua Willie Davids, S/N, Arnaldo Buzato, Rolândia",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400X0262/N/60/imoveis/488310/19310251/sp-ribeirao-preto-jardim-canada-rua-geraldo-xavier-terreno-em-condominio-fechado-a-venda-65d4782a-1.jpg",
+      "alt": "Terreno à venda, 2327 m² por R$ 2.793.000,00 - Condomínio Residencial Jardim Canadá - Ribeirão Preto/SP",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/488310/19310251/sp-ribeirao-preto-jardim-canada-rua-geraldo-xavier-terreno-em-condominio-fechado-a-venda-65d4782a-2.jpg",
+      "alt": "Terreno à venda, 2327 m² por R$ 2.793.000,00 - Condomínio Residencial Jardim Canadá - Ribeirão Preto/SP",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400X0262/N/60/imoveis/520898/45428419/sc-joinville-floresta-rua-presidente-nilo-pecanha-casa-sobrado-a-venda-2-quartos-6aca4fa6-1.jpg",
+      "alt": "Oportunidade no Bairro Floresta! Terreno de 1.050m² com 3 Casas",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/520898/45428419/sc-joinville-floresta-rua-presidente-nilo-pecanha-casa-sobrado-a-venda-2-quartos-6aca4fa6-2.jpg",
+      "alt": "Oportunidade no Bairro Floresta! Terreno de 1.050m² com 3 Casas",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/1065171/48010131/rj-volta-redonda-sao-geraldo-rua-general-andrade-neves-cobertura-a-venda-4-quartos-6ada1ec5-1.jpg",
+      "alt": "Cobertura Duplex 306 m², 4 Quartos e Lazer  – São Geraldo, Volta Redonda",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/1234125/49044038/rj-mangaratiba-condominio-porto-real-resort-rua-doutor-nilo-pecanha-apartamento-a-venda-3-quartos-6b017614-00.jpg",
+      "alt": "Uma excelente oportunidade para quem busca conforto, exclusividade e também rentabilidade com locação por temporada!",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/843516/30530043/mg-contagem-santa-helena-rua-leontino-moreira-casa-sobrado-a-venda-3-quartos-681978da-1.jpg",
+      "alt": "Casa com 3 dormitórios à venda, 110 m² por R$ 750.000,00 - Santa Helena - Contagem/MG",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/1515057/49911339/sp-praia-grande-canto-do-forte-nao-encontrado-apartamento-a-venda-2-quartos-6b2204b6-1.jpg",
+      "alt": "Apartamento inteligente à venda, totalmente mobiliado - Canto do Forte, Praia Grande",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/1456294/48365504/ce-fortaleza-prefeito-jose-walter-rua-08h-apartamento-a-venda-2-quartos-6ae5454b-00.jpg",
+      "alt": "Apartamento com 2 quartos à venda na Rua 08H, 201, Prefeito José Walter, Fortaleza",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/37139/45103213/sc-florianopolis-armacao-do-pantano-do-sul-avenida-antonio-borges-dos-santos-casa-sobrado-a-venda-2-quartos-6a67f6df-1.jpg",
+      "alt": "Sobrado Geminado 2 Quartos com 2 Suítes - Armação do Pântano do Sul",
+      "w": 400,
+      "h": 262,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/39668/49760899/sp-pindamonhangaba-residencial-e-comercial-cidade-jardim-apartamento-a-venda-2-quartos-6b1c023b-1.jpg",
+      "alt": "Apartamento com 2 quartos à venda no Residencial e Comercial Cidade Jardim, Pindamonhangaba ",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/476908/28067974/sp-sao-vicente-centro-rua-visconde-do-rio-branco-apartamento-a-venda-2-quartos-679ae7af-1.jpg",
+      "alt": "Apartamento com 2 dormitórios à venda, 55 m² por R$ 265.000,00 - Centro - São Vicente/SP",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/1440668/49846510/rj-niteroi-badu-estrada-caetano-monteiro-casa-sobrado-em-condominio-a-venda-4-quartos-6b2039ae-1.jpg",
+      "alt": "Casa de alto padrão com suíte master, piscina e varanda gourmet em condomínio fechado em Badu, Niter",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/153903/49673700/sp-sao-paulo-moema-alameda-dos-jurupis-apartamento-a-venda-2-quartos-6b192508-1.jpg",
+      "alt": "Apartamento Duplex à venda em Moema com 2 quartos, 2 suítes e 2 vagas de garagem.",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/261633/44942389/rs-capao-da-canoa-centro-rua-moacir-apartamento-a-venda-2-quartos-6a60c476-00.jpg",
+      "alt": "No centro de Capão, apto 02 dormitórios com box a poucos metros do mar!!",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     },
+     {
+      "src": "https://www.chavesnamao.com.br/imn/0400x0262/N/75/imoveis/285583/21661946/pr-curitiba-boa-vista-rua-domingos-greca-casa-a-venda-3-quartos-664e0351-00.jpg",
+      "alt": "Casa com 3 quartos à venda na Rua Domingos Greca, 233, Boa Vista, Curitiba",
+      "w": 0,
+      "h": 0,
+      "cls": ""
+     }
+    ]
+   },
+   "errors": []
+  },
+  {
+   "name": "Viva Real",
+   "url": "https://www.vivareal.com.br/",
+   "host": "vivareal.com.br",
+   "homepage": {
+    "status": 200,
+    "url": "https://www.vivareal.com.br/",
+    "title": "Imóveis, Casas e Apartamentos para Compra, Venda e Aluguel - Viva Real"
+   },
+   "sections": [
+    {
+     "href": "https://www.vivareal.com.br/aluguel/sp/sao-paulo/apartamento_residencial/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/sp/sao-paulo/casa_residencial/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/rj/rio-de-janeiro/apartamento_residencial/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/rj/rio-de-janeiro/casa_residencial/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/minas-gerais/belo-horizonte/apartamento_residencial/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/minas-gerais/belo-horizonte/casa_residencial/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/espirito-santo/vitoria/apartamento_residencial/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/espirito-santo/vitoria/casa_residencial/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/parana/curitiba/apartamento_residencial/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/parana/curitiba/casa_residencial/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/rio-grande-do-sul/porto-alegre/apartamento_residencial/",
+     "text": "Apartamentos para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/rio-grande-do-sul/porto-alegre/casa_residencial/",
+     "text": "Casas para alugar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/sp/sao-paulo/apartamento_residencial/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/sp/sao-paulo/casa_residencial/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/rj/rio-de-janeiro/apartamento_residencial/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/rj/rio-de-janeiro/casa_residencial/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/minas-gerais/belo-horizonte/apartamento_residencial/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/minas-gerais/belo-horizonte/casa_residencial/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/espirito-santo/vitoria/apartamento_residencial/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/espirito-santo/vitoria/casa_residencial/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/parana/curitiba/apartamento_residencial/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/parana/curitiba/casa_residencial/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/rio-grande-do-sul/porto-alegre/apartamento_residencial/",
+     "text": "Apartamentos para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/rio-grande-do-sul/porto-alegre/casa_residencial/",
+     "text": "Casas para comprar"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/sp/campinas/",
+     "text": "Imóveis à venda em Campinas"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/sp/praia-grande/",
+     "text": "Imóveis à venda na Praia Grande"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/sp/guarulhos/",
+     "text": "Imóveis à venda em Guarulhos"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/sp/sao-paulo/lote-terreno_residencial/",
+     "text": "Terrenos à venda em São Paulo"
+    },
+    {
+     "href": "https://www.vivareal.com.br/aluguel/bahia/salvador/casa_residencial/",
+     "text": "Casas para alugar em Salvador"
+    },
+    {
+     "href": "https://www.vivareal.com.br/venda/sp/sao-bernardo-do-campo/",
+     "text": "Imóveis à venda em São Bernardo"
+    }
+   ],
+   "searchPages": [
+    {
+     "url": "https://www.vivareal.com.br/venda/sp/sao-paulo/apartamento-residencial/",
+     "status": 404,
+     "title": "",
+     "bodyLen": 915,
+     "listingLinks": [
+      {
+       "href": "https://www.vivareal.com.br/simulador-minha-casa-minha-vida/",
+       "text": "Simulador Minha Casa Minha Vida"
+      }
+     ],
+     "totalLinks": 32
+    }
+   ],
+   "listing": {
+    "url": "https://www.vivareal.com.br/simulador-minha-casa-minha-vida/",
+    "status": 403,
+    "title": "Attention Required! | Cloudflare",
+    "bodyLen": 692,
+    "jsonLd": [],
+    "og": {},
+    "imageCount": 0,
+    "images": []
+   },
+   "errors": []
+  },
+  {
+   "name": "Imovelweb",
+   "url": "https://www.imovelweb.com.br/",
+   "host": "imovelweb.com.br",
+   "homepage": {
+    "status": 200,
+    "url": "https://www.imovelweb.com.br/",
+    "title": "Imóveis no Brasil: Apartamentos e casas à venda e aluguel - Imovelweb"
+   },
+   "sections": [
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-venda.html",
+     "text": "Apartamentos"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-venda.html",
+     "text": "Casas"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/anuncie-seu-imovel",
+     "text": "Anunciar imóvel para venda"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-aluguel.html",
+     "text": "Apartamentos"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-aluguel.html",
+     "text": "Casas"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/anuncie-seu-imovel",
+     "text": "Anunciar imóvel para aluguel"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-temporada.html",
+     "text": "Apartamentos"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-temporada.html",
+     "text": "Casas"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/precificador/",
+     "text": "Quanto vale o seu imovel?"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/blog/compra-e-venda/",
+     "text": "Guias para comprar"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/blog/aluguel-e-moradia/",
+     "text": "Guias para alugar"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-venda-sao-paulo-sp.html",
+     "text": "Casas à venda em São Paulo"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-venda-sao-paulo-sp.html",
+     "text": "Apartamentos à venda em São Paulo"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-aluguel-sao-paulo-sp.html",
+     "text": "Casas para alugar em São Paulo"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-aluguel-sao-paulo-sp.html",
+     "text": "Apartamentos para alugar em São Paulo"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-venda-curitiba-pr.html",
+     "text": "Casas à venda em Curitiba"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-venda-curitiba-pr.html",
+     "text": "Apartamentos à venda em Curitiba"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-aluguel-curitiba-pr.html",
+     "text": "Casas para alugar em Curitiba"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-aluguel-curitiba-pr.html",
+     "text": "Apartamentos para alugar em Curitiba"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-venda-rio-de-janeiro-rj.html",
+     "text": "Casas à venda em Rio de Janeiro"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-venda-rio-de-janeiro-rj.html",
+     "text": "Apartamentos à venda em Rio de Janeiro"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-aluguel-rio-de-janeiro-rj.html",
+     "text": "Casas para alugar em Rio de Janeiro"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-aluguel-rio-de-janeiro-rj.html",
+     "text": "Apartamentos para alugar em Rio de Janeiro"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-venda-campinas-sp.html",
+     "text": "Casas à venda em Campinas"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-venda-campinas-sp.html",
+     "text": "Apartamentos à venda em Campinas"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-aluguel-campinas-sp.html",
+     "text": "Casas para alugar em Campinas"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-aluguel-campinas-sp.html",
+     "text": "Apartamentos para alugar em Campinas"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-venda-porto-alegre-rs.html",
+     "text": "Casas à venda em Porto Alegre"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/apartamentos-venda-porto-alegre-rs.html",
+     "text": "Apartamentos à venda em Porto Alegre"
+    },
+    {
+     "href": "https://www.imovelweb.com.br/casas-aluguel-porto-alegre-rs.html",
+     "text": "Casas para alugar em Porto Alegre"
+    }
+   ],
+   "searchPages": [
+    {
+     "url": "https://www.imovelweb.com.br/venda-apartamento-sao-paulo-sp.html",
+     "status": 403,
+     "title": "Um momento…",
+     "bodyLen": 281,
+     "listingLinks": [],
+     "totalLinks": 2
+    },
+    {
+     "url": "https://www.imovelweb.com.br/aluguel-apartamento-sao-paulo-sp.html",
+     "status": 403,
+     "title": "Um momento…",
+     "bodyLen": 281,
+     "listingLinks": [],
+     "totalLinks": 2
+    }
+   ],
+   "listing": null,
+   "errors": []
+  }
+ ],
+ "generatedAt": "2026-12-21T03:17:13.948Z"
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/[...path].ts": {
+      "maxDuration": 60,
+      "includeFiles": "{server.ts,src/server/**/*.ts,src/lib/**/*.ts,src/agents/**/*.ts,src/engine/**/*.ts,src/data/**/*.ts,src/types/**/*.ts}"
+    }
+  },
+  "routes": [
+    { "src": "/api/(.*)", "dest": "/api/[...path].ts" },
+    { "handle": "filesystem" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ]
+}

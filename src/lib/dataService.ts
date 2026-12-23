@@ -1,0 +1,2393 @@
+import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
+import {
+  buildDemoScenario,
+  DEMO_IDS,
+  emptySeedResult,
+  type DemoClearResult,
+  type DemoSeedResult,
+} from '../data/demoFixtures.ts';
+
+export { emptySeedResult, type DemoClearResult, type DemoSeedResult };
+
+import { validateReportReadinessForEmission } from '../engine/dossierIntelligence.ts';
+import type {
+  AiExecutionLog,
+  AuditLog,
+  CalculationRecord,
+  Client,
+  CreateJobPhotoInput,
+  DossierSnapshot,
+  InspectionFinding,
+  InspectionRecord,
+  JobPhoto,
+  MarketListingCandidate,
+  MarketResearchLifecycleStatus,
+  MarketSample,
+  MarketSearchQueryRecord,
+  MemberRole,
+  Organization,
+  OrganizationCreateInput,
+  OrganizationUpdatePatch,
+  OrgMember,
+  Professional,
+  Property,
+  PropertyDocument,
+  PropertyEvidence,
+  PropertyHistoryEvent,
+  PropertyHistoryEventType,
+  PropertyResearchRun,
+  ReconciliationQueueItem,
+  ReportTemplate,
+  ReportVersion,
+  TechnicalJob,
+  TechnicalReport,
+  UserProfile,
+  ValuationEvidenceLink,
+} from '../types/domain.ts';
+import { camelToRow, rowToCamel, timestampToMillis } from './dbMappers.ts';
+import { removeOriginalFile, uploadOriginalFile } from './fileStorage.ts';
+import { evaluateMemberChange } from './governance.ts';
+import {
+  getSupabaseClient,
+  handleSupabaseError,
+  OperationType,
+} from './supabase.ts';
+
+const DATE_COLUMNS = new Set([
+  'reference_date',
+  'due_date',
+  'collection_date',
+  'inspection_date',
+  'taken_date',
+  'issue_date',
+  'included_date',
+  'recorded_date',
+]);
+
+function makeId(prefix = 'id'): string {
+  const rand =
+    typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID().replace(/-/g, '').slice(0, 14)
+      : Math.random().toString(36).slice(2, 16);
+  return `${prefix}_${rand}`;
+}
+
+function demoScopedId(orgId: string, baseId: string): string {
+  return `${orgId}_${baseId}`;
+}
+
+async function requireUser(): Promise<{ id: string; email: string; displayName: string }> {
+  const client = getSupabaseClient();
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) {
+    throw new Error('Usuário não autenticado.');
+  }
+  const u = data.user;
+  const meta = (u.user_metadata ?? {}) as Record<string, unknown>;
+  const displayName =
+    (typeof meta.display_name === 'string' && meta.display_name.trim()) ||
+    (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+    (u.email ? u.email.split('@')[0] : 'Profissional');
+  return { id: u.id, email: u.email ?? '', displayName: displayName.slice(0, 120) };
+}
+
+function mapUserProfileRow(row: Record<string, unknown>, orgIds: string[] = []): UserProfile {
+  return {
+    uid: String(row.id ?? ''),
+    displayName: String(row.display_name ?? 'Profissional'),
+    email: String(row.email ?? ''),
+    avatarUrl: typeof row.avatar_path === 'string' ? row.avatar_path : undefined,
+    defaultOrgId: typeof row.default_org_id === 'string' ? row.default_org_id : undefined,
+    orgIds,
+    isSuperadmin: Boolean(row.is_superadmin),
+    status: row.status === 'suspenso' ? 'suspenso' : 'ativo',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapMemberRow(row: Record<string, unknown>): OrgMember {
+  return {
+    uid: String(row.user_id ?? ''),
+    displayName: String(row.display_name ?? ''),
+    email: String(row.email ?? ''),
+    role: row.role as MemberRole,
+    status: row.status === 'suspenso' ? 'suspenso' : 'ativo',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+function mapReportVersionRow(row: Record<string, unknown>): ReportVersion {
+  return rowToCamel<ReportVersion>(row);
+}
+
+// ============================================================================
+// AUDIT LOGS
+// ============================================================================
+
+export async function logAudit(
+  orgId: string,
+  action: string,
+  entityType: string,
+  entityId: string,
+  summary: string,
+): Promise<void> {
+  try {
+    const user = await requireUser();
+    const client = getSupabaseClient();
+    const logId = makeId('log');
+    const { error } = await client.from('audit_logs').insert({
+      id: logId,
+      organization_id: orgId,
+      actor_uid: user.id,
+      actor_email: user.email.slice(0, 180),
+      action: action.slice(0, 80),
+      entity_type: entityType.slice(0, 60),
+      entity_id: entityId.slice(0, 128),
+      summary: summary.slice(0, 500),
+    });
+    if (error) {
+      console.warn('Audit log write skipped:', error.message);
+    }
+  } catch {
+    console.warn('Audit log write skipped (offline/unauthenticated).');
+  }
+}
+
+export async function listAuditLogs(orgId: string): Promise<AuditLog[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('audit_logs')
+      .select('*')
+      .eq('organization_id', orgId)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<AuditLog>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `audit_logs?org=${orgId}`);
+  }
+}
+
+// ============================================================================
+// USER PROFILE, ORGANIZATIONS, MEMBERS & INVITATIONS
+// ============================================================================
+
+const inFlightUserProfiles = new Map<string, Promise<UserProfile | null>>();
+const inFlightOrgCreations = new Map<string, Promise<Organization>>();
+
+export async function getOrCreateUserProfile(): Promise<UserProfile | null> {
+  const client = getSupabaseClient();
+  const { data: userRes } = await client.auth.getUser();
+  const user = userRes.user;
+  if (!user) return null;
+
+  const existing = inFlightUserProfiles.get(user.id);
+  if (existing) return existing;
+
+  const run = (async (): Promise<UserProfile | null> => {
+    try {
+      const [profileRes, membershipsRes] = await Promise.all([
+        client.from('user_profiles').select('*').eq('id', user.id).maybeSingle(),
+        client
+          .from('organization_members')
+          .select('organization_id, status')
+          .eq('user_id', user.id)
+          .eq('status', 'ativo'),
+      ]);
+
+      if (profileRes.error) throw profileRes.error;
+      const orgIds = (membershipsRes.data ?? []).map((m) => String(m.organization_id));
+
+      if (profileRes.data) {
+        return mapUserProfileRow(profileRes.data as Record<string, unknown>, orgIds);
+      }
+
+      const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+      const displayName = (
+        (typeof meta.display_name === 'string' && meta.display_name.trim()) ||
+        (typeof meta.full_name === 'string' && meta.full_name.trim()) ||
+        user.email?.split('@')[0] ||
+        'Profissional'
+      ).slice(0, 120);
+
+      const { data: inserted, error: insErr } = await client
+        .from('user_profiles')
+        .upsert(
+          {
+            id: user.id,
+            display_name: displayName,
+            email: (user.email ?? '').slice(0, 180),
+          },
+          { onConflict: 'id' },
+        )
+        .select('*')
+        .single();
+
+      if (insErr) throw insErr;
+      return mapUserProfileRow(inserted as Record<string, unknown>, orgIds);
+    } catch (err) {
+      handleSupabaseError(err, OperationType.GET, `user_profiles/${user.id}`);
+    }
+  })();
+
+  inFlightUserProfiles.set(user.id, run);
+  try {
+    return await run;
+  } finally {
+    inFlightUserProfiles.delete(user.id);
+  }
+}
+
+export async function createOrganization(input: OrganizationCreateInput): Promise<Organization> {
+  const user = await requireUser();
+  const dedupeKey = `${user.id}:${input.name.trim().toLowerCase()}`;
+  const inFlight = inFlightOrgCreations.get(dedupeKey);
+  if (inFlight) return inFlight;
+
+  const promise = (async (): Promise<Organization> => {
+    try {
+      const client = getSupabaseClient();
+      const orgId = makeId('org');
+      const { data, error } = await client.rpc('create_organization_atomic', {
+        p_id: orgId,
+        p_name: input.name.trim().slice(0, 160),
+        p_cnpj: input.cnpj?.trim().slice(0, 32) || null,
+        p_city: input.city?.trim().slice(0, 100) || null,
+        p_state: input.state?.trim().slice(0, 10) || null,
+        p_is_demo: Boolean(input.isDemo),
+      });
+      if (error) throw error;
+      if (!data) throw new Error('Falha ao confirmar criação da organização.');
+      let org = rowToCamel<Organization>(data as Record<string, unknown>);
+      const extraPatch: Record<string, unknown> = camelToRow({
+        address: input.address?.trim() || undefined,
+        phone: input.phone?.trim() || undefined,
+        email: input.email?.trim() || undefined,
+        technicalResponsible: input.technicalResponsible?.trim() || undefined,
+        professionalRegistration: input.professionalRegistration?.trim() || undefined,
+        onboardingCompleted: input.onboardingCompleted,
+        onboardingStep: input.onboardingStep,
+      });
+      if (Object.keys(extraPatch).length > 0) {
+        const { data: updated, error: patchErr } = await client
+          .from('organizations')
+          .update(extraPatch)
+          .eq('id', org.id)
+          .select('*')
+          .single();
+        if (!patchErr && updated) {
+          org = rowToCamel<Organization>(updated as Record<string, unknown>);
+        }
+      }
+      return org;
+    } catch (err) {
+      handleSupabaseError(err, OperationType.CREATE, 'rpc/create_organization_atomic');
+    } finally {
+      inFlightOrgCreations.delete(dedupeKey);
+    }
+  })();
+
+  inFlightOrgCreations.set(dedupeKey, promise);
+  return promise;
+}
+
+export async function fetchOrganization(orgId: string): Promise<Organization | null> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('organizations')
+      .select('*')
+      .eq('id', orgId)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? rowToCamel<Organization>(data as Record<string, unknown>) : null;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.GET, `organizations/${orgId}`);
+  }
+}
+
+export async function updateOrganization(
+  orgId: string,
+  patch: OrganizationUpdatePatch,
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('organizations')
+      .update(camelToRow(patch as Record<string, unknown>))
+      .eq('id', orgId);
+    if (error) throw error;
+    await logAudit(orgId, 'update', 'organization', orgId, 'Dados cadastrais da organização atualizados.');
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `organizations/${orgId}`);
+  }
+}
+
+export async function listMembers(orgId: string): Promise<OrgMember[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('organization_members')
+      .select('*')
+      .eq('organization_id', orgId)
+      .order('created_at', { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map((row) => mapMemberRow(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `organization_members?org=${orgId}`);
+  }
+}
+
+export async function getMyOrgMember(orgId: string): Promise<OrgMember | null> {
+  try {
+    const user = await requireUser();
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('organization_members')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? mapMemberRow(data as Record<string, unknown>) : null;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.GET, `organization_members/${orgId}/me`);
+  }
+}
+
+export async function updateMemberRole(
+  orgId: string,
+  memberUid: string,
+  role: MemberRole,
+  status: 'ativo' | 'suspenso' = 'ativo',
+): Promise<void> {
+  const user = await requireUser();
+  const currentMembers = await listMembers(orgId);
+  const check = evaluateMemberChange(currentMembers, user.id, memberUid, role, status);
+  if (!check.allowed) {
+    throw new Error(check.reason || 'Alteração administrativa não permitida.');
+  }
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('organization_members')
+      .update({ role, status })
+      .eq('organization_id', orgId)
+      .eq('user_id', memberUid);
+    if (error) throw error;
+    await logAudit(orgId, 'update_role', 'member', memberUid, `Papel alterado para ${role} (${status}).`);
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `organization_members/${memberUid}`);
+  }
+}
+
+export async function transferOrganizationOwnership(orgId: string, newOwnerUid: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client.rpc('transfer_organization_ownership', {
+      p_org_id: orgId,
+      p_new_owner_uid: newOwnerUid,
+    });
+    if (error) throw error;
+    await logAudit(orgId, 'transfer_ownership', 'organization', orgId, `Propriedade transferida para ${newOwnerUid}.`);
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, 'rpc/transfer_organization_ownership');
+  }
+}
+
+export interface OrganizationInvitation {
+  id: string;
+  organizationId: string;
+  email: string;
+  role: Exclude<MemberRole, 'owner'>;
+  status: 'pendente' | 'aceito' | 'revogado' | 'expirado';
+  expiresAt: string;
+  createdAt?: unknown;
+}
+
+export async function listOrganizationInvitations(orgId: string): Promise<OrganizationInvitation[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('organization_invitations')
+      .select('id, organization_id, email, role, status, expires_at, created_at')
+      .eq('organization_id', orgId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<OrganizationInvitation>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `organization_invitations?org=${orgId}`);
+  }
+}
+
+// ============================================================================
+// PROFESSIONALS
+// ============================================================================
+
+export async function listProfessionals(orgId: string): Promise<Professional[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('professionals')
+      .select('*')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    return (data ?? []).map((row) => {
+      const mapped = rowToCamel<Professional & { linkedUserId?: string }>(row as Record<string, unknown>);
+      if (mapped.linkedUserId && !mapped.linkedUid) mapped.linkedUid = mapped.linkedUserId;
+      return mapped;
+    });
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `professionals?org=${orgId}`);
+  }
+}
+
+export async function saveProfessional(
+  orgId: string,
+  data: Omit<Professional, 'id' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const id = existingId || makeId('prof');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id', 'linkedUid']) });
+    if (data.linkedUid !== undefined) row.linked_user_id = data.linkedUid || null;
+    if (existingId) {
+      const { error } = await client.from('professionals').update(row).eq('id', id).eq('organization_id', orgId);
+      if (error) throw error;
+      await logAudit(orgId, 'update', 'professional', id, `Profissional "${data.name}" atualizado.`);
+    } else {
+      const { error } = await client.from('professionals').insert({
+        id,
+        organization_id: orgId,
+        ...row,
+      });
+      if (error) throw error;
+      await logAudit(
+        orgId,
+        'create',
+        'professional',
+        id,
+        `Profissional "${data.name}" (${data.councilType} ${data.registrationNumber}) cadastrado.`,
+      );
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `professionals/${id}`);
+  }
+}
+
+export async function deleteProfessional(orgId: string, profId: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('professionals')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', profId)
+      .eq('organization_id', orgId);
+    if (error) throw error;
+    await logAudit(orgId, 'delete', 'professional', profId, 'Profissional removido.');
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `professionals/${profId}`);
+  }
+}
+
+// ============================================================================
+// CLIENTS
+// ============================================================================
+
+export async function listClients(orgId: string): Promise<Client[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('clients')
+      .select('*')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<Client>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `clients?org=${orgId}`);
+  }
+}
+
+export async function saveClient(
+  orgId: string,
+  data: Omit<Client, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('cli');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
+    if (existingId) {
+      const { error } = await client.from('clients').update(row).eq('id', id).eq('organization_id', orgId);
+      if (error) throw error;
+      await logAudit(orgId, 'update', 'client', id, `Cliente "${data.name}" atualizado.`);
+    } else {
+      const { error } = await client.from('clients').insert({
+        id,
+        organization_id: orgId,
+        created_by: user.id,
+        ...row,
+      });
+      if (error) throw error;
+      await logAudit(orgId, 'create', 'client', id, `Cliente "${data.name}" (${data.type}) cadastrado.`);
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `clients/${id}`);
+  }
+}
+
+export async function deleteClient(orgId: string, clientId: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('clients')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', clientId)
+      .eq('organization_id', orgId);
+    if (error) throw error;
+    await logAudit(orgId, 'delete', 'client', clientId, 'Cliente removido.');
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `clients/${clientId}`);
+  }
+}
+
+// ============================================================================
+// PROPERTIES
+// ============================================================================
+
+export async function listProperties(orgId: string): Promise<Property[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('properties')
+      .select('*')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<Property>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `properties?org=${orgId}`);
+  }
+}
+
+export async function saveProperty(
+  orgId: string,
+  data: Omit<Property, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('prop');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
+    if (existingId) {
+      const { error } = await client.from('properties').update(row).eq('id', id).eq('organization_id', orgId);
+      if (error) throw error;
+      await logAudit(orgId, 'update', 'property', id, `Imóvel "${data.title}" atualizado.`);
+      await logPropertyHistory(orgId, id, {
+        eventType: 'alteracao_cadastral',
+        title: 'Dados do imóvel atualizados',
+        summary: `Cadastro ou caracterização técnica de "${data.title}" atualizado.`,
+        entityType: 'property',
+        entityId: id,
+      });
+    } else {
+      const { error } = await client.from('properties').insert({
+        id,
+        organization_id: orgId,
+        code: data.code || `IMV-${String(Date.now()).slice(-5)}`,
+        created_by: user.id,
+        ...row,
+      });
+      if (error) throw error;
+      await logAudit(orgId, 'create', 'property', id, `Imóvel "${data.title}" (${data.category}) cadastrado.`);
+      await logPropertyHistory(orgId, id, {
+        eventType: 'criacao_imovel',
+        title: 'Imóvel cadastrado no acervo',
+        summary: `${data.category === 'urbano' ? 'Urbano' : 'Rural'} · ${data.propertyType} · ${data.city}/${data.state}`,
+        entityType: 'property',
+        entityId: id,
+      });
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `properties/${id}`);
+  }
+}
+
+export async function deleteProperty(orgId: string, propertyId: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('properties')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', propertyId)
+      .eq('organization_id', orgId);
+    if (error) throw error;
+    await logAudit(orgId, 'delete', 'property', propertyId, 'Imóvel removido.');
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `properties/${propertyId}`);
+  }
+}
+
+// ============================================================================
+// TECHNICAL JOBS
+// ============================================================================
+
+export async function listJobs(orgId: string): Promise<TechnicalJob[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('jobs')
+      .select('*')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<TechnicalJob>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `jobs?org=${orgId}`);
+  }
+}
+
+export async function saveJob(
+  orgId: string,
+  data: Omit<TechnicalJob, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('job');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, {
+      dateKeys: DATE_COLUMNS,
+      dropKeys: new Set(['id']),
+    });
+    if (existingId) {
+      const { error } = await client.from('jobs').update(row).eq('id', id).eq('organization_id', orgId);
+      if (error) throw error;
+      await logAudit(orgId, 'update', 'job', id, `Trabalho "${data.title}" atualizado (${data.status}).`);
+    } else {
+      const { error } = await client.from('jobs').insert({
+        id,
+        organization_id: orgId,
+        code: data.code || `TRB-${String(Date.now()).slice(-5)}`,
+        created_by: user.id,
+        ...row,
+      });
+      if (error) throw error;
+      await logAudit(orgId, 'create', 'job', id, `Trabalho "${data.title}" (${data.modality}) criado.`);
+      if (data.propertyId) {
+        const eventType: PropertyHistoryEventType = data.modality.startsWith('avaliacao')
+          ? 'avaliacao'
+          : data.modality === 'pericia' || data.modality === 'exame_tecnico'
+            ? 'pericia'
+            : 'vistoria';
+        await logPropertyHistory(orgId, data.propertyId, {
+          eventType,
+          title: `Novo trabalho vinculado: ${data.title}`,
+          summary: `Trabalho técnico aberto na modalidade ${data.modality}.`,
+          entityType: 'job',
+          entityId: id,
+          jobId: id,
+        });
+      }
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `jobs/${id}`);
+  }
+}
+
+export async function updateJobPatch(
+  orgId: string,
+  jobId: string,
+  patch: Partial<TechnicalJob>,
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(patch as Record<string, unknown>, { dateKeys: DATE_COLUMNS });
+    const { error } = await client
+      .from('jobs')
+      .update(row)
+      .eq('id', jobId)
+      .eq('organization_id', orgId);
+    if (error) throw error;
+    await logAudit(orgId, 'update', 'job', jobId, 'Status/dados do trabalho atualizados.');
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `jobs/${jobId}`);
+  }
+}
+
+// ============================================================================
+// MARKET SAMPLES
+// ============================================================================
+
+export async function listSamples(orgId: string, jobId: string): Promise<MarketSample[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('market_samples')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<MarketSample>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `market_samples?job=${jobId}`);
+  }
+}
+
+export async function saveSample(
+  orgId: string,
+  jobId: string,
+  data: Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('smp');
+  const unitPrice = data.area > 0 ? data.totalPrice / data.area : 0;
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow({ ...data, unitPrice } as Record<string, unknown>, {
+      dateKeys: DATE_COLUMNS,
+      dropKeys: new Set(['id']),
+    });
+    if (existingId) {
+      const { error } = await client
+        .from('market_samples')
+        .update(row)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .eq('job_id', jobId);
+      if (error) throw error;
+    } else {
+      const { error } = await client.from('market_samples').insert({
+        id,
+        organization_id: orgId,
+        job_id: jobId,
+        created_by: user.id,
+        ...row,
+      });
+      if (error) throw error;
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `market_samples/${id}`);
+  }
+}
+
+export async function deleteSample(orgId: string, jobId: string, sampleId: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('market_samples')
+      .delete()
+      .eq('id', sampleId)
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId);
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `market_samples/${sampleId}`);
+  }
+}
+
+export function isDemoSample(sample: Pick<MarketSample, 'isDemo' | 'source'>): boolean {
+  return Boolean(sample.isDemo) || sample.source.trim().toUpperCase().startsWith('[DEMO]');
+}
+
+// ============================================================================
+// AUTOMATED MARKET RESEARCH (JOB LEVEL)
+// ============================================================================
+
+export async function listMarketSearches(
+  orgId: string,
+  jobId: string,
+): Promise<MarketSearchQueryRecord[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('market_searches')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('executed_at_iso', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<MarketSearchQueryRecord>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `market_searches?job=${jobId}`);
+  }
+}
+
+export async function saveMarketSearch(
+  orgId: string,
+  jobId: string,
+  data: Omit<MarketSearchQueryRecord, 'id' | 'jobId' | 'createdBy' | 'createdAt'>,
+  explicitId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = explicitId || makeId('msq');
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client.from('market_searches').upsert(
+      {
+        id,
+        organization_id: orgId,
+        job_id: jobId,
+        property_id: data.propertyId || null,
+        executed_at_iso: data.executedAtIso.slice(0, 40),
+        criteria: data.criteria ?? {},
+        adjustments_applied: (data.adjustmentsApplied ?? []).slice(0, 20),
+        providers_queried: (data.providersQueried ?? []).slice(0, 20),
+        counts: data.counts ?? {},
+        warnings: (data.warnings ?? []).slice(0, 30),
+        lifecycle_status: data.lifecycleStatus || null,
+        coverage_note: data.coverageNote?.slice(0, 500) || null,
+        property_fingerprint: data.propertyFingerprint?.slice(0, 64) || null,
+        created_by: user.id,
+      },
+      { onConflict: 'id' },
+    );
+    if (error) throw error;
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, `market_searches/${id}`);
+  }
+}
+
+export async function listMarketCandidates(
+  orgId: string,
+  jobId: string,
+): Promise<MarketListingCandidate[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('market_candidates')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('comparability_score', { ascending: false, nullsFirst: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<MarketListingCandidate>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `market_candidates?job=${jobId}`);
+  }
+}
+
+export async function saveMarketCandidatesBatch(
+  orgId: string,
+  jobId: string,
+  candidates: Array<Omit<MarketListingCandidate, 'createdBy' | 'createdAt' | 'updatedAt'>>,
+): Promise<void> {
+  if (candidates.length === 0) return;
+  const user = await requireUser();
+  try {
+    const client = getSupabaseClient();
+    const rows = candidates.map((c) => {
+      const base = camelToRow(c as Record<string, unknown>);
+      return {
+        ...base,
+        id: c.id,
+        organization_id: orgId,
+        job_id: jobId,
+        source_name: (c.sourceName || 'Fonte externa').slice(0, 160),
+        title: c.title?.slice(0, 240) ?? null,
+        description: c.description?.slice(0, 1000) ?? null,
+        address: c.address?.slice(0, 240) ?? null,
+        listing_url: c.listingUrl?.slice(0, 600) ?? null,
+        canonical_url: c.canonicalUrl?.slice(0, 600) ?? null,
+        exclusion_reason: c.exclusionReason?.slice(0, 300) ?? null,
+        validation_issues: (c.validationIssues ?? []).slice(0, 20),
+        usage_terms: c.usageTerms?.slice(0, 300) ?? null,
+        limitations: c.limitations?.slice(0, 500) ?? null,
+        created_by: user.id,
+      };
+    });
+    const { error } = await client.from('market_candidates').upsert(rows, { onConflict: 'id' });
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `market_candidates?job=${jobId}`);
+  }
+}
+
+export async function updateMarketCandidateReview(
+  orgId: string,
+  jobId: string,
+  candidateId: string,
+  patch: {
+    reviewStatus: MarketListingCandidate['reviewStatus'];
+    exclusionReason?: string;
+    incorporatedSampleId?: string;
+  },
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('market_candidates')
+      .update(
+        camelToRow({
+          reviewStatus: patch.reviewStatus,
+          exclusionReason: patch.exclusionReason?.slice(0, 300),
+          incorporatedSampleId: patch.incorporatedSampleId,
+        }),
+      )
+      .eq('id', candidateId)
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId);
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `market_candidates/${candidateId}`);
+  }
+}
+
+// ============================================================================
+// CALCULATIONS (IMMUTABLE VERSIONS)
+// ============================================================================
+
+export async function listCalculations(orgId: string, jobId: string): Promise<CalculationRecord[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('calculations')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('version_number', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<CalculationRecord>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `calculations?job=${jobId}`);
+  }
+}
+
+export async function saveCalculation(
+  orgId: string,
+  jobId: string,
+  data: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'>,
+): Promise<string> {
+  const user = await requireUser();
+  const id = makeId('calc');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
+    const { error } = await client.from('calculations').insert({
+      id,
+      organization_id: orgId,
+      job_id: jobId,
+      created_by: user.id,
+      ...row,
+    });
+    if (error) throw error;
+    if (typeof data.estimatedValue === 'number' && data.estimatedValue > 0) {
+      await client
+        .from('jobs')
+        .update({ estimated_value: data.estimatedValue, valuation_method: data.method })
+        .eq('id', jobId)
+        .eq('organization_id', orgId);
+    }
+    await logAudit(
+      orgId,
+      'create',
+      'calculation',
+      id,
+      `Memória de cálculo v${data.versionNumber} (${data.modelName}) registrada.`,
+    );
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, `calculations/${id}`);
+  }
+}
+
+// ============================================================================
+// INSPECTIONS, FINDINGS & PHOTOS
+// ============================================================================
+
+export async function listInspections(orgId: string, jobId: string): Promise<InspectionRecord[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('inspections')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<InspectionRecord>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `inspections?job=${jobId}`);
+  }
+}
+
+export async function saveInspection(
+  orgId: string,
+  jobId: string,
+  data: Omit<InspectionRecord, 'id' | 'updatedBy' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('insp');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, {
+      dateKeys: DATE_COLUMNS,
+      dropKeys: new Set(['id']),
+    });
+    if (existingId) {
+      const { error } = await client
+        .from('inspections')
+        .update({ ...row, updated_by: user.id })
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .eq('job_id', jobId);
+      if (error) throw error;
+    } else {
+      const { error } = await client.from('inspections').insert({
+        id,
+        organization_id: orgId,
+        job_id: jobId,
+        updated_by: user.id,
+        ...row,
+      });
+      if (error) throw error;
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `inspections/${id}`);
+  }
+}
+
+export async function listFindings(orgId: string, jobId: string): Promise<InspectionFinding[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('inspection_findings')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('number', { ascending: true, nullsFirst: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<InspectionFinding>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `inspection_findings?job=${jobId}`);
+  }
+}
+
+export async function saveFinding(
+  orgId: string,
+  jobId: string,
+  data: Omit<InspectionFinding, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+  options?: { idempotentCreate?: boolean },
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('fnd');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
+    if (existingId && !options?.idempotentCreate) {
+      const { error } = await client
+        .from('inspection_findings')
+        .update(row)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .eq('job_id', jobId);
+      if (error) throw error;
+    } else {
+      const { error } = await client.from('inspection_findings').upsert(
+        {
+          id,
+          organization_id: orgId,
+          job_id: jobId,
+          sync_version: data.syncVersion ?? 1,
+          created_by: user.id,
+          ...row,
+        },
+        { onConflict: 'id' },
+      );
+      if (error) throw error;
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `inspection_findings/${id}`);
+  }
+}
+
+export async function deleteFinding(orgId: string, jobId: string, findingId: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('inspection_findings')
+      .delete()
+      .eq('id', findingId)
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId);
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `inspection_findings/${findingId}`);
+  }
+}
+
+export async function listPhotos(orgId: string, jobId: string): Promise<JobPhoto[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('job_photos')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('number', { ascending: true, nullsFirst: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<JobPhoto>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `job_photos?job=${jobId}`);
+  }
+}
+
+export async function savePhoto(
+  orgId: string,
+  jobId: string,
+  data: CreateJobPhotoInput,
+  explicitId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = explicitId || makeId('pho');
+  try {
+    if (!data.file) throw new Error('Arquivo da fotografia não informado.');
+
+    const stored = await uploadOriginalFile({
+      orgId,
+      propertyId: data.propertyId,
+      kind: 'evidence',
+      itemId: id,
+      file: data.file,
+    });
+
+    const client = getSupabaseClient();
+    const { error } = await client.from('job_photos').upsert(
+      {
+        id,
+        organization_id: orgId,
+        job_id: jobId,
+        finding_id: data.findingId || null,
+        number: data.number ?? null,
+        room: data.room,
+        caption: data.caption || data.file.name,
+        taken_date: data.takenDate || new Date().toISOString().slice(0, 10),
+        storage_bucket: stored.storageBucket || 'property-images',
+        storage_path: stored.storagePath,
+        storage_backend: stored.storageBackend,
+        original_file_name: stored.originalFileName,
+        mime_type: stored.mimeType,
+        file_size_bytes: stored.fileSizeBytes,
+        sha256: stored.sha256,
+        created_by: user.id,
+      },
+      { onConflict: 'id' },
+    );
+    if (error) throw error;
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, `job_photos/${id}`);
+  }
+}
+
+export async function deletePhoto(orgId: string, jobId: string, photoId: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('job_photos')
+      .delete()
+      .eq('id', photoId)
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId);
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `job_photos/${photoId}`);
+  }
+}
+
+// ============================================================================
+// REPORTS, IMMUTABLE VERSIONS & TEMPLATES
+// ============================================================================
+
+export async function listReports(orgId: string, jobId: string): Promise<TechnicalReport[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('reports')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .order('updated_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<TechnicalReport>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `reports?job=${jobId}`);
+  }
+}
+
+export async function saveReport(
+  orgId: string,
+  jobId: string,
+  data: Omit<TechnicalReport, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('rep');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
+    if (existingId) {
+      const { error } = await client
+        .from('reports')
+        .update(row)
+        .eq('id', id)
+        .eq('organization_id', orgId)
+        .eq('job_id', jobId);
+      if (error) throw error;
+    } else {
+      const { error } = await client.from('reports').insert({
+        id,
+        organization_id: orgId,
+        job_id: jobId,
+        created_by: user.id,
+        ...row,
+      });
+      if (error) throw error;
+    }
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `reports/${id}`);
+  }
+}
+
+export async function issueReportVersion(
+  orgId: string,
+  jobId: string,
+  report: TechnicalReport,
+  nextStatus: 'emitido' | 'retificado',
+  reason: string,
+  readiness: {
+    property?: Property;
+    samples: MarketSample[];
+    hasSavedCalculation: boolean;
+    valuationMethod?: string;
+  },
+): Promise<number> {
+  const readinessResult = validateReportReadinessForEmission(readiness);
+  if (!readinessResult.ready) {
+    throw new Error(`Emissão bloqueada: ${readinessResult.blockers.join(' ')}`);
+  }
+
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client.rpc('issue_report_version_atomic', {
+      p_org_id: orgId,
+      p_job_id: jobId,
+      p_report_id: report.id,
+      p_next_status: nextStatus,
+      p_reason: reason.slice(0, 400),
+    });
+    if (error) throw error;
+    return Number(data ?? 1);
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, 'rpc/issue_report_version_atomic');
+  }
+}
+
+export async function listReportVersions(
+  orgId: string,
+  jobId: string,
+  reportId: string,
+): Promise<ReportVersion[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('report_versions')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .eq('report_id', reportId)
+      .order('version_number', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => mapReportVersionRow(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `report_versions?report=${reportId}`);
+  }
+}
+
+export async function listOrgTemplates(orgId: string): Promise<ReportTemplate[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('report_templates')
+      .select('*')
+      .eq('organization_id', orgId)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    const custom = (data ?? []).map((row) => rowToCamel<ReportTemplate>(row as Record<string, unknown>));
+    const customIds = new Set(custom.map((t) => t.id));
+    return [...custom, ...NATIVE_TEMPLATES.filter((t) => !customIds.has(t.id))];
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `report_templates?org=${orgId}`);
+  }
+}
+
+export async function saveOrgTemplate(
+  orgId: string,
+  data: Omit<ReportTemplate, 'id' | 'createdAt' | 'updatedAt'>,
+  existingId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const id = existingId || makeId('tpl');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow({ ...data, updatedBy: user.id } as Record<string, unknown>, {
+      dropKeys: new Set(['id']),
+    });
+    const { error } = await client.from('report_templates').upsert(
+      {
+        id,
+        organization_id: orgId,
+        ...row,
+      },
+      { onConflict: 'id' },
+    );
+    if (error) throw error;
+    await logAudit(orgId, 'save', 'template', id, `Modelo "${data.name}" v${data.version} salvo.`);
+    return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `report_templates/${id}`);
+  }
+}
+
+// ============================================================================
+// EXPLICIT DEMO SEED & SAFE CLEANUP (DETERMINISTIC, ORG-SCOPED, IDEMPOTENT)
+// ============================================================================
+
+export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResult> {
+  const user = await requireUser();
+  const client = getSupabaseClient();
+  const result = emptySeedResult();
+
+  const { data: memberRow, error: memErr } = await client
+    .from('organization_members')
+    .select('role, status')
+    .eq('organization_id', orgId)
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  if (memErr || !memberRow) {
+    result.failures.push('Usuário não é membro desta organização.');
+    return result;
+  }
+  if (memberRow.status !== 'ativo') {
+    result.failures.push(`Vínculo com a organização está ${memberRow.status}.`);
+    return result;
+  }
+
+  const scenario = buildDemoScenario(orgId, user.id);
+  const clientId = demoScopedId(orgId, DEMO_IDS.client);
+  const propertyId = demoScopedId(orgId, DEMO_IDS.property);
+  const jobId = demoScopedId(orgId, DEMO_IDS.job);
+
+  // Client
+  try {
+    const { data: existing } = await client
+      .from('clients')
+      .select('id')
+      .eq('id', clientId)
+      .maybeSingle();
+    if (!existing) {
+      const row = camelToRow(scenario.client as unknown as Record<string, unknown>, {
+        dropKeys: new Set(['id', 'createdBy', 'createdAt', 'updatedAt']),
+      });
+      const { error } = await client.from('clients').upsert(
+        { id: clientId, organization_id: orgId, created_by: user.id, ...row, is_demo: true },
+        { onConflict: 'id' },
+      );
+      if (error) throw error;
+      result.created.clients++;
+    } else {
+      result.existing.clients++;
+    }
+  } catch (err) {
+    result.failures.push(`cliente: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  // Property
+  try {
+    if (result.failures.length > 0) return result;
+    const { data: existing } = await client
+      .from('properties')
+      .select('id')
+      .eq('id', propertyId)
+      .maybeSingle();
+    if (!existing) {
+      const row = camelToRow(scenario.property as unknown as Record<string, unknown>, {
+        dropKeys: new Set(['id', 'createdBy', 'createdAt', 'updatedAt']),
+      });
+      const { error } = await client.from('properties').upsert(
+        {
+          id: propertyId,
+          organization_id: orgId,
+          client_id: clientId,
+          created_by: user.id,
+          ...row,
+          is_demo: true,
+        },
+        { onConflict: 'id' },
+      );
+      if (error) throw error;
+      result.created.properties++;
+    } else {
+      result.existing.properties++;
+    }
+  } catch (err) {
+    result.failures.push(`imóvel: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  // Job
+  try {
+    if (result.failures.length > 0) return result;
+    const { data: existing } = await client
+      .from('jobs')
+      .select('id')
+      .eq('id', jobId)
+      .maybeSingle();
+    if (!existing) {
+      const row = camelToRow(scenario.job as unknown as Record<string, unknown>, {
+        dateKeys: DATE_COLUMNS,
+        dropKeys: new Set(['id', 'createdBy', 'createdAt', 'updatedAt']),
+      });
+      const { error } = await client.from('jobs').upsert(
+        {
+          id: jobId,
+          organization_id: orgId,
+          client_id: clientId,
+          property_id: propertyId,
+          created_by: user.id,
+          ...row,
+          is_demo: true,
+        },
+        { onConflict: 'id' },
+      );
+      if (error) throw error;
+      result.created.jobs++;
+    } else {
+      result.existing.jobs++;
+    }
+  } catch (err) {
+    result.failures.push(`trabalho técnico: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  // Documents (metadata_only)
+  for (const docData of scenario.documents) {
+    try {
+      if (result.failures.length > 0) return result;
+      const docId = demoScopedId(orgId, docData.id);
+      const { data: existing } = await client
+        .from('documents')
+        .select('id')
+        .eq('id', docId)
+        .maybeSingle();
+      if (existing) {
+        result.existing.documents++;
+      } else {
+        const row = camelToRow(docData as unknown as Record<string, unknown>, {
+          dateKeys: DATE_COLUMNS,
+          dropKeys: new Set(['id', 'propertyId', 'createdBy', 'createdAt', 'updatedAt']),
+        });
+        const { error } = await client.from('documents').upsert(
+          {
+            id: docId,
+            organization_id: orgId,
+            property_id: propertyId,
+            job_id: jobId,
+            storage_backend: 'metadata_only',
+            is_demo: true,
+            created_by: user.id,
+            created_by_name: user.displayName,
+            ...row,
+          },
+          { onConflict: 'id' },
+        );
+        if (error) throw error;
+        result.created.documents++;
+      }
+    } catch (err) {
+      result.failures.push(`documento "${docData.name}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // Evidence (metadata_only)
+  for (const evData of scenario.evidence) {
+    try {
+      if (result.failures.length > 0) return result;
+      const evId = demoScopedId(orgId, evData.id);
+      const { data: existing } = await client
+        .from('property_evidence')
+        .select('id')
+        .eq('id', evId)
+        .maybeSingle();
+      if (existing) {
+        result.existing.evidence++;
+      } else {
+        const row = camelToRow(evData as unknown as Record<string, unknown>, {
+          dateKeys: DATE_COLUMNS,
+          dropKeys: new Set(['id', 'propertyId', 'createdBy', 'createdAt']),
+        });
+        const { error } = await client.from('property_evidence').upsert(
+          {
+            id: evId,
+            organization_id: orgId,
+            property_id: propertyId,
+            job_id: jobId,
+            storage_backend: 'metadata_only',
+            is_demo: true,
+            created_by: user.id,
+            created_by_name: user.displayName,
+            ...row,
+          },
+          { onConflict: 'id' },
+        );
+        if (error) throw error;
+        result.created.evidence++;
+      }
+    } catch (err) {
+      result.failures.push(`evidência "${evData.title}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  // Samples
+  for (const sample of scenario.samples) {
+    try {
+      if (result.failures.length > 0) return result;
+      const smpId = demoScopedId(orgId, sample.id);
+      const { data: existing } = await client
+        .from('market_samples')
+        .select('id')
+        .eq('id', smpId)
+        .maybeSingle();
+      if (existing) {
+        result.existing.samples++;
+      } else {
+        const row = camelToRow(sample as unknown as Record<string, unknown>, {
+          dateKeys: DATE_COLUMNS,
+          dropKeys: new Set(['id', 'createdBy', 'createdAt', 'updatedAt']),
+        });
+        const { error } = await client.from('market_samples').upsert(
+          {
+            id: smpId,
+            organization_id: orgId,
+            job_id: jobId,
+            is_demo: true,
+            created_by: user.id,
+            ...row,
+          },
+          { onConflict: 'id' },
+        );
+        if (error) throw error;
+        result.created.samples++;
+      }
+    } catch (err) {
+      result.failures.push(`amostra "${sample.code}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  if (result.failures.length === 0) {
+    try {
+      await logAudit(
+        orgId,
+        'seed_demo',
+        'organization',
+        orgId,
+        `Dados demonstrativos carregados (${result.created.clients + result.created.properties + result.created.jobs} novos, ${result.existing.clients + result.existing.properties + result.existing.jobs} já existentes).`,
+      );
+      result.created.auditLogs = 1;
+    } catch {
+      result.warnings.push('Registro de auditoria da carga demonstração não foi gravado.');
+    }
+  }
+
+  return result;
+}
+
+export async function clearDemoData(orgId: string): Promise<DemoClearResult> {
+  await requireUser();
+  const client = getSupabaseClient();
+  const result: DemoClearResult = {
+    removed: {
+      clients: 0,
+      properties: 0,
+      jobs: 0,
+      documents: 0,
+      evidence: 0,
+      samples: 0,
+      auditLogs: 0,
+      historyEvents: 0,
+    },
+    failures: [],
+  };
+
+  const tables: Array<{ table: string; key: keyof DemoClearResult['removed'] }> = [
+    { table: 'documents', key: 'documents' },
+    { table: 'property_evidence', key: 'evidence' },
+    { table: 'market_samples', key: 'samples' },
+    { table: 'jobs', key: 'jobs' },
+    { table: 'properties', key: 'properties' },
+    { table: 'clients', key: 'clients' },
+  ];
+
+  for (const { table, key } of tables) {
+    try {
+      const { data, error } = await client
+        .from(table)
+        .delete()
+        .eq('organization_id', orgId)
+        .eq('is_demo', true)
+        .select('id');
+      if (error) throw error;
+      result.removed[key] = data?.length ?? 0;
+    } catch (err) {
+      result.failures.push(`${table}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  try {
+    await logAudit(orgId, 'clear_demo', 'organization', orgId, 'Dados demonstrativos removidos pelo usuário.');
+  } catch {
+    // Non-critical
+  }
+
+  return result;
+}
+
+// ============================================================================
+// PROPERTY DOSSIER (DOCUMENTS, EVIDENCE, HISTORY, SNAPSHOTS)
+// ============================================================================
+
+export async function logPropertyHistory(
+  orgId: string,
+  propertyId: string,
+  input: {
+    eventType: PropertyHistoryEventType;
+    title: string;
+    summary: string;
+    entityType?: string;
+    entityId?: string;
+    jobId?: string;
+  },
+): Promise<void> {
+  if (!propertyId) return;
+  try {
+    const user = await requireUser();
+    const client = getSupabaseClient();
+    await client.from('property_history_events').insert({
+      id: makeId('his'),
+      organization_id: orgId,
+      property_id: propertyId,
+      job_id: input.jobId?.slice(0, 128) || null,
+      event_type: input.eventType,
+      title: input.title.slice(0, 180),
+      summary: input.summary.slice(0, 600),
+      entity_type: input.entityType?.slice(0, 60) || null,
+      entity_id: input.entityId?.slice(0, 128) || null,
+      actor_uid: user.id,
+      actor_name: (user.displayName || user.email).slice(0, 140),
+    });
+  } catch (err) {
+    console.warn('Registro no histórico do imóvel ignorado:', err);
+  }
+}
+
+export async function listPropertyDocuments(
+  orgId: string,
+  propertyId: string,
+): Promise<PropertyDocument[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('documents')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<PropertyDocument>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `documents?property=${propertyId}`);
+  }
+}
+
+export async function createPropertyDocument(
+  orgId: string,
+  propertyId: string,
+  data: Omit<PropertyDocument, 'id' | 'propertyId' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  explicitId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const docId = explicitId || makeId('pdoc');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, {
+      dateKeys: DATE_COLUMNS,
+      dropKeys: new Set(['id', 'propertyId']),
+    });
+    const { error } = await client.from('documents').insert({
+      id: docId,
+      organization_id: orgId,
+      property_id: propertyId,
+      ...row,
+      name: data.name.trim().slice(0, 200),
+      included_date: data.includedDate || new Date().toISOString().slice(0, 10),
+      created_by: user.id,
+      created_by_name: (user.displayName || user.email).slice(0, 140),
+    });
+    if (error) throw error;
+    await logAudit(
+      orgId,
+      'create',
+      'property_document',
+      docId,
+      `Documento "${data.name}" incluído no imóvel ${propertyId}.`,
+    );
+    await logPropertyHistory(orgId, propertyId, {
+      eventType: 'inclusao_documento',
+      title: `Documento incluído: ${data.name}`,
+      summary: `Categoria: ${data.category} · Armazenamento: ${data.storageBackend}`,
+      entityType: 'property_document',
+      entityId: docId,
+      jobId: data.jobId,
+    });
+    return docId;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, `documents/${docId}`);
+  }
+}
+
+export async function updatePropertyDocumentMeta(
+  orgId: string,
+  propertyId: string,
+  docId: string,
+  patch: Partial<
+    Pick<
+      PropertyDocument,
+      'name' | 'category' | 'issueDate' | 'sourceOrigin' | 'notes' | 'conferenceStatus' | 'statementNature'
+    >
+  >,
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(patch as Record<string, unknown>, { dateKeys: DATE_COLUMNS });
+    const { error } = await client
+      .from('documents')
+      .update(row)
+      .eq('id', docId)
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId);
+    if (error) throw error;
+    await logAudit(orgId, 'update', 'property_document', docId, 'Metadados do documento atualizados.');
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `documents/${docId}`);
+  }
+}
+
+export async function recordReconciliationItem(
+  orgId: string,
+  item: Omit<ReconciliationQueueItem, 'id' | 'status' | 'createdBy' | 'createdAt'>,
+): Promise<string | null> {
+  try {
+    const user = await requireUser();
+    const client = getSupabaseClient();
+    const itemId = makeId('rec');
+    const { error } = await client.from('reconciliation_queue').insert({
+      id: itemId,
+      organization_id: orgId,
+      entity_type: item.entityType,
+      entity_id: item.entityId,
+      property_id: item.propertyId || null,
+      storage_backend: item.storageBackend,
+      storage_path: item.storagePath,
+      error_message: item.errorMessage.slice(0, 500),
+      status: 'pendente',
+      created_by: user.id,
+    });
+    if (error) throw error;
+    return itemId;
+  } catch (err) {
+    console.warn('Não foi possível gravar pendência de reconciliação:', err);
+    return null;
+  }
+}
+
+export async function deletePropertyDocument(
+  orgId: string,
+  propertyId: string,
+  docRecord: PropertyDocument,
+): Promise<{ binaryCleanupPending: boolean; warning?: string }> {
+  if (docRecord.conferenceStatus === 'emitido' || docRecord.conferenceStatus === 'retificado') {
+    throw new Error('Documentos emitidos ou retificados são imutáveis e não podem ser excluídos.');
+  }
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('documents')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', docRecord.id)
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId);
+    if (error) throw error;
+
+    const removal = await removeOriginalFile({
+      storageBackend: docRecord.storageBackend,
+      storagePath: docRecord.storagePath,
+    });
+    let warning: string | undefined;
+    let binaryCleanupPending = false;
+    if (!removal.ok && docRecord.storagePath && docRecord.storageBackend !== 'metadata_only') {
+      binaryCleanupPending = true;
+      await recordReconciliationItem(orgId, {
+        entityType: 'property_document',
+        entityId: docRecord.id,
+        propertyId,
+        storageBackend: docRecord.storageBackend,
+        storagePath: docRecord.storagePath,
+        errorMessage: removal.error || 'Falha ao remover arquivo binário após exclusão do registro.',
+      });
+      warning = 'Registro removido, mas o arquivo binário ficou pendente na fila de reconciliação.';
+    }
+    await logAudit(
+      orgId,
+      'delete',
+      'property_document',
+      docRecord.id,
+      `Documento "${docRecord.name}" removido do dossiê${binaryCleanupPending ? ' (limpeza binária pendente)' : ''}.`,
+    );
+    return { binaryCleanupPending, warning };
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `documents/${docRecord.id}`);
+  }
+}
+
+export async function listPropertyEvidence(
+  orgId: string,
+  propertyId: string,
+): Promise<PropertyEvidence[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('property_evidence')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<PropertyEvidence>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `property_evidence?property=${propertyId}`);
+  }
+}
+
+export async function createPropertyEvidence(
+  orgId: string,
+  propertyId: string,
+  data: Omit<PropertyEvidence, 'id' | 'propertyId' | 'createdBy' | 'createdAt'>,
+  explicitId?: string,
+): Promise<string> {
+  const user = await requireUser();
+  const evId = explicitId || makeId('ev');
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow(data as Record<string, unknown>, {
+      dateKeys: DATE_COLUMNS,
+      dropKeys: new Set(['id', 'propertyId']),
+    });
+    const { error } = await client.from('property_evidence').insert({
+      id: evId,
+      organization_id: orgId,
+      property_id: propertyId,
+      ...row,
+      title: data.title.trim().slice(0, 200),
+      recorded_date: data.recordedDate || new Date().toISOString().slice(0, 10),
+      created_by: user.id,
+      created_by_name: (user.displayName || user.email).slice(0, 140),
+    });
+    if (error) throw error;
+    await logAudit(
+      orgId,
+      'create',
+      'property_evidence',
+      evId,
+      `Evidência "${data.title}" registrada no imóvel ${propertyId}.`,
+    );
+    await logPropertyHistory(orgId, propertyId, {
+      eventType: 'inclusao_evidencia',
+      title: `Evidência registrada: ${data.title}`,
+      summary: `Tipo: ${data.kind} · Natureza: ${data.statementNature}`,
+      entityType: 'property_evidence',
+      entityId: evId,
+      jobId: data.jobId,
+    });
+    return evId;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, `property_evidence/${evId}`);
+  }
+}
+
+export async function deletePropertyEvidence(
+  orgId: string,
+  propertyId: string,
+  evRecord: PropertyEvidence,
+): Promise<{ binaryCleanupPending: boolean; warning?: string }> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('property_evidence')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', evRecord.id)
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId);
+    if (error) throw error;
+
+    const removal = await removeOriginalFile({
+      storageBackend: evRecord.storageBackend,
+      storagePath: evRecord.storagePath,
+    });
+    let warning: string | undefined;
+    let binaryCleanupPending = false;
+    if (!removal.ok && evRecord.storagePath && evRecord.storageBackend !== 'metadata_only') {
+      binaryCleanupPending = true;
+      await recordReconciliationItem(orgId, {
+        entityType: 'property_evidence',
+        entityId: evRecord.id,
+        propertyId,
+        storageBackend: evRecord.storageBackend,
+        storagePath: evRecord.storagePath,
+        errorMessage: removal.error || 'Falha ao remover arquivo binário após exclusão da evidência.',
+      });
+      warning = 'Evidência removida, mas o arquivo binário ficou pendente na fila de reconciliação.';
+    }
+    await logAudit(
+      orgId,
+      'delete',
+      'property_evidence',
+      evRecord.id,
+      `Evidência "${evRecord.title}" removida${binaryCleanupPending ? ' (limpeza binária pendente)' : ''}.`,
+    );
+    return { binaryCleanupPending, warning };
+  } catch (err) {
+    handleSupabaseError(err, OperationType.DELETE, `property_evidence/${evRecord.id}`);
+  }
+}
+
+export async function listPropertyHistory(
+  orgId: string,
+  propertyId: string,
+): Promise<PropertyHistoryEvent[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('property_history_events')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId)
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<PropertyHistoryEvent>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `property_history_events?property=${propertyId}`);
+  }
+}
+
+export async function listDossierSnapshots(
+  orgId: string,
+  propertyId: string,
+): Promise<DossierSnapshot[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('dossier_snapshots')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId)
+      .order('version_number', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<DossierSnapshot>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `dossier_snapshots?property=${propertyId}`);
+  }
+}
+
+export async function createDossierSnapshot(
+  orgId: string,
+  propertyId: string,
+  data: {
+    versionNumber?: number;
+    title: string;
+    reason?: string;
+    exportType: DossierSnapshot['exportType'];
+    selectedDocumentIds: string[];
+    selectedEvidenceIds: string[];
+    selectedJobIds: string[];
+    itemCount: number;
+  },
+): Promise<{ id: string; versionNumber: number }> {
+  try {
+    const client = getSupabaseClient();
+    const { data: rows, error } = await client.rpc('create_dossier_snapshot_atomic', {
+      p_org_id: orgId,
+      p_property_id: propertyId,
+      p_title: data.title.slice(0, 200),
+      p_reason: data.reason?.slice(0, 400) || null,
+      p_export_type: data.exportType,
+      p_selected_document_ids: data.selectedDocumentIds.slice(0, 200),
+      p_selected_evidence_ids: data.selectedEvidenceIds.slice(0, 200),
+      p_selected_job_ids: data.selectedJobIds.slice(0, 100),
+      p_item_count: data.itemCount,
+    });
+    if (error) throw error;
+    const row = Array.isArray(rows) ? rows[0] : rows;
+    return {
+      id: String(row?.id ?? `${propertyId}_v1`),
+      versionNumber: Number(row?.version_number ?? 1),
+    };
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, 'rpc/create_dossier_snapshot_atomic');
+  }
+}
+
+export async function listAllOrgDocuments(
+  orgId: string,
+  _properties?: Property[],
+): Promise<PropertyDocument[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('documents')
+      .select('*')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<PropertyDocument>(row as Record<string, unknown>));
+  } catch {
+    return [];
+  }
+}
+
+export async function listAllOrgEvidence(
+  orgId: string,
+  _properties?: Property[],
+): Promise<PropertyEvidence[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('property_evidence')
+      .select('*')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<PropertyEvidence>(row as Record<string, unknown>));
+  } catch {
+    return [];
+  }
+}
+
+// ============================================================================
+// PROPERTY-LEVEL AUTOMATIC MARKET RESEARCH
+// ============================================================================
+
+export async function updatePropertyResearchState(
+  orgId: string,
+  propertyId: string,
+  patch: {
+    marketResearchStatus: MarketResearchLifecycleStatus;
+    marketResearchLastRunAt?: string;
+    marketResearchLastRunId?: string;
+    marketResearchFingerprint?: string;
+    marketResearchCount?: number;
+    marketResearchError?: string;
+    marketResearchCoverageNote?: string;
+  },
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const row = camelToRow({
+      marketResearchStatus: patch.marketResearchStatus,
+      marketResearchLastRunAt: patch.marketResearchLastRunAt?.slice(0, 40),
+      marketResearchLastRunId: patch.marketResearchLastRunId?.slice(0, 128),
+      marketResearchFingerprint: patch.marketResearchFingerprint?.slice(0, 64),
+      marketResearchCount: patch.marketResearchCount,
+      marketResearchError: patch.marketResearchError?.slice(0, 400),
+      marketResearchCoverageNote: patch.marketResearchCoverageNote?.slice(0, 500),
+    });
+    const { error } = await client
+      .from('properties')
+      .update(row)
+      .eq('id', propertyId)
+      .eq('organization_id', orgId);
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `properties/${propertyId}`);
+  }
+}
+
+export async function listPropertyResearchRuns(
+  orgId: string,
+  propertyId: string,
+): Promise<PropertyResearchRun[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('property_research_runs')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId)
+      .order('started_at_iso', { ascending: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<PropertyResearchRun>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `property_research_runs?property=${propertyId}`);
+  }
+}
+
+export async function savePropertyResearchRun(
+  orgId: string,
+  propertyId: string,
+  runId: string,
+  data: Omit<PropertyResearchRun, 'id' | 'propertyId' | 'createdBy' | 'createdAt' | 'updatedAt'>,
+  isUpdate = false,
+): Promise<string> {
+  const user = await requireUser();
+  try {
+    const client = getSupabaseClient();
+    if (isUpdate) {
+      const { error } = await client
+        .from('property_research_runs')
+        .update(
+          camelToRow({
+            status: data.status,
+            finishedAtIso: data.finishedAtIso?.slice(0, 40),
+            criteria: data.criteria,
+            adjustmentsApplied: (data.adjustmentsApplied ?? []).slice(0, 20),
+            providersQueried: (data.providersQueried ?? []).slice(0, 20),
+            counts: data.counts,
+            warnings: (data.warnings ?? []).slice(0, 30),
+            coverageNote: data.coverageNote?.slice(0, 500),
+            errorMessage: data.errorMessage?.slice(0, 400),
+            attemptNumber: data.attemptNumber,
+          }),
+        )
+        .eq('id', runId)
+        .eq('organization_id', orgId)
+        .eq('property_id', propertyId);
+      if (error) throw error;
+    } else {
+      const { error } = await client.from('property_research_runs').upsert(
+        {
+          id: runId,
+          organization_id: orgId,
+          property_id: propertyId,
+          status: data.status,
+          trigger_reason: data.triggerReason,
+          property_fingerprint: data.propertyFingerprint?.slice(0, 64) || null,
+          started_at_iso: data.startedAtIso.slice(0, 40),
+          finished_at_iso: data.finishedAtIso?.slice(0, 40) || null,
+          criteria: data.criteria ?? {},
+          adjustments_applied: (data.adjustmentsApplied ?? []).slice(0, 20),
+          providers_queried: (data.providersQueried ?? []).slice(0, 20),
+          counts: data.counts ?? {},
+          warnings: (data.warnings ?? []).slice(0, 30),
+          coverage_note: data.coverageNote?.slice(0, 500) || null,
+          error_message: data.errorMessage?.slice(0, 400) || null,
+          attempt_number: data.attemptNumber ?? 1,
+          created_by: user.id,
+        },
+        { onConflict: 'id' },
+      );
+      if (error) throw error;
+    }
+    return runId;
+  } catch (err) {
+    handleSupabaseError(err, isUpdate ? OperationType.UPDATE : OperationType.CREATE, `property_research_runs/${runId}`);
+  }
+}
+
+export async function listPropertyResearchCandidates(
+  orgId: string,
+  propertyId: string,
+): Promise<MarketListingCandidate[]> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('property_research_candidates')
+      .select('*')
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId)
+      .order('comparability_score', { ascending: false, nullsFirst: false });
+    if (error) throw error;
+    return (data ?? []).map((row) => rowToCamel<MarketListingCandidate>(row as Record<string, unknown>));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, `property_research_candidates?property=${propertyId}`);
+  }
+}
+
+export async function savePropertyResearchCandidatesBatch(
+  orgId: string,
+  propertyId: string,
+  candidates: Array<Omit<MarketListingCandidate, 'createdBy' | 'createdAt' | 'updatedAt'>>,
+): Promise<void> {
+  if (candidates.length === 0) return;
+  const user = await requireUser();
+  try {
+    const client = getSupabaseClient();
+    const rows = candidates.map((c) => {
+      const base = camelToRow(c as Record<string, unknown>);
+      return {
+        ...base,
+        id: c.id,
+        organization_id: orgId,
+        property_id: propertyId,
+        source_name: (c.sourceName || 'Fonte pública').slice(0, 160),
+        title: c.title?.slice(0, 240) ?? null,
+        description: c.description?.slice(0, 1000) ?? null,
+        address: c.address?.slice(0, 240) ?? null,
+        listing_url: c.listingUrl?.slice(0, 600) ?? null,
+        canonical_url: c.canonicalUrl?.slice(0, 600) ?? null,
+        exclusion_reason: c.exclusionReason?.slice(0, 300) ?? null,
+        validation_issues: (c.validationIssues ?? []).slice(0, 20),
+        usage_terms: c.usageTerms?.slice(0, 300) ?? null,
+        limitations: c.limitations?.slice(0, 500) ?? null,
+        created_by: user.id,
+      };
+    });
+    const { error } = await client.from('property_research_candidates').upsert(rows, { onConflict: 'id' });
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, `property_research_candidates?property=${propertyId}`);
+  }
+}
+
+export async function updatePropertyResearchCandidateReview(
+  orgId: string,
+  propertyId: string,
+  candidateId: string,
+  patch: {
+    reviewStatus: MarketListingCandidate['reviewStatus'];
+    exclusionReason?: string;
+    incorporatedSampleId?: string;
+  },
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client
+      .from('property_research_candidates')
+      .update(
+        camelToRow({
+          reviewStatus: patch.reviewStatus,
+          exclusionReason: patch.exclusionReason?.slice(0, 300),
+          incorporatedSampleId: patch.incorporatedSampleId,
+        }),
+      )
+      .eq('id', candidateId)
+      .eq('organization_id', orgId)
+      .eq('property_id', propertyId);
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `property_research_candidates/${candidateId}`);
+  }
+}
+
+// ============================================================================
+// AI EXECUTION LOGS & VALUATION EVIDENCE LINKS (APPEND-ONLY)
+// ============================================================================
+
+export async function recordAiExecutionLog(
+  orgId: string,
+  entry: Omit<AiExecutionLog, 'id' | 'orgId' | 'actorUid' | 'createdAt'>,
+): Promise<void> {
+  try {
+    const user = await requireUser();
+    const client = getSupabaseClient();
+    const { error } = await client.from('ai_execution_logs').insert({
+      id: makeId('air'),
+      organization_id: orgId,
+      job_id: entry.jobId?.slice(0, 128) || null,
+      property_id: entry.propertyId?.slice(0, 128) || null,
+      task: entry.task.slice(0, 80),
+      status: entry.status,
+      selected_provider_id: entry.selectedProviderId || null,
+      selected_model: entry.selectedModel?.slice(0, 160) || null,
+      used_fallback: Boolean(entry.usedFallback),
+      attempts: (entry.attempts ?? []).slice(0, 10),
+      evidence_count: Math.max(0, Math.min(500, entry.evidenceCount ?? 0)),
+      evidence_ids: (entry.evidenceIds ?? []).slice(0, 100),
+      validation_issues: (entry.validationIssues ?? []).slice(0, 20),
+      rag_mode: entry.ragMode || null,
+      actor_uid: user.id,
+    });
+    if (error) console.warn('AI execution log write skipped:', error.message);
+  } catch {
+    console.warn('AI execution log write skipped (offline).');
+  }
+}
+
+export async function linkValuationEvidenceBatch(
+  orgId: string,
+  links: Array<Omit<ValuationEvidenceLink, 'id' | 'createdBy' | 'createdAt'>>,
+): Promise<void> {
+  if (links.length === 0) return;
+  const user = await requireUser();
+  try {
+    const client = getSupabaseClient();
+    const rows = links.slice(0, 50).map((link) => ({
+      id: makeId('vev'),
+      organization_id: orgId,
+      job_id: link.jobId.slice(0, 128),
+      property_id: link.propertyId?.slice(0, 128) || null,
+      report_id: link.reportId?.slice(0, 128) || null,
+      report_version: link.reportVersion ?? null,
+      search_id: link.searchId?.slice(0, 128) || null,
+      evidence_type: link.evidenceType,
+      evidence_id: link.evidenceId.slice(0, 128),
+      source_name: link.sourceName.slice(0, 200),
+      data_nature: link.dataNature || null,
+      snapshot_summary: link.snapshotSummary.slice(0, 600),
+      source_url: link.sourceUrl?.slice(0, 600) || null,
+      collected_at_iso: link.collectedAtIso?.slice(0, 40) || null,
+      created_by: user.id,
+    }));
+    const { error } = await client.from('valuation_evidence_links').insert(rows);
+    if (error) throw error;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, 'valuation_evidence_links');
+  }
+}
+
+export { timestampToMillis };

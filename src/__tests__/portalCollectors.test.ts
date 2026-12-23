@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+import { extractJsonLd, extractOg, extractImageUrls } from '../server/portalCollectors';
+import type { RawMarketListing } from '../engine/marketResearchEngine';
+
+describe('portalCollectors — utilitários de extração pura', () => {
+  const htmlQuintoAndar = `
+    <html><head>
+      <script type="application/ld+json">
+        {
+          "@context": "https://schema.org",
+          "@graph": [
+            { "@type": "WebSite", "name": "QuintoAndar", "url": "https://www.quintoandar.com.br" },
+            {
+              "@type": "RealEstateListing",
+              "@id": "https://www.quintoandar.com.br/imovel/894399000/comprar/apartamento-2-quartos-vila-independencia-sao-paulo",
+              "name": "Apartamento com 2 quartos à venda em Vila Independência, São Paulo por R$ 480.000,00",
+              "url": "https://www.quintoandar.com.br/imovel/894399000/comprar/apartamento-2-quartos-vila-independencia-sao-paulo",
+              "description": "São 45m², com 1 banheiro e 1 vaga de garagem.",
+              "image": [
+                "https://www.quintoandar.com.br/img/xlg/original894399000-1DSC0561.jpg",
+                "https://www.quintoandar.com.br/img/xlg/original894399000-2DSC0562.jpg"
+              ],
+              "about": {
+                "@type": "Apartment",
+                "numberOfRooms": 2,
+                "numberOfBedrooms": 2,
+                "numberOfFullBathrooms": 1,
+                "floorSize": { "@type": "QuantitativeValue", "value": 45, "unitCode": "MTK" },
+                "address": {
+                  "@type": "PostalAddress",
+                  "streetAddress": "Rua Amadis, Vila Independência",
+                  "addressLocality": "São Paulo",
+                  "addressRegion": "SP",
+                  "addressCountry": "BR"
+                },
+                "geo": {
+                  "@type": "GeoCoordinates",
+                  "latitude": -23.5925617,
+                  "longitude": -46.5952186
+                },
+                "amenityFeature": [
+                  { "@type": "LocationFeatureSpecification", "name": "Box", "value": true },
+                  { "@type": "LocationFeatureSpecification", "name": "Piscina", "value": true }
+                ]
+              },
+              "offers": { "@type": "OfferForPurchase", "price": 480000, "priceCurrency": "BRL", "availability": "https://schema.org/InStock" }
+            }
+          ]
+        }
+      </script>
+      <meta property="og:image" content="https://www.quintoandar.com.br/img/1200x800/original894399000-1DSC0561.jpg" />
+      <meta property="og:title" content="Apartamento à venda" />
+    </head>
+    <body>
+      <img src="https://www.quintoandar.com.br/img/crop/portrait/300x480/original894399000-1DSC0561.jpg" alt="Sala" class="MediaImage" />
+      <img data-src="https://thumbor.static.quintoandar.com.br/img/540x360/original894399000-3DSC0563.jpg" alt="Quarto" class="swiper-lazy" />
+      <source srcset="https://cdn.example.com/foto4.webp 800w" />
+    </body></html>
+  `;
+
+  it('extrai JSON-LD do tipo RealEstateListing com preço, área, endereço e coordenadas', () => {
+    const objects = extractJsonLd(htmlQuintoAndar);
+    const listing = objects.find((o) => o['@type'] === 'RealEstateListing');
+    expect(listing).toBeDefined();
+    expect(listing.offers.price).toBe(480000);
+    expect(listing.offers.priceCurrency).toBe('BRL');
+    expect(listing.about.floorSize.value).toBe(45);
+    expect(listing.about.numberOfRooms).toBe(2);
+    expect(listing.about.address.addressLocality).toBe('São Paulo');
+    expect(listing.about.address.addressRegion).toBe('SP');
+    expect(listing.about.geo.latitude).toBe(-23.5925617);
+    expect(listing.about.geo.longitude).toBe(-46.5952186);
+    expect(Array.isArray(listing.image) && listing.image.length).toBe(2);
+    expect(listing.about.amenityFeature.map((f: any) => f.name)).toContain('Piscina');
+  });
+
+  it('extrai meta tags Open Graph (og:image, og:title)', () => {
+    const og = extractOg(htmlQuintoAndar);
+    expect(og['og:image']).toBe('https://www.quintoandar.com.br/img/1200x800/original894399000-1DSC0561.jpg');
+    expect(og['og:title']).toBe('Apartamento à venda');
+  });
+
+  it('extrai URLs de imagem de src, data-src, srcset e links', () => {
+    const urls = extractImageUrls(htmlQuintoAndar);
+    expect(urls).toContain('https://www.quintoandar.com.br/img/crop/portrait/300x480/original894399000-1DSC0561.jpg');
+    expect(urls).toContain('https://thumbor.static.quintoandar.com.br/img/540x360/original894399000-3DSC0563.jpg');
+    expect(urls).toContain('https://cdn.example.com/foto4.webp');
+    // sem duplicatas
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it('ignora URLs não-http e dados inválidos no JSON-LD malformado', () => {
+    const objects = extractJsonLd('<script type="application/ld+json">{ not json </script>');
+    expect(objects).toEqual([]);
+    const urls = extractImageUrls('<img src="/relative.png" /><img src="ftp://x.com/a.jpg" />');
+    expect(urls).toEqual([]);
+  });
+
+  it('RawMarketListing aceita campo images (tipo unificado)', () => {
+    const raw: RawMarketListing = {
+      providerId: 'quintoandar',
+      sourceName: 'QuintoAndar',
+      listingUrl: 'https://www.quintoandar.com.br/imovel/894399000/comprar/x',
+      title: 'Apartamento teste',
+      transactionType: 'oferta',
+      dataNature: 'anuncio',
+      totalPrice: 480000,
+      area: 45,
+      city: 'São Paulo',
+      state: 'SP',
+      images: [
+        {
+          url: 'https://www.quintoandar.com.br/img/xlg/original894399000-1DSC0561.jpg',
+          highResUrl: 'https://www.quintoandar.com.br/img/xlg/original894399000-1DSC0561.jpg',
+          position: 0,
+          isMain: true,
+          portal: 'quintoandar',
+          listingUrl: 'https://www.quintoandar.com.br/imovel/894399000/comprar/x',
+          collectedAtIso: '2026-12-21T00:00:00.000Z',
+        },
+        {
+          url: 'https://www.quintoandar.com.br/img/xlg/original894399000-2DSC0562.jpg',
+          highResUrl: 'https://www.quintoandar.com.br/img/xlg/original894399000-2DSC0562.jpg',
+          thumbnailUrl: 'https://www.quintoandar.com.br/img/crop/portrait/300x480/original894399000-2DSC0562.jpg',
+          position: 1,
+          isMain: false,
+          room: 'Sala',
+          portal: 'quintoandar',
+          listingUrl: 'https://www.quintoandar.com.br/imovel/894399000/comprar/x',
+          collectedAtIso: '2026-12-21T00:00:00.000Z',
+        },
+      ],
+    };
+    expect(raw.images).toHaveLength(2);
+    expect(raw.images![0].isMain).toBe(true);
+    expect(raw.images![1].room).toBe('Sala');
+  });
+});

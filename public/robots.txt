@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Allow: /documentacao
+Allow: /documentacao/
+Disallow: /app
+Disallow: /app/
+Disallow: /api/
+Disallow: /entrar
+Disallow: /cadastro
+
+Sitemap: /sitemap.xml
