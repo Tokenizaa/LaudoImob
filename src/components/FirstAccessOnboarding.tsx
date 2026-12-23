@@ -475,10 +475,6 @@ export function FirstAccessOnboarding({
       setError('Informe o nome da empresa ou sua identificação profissional.');
       return;
     }
-    if (!org && platformInvitationToken && demoFilledSteps.has(1)) {
-      setError('Os dados de demonstração são apenas para prévia. Limpe os dados de teste e informe os dados reais da empresa.');
-      return;
-    }
     setBusy(true);
     try {
       if (org) {
@@ -519,10 +515,6 @@ export function FirstAccessOnboarding({
         if (!platformInvitationToken) {
           throw new Error('A criação de uma organização exige um convite empresarial válido do Super Admin.');
         }
-        if (demoFilledSteps.has(1)) {
-          throw new Error('Os dados de demonstração não podem criar uma empresa real. Limpe os dados de teste e informe os dados verdadeiros.');
-        }
-
         // The RPC atomically validates the invitation, creates the organization,
         // assigns the first administrator and marks the invitation as accepted.
         // Set local/parent state immediately after the RPC succeeds: if the
@@ -534,6 +526,7 @@ export function FirstAccessOnboarding({
           cnpj: orgForm.cnpj || undefined,
           city: orgForm.city || undefined,
           state: orgForm.state || undefined,
+          isDemo: demoFilledSteps.has(1),
         });
         setOrg(created);
 
@@ -914,7 +907,7 @@ export function FirstAccessOnboarding({
       setInfoMessage(
         org
           ? 'Dados fictícios preenchidos apenas localmente para teste. Revise antes de salvar para não alterar sua organização real.'
-          : 'Dados fictícios da empresa preenchidos (domínio reservado @example.invalid). Revise, edite se desejar e clique em "Criar empresa e continuar".',
+          : 'Empresa de demonstração preenchida (domínio reservado @example.invalid). Ao continuar, será criada uma organização marcada como demonstração; o convite continua obrigatório.',
       );
       return;
     }
@@ -2363,7 +2356,7 @@ export function FirstAccessOnboarding({
 
               {step === 1 && (
                 <Button variant="primary" disabled={busy} onClick={() => void handleStep1Submit()}>
-                  {busy ? 'Salvando...' : org ? 'Salvar e continuar' : 'Criar empresa e continuar'}
+                  {busy ? 'Salvando...' : org ? 'Salvar e continuar' : demoFilledSteps.has(1) ? 'Criar empresa de demonstração' : 'Criar empresa e continuar'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
