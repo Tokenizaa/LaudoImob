@@ -23,7 +23,7 @@ import {
   validateLoginForm,
   validateRegistrationForm,
 } from '../lib/authValidation';
-import { createOrganization } from '../lib/dataService';
+import { acceptPlatformInvitation, createOrganization } from '../lib/dataService';
 import {
   type AuthUser,
   logOutUser,
@@ -51,6 +51,7 @@ interface AuthGateProps {
   availableOrgs?: Organization[];
   onSelectOrg?: (org: Organization) => void;
   onNavigatePublic?: (path: string) => void;
+  platformInvitationToken?: string | null;
 }
 
 function GoogleIcon() {
@@ -93,6 +94,7 @@ export function AuthGate({
   availableOrgs = [],
   onSelectOrg,
   onNavigatePublic,
+  platformInvitationToken,
 }: AuthGateProps) {
   const [subView, setSubView] = useState<AuthSubView>(initialSubView);
   useEffect(() => {
@@ -313,12 +315,20 @@ export function AuthGate({
     setError(null);
     setCreatingOrg(true);
     try {
-      const org = await createOrganization({
-        name: orgName.trim(),
-        cnpj: cnpj.trim() || undefined,
-        city: city.trim() || undefined,
-        state: stateCode.trim() || undefined,
-      });
+      const org = platformInvitationToken
+        ? await acceptPlatformInvitation({
+            token: platformInvitationToken,
+            name: orgName.trim(),
+            cnpj: cnpj.trim() || undefined,
+            city: city.trim() || undefined,
+            state: stateCode.trim() || undefined,
+          })
+        : await createOrganization({
+            name: orgName.trim(),
+            cnpj: cnpj.trim() || undefined,
+            city: city.trim() || undefined,
+            state: stateCode.trim() || undefined,
+          });
       onOrgReady(org);
     } catch (err) {
       console.error(err);
