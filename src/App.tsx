@@ -1269,7 +1269,7 @@ export default function App() {
             {isSuperadmin && nav === 'platformChat' ? (
               <PlatformChatWorkspace currentUserName={user.displayName || user.email || 'Super Admin'} />
             ) : isSuperadmin ? (
-              <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} />
+              <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} currentUserName={user.displayName || user.email || 'Super Admin'} />
             ) : loadingOrgData &&
             jobs.length === 0 &&
             clients.length === 0 &&
