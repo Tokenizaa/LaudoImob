@@ -238,13 +238,16 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(catalog.match(/thumbnailPath: new URL/g)?.length).toBe(10);
   });
 
-  it('16. Dados fictícios não sobrescrevem organização existente e nova organização demo fica marcada', () => {
+  it('16. Dados fictícios não sobrescrevem organização existente nem criam empresa real com dados demo', () => {
     const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
     const domain = readProjectFile('src/types/domain.ts');
     const dataService = readProjectFile('src/lib/dataService.ts');
     expect(onboarding).toContain('if (demoFilledSteps.has(1))');
     expect(onboarding).toContain('Sua organização existente foi preservada sem alterações.');
-    expect(onboarding).toContain('isDemo: demoFilledSteps.has(1) || undefined');
+    expect(onboarding).toContain('acceptPlatformInvitation({');
+    expect(onboarding).toContain('Os dados de demonstração não podem criar uma empresa real.');
+    expect(onboarding).not.toContain('isDemo: demoFilledSteps.has(1) || undefined');
+    expect(onboarding).not.toContain('createOrganization(');
     expect(onboarding).toContain('!demoFilledSteps.has(1) && !propertyForm.city && orgForm.city');
     expect(domain).toContain('isDemo?: boolean;');
     expect(dataService).toContain('p_is_demo: Boolean(input.isDemo)');
@@ -263,6 +266,31 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).toContain("setPropertyId('');");
     expect(code).toContain('[demoFilled]');
     expect(code).toContain('onChange={(e) => setRequesterName(e.target.value)}');
+  });
+
+
+  it('19. Primeiro trabalho inicial oferece todas as modalidades suportadas pela plataforma', () => {
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    const draft = readProjectFile('src/lib/onboarding.ts');
+    const domain = readProjectFile('src/types/domain.ts');
+    expect(onboarding).toContain("handleSelectFamily('pericia')");
+    expect(onboarding).toContain('Perícia e exame técnico');
+    expect(onboarding).toContain('MODALITY_LABELS.pericia');
+    expect(onboarding).toContain('MODALITY_LABELS.exame_tecnico');
+    expect(draft).toContain("family: 'avaliacao' | 'vistoria' | 'pericia'");
+    expect(domain).toContain("| 'exame_tecnico'");
+    expect(domain).toContain("| 'pericia'");
+  });
+
+  it('20. Primeiro administrador usa o onboarding único e colaborador convidado entra na organização existente', () => {
+    const app = readProjectFile('src/App.tsx');
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    expect(app).toContain('<FirstAccessOnboarding');
+    expect(app).toContain('platformInvitationToken={platformInvitationToken}');
+    expect(app).toContain('setAcceptedOrganizationInvitation(true)');
+    expect(app).toContain('!acceptedOrganizationInvitation');
+    expect(app).not.toContain('mode="onboarding"');
+    expect(onboarding).toContain('acceptPlatformInvitation({');
   });
 
   it('12. Botão global de carga demo (seedExplicitDemoData) continua compatível com a mesma fonte central', () => {
