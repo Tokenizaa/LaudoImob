@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Activity, AlertCircle, ArrowDownRight, ArrowUpRight, Bot, Building2,
+  Activity, AlertCircle, ArrowDownRight, ArrowUpRight, Bot, Building2, BriefcaseBusiness,
   Check, CheckCircle2, ChevronRight, CircleDollarSign, Clock3, CreditCard, FileText,
   FolderKanban, Mail, Pause, Play, Plus, RefreshCw, Search, Shield,
   ShieldCheck, Sparkles, Users, Wallet, X,
