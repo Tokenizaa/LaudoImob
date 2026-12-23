@@ -405,7 +405,7 @@ export function TeamAndAuditView({
         <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
           <div>
             <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Convidar usuários para a empresa</h2>
-            <p className="mt-1 text-[13px] text-[var(--text-muted)]">Gere um link de uso único, válido por 7 dias. Compartilhe com a pessoa; não enviamos e-mail automaticamente.</p>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">Gere um link de uso único que nunca expira. Compartilhe com a pessoa; você pode revogá-lo a qualquer momento.</p>
           </div>
           <form onSubmit={handleCreateInvitation} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_190px_auto]">
             <input type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="E-mail do usuário" className="min-w-0 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm" />
@@ -430,7 +430,7 @@ export function TeamAndAuditView({
               <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] py-2.5 text-sm">
                 <div className="min-w-0">
                   <p className="truncate font-medium text-[var(--text-primary)]">{invitation.email}</p>
-                  <p className="text-xs text-[var(--text-muted)]">{ROLE_LABELS[invitation.role]} · {invitation.status} · expira {new Date(invitation.expiresAt).toLocaleDateString('pt-BR')}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{ROLE_LABELS[invitation.role]} · {invitation.status} · {invitation.expiresAt ? `expira ${new Date(invitation.expiresAt).toLocaleDateString('pt-BR')}` : 'nunca expira'}</p>
                 </div>
                 {invitation.status === 'pendente' && (
                   <button type="button" onClick={() => void handleRevokeInvitation(invitation)} className="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-error-fg)]">Revogar</button>

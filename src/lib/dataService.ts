@@ -433,7 +433,7 @@ export interface OrganizationInvitation {
   email: string;
   role: Exclude<MemberRole, 'owner'>;
   status: 'pendente' | 'aceito' | 'revogado' | 'expirado';
-  expiresAt: string;
+  expiresAt: string | null;
   createdAt?: unknown;
 }
 
@@ -448,7 +448,7 @@ export async function createOrganizationInvitation(
   const token = `${crypto.randomUUID()}${crypto.randomUUID().replace(/-/g, '')}`;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   const tokenHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const expiresAt = null;
   try {
     const client = getSupabaseClient();
     const { data, error } = await client.from('organization_invitations').insert({
