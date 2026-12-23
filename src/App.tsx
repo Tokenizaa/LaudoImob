@@ -144,17 +144,17 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
 ];
 
 // Matches MOBILE_BOTTOM_ITEMS (5 primary destinations, aligned with grid-cols-5)
-const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
-  { key: 'platformOverview', label: 'Visão geral', icon: LayoutDashboard },
-  { key: 'platformCompanies', label: 'Empresas', icon: Building2 },
-  { key: 'platformProjects', label: 'Projetos', icon: FolderKanban },
-  { key: 'platformJobs', label: 'Trabalhos técnicos', icon: Briefcase },
-  { key: 'platformUsers', label: 'Usuários e equipes', icon: Users },
-  { key: 'platformInvitations', label: 'Convites', icon: Mail },
-  { key: 'platformAgents', label: 'Agentes de IA', icon: BrainCircuit },
-  { key: 'platformBilling', label: 'Financeiro e assinaturas', icon: CreditCard },
-  { key: 'platformRecords', label: 'Cadastros e documentos', icon: FileText },
-  { key: 'platformAudit', label: 'Auditoria global', icon: ShieldCheck },
+const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard; group: string }> = [
+  { key: 'platformOverview', label: 'Visão geral', icon: LayoutDashboard, group: 'PLATAFORMA' },
+  { key: 'platformCompanies', label: 'Empresas', icon: Building2, group: 'CLIENTES E OPERAÇÃO' },
+  { key: 'platformProjects', label: 'Projetos', icon: FolderKanban, group: 'CLIENTES E OPERAÇÃO' },
+  { key: 'platformJobs', label: 'Trabalhos técnicos', icon: Briefcase, group: 'CLIENTES E OPERAÇÃO' },
+  { key: 'platformRecords', label: 'Cadastros e documentos', icon: FileText, group: 'CLIENTES E OPERAÇÃO' },
+  { key: 'platformUsers', label: 'Usuários e equipes', icon: Users, group: 'ACESSO E CONVITES' },
+  { key: 'platformInvitations', label: 'Convites', icon: Mail, group: 'ACESSO E CONVITES' },
+  { key: 'platformAgents', label: 'Agentes de IA', icon: BrainCircuit, group: 'INTELIGÊNCIA ARTIFICIAL' },
+  { key: 'platformBilling', label: 'Financeiro e assinaturas', icon: CreditCard, group: 'FINANCEIRO' },
+  { key: 'platformAudit', label: 'Auditoria global', icon: ShieldCheck, group: 'GOVERNANÇA' },
 ];
 
 const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
@@ -864,11 +864,14 @@ export default function App() {
 
           <div className="flex flex-col flex-1 min-h-0 overflow-y-auto">
             <nav className="px-3 py-3 space-y-0.5" aria-label="Navegação principal">
-              {visibleSidebarNav.map((item) => {
+              {visibleSidebarNav.map((item, index) => {
                 const Icon = item.icon;
                 const isActive =
                   (nav === item.key && !selectedJob && !selectedProperty) ||
                   (item.key === 'properties' && Boolean(selectedProperty) && nav !== 'documents');
+                const groupHeading = isSuperadmin && 'group' in item && item.group && item.group !== (visibleSidebarNav[index - 1] as any)?.group
+                  ? <p className="px-3 pt-4 pb-1 text-[9px] font-bold tracking-[.16em] text-[var(--text-sidebar-muted)]">{item.group}</p>
+                  : null;
                 if (item.key === 'properties') {
                   return (
                     <div key={item.key} className="space-y-0.5">
@@ -1116,19 +1119,22 @@ export default function App() {
                   );
                 }
                 return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => navigateTo(item.key)}
-                    className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
-                      isActive
-                        ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
-                        : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
-                    }`}
-                  >
-                    <Icon className="h-4 w-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
+                  <>
+                    {groupHeading}
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => navigateTo(item.key)}
+                      className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
+                          : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </button>
+                  </>
                 );
               })}
             </nav>
