@@ -57,7 +57,7 @@ let configPromise: Promise<boolean> | null = null;
 export let supabase: SupabaseClient | null = null;
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(supabaseUrl && supabaseAnonKey && /^https?:\/\//i.test(supabaseUrl));
+  return Boolean(supabaseUrl && supabaseAnonKey && (supabaseUrl.startsWith('https://') || supabaseUrl.startsWith('http://')));
 }
 
 export async function initializeSupabaseConfig(): Promise<boolean> {
@@ -82,7 +82,7 @@ export async function initializeSupabaseConfig(): Promise<boolean> {
       };
       const url = typeof payload.supabase?.url === 'string' ? payload.supabase.url.trim() : '';
       const key = typeof payload.supabase?.anonKey === 'string' ? payload.supabase.anonKey.trim() : '';
-      if (!url || !key || !/^https?:\/\//i.test(url)) {
+      if (!url || !key || !(url.startsWith('https://') || url.startsWith('http://'))) {
         throw new Error('A API não retornou uma configuração Supabase pública válida.');
       }
 
