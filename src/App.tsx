@@ -1167,7 +1167,7 @@ export default function App() {
           <header className="lg:hidden h-13 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
             <span className="font-display font-semibold text-ink tracking-tight">BaseTécnica</span>
             <div className="flex items-center gap-1.5">
-              <button
+              {!isSuperadmin && <button
                 type="button"
                 onClick={() => navigateTo('intelligence')}
                 aria-label="Abrir Central de Inteligência"
@@ -1179,8 +1179,8 @@ export default function App() {
                 }`}
               >
                 <BrainCircuit className="h-4 w-4" aria-hidden="true" />
-              </button>
-              <button
+              </button>}
+              {!isSuperadmin && <button
                 type="button"
                 onClick={() => {
                   setSelectedJob(null);
@@ -1197,7 +1197,7 @@ export default function App() {
                 }`}
               >
                 <GraduationCap className="h-4 w-4" aria-hidden="true" />
-              </button>
+              </button>}
               <ThemeSwitcher variant="compact" />
               <PWAInstallButton />
               <button
@@ -1525,7 +1525,7 @@ export default function App() {
         {/* Mobile Bottom Tab Bar — exactly 5 destinations matching grid-cols-5 */}
         <nav
           aria-label="Navegação móvel"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line grid grid-cols-5"
+          className={`lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line grid ${isSuperadmin ? 'grid-cols-6' : 'grid-cols-5'}`}
         >
           {visibleMobileNav.map((item) => {
             const Icon = item.icon;
