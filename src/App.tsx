@@ -190,6 +190,15 @@ export default function App() {
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
   const [isSuperadmin, setIsSuperadmin] = useState(false);
+  const [platformInvitationToken, setPlatformInvitationToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const fromUrl = new URLSearchParams(window.location.search).get('platform_invite');
+    if (fromUrl) {
+      try { window.localStorage.setItem('pending_platform_invite', fromUrl); } catch { /* storage unavailable */ }
+      return fromUrl;
+    }
+    try { return window.localStorage.getItem('pending_platform_invite'); } catch { return null; }
+  });
 
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
@@ -754,6 +763,7 @@ export default function App() {
       <ErrorBoundary>
         <AuthGate
           mode="onboarding"
+          platformInvitationToken={platformInvitationToken}
           availableOrgs={availableOrgs}
           onSelectOrg={(org) => {
             setActiveOrg(org);
@@ -766,6 +776,8 @@ export default function App() {
             ]);
             setActiveOrg(org);
             setMembershipStatus('unknown');
+            setPlatformInvitationToken(null);
+            try { window.localStorage.removeItem('pending_platform_invite'); } catch { /* storage unavailable */ }
           }}
           onNavigatePublic={navigateToPath}
         />
