@@ -1119,10 +1119,9 @@ export default function App() {
                   );
                 }
                 return (
-                  <>
+                  <div key={item.key} className="contents">
                     {groupHeading}
                     <button
-                      key={item.key}
                       type="button"
                       onClick={() => navigateTo(item.key)}
                       className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
@@ -1134,7 +1133,7 @@ export default function App() {
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </button>
-                  </>
+                  </div>
                 );
               })}
             </nav>
