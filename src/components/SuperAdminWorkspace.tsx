@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Activity, Bot, Building2, BriefcaseBusiness, FolderKanban, RefreshCw,
   Search, Users, FileText, MapPin, CheckCircle2, Clock3, AlertCircle,
@@ -88,7 +88,7 @@ export function SuperAdminWorkspace({ section }: { section: string }) {
     { key: 'reports', label: 'Laudos', icon: FileText },
   ];
 
-  const table = (headers: string[], rows: Array<Array<React.ReactNode>>) => (
+  const table = (headers: string[], rows: Array<Array<ReactNode>>) => (
     <div className="overflow-x-auto rounded-xl border border-line bg-surface">
       <table className="w-full min-w-[680px] text-sm">
         <thead className="bg-surface-subtle text-left text-xs uppercase tracking-wide text-ink-muted">
