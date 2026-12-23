@@ -332,7 +332,7 @@ export function AuthGate({
       onOrgReady(org);
     } catch (err) {
       console.error(err);
-      setError('Falha ao registrar organização. Verifique sua conexão e permissões.');
+      setError(err instanceof Error ? err.message : 'Falha ao registrar organização. Verifique sua conexão e permissões.');
     } finally {
       setCreatingOrg(false);
     }
