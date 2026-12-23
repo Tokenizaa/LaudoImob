@@ -719,6 +719,7 @@ export default function App() {
           mode="login"
           initialSubView={route.kind === 'auth_register' ? 'register' : 'login'}
           platformInvitationToken={platformInvitationToken}
+          organizationInvitationToken={organizationInvitationToken}
           onNavigatePublic={navigateToPath}
           onOrgReady={(org) => {
             setActiveOrg(org);

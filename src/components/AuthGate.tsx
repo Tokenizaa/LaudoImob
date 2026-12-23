@@ -52,6 +52,7 @@ interface AuthGateProps {
   onSelectOrg?: (org: Organization) => void;
   onNavigatePublic?: (path: string) => void;
   platformInvitationToken?: string | null;
+  organizationInvitationToken?: string | null;
 }
 
 function GoogleIcon() {
@@ -95,6 +96,7 @@ export function AuthGate({
   onSelectOrg,
   onNavigatePublic,
   platformInvitationToken,
+  organizationInvitationToken,
 }: AuthGateProps) {
   const [subView, setSubView] = useState<AuthSubView>(initialSubView);
   useEffect(() => {
@@ -126,6 +128,7 @@ export function AuthGate({
   const [creatingOrg, setCreatingOrg] = useState(false);
 
   const passwordEval = useMemo(() => evaluatePassword(password), [password]);
+  const hasInvitationToken = Boolean(platformInvitationToken || organizationInvitationToken);
 
   useEffect(() => {
     if (resendCooldown <= 0) return;
@@ -191,7 +194,7 @@ export function AuthGate({
       return;
     }
     setSubmitting(true);
-    if (!platformInvitationToken) {
+    if (!hasInvitationToken) {
       setError('Cadastro disponível somente por convite empresarial. Solicite um link ao Super Admin.');
       return;
     }
@@ -595,7 +598,7 @@ export function AuthGate({
                     {googleLoading ? 'Conectando ao Google...' : 'Continuar com Google'}
                   </Button>
 
-                  {platformInvitationToken ? (
+                  {hasInvitationToken ? (
                     <p className="mt-6 text-center text-[14px] text-[var(--text-secondary)]">
                       Recebeu um convite empresarial?{' '}
                       <button
@@ -620,8 +623,8 @@ export function AuthGate({
                     Criar sua conta
                   </h2>
                   <p className="mt-2 text-[15px] text-[var(--text-secondary)] leading-relaxed">
-                    {platformInvitationToken
-                      ? 'Confirme seu e-mail e conclua o cadastro da empresa usando este convite.'
+                    {hasInvitationToken
+                      ? 'Confirme seu e-mail e conclua o acesso à empresa usando este convite.'
                       : 'O cadastro de novos administradores é feito por convite do Super Admin.'}
                   </p>
 
