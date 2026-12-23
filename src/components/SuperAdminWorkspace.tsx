@@ -12,6 +12,10 @@ type Overview = {
   jobs: Array<Record<string, any>>;
   users: Array<Record<string, any>>;
   agents: Array<Record<string, any>>;
+  properties: Array<Record<string, any>>;
+  clients: Array<Record<string, any>>;
+  reports: Array<Record<string, any>>;
+  documents: Array<Record<string, any>>;
   recentActivity: Array<Record<string, any>>;
   platformActivity: Array<Record<string, any>>;
 };
@@ -26,6 +30,7 @@ const TITLES: Record<string, { title: string; description: string }> = {
   platformCompanies: { title: 'Todas as empresas', description: 'Organizações cadastradas e situação de onboarding.' },
   platformProjects: { title: 'Todos os projetos', description: 'Projetos de agentes vinculados às organizações.' },
   platformJobs: { title: 'Trabalhos técnicos', description: 'Operações técnicas de todas as empresas.' },
+  platformRecords: { title: 'Cadastros e documentos', description: 'Clientes, imóveis, laudos e documentos de todas as organizações.' },
   platformUsers: { title: 'Usuários e equipes', description: 'Contas, vínculos e administradores da plataforma.' },
   platformAgents: { title: 'Agentes de inteligência artificial', description: 'Agentes, departamentos e indicadores de execução.' },
   platformAudit: { title: 'Auditoria global', description: 'Atividades das empresas e ações administrativas da plataforma.' },
@@ -132,6 +137,28 @@ export function SuperAdminWorkspace({ section }: { section: string }) {
         statusLabel(item.status),
         formatDate(item.created_at),
       ]));
+    }
+    if (section === 'platformRecords') {
+      return (
+        <div className="space-y-6">
+          <section className="space-y-3"><h2 className="font-semibold text-ink">Imóveis</h2>{table(['Imóvel', 'Empresa', 'Endereço', 'Criado em'], filterRows(overview.properties).map((item) => [
+            <span className="font-semibold">{item.title ?? '—'}</span>, orgNames.get(String(item.organization_id)) ?? '—',
+            [item.address, item.city, item.state].filter(Boolean).join(', ') || '—', formatDate(item.created_at),
+          ]))}</section>
+          <section className="space-y-3"><h2 className="font-semibold text-ink">Clientes</h2>{table(['Cliente', 'Empresa', 'Contato', 'Localização'], filterRows(overview.clients).map((item) => [
+            <span className="font-semibold">{item.name ?? '—'}</span>, orgNames.get(String(item.organization_id)) ?? '—',
+            item.email ?? item.phone ?? '—', [item.city, item.state].filter(Boolean).join(' / ') || '—',
+          ]))}</section>
+          <section className="space-y-3"><h2 className="font-semibold text-ink">Laudos</h2>{table(['Laudo', 'Empresa', 'Trabalho', 'Situação'], filterRows(overview.reports).map((item) => [
+            <span className="font-semibold">{item.title ?? item.id}</span>, orgNames.get(String(item.organization_id)) ?? '—',
+            item.job_id ?? '—', statusLabel(item.status),
+          ]))}</section>
+          <section className="space-y-3"><h2 className="font-semibold text-ink">Documentos</h2>{table(['Documento', 'Empresa', 'Categoria', 'Conferência'], filterRows(overview.documents).map((item) => [
+            <span className="font-semibold">{item.name ?? '—'}</span>, orgNames.get(String(item.organization_id)) ?? '—',
+            item.category ?? '—', statusLabel(item.conference_status),
+          ]))}</section>
+        </div>
+      );
     }
     if (section === 'platformUsers') {
       return table(['Usuário', 'E-mail', 'Acesso', 'Situação', 'Criado em'], filterRows(overview.users).map((item) => [
