@@ -421,16 +421,24 @@ export async function createApp(options: CreateAppOptions = {}) {
         return count ?? 0;
       };
 
+      const countPendingApprovals = async (): Promise<number> => {
+        let query = userDb.from('agent_approvals').select('approval_id', { count: 'exact', head: true }).eq('status', 'pending');
+        if (organizationId) query = query.eq('organization_id', organizationId);
+        const { count, error } = await query;
+        if (error) throw error;
+        return count ?? 0;
+      };
+
       const [organizations, projects, jobs, properties, clients, agentProjects, agentTasks, pendingApprovalsCount] =
         await Promise.all([
-          countFor('organizations'),
+          organizationId ? Promise.resolve(1) : countFor('organizations'),
           countFor('business_projects'),
           countFor('jobs'),
           countFor('properties'),
           countFor('clients'),
           countFor('agent_projects'),
           countFor('agent_tasks'),
-          countFor('agent_approvals'),
+          countPendingApprovals(),
         ]);
 
       let recentQuery = userDb.from('business_projects').select('name,status').order('updated_at', { ascending: false }).limit(5);
