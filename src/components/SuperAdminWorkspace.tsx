@@ -71,7 +71,7 @@ export function SuperAdminWorkspace({ section }: { section: string }) {
 
   const title = TITLES[section] ?? TITLES.platformOverview;
   const orgNames = useMemo(
-    () => new Map(overview.organizations.map((org) => [String(org.id), String(org.name ?? 'Empresa sem nome')])),
+    () => new Map(overview.organizations.map((org) => [String(org.id), String(org.name ?? 'Empresa sem nome')] as const)),
     [overview.organizations],
   );
   const filterRows = (rows: Array<Record<string, any>>) => {
