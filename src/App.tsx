@@ -126,6 +126,7 @@ type NavKey =
   | 'platformOverview'
   | 'platformClients'
   | 'platformChat'
+  | 'platformExecutions'
   | 'platformCompanies'
   | 'platformProjects'
   | 'platformJobs'
