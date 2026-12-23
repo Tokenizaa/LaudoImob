@@ -5,11 +5,11 @@ import { validateSafeOutboundHttpsUrl } from '../server/marketResearch';
 
 describe('Round 3 security & SSRF checks (Supabase)', () => {
   const schemaSql = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222000001_initial_schema.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223060635_20261222000001_initial_schema.sql'),
     'utf8',
   );
   const rlsSql = fs.readFileSync(
-    path.resolve(process.cwd(), 'supabase/migrations/20261222000002_rls_and_rbac.sql'),
+    path.resolve(process.cwd(), 'supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql'),
     'utf8',
   );
   const storageSql = fs.readFileSync(
