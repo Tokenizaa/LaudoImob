@@ -34,6 +34,16 @@ describe('RBAC, multi-tenant isolation, and native templates', () => {
     expect(canAccessNavigation('consulta', 'settings')).toBe(false);
     expect(canAccessNavigation('colaborador', 'settings')).toBe(false);
   });
+  it('keeps the client workspace as the entry point for every project resource', () => {
+    for (const role of ['owner', 'admin', 'gestor', 'revisor', 'profissional', 'avaliador', 'perito', 'colaborador', 'consulta'] as const) {
+      if (hasPermission(role, 'jobs.read')) {
+        expect(canAccessNavigation(role, 'clients')).toBe(true);
+        expect(canAccessNavigation(role, 'jobs')).toBe(true);
+      }
+      if (hasPermission(role, 'documents.read')) expect(canAccessNavigation(role, 'documents')).toBe(true);
+    }
+  });
+
   it('requires formal ownership transfer instead of a role dropdown change', () => {
     const members = [
       { uid: 'owner-1', displayName: 'Owner', email: 'owner@example.com', role: 'owner' as const, status: 'ativo' as const },

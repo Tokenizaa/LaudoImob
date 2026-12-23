@@ -127,8 +127,8 @@ export function DashboardView({
   return (
     <div className="space-y-8">
       <PageHeader
-        title="Painel operacional"
-        description={`Acompanhamento consolidado de imóveis, dossiês, avaliações, vistorias e pendências documentais.${
+        title="Visão geral da empresa"
+        description={`Acompanhe clientes, imóveis, avaliações, vistorias, documentos, equipe e pendências da operação.${
           hasDemoRecords ? ' Contém registros identificados como [DEMO].' : ''
         }`}
         meta={
@@ -161,7 +161,7 @@ export function DashboardView({
         actions={
           <Button variant="primary" onClick={() => onCreateJob(null)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Nova operação
+            Novo trabalho técnico
           </Button>
         }
       />

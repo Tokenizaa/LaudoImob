@@ -141,13 +141,11 @@ type NavKey =
   | 'platformAudit';
 
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { key: 'properties', label: 'Imóveis', icon: Building2 },
-  { key: 'clients', label: 'Clientes', icon: Users },
-  { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
-  { key: 'intelligence', label: 'Central de Inteligência', icon: BrainCircuit },
+  { key: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
+  { key: 'clients', label: 'Clientes e projetos', icon: Users },
+  { key: 'intelligence', label: 'Inteligência', icon: BrainCircuit },
+  { key: 'team', label: 'Equipe e acessos', icon: ShieldCheck },
   { key: 'tutorials', label: 'Academia', icon: GraduationCap },
-  { key: 'team', label: 'Equipe e auditoria', icon: ShieldCheck },
   { key: 'settings', label: 'Configurações', icon: Settings },
 ];
 
@@ -159,10 +157,9 @@ const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: type
 
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
-  { key: 'properties', shortLabel: 'Imóveis', icon: Building2 },
-  { key: 'documents', shortLabel: 'Documentos', icon: FileText },
+  { key: 'clients', shortLabel: 'Clientes', icon: Users },
+  { key: 'documents', shortLabel: 'Dossiês', icon: FileText },
   { key: 'field', shortLabel: 'Campo', icon: Camera },
-  { key: 'jobs', shortLabel: 'Trabalhos', icon: Briefcase },
 ];
 
 export default function App() {
@@ -207,9 +204,9 @@ export default function App() {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
-  const [propertiesMenuOpen, setPropertiesMenuOpen] = useState(true);
-  const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(true);
-  const [tutorialsMenuOpen, setTutorialsMenuOpen] = useState(true);
+  const [clientsMenuOpen, setClientsMenuOpen] = useState(false);
+  const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(false);
+  const [tutorialsMenuOpen, setTutorialsMenuOpen] = useState(false);
   const [tutorialCategory, setTutorialCategory] = useState<TutorialCategoryId | null>(null);
   const [intelligenceSection, setIntelligenceSection] = useState<IntelligenceSection>('chat');
   const [intelligenceCounts, setIntelligenceCounts] = useState<IntelligenceMetaCounts>({
@@ -521,6 +518,7 @@ export default function App() {
     setOnboardingInitialPropertyId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
+    setClientsMenuOpen(true);
     setNav('clients');
     setClientCreateRequest((value) => value + 1);
   };
@@ -532,6 +530,7 @@ export default function App() {
     setOnboardingInitialPropertyId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
+    setClientsMenuOpen(true);
     setNav('properties');
     setPropertyCreateRequest((value) => value + 1);
   };
@@ -546,6 +545,7 @@ export default function App() {
     setSelectedJob(null);
     setSelectedProperty(property);
     setDossierTab('documentacao');
+    setClientsMenuOpen(true);
     setNav('properties');
   };
 
@@ -584,7 +584,7 @@ export default function App() {
     setSelectedJob(null);
     setSelectedProperty(property);
     setDossierTab('visao_geral');
-    setPropertiesMenuOpen(true);
+    setClientsMenuOpen(true);
     setNav('properties');
   };
 
@@ -1007,68 +1007,61 @@ export default function App() {
                 const Icon = item.icon;
                 const isActive =
                   (nav === item.key && !selectedJob && !selectedProperty) ||
-                  (item.key === 'properties' && Boolean(selectedProperty) && nav !== 'documents');
+                  (item.key === 'clients' && ['clients', 'properties', 'jobs', 'documents'].includes(nav));
                 const groupLabel = 'group' in item && typeof item.group === 'string' ? item.group : '';
                 const previousGroup = 'group' in (visibleSidebarNav[index - 1] ?? {}) && typeof (visibleSidebarNav[index - 1] as any).group === 'string' ? (visibleSidebarNav[index - 1] as any).group : '';
                 const groupHeading = isSuperadmin && groupLabel && groupLabel !== previousGroup
                   ? <p className="px-3 pt-4 pb-1 text-[9px] font-bold tracking-[.16em] text-[var(--text-sidebar-muted)]">{groupLabel}</p>
                   : null;
-                if (item.key === 'properties') {
+                if (item.key === 'clients') {
+                  const clientSections = [
+                    { key: 'clients' as NavKey, label: 'Clientes', visible: true },
+                    { key: 'properties' as NavKey, label: 'Imóveis', visible: canAccessNavigation(role, 'properties') },
+                    { key: 'jobs' as NavKey, label: 'Trabalhos técnicos', visible: canAccessNavigation(role, 'jobs') },
+                    { key: 'documents' as NavKey, label: 'Documentos e dossiês', visible: canAccessNavigation(role, 'documents') },
+                  ];
                   return (
                     <div key={item.key} className="space-y-0.5">
                       <button
                         type="button"
-                        aria-expanded={propertiesMenuOpen}
+                        aria-expanded={clientsMenuOpen}
                         onClick={() => {
-                          setPropertiesMenuOpen((open) => !open);
-                          if (!selectedProperty) navigateTo('properties');
+                          setClientsMenuOpen((open) => !open);
+                          if (!['clients', 'properties', 'jobs', 'documents'].includes(nav)) navigateTo('clients');
                         }}
                         className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
-                          isActive
-                            ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]'
-                            : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                          isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0" />
-                        <span className="flex-1 text-left">Imóveis</span>
-                        <ChevronDown
-                          className={`h-4 w-4 transition-transform duration-150 ${
-                            propertiesMenuOpen ? 'rotate-180' : ''
-                          }`}
-                        />
+                        <span className="flex-1 text-left">Clientes e projetos</span>
+                        <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${clientsMenuOpen ? 'rotate-180' : ''}`} />
                       </button>
-                      {propertiesMenuOpen && (
+                      {clientsMenuOpen && (
                         <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
-                          <button
-                            type="button"
-                            onClick={() => navigateTo('properties')}
-                            className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors cursor-pointer ${
-                              !selectedProperty && nav === 'properties'
-                                ? 'bg-[var(--bg-sidebar-hover)] text-white'
-                                : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
-                            }`}
-                          >
-                            Todos os imóveis
-                          </button>
+                          {clientSections.filter((section) => section.visible).map((section) => (
+                            <button
+                              key={section.key}
+                              type="button"
+                              onClick={() => navigateTo(section.key)}
+                              className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors cursor-pointer ${
+                                nav === section.key && !selectedProperty && !selectedJob
+                                  ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)]'
+                                  : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
+                              }`}
+                            >
+                              {section.label}
+                            </button>
+                          ))}
                           {selectedProperty && (
                             <>
-                              <p className="px-2.5 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">
-                                Dossiê aberto
-                              </p>
-                              <p
-                                className="px-2.5 pb-1 text-xs font-medium text-white truncate"
-                                title={selectedProperty.title}
-                              >
-                                {selectedProperty.title}
-                              </p>
+                              <p className="px-2.5 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">Projeto / imóvel aberto</p>
+                              <p className="px-2.5 pb-1 text-xs font-medium text-white truncate" title={selectedProperty.title}>{selectedProperty.title}</p>
                               {DOSSIER_TABS.map((section) => (
                                 <button
                                   key={section.key}
                                   type="button"
-                                  onClick={() => {
-                                    setNav('properties');
-                                    setDossierTab(section.key);
-                                  }}
+                                  onClick={() => { setNav('properties'); setDossierTab(section.key); }}
                                   className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
                                     nav !== 'documents' && dossierTab === section.key
                                       ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
@@ -1078,16 +1071,8 @@ export default function App() {
                                   {section.label}
                                 </button>
                               ))}
-                              <button
-                                type="button"
-                                onClick={() => setNav('documents')}
-                                className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
-                                  nav === 'documents'
-                                    ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
-                                    : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
-                                }`}
-                              >
-                                Gestão documental
+                              <button type="button" onClick={() => setNav('documents')} className="w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white">
+                                Central documental
                               </button>
                             </>
                           )}

@@ -251,9 +251,9 @@ export function TeamAndAuditView({
   return (
     <div className="space-y-6">
       <div className="border-b border-[var(--border-subtle)] pb-4">
-        <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">Equipe, responsabilidade e auditoria</h1>
+        <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">Equipe e acessos</h1>
         <p className="mt-1 text-[15px] text-[var(--text-muted)]">
-          Gestão multiempresa, permissões RBAC, registros CREA/CAU e trilha de auditoria imutável.
+          Convide funcionários, atribua responsabilidades, controle permissões e acompanhe as alterações realizadas na empresa.
         </p>
       </div>
 
