@@ -11,6 +11,8 @@ describe('RBAC, multi-tenant isolation, and native templates', () => {
   });
 
   it('enforces role boundaries accurately', () => {
+    expect(hasPermission('owner', 'members.manage')).toBe(true);
+    expect(hasPermission('owner', 'reports.approve_issue')).toBe(true);
     expect(hasPermission('admin', 'members.manage')).toBe(true);
     expect(hasPermission('admin', 'reports.approve_issue')).toBe(true);
     expect(hasPermission('revisor', 'reports.approve_issue')).toBe(true);

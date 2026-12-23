@@ -463,7 +463,7 @@ export default function App() {
   }, [activeOrg?.id, refreshOrgData]);
 
   const handleLoadDemo = async () => {
-    if (!activeOrg) return;
+    if (!activeOrg || !hasPermission(role, 'org.manage')) return;
     setLoadingDemo(true);
     setDemoSeedResult(null);
     try {
@@ -482,7 +482,7 @@ export default function App() {
   };
 
   const handleClearDemo = async () => {
-    if (!activeOrg) return;
+    if (!activeOrg || !hasPermission(role, 'org.manage')) return;
     setLoadingDemo(true);
     try {
       await clearDemoData(activeOrg.id);
@@ -496,12 +496,14 @@ export default function App() {
   };
 
   const handleCreateJob = (modality?: JobModality | null) => {
+    if (!hasPermission(role, 'jobs.create')) return;
     setOnboardingInitialPropertyId(null);
     setOnboardingInitialModality(modality ?? null);
     setShowCreationFlow(true);
   };
 
   const startWorkCreation = (modality: JobModality | null, propertyId?: string | null) => {
+    if (!hasPermission(role, 'jobs.create')) return;
     setShowCreationFlow(false);
     setOnboardingInitialModality(modality);
     setOnboardingInitialPropertyId(propertyId ?? null);
@@ -509,6 +511,7 @@ export default function App() {
   };
 
   const startClientCreation = () => {
+    if (!hasPermission(role, 'clients.write')) return;
     setShowCreationFlow(false);
     setOnboardingInitialModality(null);
     setOnboardingInitialPropertyId(null);
@@ -519,6 +522,7 @@ export default function App() {
   };
 
   const startPropertyCreation = () => {
+    if (!hasPermission(role, 'properties.write')) return;
     setShowCreationFlow(false);
     setOnboardingInitialModality(null);
     setOnboardingInitialPropertyId(null);
@@ -529,6 +533,7 @@ export default function App() {
   };
 
   const startDocumentCreation = (propertyId: string) => {
+    if (!hasPermission(role, 'documents.write')) return;
     const property = properties.find((item) => item.id === propertyId);
     if (!property) return;
     setShowCreationFlow(false);
@@ -541,6 +546,7 @@ export default function App() {
   };
 
   const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
+    if (!hasPermission(role, 'jobs.create')) return;
     setOnboardingInitialPropertyId(propertyId);
     setOnboardingInitialModality(modality);
     setShowCreationFlow(true);
@@ -1378,6 +1384,8 @@ export default function App() {
                 professionals={professionals}
                 auditLogs={auditLogs}
                 loadingDemo={loadingDemo}
+                canCreateJob={hasPermission(role, 'jobs.create')}
+                canManageDemo={hasPermission(role, 'org.manage')}
                 demoSeedResult={demoSeedResult}
                 onCloseDemoResult={() => setDemoSeedResult(null)}
                 onLoadDemo={handleLoadDemo}

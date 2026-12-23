@@ -37,6 +37,8 @@ interface DashboardViewProps {
   onOpenJob: (job: TechnicalJob) => void;
   onLoadDemo: () => Promise<void>;
   onClearDemo?: () => Promise<void>;
+  canCreateJob: boolean;
+  canManageDemo: boolean;
   onCloseDemoResult?: () => void;
   loadingDemo: boolean;
   demoSeedResult?: DemoSeedResult | null;
@@ -54,6 +56,8 @@ export function DashboardView({
   onOpenJob,
   onLoadDemo,
   onClearDemo,
+  canCreateJob,
+  canManageDemo,
   onCloseDemoResult,
   loadingDemo,
   demoSeedResult,
@@ -251,7 +255,7 @@ export function DashboardView({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            {onClearDemo && (
+            {canManageDemo && onClearDemo && (
               <Button
                 variant="secondary"
                 disabled={loadingDemo}
@@ -287,13 +291,17 @@ export function DashboardView({
           description="Comece cadastrando um cliente ou imóvel, inicie uma avaliação ou vistoria, ou anexe documentos a um dossiê. Todas as operações começam pela mesma central de criação."
           action={
             <>
-              <Button variant="primary" onClick={() => onCreateJob(null)}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Começar configuração
-              </Button>
-              <Button variant="secondary" disabled={loadingDemo} onClick={onLoadDemo}>
-                {loadingDemo ? 'Carregando...' : 'Carregar dados [DEMO]'}
-              </Button>
+              {canCreateJob && (
+                <Button variant="primary" onClick={() => onCreateJob(null)}>
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  Começar configuração
+                </Button>
+              )}
+              {canManageDemo && (
+                <Button variant="secondary" disabled={loadingDemo} onClick={onLoadDemo}>
+                  {loadingDemo ? 'Carregando...' : 'Carregar dados [DEMO]'}
+                </Button>
+              )}
             </>
           }
         />

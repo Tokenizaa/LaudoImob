@@ -82,6 +82,7 @@ import {
   type StatementNature,
   type TechnicalJob,
 } from '../types/domain';
+import { hasPermission } from '../lib/rbac';
 import { PropertyMarketResearchSection } from './PropertyMarketResearchSection';
 
 export type DossierTab =
@@ -163,9 +164,9 @@ export function PropertyDossierView({
   onTabChange,
   onOpenDocumentCenter,
 }: PropertyDossierViewProps) {
-  const canWriteTech = role !== 'colaborador';
-  const isAdmin = role === 'admin';
-  const canIssue = role === 'admin' || role === 'revisor';
+  const canWriteTech = hasPermission(role, 'properties.write');
+  const isAdmin = hasPermission(role, 'org.manage');
+  const canIssue = hasPermission(role, 'reports.approve_issue');
 
   const tab = activeTab;
   const setTab = onTabChange;
@@ -697,7 +698,7 @@ export function PropertyDossierView({
   const handleUpdateConference = async (docRec: PropertyDocument, nextStatus: DocumentConferenceStatus) => {
     if (!canWriteTech) return;
     if ((nextStatus === 'emitido' || nextStatus === 'retificado') && !canIssue) {
-      setBanner({ type: 'err', text: 'Apenas revisores e administradores podem marcar como emitido/retificado.' });
+      setBanner({ type: 'err', text: 'Apenas proprietários, administradores e revisores podem marcar como emitido/retificado.' });
       return;
     }
     try {
