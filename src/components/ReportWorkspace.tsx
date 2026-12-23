@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
-import { issueReportVersion, listReportVersions, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
+import { issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import {
   REPORT_STATUS_LABELS,
@@ -183,6 +183,7 @@ export function ReportWorkspace({
         activeVersion: versionNumber,
         locked: true,
       };
+      const documents = property ? await listPropertyDocuments(org.id, property.id) : [];
       const issuedPdf = await generateTechnicalReportPdf({
         organization: org,
         job,
@@ -193,6 +194,7 @@ export function ReportWorkspace({
         calculations,
         findings,
         photos,
+        documents,
       });
       await storeIssuedReportPdf(org.id, job.id, property?.id, reportId, versionNumber, issuedPdf.output('blob'));
       setShowRectify(false);
@@ -229,6 +231,7 @@ export function ReportWorkspace({
       conclusions,
       createdBy: '',
     };
+    const documents = property ? await listPropertyDocuments(org.id, property.id) : [];
     const pdf = await generateTechnicalReportPdf({
       organization: org,
       job,
@@ -239,6 +242,7 @@ export function ReportWorkspace({
       calculations,
       findings,
       photos,
+      documents,
     });
     const safeName = (job.code || 'laudo').replace(/[^a-zA-Z0-9_-]/g, '_');
     pdf.save(`${safeName}_v${reportObj.activeVersion}.pdf`);

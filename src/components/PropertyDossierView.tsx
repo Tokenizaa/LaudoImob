@@ -33,7 +33,12 @@ import {
   deletePropertyDocument,
   deletePropertyEvidence,
   listDossierSnapshots,
+  listCalculations,
   listFindings,
+  listInspections,
+  listPhotos,
+  listReports,
+  listReportVersions,
   listPropertyDocuments,
   listPropertyEvidence,
   listPropertyHistory,
@@ -767,10 +772,24 @@ export function PropertyDossierView({
     setBusyAction('Empacotando dossiê completo em ZIP...');
     setBanner(null);
     try {
+      const technicalArtifacts = await Promise.all(linkedJobs.map(async (job) => {
+        const [inspections, findings, photos, calculations, reports] = await Promise.all([
+          listInspections(org.id, job.id),
+          listFindings(org.id, job.id),
+          listPhotos(org.id, job.id),
+          listCalculations(org.id, job.id),
+          listReports(org.id, job.id),
+        ]);
+        const reportVersions = (await Promise.all(
+          reports.map((report) => listReportVersions(org.id, job.id, report.id)),
+        )).flat();
+        return { job, inspections, findings, photos, calculations, reports, reportVersions };
+      }));
       const res = await buildDossierZip({
         property,
         documents,
         evidence,
+        technicalArtifacts,
         includeIdentificationSummary: true,
         onProgress: (label) => setBusyAction(label),
       });

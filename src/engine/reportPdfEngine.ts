@@ -9,8 +9,11 @@ import {
   type InspectionFinding,
   type JobPhoto,
   type MarketSample,
+  DOCUMENT_CATEGORY_LABELS,
+  DOCUMENT_CONFERENCE_LABELS,
   type Organization,
   type Property,
+  type PropertyDocument,
   type TechnicalJob,
   type TechnicalReport,
 } from '../types/domain.ts';
@@ -27,10 +30,11 @@ export interface PdfBuildPayload {
   calculations: CalculationRecord[];
   findings: InspectionFinding[];
   photos: JobPhoto[];
+  documents?: PropertyDocument[];
 }
 
 export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Promise<jsPDF> {
-  const { organization, job, report, client, property, samples, calculations, findings, photos } = payload;
+  const { organization, job, report, client, property, samples, calculations, findings, photos, documents = [] } = payload;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -167,6 +171,72 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
       y = doc.lastAutoTable.finalY + 8;
     }
 
+    if (sec.autoSource === 'job_client') {
+      ensureSpace(34);
+      autoTable(doc, {
+        startY: y,
+        margin: { left: margin, right: margin },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
+        head: [['Identificação complementar', 'Registro']],
+        body: [
+          ['Contratante / solicitante', client?.name || job.reviewerName || 'Não informado'],
+          ['Finalidade', job.purpose || 'Não informada'],
+          ['Objetivo', job.objective || 'Não informado'],
+          ['Informações de mercado', job.marketInfo || 'Não informadas'],
+          ['Restrições / pressupostos', job.restrictions || 'Não informados'],
+          ['Prazo', job.dueDate || 'Não informado'],
+        ],
+      });
+      // @ts-expect-error jspdf-autotable attaches lastAutoTable
+      y = doc.lastAutoTable.finalY + 8;
+    }
+
+    if (sec.autoSource === 'property_docs') {
+      ensureSpace(28);
+      if (documents.length > 0) {
+        autoTable(doc, {
+          startY: y,
+          margin: { left: margin, right: margin },
+          styles: { fontSize: 8, cellPadding: 2.2 },
+          headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
+          head: [['Documento', 'Categoria', 'Data', 'Conferência', 'Arquivo']],
+          body: documents.map((item) => [
+            item.name,
+            DOCUMENT_CATEGORY_LABELS[item.category] || item.category,
+            item.includedDate || item.issueDate || '—',
+            DOCUMENT_CONFERENCE_LABELS[item.conferenceStatus] || item.conferenceStatus,
+            item.storageBackend === 'metadata_only' ? 'Sem binário' : item.originalFileName || 'Arquivo anexado',
+          ]),
+        });
+        // @ts-expect-error jspdf-autotable attaches lastAutoTable
+        y = doc.lastAutoTable.finalY + 8;
+      } else {
+        doc.setFontSize(9);
+        doc.text('Nenhum documento foi vinculado ao imóvel até a data de geração.', margin, y);
+        y += 8;
+      }
+    }
+
+    if (sec.autoSource === 'inspection_meta') {
+      ensureSpace(24);
+      autoTable(doc, {
+        startY: y,
+        margin: { left: margin, right: margin },
+        styles: { fontSize: 8.5, cellPadding: 2.5 },
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
+        head: [['Dados da inspeção', 'Quantidade / Informação']],
+        body: [
+          ['Constatações registradas', String(findings.length)],
+          ['Fotografias anexadas', String(photos.length)],
+          ['Modalidade técnica', MODALITY_LABELS[job.modality]],
+          ['Data de referência', job.referenceDate || 'Não informada'],
+        ],
+      });
+      // @ts-expect-error jspdf-autotable attaches lastAutoTable
+      y = doc.lastAutoTable.finalY + 8;
+    }
+
     // Auto-insert Market Samples. Native templates and demo drafts use
     // distinct sources so each section renders only its own data.
     if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'samples') {
@@ -194,7 +264,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
     }
 
     // Auto-insert the saved valuation calculation in its own section.
-    if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'calculations') {
+    if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'calculations' || sec.autoSource === 'calculation_summary' || sec.autoSource === 'framing') {
       const latestCalc = calculations[0];
       if (latestCalc) {
         ensureSpace(32);
@@ -219,7 +289,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
     }
 
     // Auto-insert Findings Table
-    if (sec.autoSource === 'findings' && findings.length > 0) {
+    if ((sec.autoSource === 'findings' || sec.autoSource === 'inspection_meta') && findings.length > 0) {
       ensureSpace(30);
       autoTable(doc, {
         startY: y,

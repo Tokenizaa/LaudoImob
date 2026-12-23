@@ -21,6 +21,12 @@ import {
   type PropertyDocument,
   type PropertyDocumentCategory,
   type PropertyEvidence,
+  type CalculationRecord,
+  type InspectionFinding,
+  type InspectionRecord,
+  type JobPhoto,
+  type ReportVersion,
+  type TechnicalReport,
   type TechnicalJob,
 } from '../types/domain.ts';
 import { formatBRL, formatNumber } from './valuationEngine.ts';
@@ -69,19 +75,30 @@ export interface DossierZipResult {
   foldersCreated: string[];
 }
 
+export interface DossierTechnicalArtifact {
+  job: TechnicalJob;
+  inspections: InspectionRecord[];
+  findings: InspectionFinding[];
+  photos: JobPhoto[];
+  calculations: CalculationRecord[];
+  reports: TechnicalReport[];
+  reportVersions: ReportVersion[];
+}
+
 export async function buildDossierZip(params: {
   property?: Property;
   documents: PropertyDocument[];
   evidence: PropertyEvidence[];
+  technicalArtifacts?: DossierTechnicalArtifact[];
   includeIdentificationSummary?: boolean;
   onProgress?: (label: string, current: number, total: number) => void;
 }): Promise<DossierZipResult> {
-  const { property, documents, evidence, includeIdentificationSummary = false, onProgress } = params;
+  const { property, documents, evidence, technicalArtifacts = [], includeIdentificationSummary = false, onProgress } = params;
   const zip = new JSZip();
   const root = zip.folder('DOSSIE_IMOVEL');
   if (!root) throw new Error('Falha ao inicializar estrutura do arquivo ZIP.');
 
-  const total = documents.length + evidence.length + (includeIdentificationSummary && property ? 1 : 0);
+  const total = documents.length + evidence.length + (includeIdentificationSummary && property ? 1 : 0) + technicalArtifacts.reduce((sum, item) => sum + 1 + item.photos.length, 0);
   let done = 0;
   let packedCount = 0;
   const foldersUsed = new Set<string>();
@@ -89,7 +106,8 @@ export async function buildDossierZip(params: {
   const isDemoBundle =
     Boolean(property && isDemoMarked(property)) ||
     documents.some((d) => isDemoMarked(d)) ||
-    evidence.some((e) => isDemoMarked(e));
+    evidence.some((e) => isDemoMarked(e)) ||
+    technicalArtifacts.some((item) => Boolean(item.job.isDemo));
   const manifestLines: string[] = [
     ...(isDemoBundle ? [DEMO_DOCUMENT_BANNER, ''] : []),
     'ÍNDICE DO PACOTE DE DOSSIÊ TÉCNICO — BASETÉCNICA',
@@ -203,6 +221,54 @@ export async function buildDossierZip(params: {
       const reason = err instanceof Error ? err.message : 'Falha ao recuperar evidência original.';
       skippedItems.push({ name: ev.title, reason });
       manifestLines.push(`[FALHA] ${ev.title} — ${reason}`);
+    }
+  }
+
+  for (const artifact of technicalArtifacts) {
+    const job = artifact.job;
+    const jobName = sanitizeFileName(job.code || job.title || job.id);
+    const recordsFolderName = '10_TRABALHOS_TECNICOS';
+    const recordsFolder = root.folder(recordsFolderName);
+    const snapshot = {
+      job,
+      inspections: artifact.inspections,
+      findings: artifact.findings,
+      calculations: artifact.calculations,
+      reports: artifact.reports,
+      reportVersions: artifact.reportVersions,
+      photos: artifact.photos.map(({ dataUrl: _dataUrl, ...photo }) => photo),
+    };
+    recordsFolder?.file(`${jobName}_REGISTROS_TECNICOS.json`, JSON.stringify(snapshot, null, 2));
+    foldersUsed.add(recordsFolderName);
+    packedCount += 1;
+    done += 1;
+    manifestLines.push(`[${recordsFolderName}] ${jobName}_REGISTROS_TECNICOS.json | ${MODALITY_LABELS[job.modality]} | ${artifact.findings.length} constatação(ões) | ${artifact.calculations.length} cálculo(s) | ${artifact.reports.length} laudo(s)`);
+
+    for (const photo of artifact.photos) {
+      done += 1;
+      onProgress?.(`Empacotando fotografia: ${photo.caption || photo.originalFileName || photo.id}`, done, total);
+      if (!photo.storagePath || photo.storageBackend === 'metadata_only') {
+        skippedItems.push({ name: photo.caption || photo.id, reason: 'Fotografia registrada sem arquivo binário disponível.' });
+        manifestLines.push(`[IGNORADO] Foto ${photo.id} — Sem arquivo binário anexado.`);
+        continue;
+      }
+      try {
+        const blob = await loadOriginalFileBlob({
+          storageBackend: photo.storageBackend,
+          storagePath: photo.storagePath,
+        });
+        const photoFolderName = `05_VISTORIAS/${jobName}_FOTOGRAFIAS`;
+        const photoFolder = root.folder(photoFolderName);
+        const photoName = uniqueName(photoFolderName, photo.originalFileName || `foto_${photo.number ?? photo.id}.jpg`);
+        photoFolder?.file(photoName, blob);
+        foldersUsed.add(photoFolderName);
+        packedCount += 1;
+        manifestLines.push(`[${photoFolderName}] ${photoName} | ${photo.room} | ${photo.caption} | SHA-256: ${photo.sha256 || 'n/d'}`);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'Falha ao recuperar fotografia original.';
+        skippedItems.push({ name: photo.caption || photo.id, reason });
+        manifestLines.push(`[FALHA] Foto ${photo.id} — ${reason}`);
+      }
     }
   }
 
