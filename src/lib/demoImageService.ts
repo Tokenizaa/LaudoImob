@@ -165,7 +165,7 @@ export async function buildJobPhotosFromDemoCatalog(
       // Nunca inventar um storagePath: esta foto só vira arquivo persistido
       // quando passar pelo fluxo de uploadOriginalFile.
       storageBackend: 'metadata_only',
-      originalFileName: `${item.id}.${item.mimeType === 'image/png' ? 'png' : 'jpg'}`,
+      originalFileName: `${item.id}.jpg`,
       mimeType: item.mimeType,
       fileSizeBytes: item.fileSizeBytes,
       sha256: '',
