@@ -40,7 +40,7 @@ import {
 } from '../lib/demoImageService';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import {
-  createOrganization,
+  acceptPlatformInvitation,
   createPropertyDocument,
   getMyOrgMember,
   saveClient,
@@ -100,6 +100,7 @@ interface FirstAccessOnboardingProps {
   existingProperties?: Property[];
   existingJobs?: TechnicalJob[];
   initialStep?: OnboardingStepNumber;
+  platformInvitationToken?: string | null;
   onSelectOrg?: (org: Organization) => void;
   onOrgCreatedOrUpdated: (org: Organization) => void;
   onPauseToDashboard?: (org: Organization) => void;
@@ -152,6 +153,7 @@ export function FirstAccessOnboarding({
   existingProperties = [],
   existingJobs = [],
   initialStep = 1,
+  platformInvitationToken,
   onSelectOrg,
   onOrgCreatedOrUpdated,
   onPauseToDashboard,
@@ -159,7 +161,12 @@ export function FirstAccessOnboarding({
 }: FirstAccessOnboardingProps) {
   const initialDraft = useMemo<OnboardingDraft>(() => {
     const loaded = loadOnboardingDraft(user.uid);
-    if (loaded && (!existingOrg || loaded.orgId === existingOrg.id || !loaded.orgId)) {
+    if (
+      loaded &&
+      (existingOrg
+        ? loaded.orgId === existingOrg.id || !loaded.orgId
+        : !loaded.orgId)
+    ) {
       return loaded;
     }
     return { step: initialStep };
@@ -462,6 +469,10 @@ export function FirstAccessOnboarding({
       setError('Informe o nome da empresa ou sua identificação profissional.');
       return;
     }
+    if (!org && platformInvitationToken && demoFilledSteps.has(1)) {
+      setError('Os dados de demonstração são apenas para prévia. Limpe os dados de teste e informe os dados reais da empresa.');
+      return;
+    }
     setBusy(true);
     try {
       if (org) {
@@ -499,11 +510,28 @@ export function FirstAccessOnboarding({
         setOrg(updatedOrg);
         onOrgCreatedOrUpdated(updatedOrg);
       } else {
-        const created = await createOrganization({
+        if (!platformInvitationToken) {
+          throw new Error('A criação de uma organização exige um convite empresarial válido do Super Admin.');
+        }
+        if (demoFilledSteps.has(1)) {
+          throw new Error('Os dados de demonstração não podem criar uma empresa real. Limpe os dados de teste e informe os dados verdadeiros.');
+        }
+
+        // The RPC atomically validates the invitation, creates the organization,
+        // assigns the first administrator and marks the invitation as accepted.
+        // Set local/parent state immediately after the RPC succeeds: if the
+        // following profile update fails, retrying step 1 updates this org
+        // instead of attempting to consume the one-time invitation twice.
+        const created = await acceptPlatformInvitation({
+          token: platformInvitationToken,
           name,
           cnpj: orgForm.cnpj || undefined,
           city: orgForm.city || undefined,
           state: orgForm.state || undefined,
+        });
+        setOrg(created);
+
+        await updateOrganization(created.id, {
           address: orgForm.address || undefined,
           phone: orgForm.phone || undefined,
           email: orgForm.email || undefined,
@@ -511,10 +539,19 @@ export function FirstAccessOnboarding({
           professionalRegistration: orgForm.professionalRegistration || undefined,
           onboardingCompleted: false,
           onboardingStep: 2,
-          isDemo: demoFilledSteps.has(1) || undefined,
         });
-        setOrg(created);
-        onOrgCreatedOrUpdated(created);
+        const initializedOrg: Organization = {
+          ...created,
+          address: orgForm.address || undefined,
+          phone: orgForm.phone || undefined,
+          email: orgForm.email || undefined,
+          technicalResponsible: orgForm.technicalResponsible || undefined,
+          professionalRegistration: orgForm.professionalRegistration || undefined,
+          onboardingCompleted: false,
+          onboardingStep: 2,
+        };
+        setOrg(initializedOrg);
+        onOrgCreatedOrUpdated(initializedOrg);
       }
       if (!demoFilledSteps.has(1) && !propertyForm.city && orgForm.city) {
         setPropertyForm((p) => ({
@@ -644,6 +681,10 @@ export function FirstAccessOnboarding({
     }
     if (!city || !state) {
       setError('Informe a cidade e o estado (UF) do imóvel.');
+      return;
+    }
+    if (!/^[A-Z]{2}$/.test(state)) {
+      setError('Informe uma UF válida com duas letras (ex.: RS, SP ou SC).');
       return;
     }
     setBusy(true);
@@ -1239,7 +1280,12 @@ export function FirstAccessOnboarding({
                 <button
                   key={o.id}
                   type="button"
-                  onClick={() => onSelectOrg(o)}
+                  onClick={() => {
+                    setOrg(o);
+                    setStep(2);
+                    setError(null);
+                    onSelectOrg(o);
+                  }}
                   className="flex items-center justify-between gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-left hover:bg-[var(--bg-surface-hover)] transition-colors cursor-pointer"
                 >
                   <span className="inline-flex items-center gap-2.5 min-w-0">
@@ -1305,7 +1351,7 @@ export function FirstAccessOnboarding({
                     />
                   </Field>
                 </div>
-                <Field label="CNPJ ou CPF" htmlFor="onb-org-cnpj">
+                <Field label="Documento da empresa/profissional (CNPJ ou CPF)" htmlFor="onb-org-cnpj">
                   <Input
                     id="onb-org-cnpj"
                     value={orgForm.cnpj}

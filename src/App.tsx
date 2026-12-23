@@ -27,6 +27,7 @@ import { DocumentCenterView } from './components/DocumentCenterView';
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
+import { FirstAccessOnboarding } from './components/FirstAccessOnboarding';
 import { JobCreationOnboarding } from './components/JobCreationOnboarding';
 import {
   IntelligenceCenterView,
@@ -199,6 +200,7 @@ export default function App() {
     try { return window.localStorage.getItem('pending_organization_invite'); } catch { return null; }
   });
   const [organizationInvitationError, setOrganizationInvitationError] = useState<string | null>(null);
+  const [acceptedOrganizationInvitation, setAcceptedOrganizationInvitation] = useState(false);
 
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
@@ -246,6 +248,7 @@ export default function App() {
         await getOrCreateUserProfile();
         try {
           await acceptOrganizationInvitation(organizationInvitationToken);
+          setAcceptedOrganizationInvitation(true);
           setOrganizationInvitationError(null);
         } catch (inviteError) {
           setOrganizationInvitationError(inviteError instanceof Error ? inviteError.message : 'Não foi possível aceitar o convite da empresa.');
@@ -329,6 +332,7 @@ export default function App() {
       } else {
         setActiveOrg(null);
         setAvailableOrgs([]);
+        setAcceptedOrganizationInvitation(false);
         setIsSuperadmin(false);
         setEmailVerifiedOverride(false);
         setMembershipStatus('unknown');
@@ -785,36 +789,128 @@ export default function App() {
     );
   }
 
-  if (!activeOrg && !isSuperadmin) {
+  const onboardingDraft = user ? loadOnboardingDraft(user.uid) : null;
+  const savedOnboardingStep =
+    activeOrg && onboardingDraft?.orgId === activeOrg.id
+      ? onboardingDraft.step
+      : activeOrg &&
+          Number.isInteger(activeOrg.onboardingStep) &&
+          activeOrg.onboardingStep >= 1 &&
+          activeOrg.onboardingStep <= 7
+        ? (activeOrg.onboardingStep as OnboardingStepNumber)
+        : null;
+  const shouldResumeFirstAccess =
+    !isSuperadmin &&
+    !acceptedOrganizationInvitation &&
+    !onboardingPausedForSession &&
+    Boolean(activeOrg) &&
+    (role === 'owner' || role === 'admin') &&
+    activeOrg?.onboardingCompleted !== true &&
+    (recommendedOnboardingStep !== null ||
+      (typeof activeOrg?.onboardingStep === 'number' &&
+        activeOrg.onboardingStep >= 2 &&
+        activeOrg.onboardingStep < 7));
+
+  if (!activeOrg && !isSuperadmin && platformInvitationToken) {
     return (
       <ErrorBoundary>
-        <>
-        {organizationInvitationError && (
-          <div role="alert" className="fixed top-4 left-1/2 z-[100] -translate-x-1/2 max-w-xl rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[var(--status-error-fg)] shadow-lg">
-            {organizationInvitationError}
-          </div>
-        )}
-        <AuthGate
-          mode="onboarding"
-          platformInvitationToken={platformInvitationToken}
+        <FirstAccessOnboarding
+          user={user}
+          existingOrg={null}
           availableOrgs={availableOrgs}
+          platformInvitationToken={platformInvitationToken}
           onSelectOrg={(org) => {
             setActiveOrg(org);
             setMembershipStatus('unknown');
           }}
-          onOrgReady={(org) => {
-            setAvailableOrgs((current) => [
-              org,
-              ...current.filter((item) => item.id !== org.id),
-            ]);
+          onOrgCreatedOrUpdated={(org) => {
+            setAvailableOrgs((current) => [org, ...current.filter((item) => item.id !== org.id)]);
             setActiveOrg(org);
             setMembershipStatus('unknown');
             setPlatformInvitationToken(null);
             try { window.localStorage.removeItem('pending_platform_invite'); } catch { /* storage unavailable */ }
+            const currentUrl = new URL(window.location.href);
+            currentUrl.searchParams.delete('platform_invite');
+            window.history.replaceState({}, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
           }}
-          onNavigatePublic={navigateToPath}
+          onPauseToDashboard={(org) => {
+            setActiveOrg(org);
+            setOnboardingPausedForSession(true);
+          }}
+          onComplete={(org) => {
+            setActiveOrg(org);
+            setAvailableOrgs((current) => [org, ...current.filter((item) => item.id !== org.id)]);
+            setOnboardingPausedForSession(false);
+            setNav('dashboard');
+            void refreshOrgData();
+          }}
         />
-        </>
+      </ErrorBoundary>
+    );
+  }
+
+  if (!activeOrg && !isSuperadmin) {
+    return (
+      <ErrorBoundary>
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex items-center justify-center p-6">
+          <Card className="max-w-lg w-full p-6 sm:p-8 space-y-5">
+            <div className="flex items-center gap-3">
+              <Building2 className="h-6 w-6 text-[var(--accent-primary-fg)]" aria-hidden="true" />
+              <h1 className="font-display text-[24px] font-bold">Organização não vinculada</h1>
+            </div>
+            {organizationInvitationError ? (
+              <AlertBanner tone="error">{organizationInvitationError}</AlertBanner>
+            ) : (
+              <AlertBanner tone="warning">
+                Esta conta ainda não possui uma organização. Para iniciar uma empresa, acesse o convite empresarial enviado pelo Super Admin. Para entrar em uma equipe, utilize o convite da organização.
+              </AlertBanner>
+            )}
+            {availableOrgs.map((org) => (
+              <Button key={org.id} variant="secondary" className="w-full" onClick={() => setActiveOrg(org)}>
+                Acessar {org.name}
+              </Button>
+            ))}
+            <Button variant="ghost" className="w-full" onClick={() => void logOutUser()}>
+              <LogOut className="h-4 w-4" aria-hidden="true" /> Sair da conta
+            </Button>
+          </Card>
+        </div>
+      </ErrorBoundary>
+    );
+  }
+
+  if (shouldResumeFirstAccess && activeOrg && user) {
+    return (
+      <ErrorBoundary>
+        <FirstAccessOnboarding
+          user={user}
+          existingOrg={activeOrg}
+          availableOrgs={availableOrgs}
+          existingClients={clients}
+          existingProperties={properties}
+          existingJobs={jobs}
+          initialStep={savedOnboardingStep ?? recommendedOnboardingStep ?? 2}
+          onSelectOrg={(org) => {
+            setActiveOrg(org);
+            setMembershipStatus('unknown');
+          }}
+          onOrgCreatedOrUpdated={(org) => {
+            setActiveOrg(org);
+            setAvailableOrgs((current) => current.map((item) => item.id === org.id ? org : item));
+          }}
+          onPauseToDashboard={(org) => {
+            setActiveOrg(org);
+            setOnboardingPausedForSession(true);
+          }}
+          onComplete={(org) => {
+            setActiveOrg(org);
+            setAvailableOrgs((current) => [org, ...current.filter((item) => item.id !== org.id)]);
+            setOnboardingPausedForSession(false);
+            setOnboardingStepOverride(null);
+            setNav('dashboard');
+            void refreshOrgData();
+          }}
+        />
       </ErrorBoundary>
     );
   }
