@@ -460,7 +460,7 @@ export async function createApp(options: CreateAppOptions = {}) {
       });
       if ('reply' in result.payload && result.payload.modelVersion === 'deterministic-chief-of-staff-v1') {
         result.payload.reply = result.payload.reply.replace(
-          /Se quiser avançar, use \"Criar e executar plano\"[^.]*\\. Nenhuma tarefa foi executada ainda\\./,
+          'Se quiser avançar, use "Criar e executar plano" para conferir as etapas e iniciar o trabalho. Nenhuma tarefa foi executada ainda.',
           'Posso organizar as próximas etapas, mas nenhuma operação foi executada nesta conversa.'
         );
       }
