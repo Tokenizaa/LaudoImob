@@ -45,7 +45,7 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
       senderName: row.sender_name,
       content: row.content,
       status: row.status === 'error' ? 'error' : 'sent',
-      attachments: Array.isArray(row.attachments) ? row.attachments : [],
+      attachments: Array.isArray(row.attachments) ? row.attachments.map((a:any)=>({...a,storageBackend:'metadata_only'})) : [],
       createdBy: row.created_by,
       createdAt: row.created_at,
     }));
@@ -96,15 +96,16 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
     const prompt=(text.trim() + attachmentNote).trim();
     if(!prompt||sending||!uid)return false;
     setSending(true);setError('');
+    let failedConversationId = activeId;
     try {
       let conversationId=activeId;
       if(!conversationId){
         const {data,error:e}=await db.from('platform_conversations').insert({created_by:uid,title:'Nova conversa'}).select('*').single();
         if(e)throw e;
-        conversationId=data.id;setActiveId(data.id);setConversations(prev=>[data,...prev]);
+        conversationId=data.id;failedConversationId=data.id;setActiveId(data.id);setConversations(prev=>[data,...prev]);
       }
       const now=new Date().toISOString();
-      const attachmentMetadata = attachments.map((a:any)=>({id:a.id,name:a.name,mimeType:a.mimeType,sizeBytes:a.sizeBytes}));
+      const attachmentMetadata = attachments.map((a:any)=>({id:a.id,name:a.name,mimeType:a.mimeType,sizeBytes:a.sizeBytes,storageBackend:'metadata_only'}));
       const {error:humanError}=await db.from('platform_messages').insert({conversation_id:conversationId,created_by:uid,sender_type:'human',sender_name:currentUserName,content:prompt,attachments:attachmentMetadata});
       if(humanError)throw humanError;
       const preview=prompt.slice(0,180);
@@ -127,7 +128,7 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
     } catch(e) {
       const message=e instanceof Error?e.message:'Falha ao enviar mensagem.';
       setError(message);
-      if(activeId) await refreshMessages(activeId).catch(()=>{});
+      if(failedConversationId) await refreshMessages(failedConversationId).catch(()=>{});
       return false;
     } finally {setSending(false);}
   };
