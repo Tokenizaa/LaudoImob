@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Building2, CalendarDays, CheckCircle2, FileText, FolderKanban, Home, Plus, Search, Users, BriefcaseBusiness, Images, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Building2, CalendarDays, CheckCircle2, FileText, FolderKanban, Home, Plus, Search, Users, BriefcaseBusiness, Images, Link2, X } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
 
 type Row = Record<string, any>;
@@ -17,6 +17,10 @@ export function PlatformProjectsView({ organizations, onRefresh }: Props) {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({ organization_id: '', name: '', code: '', description: '', status: 'planning', start_date: '', target_date: '' });
   const [error, setError] = useState('');
+  const [clientOptions, setClientOptions] = useState<Row[]>([]);
+  const [clientSelection, setClientSelection] = useState('');
+  const [recordSelection, setRecordSelection] = useState('');
+  const [unassigned, setUnassigned] = useState<{jobs:Row[];properties:Row[];documents:Row[];evidence:Row[];reports:Row[]}>({jobs:[],properties:[],documents:[],evidence:[],reports:[]});
 
   const refresh = useCallback(async () => {
     setLoading(true); setError('');
@@ -30,17 +34,66 @@ export function PlatformProjectsView({ organizations, onRefresh }: Props) {
   const openProject = async (project: Row) => {
     setSelected(project);
     const db = getSupabaseClient();
-    const [jobs, properties, documents, evidence, reports, clients] = await Promise.all([
+    const [jobs, properties, documents, evidence, reports, clients, clientOptions, freeJobs, freeProperties, freeDocuments, freeEvidence, freeReports] = await Promise.all([
       db.from('jobs').select('*').eq('project_id', project.id).order('created_at', { ascending: false }),
       db.from('properties').select('*').eq('project_id', project.id).order('created_at', { ascending: false }),
       db.from('documents').select('*').eq('project_id', project.id).order('created_at', { ascending: false }),
       db.from('property_evidence').select('*').eq('project_id', project.id).order('created_at', { ascending: false }),
       db.from('reports').select('*').eq('project_id', project.id).order('created_at', { ascending: false }),
       db.from('business_project_clients').select('client_id, clients(*)').eq('project_id', project.id),
+      db.from('clients').select('id,name,type,email,phone').eq('organization_id', project.organization_id).is('deleted_at', null).order('name'),
+      db.from('jobs').select('id,title,code').eq('organization_id', project.organization_id).is('project_id', null).is('deleted_at', null).limit(100),
+      db.from('properties').select('id,title,city,state').eq('organization_id', project.organization_id).is('project_id', null).is('deleted_at', null).limit(100),
+      db.from('documents').select('id,name,category').eq('organization_id', project.organization_id).is('project_id', null).is('deleted_at', null).limit(100),
+      db.from('property_evidence').select('id,title,kind').eq('organization_id', project.organization_id).is('project_id', null).limit(100),
+      db.from('reports').select('id,title,status').eq('organization_id', project.organization_id).is('project_id', null).limit(100),
     ]);
-    const failed = [jobs,properties,documents,evidence,reports,clients].find((r) => r.error);
+    const failed = [jobs,properties,documents,evidence,reports,clients,clientOptions,freeJobs,freeProperties,freeDocuments,freeEvidence,freeReports].find((r) => r.error);
     if (failed?.error) setError(failed.error.message);
     setDetails({ jobs:jobs.data ?? [], properties:properties.data ?? [], documents:documents.data ?? [], evidence:evidence.data ?? [], reports:reports.data ?? [], clients:(clients.data ?? []).map((r:any)=>r.clients).filter(Boolean) });
+    setClientOptions(clientOptions.data ?? []);
+    setUnassigned({jobs:freeJobs.data??[],properties:freeProperties.data??[],documents:freeDocuments.data??[],evidence:freeEvidence.data??[],reports:freeReports.data??[]});
+    setClientSelection('');
+    setRecordSelection('');
+  };
+
+  const linkClient = async () => {
+    if (!selected || !clientSelection) return;
+    setSaving(true); setError('');
+    try {
+      const auth = await getSupabaseClient().auth.getUser();
+      const { error: e } = await getSupabaseClient().from('business_project_clients').insert({
+        organization_id: selected.organization_id, project_id: selected.id, client_id: clientSelection, created_by: auth.data.user?.id,
+      });
+      if (e) throw e;
+      await openProject(selected);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível vincular o cliente.'); }
+    finally { setSaving(false); }
+  };
+
+  const unlinkClient = async (clientId: string) => {
+    if (!selected) return;
+    setSaving(true); setError('');
+    try {
+      const { error: e } = await getSupabaseClient().from('business_project_clients').delete().eq('project_id', selected.id).eq('client_id', clientId);
+      if (e) throw e;
+      await openProject(selected);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível remover o vínculo.'); }
+    finally { setSaving(false); }
+  };
+
+  const linkExistingRecord = async () => {
+    if (!selected || !recordSelection) return;
+    const [table, id] = recordSelection.split(':');
+    const allowed = ['jobs','properties','documents','property_evidence','reports'];
+    if (!allowed.includes(table) || !id) return;
+    setSaving(true); setError('');
+    try {
+      const { error: e } = await getSupabaseClient().from(table).update({ project_id: selected.id }).eq('id', id).eq('organization_id', selected.organization_id);
+      if (e) throw e;
+      await openProject(selected);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível vincular o registro ao projeto.'); }
+    finally { setSaving(false); }
   };
 
   const createProject = async () => {
@@ -88,6 +141,25 @@ export function PlatformProjectsView({ organizations, onRefresh }: Props) {
       <p className="mt-5 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-ink-secondary">{selected.description || 'Este projeto ainda não possui uma descrição.'}</p>
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[['Trabalhos técnicos',details.jobs.length,BriefcaseBusiness],['Imóveis',details.properties.length,Home],['Documentos',details.documents.length,FileText],['Evidências',details.evidence.length,Images],['Laudos',details.reports.length,CheckCircle2],['Clientes',details.clients.length,Users]].map(([title,value,Icon]:any)=><div key={title} className="rounded-2xl bg-surface-subtle p-4"><Icon className="h-4 w-4 text-brand"/><p className="mt-3 text-2xl font-semibold tabular-nums text-ink">{value}</p><p className="text-xs text-ink-muted">{title}</p></div>)}
+      </div>
+    </section>
+    <section className="grid gap-4 xl:grid-cols-2">
+      <div className="rounded-2xl border border-line bg-surface p-5">
+        <div className="mb-3 flex items-center gap-2"><Users className="h-4 w-4 text-brand"/><h2 className="text-sm font-semibold text-ink">Clientes do projeto</h2></div>
+        <div className="flex gap-2"><select value={clientSelection} onChange={e=>setClientSelection(e.target.value)} className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-sm text-ink"><option value="">Adicionar cliente da empresa…</option>{clientOptions.filter(c=>!details.clients.some(linked=>linked.id===c.id)).map(c=><option key={c.id} value={c.id}>{c.name} · {c.type}</option>)}</select><button disabled={saving||!clientSelection} onClick={()=>void linkClient()} className="rounded-xl bg-brand px-3 text-xs font-semibold text-white disabled:opacity-40">Vincular</button></div>
+        <div className="mt-3 space-y-2">{details.clients.map(client=><div key={client.id} className="flex items-center justify-between gap-2 rounded-xl bg-surface-subtle p-3"><div className="min-w-0"><p className="truncate text-sm font-medium text-ink">{client.name}</p><p className="text-xs text-ink-muted">{client.email||client.phone||client.type}</p></div><button title="Remover vínculo" onClick={()=>void unlinkClient(client.id)} className="rounded-lg p-2 text-ink-muted hover:bg-rose-500/10 hover:text-rose-600"><X className="h-4 w-4"/></button></div>)}{!details.clients.length&&<p className="py-3 text-xs text-ink-muted">Nenhum cliente vinculado.</p>}</div>
+      </div>
+      <div className="rounded-2xl border border-line bg-surface p-5">
+        <div className="mb-3 flex items-center gap-2"><Link2 className="h-4 w-4 text-brand"/><h2 className="text-sm font-semibold text-ink">Associar registros existentes</h2></div>
+        <p className="mb-3 text-xs text-ink-muted">Vincule trabalhos, imóveis, documentos, evidências e laudos ainda sem projeto nesta empresa.</p>
+        <div className="flex gap-2"><select value={recordSelection} onChange={e=>setRecordSelection(e.target.value)} className="h-10 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-xs text-ink"><option value="">Selecionar registro sem projeto…</option>
+          {unassigned.jobs.map(r=><option key={'jobs:'+r.id} value={'jobs:'+r.id}>Trabalho · {r.code||r.title}</option>)}
+          {unassigned.properties.map(r=><option key={'properties:'+r.id} value={'properties:'+r.id}>Imóvel · {r.title}</option>)}
+          {unassigned.documents.map(r=><option key={'documents:'+r.id} value={'documents:'+r.id}>Documento · {r.name}</option>)}
+          {unassigned.evidence.map(r=><option key={'property_evidence:'+r.id} value={'property_evidence:'+r.id}>Evidência · {r.title}</option>)}
+          {unassigned.reports.map(r=><option key={'reports:'+r.id} value={'reports:'+r.id}>Laudo · {r.title}</option>)}
+        </select><button disabled={saving||!recordSelection} onClick={()=>void linkExistingRecord()} className="rounded-xl bg-brand px-3 text-xs font-semibold text-white disabled:opacity-40">Associar</button></div>
+        <p className="mt-3 text-[11px] text-ink-muted">{unassigned.jobs.length+unassigned.properties.length+unassigned.documents.length+unassigned.evidence.length+unassigned.reports.length} registros disponíveis sem projeto.</p>
       </div>
     </section>
     <div className="grid gap-4 xl:grid-cols-2">
