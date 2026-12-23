@@ -167,9 +167,11 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
     const reason = next === 'suspended' ? window.prompt('Motivo da suspensão (opcional):') ?? '' : '';
     setSaving(true); setError(''); setNotice('');
     try {
-      const { error: e } = await getSupabaseClient().from('organizations').update({ platform_status: next, suspended_at: next === 'suspended' ? new Date().toISOString() : null, suspension_reason: reason || null }).eq('id', org.id);
+      const db = getSupabaseClient();
+      const { error: e } = await db.from('organizations').update({ platform_status: next, suspended_at: next === 'suspended' ? new Date().toISOString() : null, suspension_reason: reason || null }).eq('id', org.id);
       if (e) throw e;
-      await getSupabaseClient().from('platform_audit_logs').insert({ action: next === 'suspended' ? 'company_suspended' : 'company_reactivated', target_type: 'organization', target_id: org.id, summary: `${org.name}: ${next === 'suspended' ? 'empresa suspensa' : 'empresa reativada'}.`, metadata: { reason } });
+      const actor = await db.auth.getUser();
+      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: next === 'suspended' ? 'company_suspended' : 'company_reactivated', target_type: 'organization', target_id: org.id, summary: `${org.name}: ${next === 'suspended' ? 'empresa suspensa' : 'empresa reativada'}.`, metadata: { reason } });
       setNotice(next === 'suspended' ? 'Empresa suspensa. Os acessos de seus membros foram bloqueados.' : 'Empresa reativada.');
       setSelectedOrg(null); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar a empresa.'); }
@@ -179,8 +181,11 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
   const updateProjectStatus = async (project: Row, status: string) => {
     setSaving(true); setError('');
     try {
-      const { error: e } = await getSupabaseClient().from('agent_projects').update({ status, updated_at: new Date().toISOString() }).eq('project_id', project.project_id);
+      const db = getSupabaseClient();
+      const { error: e } = await db.from('agent_projects').update({ status, updated_at: new Date().toISOString() }).eq('project_id', project.project_id);
       if (e) throw e;
+      const actor = await db.auth.getUser();
+      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'project_status_changed', target_type: 'agent_project', target_id: project.project_id, summary: `Projeto \"${project.title}\" atualizado para ${status}.`, metadata: { status } });
       setNotice('Status do projeto atualizado.'); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o projeto.'); }
     finally { setSaving(false); }
@@ -193,8 +198,11 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
     }
     setSaving(true); setError('');
     try {
-      const { error: e } = await getSupabaseClient().from('user_profiles').update({ status }).eq('id', user.id);
+      const db = getSupabaseClient();
+      const { error: e } = await db.from('user_profiles').update({ status }).eq('id', user.id);
       if (e) throw e;
+      const actor = await db.auth.getUser();
+      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'user_status_changed', target_type: 'user', target_id: user.id, summary: `Acesso de ${user.display_name} alterado para ${status}.`, metadata: { status } });
       setNotice(`Usuário ${status === 'ativo' ? 'reativado' : 'suspenso'}.`); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o usuário.'); }
     finally { setSaving(false); }
@@ -204,8 +212,11 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
     const status = ['disabled','suspended'].includes(String(agent.status)) ? 'available' : 'disabled';
     setSaving(true); setError('');
     try {
-      const { error: e } = await getSupabaseClient().from('agents').update({ status, disabled_at: status === 'disabled' ? new Date().toISOString() : null }).eq('id', agent.id);
+      const db = getSupabaseClient();
+      const { error: e } = await db.from('agents').update({ status, disabled_at: status === 'disabled' ? new Date().toISOString() : null }).eq('id', agent.id);
       if (e) throw e;
+      const actor = await db.auth.getUser();
+      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'agent_status_changed', target_type: 'agent', target_id: agent.id, summary: `Agente ${agent.name} alterado para ${status}.`, metadata: { status } });
       setNotice(`Agente ${status === 'disabled' ? 'desativado' : 'reativado'}.`); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o agente.'); }
     finally { setSaving(false); }
