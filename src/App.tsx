@@ -708,21 +708,23 @@ export default function App() {
   if (!activeOrg) {
     return (
       <ErrorBoundary>
-        <div className="p-6 text-center">
-          <h2 className="text-xl font-semibold mb-2">Selecione ou crie uma organização</h2>
-          <p className="text-muted-foreground mb-4">Você precisa de uma organização para continuar.</p>
-          <button
-            type="button"
-            onClick={() => {
-              // Criar organização via dialog (placeholder)
-              setMembershipStatus('ativo');
-              setRole('admin');
-            }}
-            className="btn-primary"
-          >
-            Criar organização
-          </button>
-        </div>
+        <AuthGate
+          mode="onboarding"
+          availableOrgs={availableOrgs}
+          onSelectOrg={(org) => {
+            setActiveOrg(org);
+            setMembershipStatus('unknown');
+          }}
+          onOrgReady={(org) => {
+            setAvailableOrgs((current) => [
+              org,
+              ...current.filter((item) => item.id !== org.id),
+            ]);
+            setActiveOrg(org);
+            setMembershipStatus('unknown');
+          }}
+          onNavigatePublic={navigateToPath}
+        />
       </ErrorBoundary>
     );
   }
