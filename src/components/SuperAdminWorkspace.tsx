@@ -9,6 +9,7 @@ import { getSupabaseClient } from '../lib/supabase';
 import { PLATFORM_NAV_ITEMS } from '../lib/platformNavigation';
 import { PlatformProjectsView } from './PlatformProjectsView';
 import { PlatformClientsView } from './PlatformClientsView';
+import { PlatformAgentOperationsView } from './PlatformAgentOperationsView';
 
 type Row = Record<string, any>;
 type Overview = {
@@ -45,6 +46,7 @@ const PAGE: Record<string, { title: string; description: string; eyebrow: string
   platformRecords: { title: 'Cadastros e documentos', description: 'Explore o acervo operacional completo por empresa.', eyebrow: 'DADOS DA PLATAFORMA' },
   platformUsers: { title: 'Usuários e equipes', description: 'Administre contas, permissões globais e vínculos empresariais.', eyebrow: 'ACESSO E IDENTIDADE' },
   platformInvitations: { title: 'Convites', description: 'Controle os convites de primeiro administrador e acompanhe sua utilização.', eyebrow: 'ENTRADA DE NOVAS EMPRESAS' },
+  platformExecutions: { title: 'Execuções e aprovações', description: 'Acompanhe projetos de agentes, tarefas, decisões humanas e histórico operacional.', eyebrow: 'INTELIGÊNCIA ARTIFICIAL' },
   platformAgents: { title: 'Agentes de IA', description: 'Monitore a força de trabalho de IA, sua disponibilidade e produtividade.', eyebrow: 'INTELIGÊNCIA ARTIFICIAL' },
   platformBilling: { title: 'Financeiro e assinaturas', description: 'Controle planos, cobranças e pagamentos registrados manualmente.', eyebrow: 'GESTÃO FINANCEIRA' },
   platformAudit: { title: 'Auditoria global', description: 'Rastreie ações administrativas e eventos operacionais entre empresas.', eyebrow: 'GOVERNANÇA' },
@@ -381,6 +383,9 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
     </div>;
   };
 
+  if (section === 'platformExecutions') {
+    return <div className="mx-auto w-full max-w-[1600px]"><PlatformAgentOperationsView currentUserName="Super Admin"/></div>;
+  }
   if (section === 'platformProjects') {
     return <div className="mx-auto w-full max-w-[1600px]"><PlatformProjectsView organizations={overview.organizations} onRefresh={refresh}/></div>;
   }
