@@ -104,14 +104,16 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
         if(e)throw e;
         conversationId=data.id;failedConversationId=data.id;setActiveId(data.id);setConversations(prev=>[data,...prev]);
       }
+      if (!conversationId) throw new Error('Não foi possível iniciar a conversa.');
+      const currentConversationId = conversationId;
       const now=new Date().toISOString();
       const attachmentMetadata = attachments.map((a:any)=>({id:a.id,name:a.name,mimeType:a.mimeType,sizeBytes:a.sizeBytes,storageBackend:'metadata_only'}));
-      const {error:humanError}=await db.from('platform_messages').insert({conversation_id:conversationId,created_by:uid,sender_type:'human',sender_name:currentUserName,content:prompt,attachments:attachmentMetadata});
+      const {error:humanError}=await db.from('platform_messages').insert({conversation_id:currentConversationId,created_by:uid,sender_type:'human',sender_name:currentUserName,content:prompt,attachments:attachmentMetadata});
       if(humanError)throw humanError;
       const preview=prompt.slice(0,180);
-      const {error:conversationUpdateError}=await db.from('platform_conversations').update({last_message_preview:preview,last_message_at:now,updated_at:now,title:messages.length===0?prompt.slice(0,64):activeConversation?.title||'Conversa'}).eq('id',conversationId);
+      const {error:conversationUpdateError}=await db.from('platform_conversations').update({last_message_preview:preview,last_message_at:now,updated_at:now,title:messages.length===0?prompt.slice(0,64):activeConversation?.title||'Conversa'}).eq('id',currentConversationId);
       if(conversationUpdateError)throw conversationUpdateError;
-      await refreshMessages(conversationId);
+      await refreshMessages(currentConversationId);
       const token=await getAccessToken();
       if(!token)throw new Error('Sessão expirada. Entre novamente.');
       const response=await fetch('/api/platform/chat',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({message:prompt})});
