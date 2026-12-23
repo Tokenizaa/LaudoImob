@@ -162,7 +162,6 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
   const paidTotal = payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
   const pendingTotal = payments.filter((p) => ['pending','overdue'].includes(p.status)).reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
   const activeSubs = subscriptions.filter((s) => ['active','trial'].includes(s.status)).length;
-  const orgById = (id: unknown) => overview.organizations.find((o) => String(o.id) === String(id));
 
   const updateOrgStatus = async (org: Row) => {
     const next = org.platform_status === 'suspended' ? 'active' : 'suspended';
