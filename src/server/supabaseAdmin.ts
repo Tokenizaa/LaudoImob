@@ -41,7 +41,7 @@ export function getSupabaseServiceRoleKey(): string {
 export function getSupabasePublicRuntimeConfig(): { url: string; anonKey: string } | null {
   const url = getSupabaseServerUrl();
   const anonKey = getSupabaseAnonServerKey();
-  if (!url || !anonKey || !/^https?:\/\//i.test(url)) return null;
+  if (!url || !anonKey || !(url.startsWith('https://') || url.startsWith('http://'))) return null;
   return { url, anonKey };
 }
 
