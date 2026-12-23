@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  Activity, AlertCircle, ArrowDownRight, ArrowUpRight, Bot, Building2, CalendarDays,
+  Activity, AlertCircle, ArrowDownRight, ArrowUpRight, Bot, Building2,
   Check, CheckCircle2, ChevronRight, CircleDollarSign, Clock3, CreditCard, FileText,
-  FolderKanban, Mail, MoreHorizontal, Pause, Play, Plus, RefreshCw, Search, Shield,
+  FolderKanban, Mail, Pause, Play, Plus, RefreshCw, Search, Shield,
   ShieldCheck, Sparkles, Users, Wallet, X,
 } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
