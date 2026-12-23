@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Activity, Bot, Building2, BriefcaseBusiness, FolderKanban, RefreshCw,
-  Search, Users, FileText, MapPin, CheckCircle2, Clock3, AlertCircle,
+  Search, Users, FileText, MapPin, Clock3, AlertCircle,
 } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
 
@@ -22,6 +22,7 @@ type Overview = {
 
 const EMPTY: Overview = {
   counts: {}, organizations: [], projects: [], jobs: [], users: [], agents: [],
+  properties: [], clients: [], reports: [], documents: [],
   recentActivity: [], platformActivity: [],
 };
 
