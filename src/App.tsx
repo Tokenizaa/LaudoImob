@@ -825,7 +825,7 @@ export default function App() {
           onCreated={(createdJob, createdProperty, createdClient) => {
             setOnboardingPausedForSession(true);
             setOnboardingStepOverride(null);
-            setActiveOrg(activeOrg ?? undefined);
+            setActiveOrg(activeOrg ?? null);
             if (createdJob) setSelectedJob(createdJob);
             if (createdProperty && !properties.some((p) => p.id === createdProperty.id)) {
               // property was created, refresh data
@@ -838,6 +838,8 @@ export default function App() {
       </ErrorBoundary>
     );
   }
+
+  const activeOrgRequired = activeOrg as Organization;
 
   return (
     <ErrorBoundary>
@@ -857,8 +859,10 @@ export default function App() {
                 const isActive =
                   (nav === item.key && !selectedJob && !selectedProperty) ||
                   (item.key === 'properties' && Boolean(selectedProperty) && nav !== 'documents');
-                const groupHeading = isSuperadmin && 'group' in item && item.group && item.group !== (visibleSidebarNav[index - 1] as any)?.group
-                  ? <p className="px-3 pt-4 pb-1 text-[9px] font-bold tracking-[.16em] text-[var(--text-sidebar-muted)]">{item.group}</p>
+                const groupLabel = 'group' in item && typeof item.group === 'string' ? item.group : '';
+                const previousGroup = 'group' in (visibleSidebarNav[index - 1] ?? {}) && typeof (visibleSidebarNav[index - 1] as any).group === 'string' ? (visibleSidebarNav[index - 1] as any).group : '';
+                const groupHeading = isSuperadmin && groupLabel && groupLabel !== previousGroup
+                  ? <p className="px-3 pt-4 pb-1 text-[9px] font-bold tracking-[.16em] text-[var(--text-sidebar-muted)]">{groupLabel}</p>
                   : null;
                 if (item.key === 'properties') {
                   return (
@@ -1279,7 +1283,7 @@ export default function App() {
               </div>
             ) : selectedJob ? (
               <JobDetailView
-                org={activeOrg}
+                org={activeOrgRequired}
                 role={role}
                 job={selectedJob}
                 clients={clients}
@@ -1293,7 +1297,7 @@ export default function App() {
               />
             ) : selectedProperty && nav === 'documents' ? (
               <DocumentCenterView
-                org={activeOrg}
+                org={activeOrgRequired}
                 properties={[selectedProperty]}
                 jobs={jobs.filter((job) => job.propertyId === selectedProperty.id)}
                 documents={allDocuments.filter((doc) => doc.propertyId === selectedProperty.id)}
@@ -1304,7 +1308,7 @@ export default function App() {
               />
             ) : selectedProperty ? (
               <PropertyDossierView
-                org={activeOrg}
+                org={activeOrgRequired}
                 role={role}
                 property={selectedProperty}
                 clients={clients}
@@ -1339,7 +1343,7 @@ export default function App() {
               />
             ) : nav === 'properties' ? (
               <PropertiesView
-                orgId={activeOrg.id}
+                orgId={activeOrgRequired.id}
                 role={role}
                 properties={properties}
                 clients={clients}
@@ -1354,7 +1358,7 @@ export default function App() {
                   openPropertyDossier(created);
                   if (options.startAutoResearch) {
                     void triggerPropertyAutoResearch({
-                      orgId: activeOrg.id,
+                      orgId: activeOrgRequired.id,
                       property: created,
                       triggerReason: 'cadastro_inicial',
                     })
@@ -1367,7 +1371,7 @@ export default function App() {
               />
             ) : nav === 'documents' ? (
               <DocumentCenterView
-                org={activeOrg}
+                org={activeOrgRequired}
                 properties={properties}
                 jobs={jobs}
                 documents={allDocuments}
@@ -1377,7 +1381,7 @@ export default function App() {
               />
             ) : nav === 'field' ? (
               <FieldMobileMode
-                orgId={activeOrg.id}
+                orgId={activeOrgRequired.id}
                 jobs={jobs}
                 properties={properties}
                 queue={offlineQueue}
@@ -1386,7 +1390,7 @@ export default function App() {
               />
             ) : nav === 'clients' ? (
               <ClientsView
-                orgId={activeOrg.id}
+                orgId={activeOrgRequired.id}
                 role={role}
                 clients={clients}
                 jobs={jobs}
@@ -1397,7 +1401,7 @@ export default function App() {
               />
             ) : nav === 'jobs' ? (
               <JobsListView
-                orgId={activeOrg.id}
+                orgId={activeOrgRequired.id}
                 role={role}
                 jobs={jobs}
                 clients={clients}
@@ -1410,7 +1414,7 @@ export default function App() {
               />
             ) : nav === 'intelligence' ? (
               <IntelligenceCenterView
-                org={activeOrg}
+                org={activeOrgRequired}
                 role={role}
                 currentUserName={user.displayName || user.email || 'Você'}
                 properties={properties}
@@ -1423,7 +1427,7 @@ export default function App() {
               />
             ) : nav === 'tutorials' ? (
               <TutorialsView
-                org={activeOrg}
+                org={activeOrgRequired}
                 userId={user.uid}
                 initialCategory={tutorialCategory}
                 onSelectCategory={setTutorialCategory}
@@ -1431,7 +1435,7 @@ export default function App() {
               />
             ) : nav === 'team' ? (
               <TeamAndAuditView
-                org={activeOrg}
+                org={activeOrgRequired}
                 role={role}
                 currentUserUid={user.uid}
                 members={members}
@@ -1441,7 +1445,7 @@ export default function App() {
               />
             ) : (
               <SettingsView
-                org={activeOrg}
+                org={activeOrgRequired}
                 role={role}
                 templates={templates}
                 onRefresh={refreshOrgData}
@@ -1468,7 +1472,7 @@ export default function App() {
 
           {showJobOnboarding && (
             <JobCreationOnboarding
-              orgId={activeOrg.id}
+              orgId={activeOrgRequired.id}
               clients={clients}
               properties={properties}
               professionals={professionals}
@@ -1522,7 +1526,7 @@ export default function App() {
               </div>
               <div className="min-h-0 flex-1 bg-canvas">
                 <IntelligenceCenterView
-                  org={activeOrg}
+                  org={activeOrgRequired}
                   role={role}
                   currentUserName={user.displayName || user.email || 'Você'}
                   properties={properties}
