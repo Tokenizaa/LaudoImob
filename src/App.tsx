@@ -790,16 +790,15 @@ export default function App() {
   }
 
   const onboardingDraft = user ? loadOnboardingDraft(user.uid) : null;
+  const activeOnboardingStep = activeOrg?.onboardingStep;
   const savedOnboardingStep =
     activeOrg && onboardingDraft?.orgId === activeOrg.id
       ? onboardingDraft.step
-      : activeOrg &&
-          Number.isInteger(activeOrg.onboardingStep) &&
-          activeOrg.onboardingStep >= 1 &&
-          activeOrg.onboardingStep <= 7
-        ? (activeOrg.onboardingStep as OnboardingStepNumber)
+      : typeof activeOnboardingStep === 'number' &&
+          activeOnboardingStep >= 1 &&
+          activeOnboardingStep <= 7
+        ? (activeOnboardingStep as OnboardingStepNumber)
         : null;
-  const activeOnboardingStep = activeOrg?.onboardingStep;
   const shouldResumeFirstAccess =
     !isSuperadmin &&
     !acceptedOrganizationInvitation &&
