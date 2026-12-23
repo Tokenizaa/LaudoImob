@@ -47,50 +47,80 @@ export interface SupabaseErrorInfo {
   userId?: string | null;
 }
 
-function readEnv(key: string): string {
-  const fromImportMeta =
-    typeof import.meta !== 'undefined' && (import.meta as { env?: Record<string, string | undefined> }).env
-      ? (import.meta as { env?: Record<string, string | undefined> }).env?.[key]
-      : undefined;
-  if (typeof fromImportMeta === 'string' && fromImportMeta.trim()) return fromImportMeta.trim();
-  const fromProcess =
-    typeof process !== 'undefined' && process.env ? process.env[key] : undefined;
-  return typeof fromProcess === 'string' ? fromProcess.trim() : '';
-}
+// The browser receives public Supabase settings from /api/config at runtime.
+// No VITE_* values or server secrets are read or embedded in the frontend bundle.
+let supabaseUrl = '';
+let supabaseAnonKey = '';
+let cachedClient: SupabaseClient | null = null;
+let configPromise: Promise<boolean> | null = null;
 
-const supabaseUrl = readEnv('VITE_SUPABASE_URL');
-const supabaseAnonKey = readEnv('VITE_SUPABASE_ANON_KEY');
+export let supabase: SupabaseClient | null = null;
 
 export function isSupabaseConfigured(): boolean {
-  return Boolean(supabaseUrl && supabaseAnonKey && /^https?:\/\//i.test(supabaseUrl));
+  return Boolean(supabaseUrl && supabaseAnonKey && /^https?:\\/\\//i.test(supabaseUrl));
 }
 
-let cachedClient: SupabaseClient | null = null;
+export async function initializeSupabaseConfig(): Promise<boolean> {
+  if (isSupabaseConfigured()) return true;
+  if (configPromise) return configPromise;
+
+  configPromise = (async () => {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch('/api/config', {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw new Error(`Configuração pública indisponível (HTTP ${response.status}).`);
+      }
+      const payload = await response.json() as {
+        supabase?: { url?: unknown; anonKey?: unknown };
+      };
+      const url = typeof payload.supabase?.url === 'string' ? payload.supabase.url.trim() : '';
+      const key = typeof payload.supabase?.anonKey === 'string' ? payload.supabase.anonKey.trim() : '';
+      if (!url || !key || !/^https?:\\/\\//i.test(url)) {
+        throw new Error('A API não retornou uma configuração Supabase pública válida.');
+      }
+
+      supabaseUrl = url;
+      supabaseAnonKey = key;
+      cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true,
+          flowType: 'pkce',
+        },
+      });
+      supabase = cachedClient;
+      return true;
+    } catch (error) {
+      // Do not log configuration values or credentials.
+      console.error('Falha ao inicializar a configuração do Supabase:', error instanceof Error ? error.message : 'erro desconhecido');
+      return false;
+    } finally {
+      window.clearTimeout(timeoutId);
+      configPromise = null;
+    }
+  })();
+
+  return configPromise;
+}
 let lastAuthUser: AuthUser | null = null;
 let lastSession: Session | null = null;
 
 export function getSupabaseClient(): SupabaseClient {
-  if (!isSupabaseConfigured()) {
+  if (!isSupabaseConfigured() || !cachedClient) {
     throw new Error(
-      'Supabase não configurado neste ambiente. Defina VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY.',
+      'A configuração do Supabase ainda não foi carregada. Verifique a disponibilidade de /api/config e as variáveis SUPABASE_URL e SUPABASE_ANON_KEY na Vercel.',
     );
-  }
-  if (!cachedClient) {
-    cachedClient = createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: true,
-        flowType: 'pkce',
-      },
-    });
   }
   return cachedClient;
 }
-
-export const supabase: SupabaseClient | null = isSupabaseConfigured()
-  ? getSupabaseClient()
-  : null;
 
 export function toAuthUser(user: User | null | undefined): AuthUser | null {
   if (!user) return null;
