@@ -317,7 +317,7 @@ export function FirstAccessOnboarding({
         : typeText.includes('comercial') || typeText.includes('sala') || typeText.includes('loja')
           ? 'comercial'
           : 'apartamento';
-    const isInspection = jobForm.family === 'vistoria';
+    const isInspection = jobForm.family !== 'avaliacao';
     return selectDemoImagesForScenario({
       propertyType: mappedType,
       purpose: isInspection ? 'vistoria' : 'avaliacao',

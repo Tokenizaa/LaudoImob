@@ -150,19 +150,26 @@ export async function buildJobPhotosFromDemoCatalog(
 
   for (let i = 0; i < items.length; i += 1) {
     const item = items[i];
-    const storagePath = `demo/catalogo_imagens/${item.category}/${item.id.replace('img_', '')}.svg`;
+    // O catálogo é um asset versionado do próprio frontend, não um objeto já
+    // enviado ao Supabase Storage. Para PDF, carregamos os bytes em memória.
+    const dataUrl = options.includeDataUrls ? await loadDemoImageAsDataUrl(item) : undefined;
+    if (options.includeDataUrls && !dataUrl) {
+      throw new Error(`Não foi possível carregar a imagem demonstrativa "${item.title}" do catálogo.`);
+    }
     results.push({
       id: item.id,
       number: i + 1,
       room: item.environment,
       caption: `${item.recommendedCaption} (${DEMO_IMAGE_BANNER})`,
       takenDate,
-      storagePath,
-      storageBackend: 'supabase_storage',
-      originalFileName: `${item.id}.svg`,
+      // Nunca inventar um storagePath: esta foto só vira arquivo persistido
+      // quando passar pelo fluxo de uploadOriginalFile.
+      storageBackend: 'metadata_only',
+      originalFileName: `${item.id}.${item.mimeType === 'image/png' ? 'png' : 'jpg'}`,
       mimeType: item.mimeType,
-      fileSizeBytes: 0,
+      fileSizeBytes: item.fileSizeBytes,
       sha256: '',
+      ...(dataUrl ? { dataUrl } : {}),
       createdBy: 'demo_catalog',
       naturalWidth: item.width,
       naturalHeight: item.height,

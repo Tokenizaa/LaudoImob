@@ -13,7 +13,7 @@ import {
 import { PUBLIC_GUIDES } from '../data/publicGuides';
 import { TUTORIALS_CATALOG } from '../data/tutorialsCatalog';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
-import { fitImageBoxMm, runIdempotentCatalogSync } from '../lib/demoImageService';
+import { buildJobPhotosFromDemoCatalog, fitImageBoxMm, runIdempotentCatalogSync } from '../lib/demoImageService';
 import {
   getGuidePublicPath,
   getTutorialPublicPath,
@@ -202,6 +202,16 @@ describe('Biblioteca permanente de imagens técnicas de demonstração', () => {
     const pathologiesOnly = filterDemoImages({ category: 'patologias_manifestacoes' });
     expect(pathologiesOnly.length).toBeGreaterThanOrEqual(2);
     expect(pathologiesOnly.every((img) => !img.suitableForValuation)).toBe(true);
+  });
+
+  it('não inventa caminhos do Supabase para assets locais do catálogo', async () => {
+    const item = DEMO_IMAGE_CATALOG.find((image) => image.id === 'demo_img_sala_estar_01')!;
+    const photos = await buildJobPhotosFromDemoCatalog([item], { includeDataUrls: false });
+    expect(photos).toHaveLength(1);
+    expect(photos[0].storagePath).toBeUndefined();
+    expect(photos[0].storageBackend).toBe('metadata_only');
+    expect(photos[0].fileSizeBytes).toBe(item.fileSizeBytes);
+    expect(photos[0].mimeType).toBe(item.mimeType);
   });
 
   it('calcula encaixe proporcional no PDF sem distorcer imagem paisagem ou retrato', () => {

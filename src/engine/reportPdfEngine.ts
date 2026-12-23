@@ -167,8 +167,9 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
       y = doc.lastAutoTable.finalY + 8;
     }
 
-    // Auto-insert Market Samples & Latest Calculation
-    if (sec.autoSource === 'samples_and_calc') {
+    // Auto-insert Market Samples. Native templates and demo drafts use
+    // distinct sources so each section renders only its own data.
+    if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'samples') {
       if (samples.length > 0) {
         ensureSpace(34);
         autoTable(doc, {
@@ -177,20 +178,23 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
           styles: { fontSize: 8, cellPadding: 2.2 },
           headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255] },
           head: [['Cód.', 'Fonte', 'Tipo', 'Área (m²)', 'Preço Total', 'Unit. (R$/m²)', 'Situação']],
-          body: samples.map((s) => [
-            s.code,
-            s.source.slice(0, 26),
-            s.transactionType === 'transacao' ? 'Trans.' : 'Oferta',
-            formatNumber(s.area),
-            formatBRL(s.totalPrice),
-            formatBRL(s.area > 0 ? s.totalPrice / s.area : 0),
-            s.excluded ? 'Excluída' : 'Válida',
+          body: samples.map((sample) => [
+            sample.code,
+            sample.source.slice(0, 26),
+            sample.transactionType === 'transacao' ? 'Trans.' : 'Oferta',
+            formatNumber(sample.area),
+            formatBRL(sample.totalPrice),
+            formatBRL(sample.area > 0 ? sample.totalPrice / sample.area : 0),
+            sample.excluded ? 'Excluída' : 'Válida',
           ]),
         });
         // @ts-expect-error jspdf-autotable attaches lastAutoTable
         y = doc.lastAutoTable.finalY + 7;
       }
+    }
 
+    // Auto-insert the saved valuation calculation in its own section.
+    if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'calculations') {
       const latestCalc = calculations[0];
       if (latestCalc) {
         ensureSpace(32);
@@ -261,7 +265,15 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
         if (imageDataUrl) {
           try {
             const fmt = imageDataUrl.includes('image/png') ? 'PNG' : 'JPEG';
-            doc.addImage(imageDataUrl, fmt, margin + 4, y + 4, 72, 54);
+            const imageProps = doc.getImageProperties(imageDataUrl);
+            const maxWidth = 72;
+            const maxHeight = 54;
+            const ratio = imageProps.width / imageProps.height;
+            const imageWidth = ratio > maxWidth / maxHeight ? maxWidth : maxHeight * ratio;
+            const imageHeight = ratio > maxWidth / maxHeight ? maxWidth / ratio : maxHeight;
+            const imageX = margin + 4 + (maxWidth - imageWidth) / 2;
+            const imageY = y + 4 + (maxHeight - imageHeight) / 2;
+            doc.addImage(imageDataUrl, fmt, imageX, imageY, imageWidth, imageHeight);
           } catch {
             doc.setFontSize(8);
             doc.text('[Imagem não renderizável]', margin + 12, y + 32);
