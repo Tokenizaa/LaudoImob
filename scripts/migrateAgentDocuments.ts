@@ -1,5 +1,5 @@
 import { createHash } from 'crypto';
-import { readFileSync, readdirSync, statSync } from 'fs';
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -80,6 +80,7 @@ interface MigrationReport {
     failed: number;
   };
   errors: Array<{ documentId: string; error: string }>;
+  missingSourceFiles: string[];
 }
 
 function readText(filePath: string): string {
@@ -99,7 +100,7 @@ function documentIdFor(orgId: string, doc: SourceDocument): string {
   });
 }
 
-function collectSourceDocuments(orgId: string): SourceDocument[] {
+function collectSourceDocuments(orgId: string, missingSourceFiles: string[]): SourceDocument[] {
   const docs: SourceDocument[] = [];
 
   // Manifesto: 37 agentes, 7 documentos individuais cada + 5 compartilhados
@@ -135,7 +136,8 @@ function collectSourceDocuments(orgId: string): SourceDocument[] {
       try {
         content = readText(resolvedPath);
       } catch {
-        content = ''; // arquivo ausente: registrado com vazio e hash de vazio
+        missingSourceFiles.push(workspaceDir ? `${workspaceDir}/${fileName}` : `docs/agent-workspaces/${agentId}/${fileName}`);
+        continue;
       }
       docs.push({
         agentId,
@@ -156,7 +158,8 @@ function collectSourceDocuments(orgId: string): SourceDocument[] {
     try {
       content = readText(resolvedPath);
     } catch {
-      content = '';
+      missingSourceFiles.push(`docs/agent-workspaces/SHARED/${fileName}`);
+      continue;
     }
     docs.push({
       agentId: null,
@@ -177,7 +180,8 @@ function collectSourceDocuments(orgId: string): SourceDocument[] {
     try {
       content = readText(filePath);
     } catch {
-      content = '';
+      missingSourceFiles.push(filePath.replace(REPO_ROOT + '/', ''));
+      continue;
     }
     const fileName = filePath.split('/').pop() || 'legacy.md';
     // ID legado deterministico: nao colide com documentos operacionais
@@ -231,6 +235,7 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
     conflicts: [],
     writes: { attempted: 0, skippedIdentical: 0, succeeded: 0, failed: 0 },
     errors: [],
+    missingSourceFiles: [],
   };
 
   // Contagem de origem (repositorio)
@@ -242,7 +247,10 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
   }
   report.source.departments = 8; // PERMANENT_DEPARTMENTS
 
-  const docs = collectSourceDocuments(orgId ?? 'ORG_PLACEHOLDER');
+  const docs = collectSourceDocuments(orgId ?? 'ORG_PLACEHOLDER', report.missingSourceFiles);
+  for (const missingPath of report.missingSourceFiles) {
+    report.errors.push({ documentId: '__missing_source__', error: `Arquivo de origem ausente: ${missingPath}` });
+  }
 
   for (const doc of docs) {
     if (doc.scope === 'individual') report.source.individualDocumentsFound++;
@@ -271,7 +279,7 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
     });
   }
 
-  if (apply && adminAvailable && orgId) {
+  if (apply && adminAvailable && orgId && report.missingSourceFiles.length === 0) {
     for (const doc of docs) {
       const documentId = documentIdFor(orgId, doc);
       report.writes.attempted++;
@@ -316,9 +324,9 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
 
   // Grava relatorio local (auditavel)
   try {
-    require('fs').mkdirSync(OUTPUT_DIR, { recursive: true });
+    mkdirSync(OUTPUT_DIR, { recursive: true });
     const reportPath = join(OUTPUT_DIR, `migration-${MIGRATION_VERSION}-${orgId ?? 'dry-run'}.json`);
-    require('fs').writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
+    writeFileSync(reportPath, JSON.stringify(report, null, 2), 'utf8');
     report.errors.push({
       documentId: '__report__',
       error: `Relatorio de migracao gravado em ${reportPath}`,
@@ -342,6 +350,7 @@ if (process.argv[1]?.includes('migrateAgentDocuments')) {
       databaseId: r.databaseId,
       source: r.source,
       writes: r.writes,
+      missingSourceFiles: r.missingSourceFiles,
       adminAvailable: r.errors.some((e) => e.documentId === '__admin__') ? false : true,
       reportFile: `scripts/migration-output/migration-${r.migrationVersion}-${r.organizationId ?? 'dry-run'}.json`,
     }, null, 2));
