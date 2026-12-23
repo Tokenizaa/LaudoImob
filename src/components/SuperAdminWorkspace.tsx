@@ -106,7 +106,7 @@ function Empty({ title, detail, icon: Icon = Sparkles }: { title: string; detail
   return <div className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-subtle/50 px-6 py-9 text-center"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-surface text-ink-muted"><Icon className="h-5 w-5"/></div><p className="text-sm font-semibold text-ink">{title}</p><p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-muted">{detail}</p></div>;
 }
 
-export function SuperAdminWorkspace({ section, onNavigate }: { section: string; onNavigate: (key: string) => void }) {
+export function SuperAdminWorkspace({ section, onNavigate, currentUserName }: { section: string; onNavigate: (key: string) => void; currentUserName: string }) {
   const [overview, setOverview] = useState<Overview>(EMPTY);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -384,7 +384,7 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
   };
 
   if (section === 'platformExecutions') {
-    return <div className="mx-auto w-full max-w-[1600px]"><PlatformAgentOperationsView currentUserName="Super Admin"/></div>;
+    return <div className="mx-auto w-full max-w-[1600px]"><PlatformAgentOperationsView currentUserName={currentUserName}/></div>;
   }
   if (section === 'platformProjects') {
     return <div className="mx-auto w-full max-w-[1600px]"><PlatformProjectsView organizations={overview.organizations} onRefresh={refresh}/></div>;
