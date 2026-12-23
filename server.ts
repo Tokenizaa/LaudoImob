@@ -390,18 +390,65 @@ export async function createApp(options: CreateAppOptions = {}) {
         res.status(403).json({ error: 'A Central de Inteligência global é exclusiva para Super Admin ativo.' });
         return;
       }
+
       const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
       const message = typeof body.message === 'string' ? body.message.trim().slice(0, 3000) : '';
+      const organizationId = typeof body.organizationId === 'string' ? body.organizationId.trim().slice(0, 128) : '';
       if (!message) {
         res.status(400).json({ error: 'Escreva uma mensagem para o Coordenador Executivo.' });
         return;
       }
+
+      let organizationName = 'Plataforma LaudoImob — visão global';
+      if (organizationId) {
+        const { data: organization, error: organizationError } = await userDb
+          .from('organizations')
+          .select('id, name')
+          .eq('id', organizationId)
+          .maybeSingle();
+        if (organizationError || !organization) {
+          res.status(403).json({ error: 'A empresa selecionada não está disponível no seu escopo administrativo.' });
+          return;
+        }
+        organizationName = organization.name;
+      }
+
+      const countFor = async (table: string): Promise<number> => {
+        let query = userDb.from(table).select('id', { count: 'exact', head: true });
+        if (organizationId) query = query.eq('organization_id', organizationId);
+        const { count, error } = await query;
+        if (error) throw error;
+        return count ?? 0;
+      };
+
+      const [organizations, projects, jobs, properties, clients, agentProjects, agentTasks, pendingApprovalsCount] =
+        await Promise.all([
+          countFor('organizations'),
+          countFor('business_projects'),
+          countFor('jobs'),
+          countFor('properties'),
+          countFor('clients'),
+          countFor('agent_projects'),
+          countFor('agent_tasks'),
+          countFor('agent_approvals'),
+        ]);
+
+      let recentQuery = userDb.from('business_projects').select('name,status').order('updated_at', { ascending: false }).limit(5);
+      let approvalsQuery = userDb.from('agent_approvals').select('title,status').eq('status', 'pending').order('created_at', { ascending: false }).limit(5);
+      if (organizationId) {
+        recentQuery = recentQuery.eq('organization_id', organizationId);
+        approvalsQuery = approvalsQuery.eq('organization_id', organizationId);
+      }
+      const [recentResult, approvalResult] = await Promise.all([recentQuery, approvalsQuery]);
+      if (recentResult.error) throw recentResult.error;
+      if (approvalResult.error) throw approvalResult.error;
+
       const result = await handleAgentsChat({
         message,
-        propertyTitle: 'Administração global da plataforma LaudoImob',
-        summaryCounts: {},
-        recentProjects: [],
-        pendingApprovals: [],
+        propertyTitle: organizationName,
+        summaryCounts: { organizations, projects, jobs, properties, clients, agentProjects, agentTasks, pendingApprovals: pendingApprovalsCount },
+        recentProjects: (recentResult.data ?? []).map((project) => `${project.name} (${project.status})`),
+        pendingApprovals: (approvalResult.data ?? []).map((approval) => approval.title),
       });
       res.status(result.status).json(result.payload);
     } catch (error: unknown) {
