@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, MessageSquare, Plus, Search, Send, ShieldCheck, Sparkles } from 'lucide-react';
+import { Archive, Plus, Sparkles } from 'lucide-react';
 import { CHIEF_OF_STAFF_ID } from '../agents/catalog';
 import { getAccessToken, getSupabaseClient } from '../lib/supabase';
 import type { AgentConversation, AgentConversationMessage } from '../types/agents';
@@ -20,7 +20,6 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [sending, setSending] = useState(false);
-  const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
@@ -111,10 +110,7 @@ export function PlatformChatWorkspace({ currentUserName }: Props) {
   })), [conversations, organizations, currentUserName]);
 
   const activeConversation = conversations.find(c=>c.id===activeId) ?? null;
-  const filtered = useMemo(()=>{
-    const q=query.trim().toLocaleLowerCase('pt-BR');
-    return q?conversations.filter(c=>String(c.title??'').toLocaleLowerCase('pt-BR').includes(q)||String(c.last_message_preview??'').toLocaleLowerCase('pt-BR').includes(q)):conversations;
-  },[conversations,query]);
+
 
   const createConversation = async () => {
     if(creating)return;
