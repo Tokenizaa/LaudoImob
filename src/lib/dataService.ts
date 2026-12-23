@@ -1063,6 +1063,8 @@ export async function saveCalculation(
   const id = makeId('calc');
   try {
     const client = getSupabaseClient();
+    if (data.warnings?.length) throw new Error('A memória de cálculo contém alertas técnicos não resolvidos. Corrija as entradas antes de registrar.');
+    if (!Number.isFinite(data.estimatedValue) || (data.estimatedValue ?? 0) <= 0) throw new Error('O valor calculado precisa ser positivo e válido antes de registrar.');
     const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
     const { error } = await client.from('calculations').insert({
       id,
@@ -1288,6 +1290,14 @@ export async function savePhoto(
 export async function deletePhoto(orgId: string, jobId: string, photoId: string): Promise<void> {
   try {
     const client = getSupabaseClient();
+    const { data: photo, error: readError } = await client
+      .from('job_photos')
+      .select('storage_backend,storage_bucket,storage_path')
+      .eq('id', photoId)
+      .eq('organization_id', orgId)
+      .eq('job_id', jobId)
+      .maybeSingle();
+    if (readError) throw readError;
     const { error } = await client
       .from('job_photos')
       .delete()
@@ -1295,6 +1305,14 @@ export async function deletePhoto(orgId: string, jobId: string, photoId: string)
       .eq('organization_id', orgId)
       .eq('job_id', jobId);
     if (error) throw error;
+    if (photo?.storage_path && photo.storage_backend) {
+      const cleanup = await removeOriginalFile({
+        storageBackend: photo.storage_backend,
+        storageBucket: photo.storage_bucket || undefined,
+        storagePath: photo.storage_path,
+      });
+      if (!cleanup.ok) console.warn('Foto excluída do cadastro; limpeza do binário pendente:', cleanup.error);
+    }
   } catch (err) {
     handleSupabaseError(err, OperationType.DELETE, `job_photos/${photoId}`);
   }
@@ -1358,6 +1376,70 @@ export async function saveReport(
   }
 }
 
+export async function storeIssuedReportPdf(
+  orgId: string,
+  jobId: string,
+  propertyId: string | undefined,
+  reportId: string,
+  versionNumber: number,
+  blob: Blob,
+): Promise<string> {
+  const user = await requireUser();
+  const client = getSupabaseClient();
+  const documentId = makeId('report_pdf');
+  const fileName = `laudo_${reportId}_v${versionNumber}.pdf`;
+  const file = new File([blob], fileName, { type: 'application/pdf' });
+  const stored = await uploadOriginalFile({
+    orgId,
+    propertyId: propertyId || 'jobs',
+    kind: 'reports',
+    itemId: `${reportId}_v${versionNumber}`,
+    file,
+  });
+  if (stored.storageBackend !== 'supabase_storage') {
+    await removeOriginalFile({
+      storageBackend: stored.storageBackend,
+      storageBucket: stored.storageBucket,
+      storagePath: stored.storagePath,
+    });
+    throw new Error('O PDF não foi armazenado no Storage compartilhado. A emissão está registrada, mas o arquivo precisa ser reenviado após restabelecer o Storage.');
+  }
+  try {
+    const { error } = await client.from('documents').insert({
+      id: documentId,
+      organization_id: orgId,
+      property_id: propertyId || null,
+      job_id: jobId,
+      report_id: reportId,
+      name: `Laudo emitido — versão v${versionNumber}`,
+      category: 'laudo_parecer',
+      conference_status: 'emitido',
+      included_date: new Date().toISOString().slice(0, 10),
+      original_file_name: stored.originalFileName,
+      mime_type: stored.mimeType,
+      file_size_bytes: stored.fileSizeBytes,
+      sha256: stored.sha256,
+      storage_backend: stored.storageBackend,
+      storage_bucket: stored.storageBucket,
+      storage_path: stored.storagePath,
+      version_number: versionNumber,
+      created_by: user.id,
+      created_by_name: (user.displayName || user.email).slice(0, 140),
+      is_demo: false,
+    });
+    if (error) throw error;
+    await logAudit(orgId, 'issue_pdf', 'report', reportId, `PDF original da versão v${versionNumber} armazenado no dossiê.`);
+    return documentId;
+  } catch (error) {
+    await removeOriginalFile({
+      storageBackend: stored.storageBackend,
+      storageBucket: stored.storageBucket,
+      storagePath: stored.storagePath,
+    });
+    throw error;
+  }
+}
+
 export async function issueReportVersion(
   orgId: string,
   jobId: string,
@@ -1369,6 +1451,9 @@ export async function issueReportVersion(
     samples: MarketSample[];
     hasSavedCalculation: boolean;
     valuationMethod?: string;
+    modality?: import('../types/domain.ts').JobModality;
+    findingsCount?: number;
+    photoCount?: number;
   },
 ): Promise<number> {
   const readinessResult = validateReportReadinessForEmission(readiness);

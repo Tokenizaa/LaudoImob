@@ -105,6 +105,7 @@ export interface EvolutivoResult {
 
 export interface InvolutivoInput {
   vgvTotal: number;
+  landArea?: number;
   builtArea: number;
   constructionCostPerSqm: number;
   bdiPct: number;
@@ -887,6 +888,9 @@ export function runInvolutivo(input: InvolutivoInput): InvolutivoResult {
   if (input.projectMonths <= 0) {
     warnings.push('Prazo do empreendimento deve ser superior a zero meses para desconto adequado do fluxo.');
   }
+  if (!Number.isFinite(input.landArea) || (input.landArea ?? 0) <= 0) {
+    warnings.push('Informe a área do terreno para calcular o valor residual unitário corretamente.');
+  }
 
   return {
     method: 'involutivo',
@@ -898,7 +902,7 @@ export function runInvolutivo(input: InvolutivoInput): InvolutivoResult {
     developerMargin,
     nominalResidualLand,
     presentResidualLand,
-    estimatedUnitValue: input.builtArea > 0 ? presentResidualLand / input.builtArea : 0,
+    estimatedUnitValue: (input.landArea ?? 0) > 0 ? presentResidualLand / (input.landArea ?? 1) : 0,
     warnings,
     formulaTrace: [
       `VGV total = R$ ${input.vgvTotal.toFixed(2)}`,

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
-import { issueReportVersion, listReportVersions, saveReport } from '../lib/dataService';
+import { issueReportVersion, listReportVersions, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import {
   REPORT_STATUS_LABELS,
@@ -138,18 +138,63 @@ export function ReportWorkspace({
     setSaving(true);
     setFeedback(null);
     try {
+      const tpl = templates.find((t) => t.id === selectedTemplateId) || defaultTemplate;
+      const reportId = await saveReport(
+        org.id,
+        job.id,
+        {
+          title: title.trim(),
+          templateId: existing.templateId || tpl.id,
+          templateVersion: existing.templateVersion || tpl.version,
+          normativeEdition: existing.normativeEdition || tpl.normativeEdition,
+          status: existing.status,
+          activeVersion: existing.activeVersion,
+          locked: false,
+          sections,
+          responsibleName: responsible?.name || existing.responsibleName || '',
+          responsibleCouncil: responsible
+            ? `${responsible.councilType} ${responsible.registrationNumber}`
+            : existing.responsibleCouncil || '',
+          artRrtNumber: artRrt.trim() || undefined,
+          conclusions,
+        },
+        existing.id,
+      );
+      const persistedReport = (await listReports(org.id, job.id)).find((item) => item.id === reportId);
+      if (!persistedReport) throw new Error('Não foi possível confirmar o rascunho salvo antes da emissão.');
       const readiness = {
         property,
         samples,
         hasSavedCalculation: calculations.length > 0,
         valuationMethod: job.valuationMethod ?? calculations[0]?.method,
+        modality: job.modality,
+        findingsCount: findings.length,
+        photoCount: photos.length,
       };
       const readinessResult = validateReportReadinessForEmission(readiness);
       if (!readinessResult.ready) {
         setFeedback(`Emissão bloqueada: ${readinessResult.blockers.join(' ')}`);
         return;
       }
-      await issueReportVersion(org.id, job.id, existing, nextStatus, reason, readiness);
+      const versionNumber = await issueReportVersion(org.id, job.id, persistedReport, nextStatus, reason, readiness);
+      const issuedReport: TechnicalReport = {
+        ...persistedReport,
+        status: nextStatus,
+        activeVersion: versionNumber,
+        locked: true,
+      };
+      const issuedPdf = await generateTechnicalReportPdf({
+        organization: org,
+        job,
+        report: issuedReport,
+        client,
+        property,
+        samples,
+        calculations,
+        findings,
+        photos,
+      });
+      await storeIssuedReportPdf(org.id, job.id, property?.id, reportId, versionNumber, issuedPdf.output('blob'));
       setShowRectify(false);
       setRectifyReason('');
       setFeedback(

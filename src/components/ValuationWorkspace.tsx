@@ -78,32 +78,33 @@ export function ValuationWorkspace({
 
   // Alternative methods state
   const [evol, setEvol] = useState({
-    landValue: '450000',
-    builtArea: String(property?.builtArea || 180),
-    unitConstructionCost: '3200',
-    apparentAge: String(property?.apparentAge ?? 10),
-    usefulLife: '60',
+    landValue: '',
+    builtArea: property?.builtArea ? String(property.builtArea) : '',
+    unitConstructionCost: '',
+    apparentAge: property?.apparentAge !== undefined ? String(property.apparentAge) : '',
+    usefulLife: '',
     heideckeCode: 'C' as EvolutivoInput['heideckeCode'],
-    commercializationFactor: '1.0',
+    commercializationFactor: '',
   });
   const [invol, setInvol] = useState({
-    vgvTotal: '6000000',
-    builtArea: '1200',
-    constructionCostPerSqm: '2800',
-    bdiPct: '18',
-    taxesAndSalesPct: '10',
-    developerMarginPct: '18',
-    projectMonths: '24',
-    monthlyDiscountRatePct: '0.9',
+    vgvTotal: '',
+    landArea: property?.landArea ? String(property.landArea) : '',
+    builtArea: property?.builtArea ? String(property.builtArea) : '',
+    constructionCostPerSqm: '',
+    bdiPct: '',
+    taxesAndSalesPct: '',
+    developerMarginPct: '',
+    projectMonths: '',
+    monthlyDiscountRatePct: '',
   });
   const [renda, setRenda] = useState({
-    monthlyGrossRent: '18000',
-    vacancyRatePct: '8',
-    operatingExpensesPct: '12',
-    monthlyCapRatePct: '0.65',
-    projectionMonths: '60',
-    discountRateMonthlyPct: '0.85',
-    residualSaleValue: '2400000',
+    monthlyGrossRent: '',
+    vacancyRatePct: '',
+    operatingExpensesPct: '',
+    monthlyCapRatePct: '',
+    projectionMonths: '',
+    discountRateMonthlyPct: '',
+    residualSaleValue: '',
   });
 
   const num = (v: string, fallback = 0) => {
@@ -141,7 +142,8 @@ export function ValuationWorkspace({
     () =>
       runInvolutivo({
         vgvTotal: num(invol.vgvTotal),
-        builtArea: Math.max(1, num(invol.builtArea, 1)),
+        landArea: num(invol.landArea),
+        builtArea: num(invol.builtArea),
         constructionCostPerSqm: num(invol.constructionCostPerSqm),
         bdiPct: num(invol.bdiPct),
         taxesAndSalesPct: num(invol.taxesAndSalesPct),
@@ -262,6 +264,8 @@ export function ValuationWorkspace({
     setFeedback(null);
     try {
       const nextVer = (calculations[0]?.versionNumber ?? 0) + 1;
+      if (comparativeResult.warnings.length > 0) throw new Error(`Resolva os alertas técnicos antes de registrar: ${comparativeResult.warnings.join(' ')}`);
+      if (!comparativeResult.canReportCentralEstimate) throw new Error('A análise ainda não possui evidência suficiente para registrar um valor central.');
       await saveCalculation(orgId, job.id, {
         versionNumber: nextVer,
         method: 'comparativo_direto',
@@ -291,11 +295,24 @@ export function ValuationWorkspace({
           subjectLoc: num(subjectLoc),
           subjectAge: num(subjectAge),
           inputHash: comparativeResult.inputHash,
+          sampleSnapshot: samples.map((sample) => ({ ...sample })),
+          factors: samples.map((sample) => ({
+            id: sample.id,
+            factorOffer: sample.factorOffer,
+            factorLocation: sample.factorLocation,
+            factorConservation: sample.factorConservation,
+            factorArea: sample.factorArea,
+          })),
         },
         results: {
           formulaTrace: comparativeResult.formulaTrace,
           validSamplesCount: comparativeResult.validSamplesCount,
           excludedSamplesCount: comparativeResult.excludedSamplesCount,
+          interval80: comparativeResult.interval80,
+          coefficients: comparativeResult.coefficients,
+          residuals: comparativeResult.residuals,
+          framingGrade: comparativeResult.framingGrade,
+          precisionGrade: comparativeResult.precisionGrade,
         },
         warnings: comparativeResult.warnings.slice(0, 20),
       });
@@ -316,10 +333,14 @@ export function ValuationWorkspace({
     trace: string[],
     warnings: string[],
     hash: string,
+    parameters: Record<string, unknown> = {},
+    resultSnapshot: Record<string, unknown> = {},
   ) => {
     setSaving(true);
     setFeedback(null);
     try {
+      if (warnings.length > 0) throw new Error(`Resolva os alertas antes de registrar: ${warnings.join(' ')}`);
+      if (!Number.isFinite(estimatedValue) || estimatedValue <= 0) throw new Error('Informe dados reais válidos para obter um valor positivo.');
       const nextVer = (calculations[0]?.versionNumber ?? 0) + 1;
       await saveCalculation(orgId, job.id, {
         versionNumber: nextVer,
@@ -327,8 +348,8 @@ export function ValuationWorkspace({
         modelName,
         summary: `Hash ${hash} · ${trace.join(' | ')}`.slice(0, 1950),
         estimatedValue,
-        parameters: { hash },
-        results: { formulaTrace: trace },
+        parameters: { ...parameters, hash },
+        results: { ...resultSnapshot, formulaTrace: trace },
         warnings: warnings.slice(0, 20),
       });
       setFeedback(`Cálculo v${nextVer} (${modelName}) registrado.`);
@@ -906,7 +927,7 @@ export function ValuationWorkspace({
               {canWrite && (
                 <button
                   type="button"
-                  onClick={() => handleSaveMethodCalc('evolutivo', evolResult.modelName, evolResult.estimatedTotalValue, evolResult.formulaTrace, evolResult.warnings, evolResult.inputHash)}
+                  onClick={() => handleSaveMethodCalc('evolutivo', evolResult.modelName, evolResult.estimatedTotalValue, evolResult.formulaTrace, evolResult.warnings, evolResult.inputHash, { ...evol }, { ...evolResult })}
                   className="w-full rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                 >
                   Registrar memória v{(calculations[0]?.versionNumber ?? 0) + 1}
@@ -920,6 +941,7 @@ export function ValuationWorkspace({
             <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Método Involutivo (Residual)</h3>
             <div className="mt-4 grid grid-cols-2 gap-2 text-[14px]">
               <label className="col-span-2">VGV Total (R$)<input value={invol.vgvTotal} onChange={(e) => setInvol({ ...invol, vgvTotal: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
+              <label>Área do terreno (m²)<input value={invol.landArea} onChange={(e) => setInvol({ ...invol, landArea: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
               <label>Área obra (m²)<input value={invol.builtArea} onChange={(e) => setInvol({ ...invol, builtArea: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
               <label>Custo obra/m²<input value={invol.constructionCostPerSqm} onChange={(e) => setInvol({ ...invol, constructionCostPerSqm: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
               <label>BDI (%)<input value={invol.bdiPct} onChange={(e) => setInvol({ ...invol, bdiPct: e.target.value })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></label>
@@ -933,7 +955,7 @@ export function ValuationWorkspace({
               {canWrite && (
                 <button
                   type="button"
-                  onClick={() => handleSaveMethodCalc('involutivo', involResult.modelName, involResult.presentResidualLand, involResult.formulaTrace, involResult.warnings, involResult.inputHash)}
+                  onClick={() => handleSaveMethodCalc('involutivo', involResult.modelName, involResult.presentResidualLand, involResult.formulaTrace, involResult.warnings, involResult.inputHash, { ...invol }, { ...involResult })}
                   className="w-full rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                 >
                   Registrar memória v{(calculations[0]?.versionNumber ?? 0) + 1}
@@ -959,7 +981,7 @@ export function ValuationWorkspace({
               {canWrite && (
                 <button
                   type="button"
-                  onClick={() => handleSaveMethodCalc('capitalizacao_renda', rendaResult.modelName, rendaResult.dcfPresentValue, rendaResult.formulaTrace, rendaResult.warnings, rendaResult.inputHash)}
+                  onClick={() => handleSaveMethodCalc('capitalizacao_renda', rendaResult.modelName, rendaResult.dcfPresentValue, rendaResult.formulaTrace, rendaResult.warnings, rendaResult.inputHash, { ...renda }, { ...rendaResult })}
                   className="w-full rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer"
                 >
                   Registrar memória v{(calculations[0]?.versionNumber ?? 0) + 1}

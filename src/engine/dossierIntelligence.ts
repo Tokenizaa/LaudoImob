@@ -6,6 +6,7 @@ import {
 import { computeInputHash } from './valuationEngine.ts';
 import type {
   CalculationRecord,
+  JobModality,
   DossierSectionStatus,
   DossierSectionSummary,
   MarketListingCandidate,
@@ -488,8 +489,17 @@ export function validateReportReadinessForEmission(params: {
   samples: MarketSample[];
   hasSavedCalculation: boolean;
   valuationMethod?: string;
+  modality?: JobModality;
+  findingsCount?: number;
+  photoCount?: number;
 }): { ready: boolean; blockers: string[] } {
   const blockers: string[] = [];
+  if (params.modality && !params.modality.startsWith('avaliacao')) {
+    if (!params.property) blockers.push('Imóvel não vinculado ao trabalho técnico.');
+    if ((params.findingsCount ?? 0) < 1) blockers.push('Registre ao menos uma constatação técnica antes da emissão.');
+    if ((params.photoCount ?? 0) < 1) blockers.push('Anexe ao menos uma fotografia ou evidência visual antes da emissão.');
+    return { ready: blockers.length === 0, blockers };
+  }
   if (!params.valuationMethod) {
     blockers.push('Método de avaliação não definido no trabalho técnico.');
   }

@@ -385,7 +385,7 @@ export function JobCreationOnboarding({
       case 5:
         return null; // documentos são opcionais
       case 6:
-        if (!objective.trim()) return 'Informe o objetivo da avaliação.';
+        if (modality.startsWith('avaliacao') && !objective.trim()) return 'Informe o objetivo da avaliação.';
         return null;
       case 7:
         return null;
@@ -490,8 +490,10 @@ export function JobCreationOnboarding({
         referenceDate,
         dueDate: dueDate || undefined,
         artRrtNumber: artRrtNumber.trim() || undefined,
-        valuationMethod,
-        notes: `${(jobDescription.trim() || objective.trim() || '').slice(0, 300)}${demoDataUsed ? ' [Demonstração]' : ''}`,
+        valuationMethod: modality.startsWith('avaliacao') ? valuationMethod : undefined,
+        marketInfo: marketInfo.trim() || undefined,
+        restrictions: restrictions.trim() || undefined,
+        notes: `${requesterName.trim() ? `Solicitante: ${requesterName.trim()} · ` : ''}${(jobDescription.trim() || objective.trim() || '').slice(0, 300)}${demoDataUsed ? ' [Demonstração]' : ''}`,
         isDemo,
       });
 
@@ -526,7 +528,7 @@ export function JobCreationOnboarding({
     newPropBuiltArea, newPropUsefulArea, constructiveStandard, conservationState,
     apparentAge, parkingSpaces, bedrooms, bathrooms, floors, topography, infrastructure,
     surroundings, purpose, jobDescription, objective, modality, referenceDate, dueDate,
-    artRrtNumber, valuationMethod, demoDataUsed,
+    artRrtNumber, valuationMethod, marketInfo, restrictions, requesterName, demoDataUsed,
   ]);
 
   // ---------------- Resumo da revisao ----------------
