@@ -143,7 +143,7 @@ describe('Delegação 1 — Autenticação Google e E-mail/Senha (14 cenários)'
   it('11. Vincula fundador como owner ativo na RPC atômica create_organization_atomic', () => {
     const dataService = readProjectFile('src/lib/dataService.ts');
     expect(dataService).toContain("rpc('create_organization_atomic'");
-    const rlsSql = readProjectFile('supabase/migrations/20261222000002_rls_and_rbac.sql');
+    const rlsSql = readProjectFile('supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql');
     expect(rlsSql).toContain('CREATE OR REPLACE FUNCTION public.create_organization_atomic');
     expect(rlsSql).toContain("'owner'");
     expect(rlsSql).toContain("'ativo'");
@@ -173,7 +173,7 @@ describe('Delegação 1 — Autenticação Google e E-mail/Senha (14 cenários)'
     expect(appCode).toContain('isEmailVerificationPending(user)');
     expect(appCode).not.toContain('firebase');
 
-    const rlsSql = readProjectFile('supabase/migrations/20261222000002_rls_and_rbac.sql');
+    const rlsSql = readProjectFile('supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql');
     expect(rlsSql).toContain('ENABLE ROW LEVEL SECURITY');
     expect(rlsSql).toContain('is_active_org_member');
     expect(rlsSql).toContain('auth.uid()');
@@ -321,7 +321,7 @@ describe('Delegação 2 — Central de Tutoriais e Aprendizagem (12 cenários)',
   });
 
   it('11. Políticas RLS do Supabase isolam tutorial_progress ao próprio usuário autenticado', () => {
-    const rlsSql = readProjectFile('supabase/migrations/20261222000002_rls_and_rbac.sql');
+    const rlsSql = readProjectFile('supabase/migrations/20261223060642_20261222000002_rls_and_rbac.sql');
     expect(rlsSql).toContain('tutorial_progress');
     expect(rlsSql).toContain('user_id = auth.uid()');
   });
