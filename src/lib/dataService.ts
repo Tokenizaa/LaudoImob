@@ -551,6 +551,9 @@ export async function saveClient(
   try {
     const client = getSupabaseClient();
     const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
+    const jobLink = await client.from('jobs').select('project_id').eq('organization_id', orgId).eq('id', jobId).maybeSingle();
+    if (jobLink.error) throw jobLink.error;
+    row.project_id = data.projectId || jobLink.data?.project_id || null;
     if (existingId) {
       const { error } = await client.from('clients').update(row).eq('id', id).eq('organization_id', orgId);
       if (error) throw error;
@@ -701,6 +704,11 @@ export async function saveJob(
       dateKeys: DATE_COLUMNS,
       dropKeys: new Set(['id']),
     });
+    const propertyLink = data.propertyId
+      ? await client.from('properties').select('project_id').eq('organization_id', orgId).eq('id', data.propertyId).maybeSingle()
+      : { data: null, error: null };
+    if (propertyLink.error) throw propertyLink.error;
+    row.project_id = data.projectId || propertyLink.data?.project_id || null;
     if (existingId) {
       const { error } = await client.from('jobs').update(row).eq('id', id).eq('organization_id', orgId);
       if (error) throw error;
@@ -1722,10 +1730,13 @@ export async function logPropertyHistory(
   try {
     const user = await requireUser();
     const client = getSupabaseClient();
+    const propertyLink = await client.from('properties').select('project_id').eq('organization_id', orgId).eq('id', propertyId).maybeSingle();
+    if (propertyLink.error) throw propertyLink.error;
     await client.from('property_history_events').insert({
       id: makeId('his'),
       organization_id: orgId,
       property_id: propertyId,
+      project_id: propertyLink.data?.project_id || null,
       job_id: input.jobId?.slice(0, 128) || null,
       event_type: input.eventType,
       title: input.title.slice(0, 180),
@@ -1774,11 +1785,14 @@ export async function createPropertyDocument(
       dateKeys: DATE_COLUMNS,
       dropKeys: new Set(['id', 'propertyId']),
     });
+    const propertyLink = await client.from('properties').select('project_id').eq('organization_id', orgId).eq('id', propertyId).maybeSingle();
+    if (propertyLink.error) throw propertyLink.error;
     const { error } = await client.from('documents').insert({
       id: docId,
       organization_id: orgId,
       property_id: propertyId,
       ...row,
+      project_id: data.projectId || propertyLink.data?.project_id || null,
       name: data.name.trim().slice(0, 200),
       included_date: data.includedDate || new Date().toISOString().slice(0, 10),
       created_by: user.id,
@@ -1944,11 +1958,14 @@ export async function createPropertyEvidence(
       dateKeys: DATE_COLUMNS,
       dropKeys: new Set(['id', 'propertyId']),
     });
+    const propertyLink = await client.from('properties').select('project_id').eq('organization_id', orgId).eq('id', propertyId).maybeSingle();
+    if (propertyLink.error) throw propertyLink.error;
     const { error } = await client.from('property_evidence').insert({
       id: evId,
       organization_id: orgId,
       property_id: propertyId,
       ...row,
+      project_id: data.projectId || propertyLink.data?.project_id || null,
       title: data.title.trim().slice(0, 200),
       recorded_date: data.recordedDate || new Date().toISOString().slice(0, 10),
       created_by: user.id,
