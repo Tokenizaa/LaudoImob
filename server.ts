@@ -29,12 +29,14 @@ import {
   createAiAuthMiddleware,
   createSlidingWindowRateLimiter,
   createSupabaseUserAuthMiddleware,
+  extractBearerToken,
   type AiAuthContext,
   type MemberLookupResult,
   type VerifiedCaller,
   type VerifiedUserAuthContext,
 } from './src/server/aiSecurity.ts';
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts';
+import { createSupabaseUserClient, verifySupabaseAccessToken } from './src/server/supabaseAdmin.ts';
 import {
   executeNationalMarketSearch as executeMarketSearch,
   listNationalMarketProviderStatuses as listMarketProviderStatuses,
@@ -310,6 +312,7 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/agents/plan': ['POST'],
   '/api/agents/execute-task': ['POST'],
   '/api/agents/chat': ['POST'],
+  '/api/platform/chat': ['POST'],
   '/api/agents/onboarding-guide': ['POST'],
   '/api/agents/operate': ['POST'],
   '/api/agent-documents': ['GET', 'POST'],
@@ -350,6 +353,61 @@ export async function createApp(options: CreateAppOptions = {}) {
     limiter: createSlidingWindowRateLimiter({ maxRequests: 40, windowMs: 60_000 }),
     verifyToken: options.verifyToken,
     lookupMember: options.lookupMember,
+  });
+
+  const platformChatLimiter = createSlidingWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 });
+
+  app.post('/api/platform/chat', async (req: Request, res: Response) => {
+    try {
+      const token = extractBearerToken(req.headers.authorization);
+      if (!token) {
+        res.status(401).json({ error: 'Autenticação obrigatória.' });
+        return;
+      }
+      const caller = await verifySupabaseAccessToken(token);
+      if (!caller.emailVerified) {
+        res.status(403).json({ error: 'Confirme seu e-mail antes de usar a Central de Inteligência.' });
+        return;
+      }
+      const rate = platformChatLimiter.check(caller.uid || req.ip || 'anonymous');
+      if (!rate.allowed) {
+        res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+        res.status(429).json({ error: `Limite de mensagens excedido. Tente novamente em ${rate.retryAfterSeconds}s.` });
+        return;
+      }
+      const userDb = createSupabaseUserClient(token);
+      const { data: profile, error: profileError } = await userDb
+        .from('user_profiles')
+        .select('is_superadmin, status')
+        .eq('id', caller.uid)
+        .maybeSingle();
+      if (profileError) {
+        console.error('Falha ao validar perfil do Super Admin no chat:', profileError);
+        res.status(403).json({ error: 'Não foi possível validar a autorização administrativa.' });
+        return;
+      }
+      if (!profile?.is_superadmin || profile.status !== 'ativo') {
+        res.status(403).json({ error: 'A Central de Inteligência global é exclusiva para Super Admin ativo.' });
+        return;
+      }
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const message = typeof body.message === 'string' ? body.message.trim().slice(0, 3000) : '';
+      if (!message) {
+        res.status(400).json({ error: 'Escreva uma mensagem para o Coordenador Executivo.' });
+        return;
+      }
+      const result = await handleAgentsChat({
+        message,
+        propertyTitle: 'Administração global da plataforma LaudoImob',
+        summaryCounts: {},
+        recentProjects: [],
+        pendingApprovals: [],
+      });
+      res.status(result.status).json(result.payload);
+    } catch (error: unknown) {
+      console.error('Erro em /api/platform/chat:', error);
+      res.status(500).json({ error: 'Não foi possível consultar o Coordenador Executivo agora.' });
+    }
   });
 
   const onboardingGuideAuth = createSupabaseUserAuthMiddleware({
