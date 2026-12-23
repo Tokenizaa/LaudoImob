@@ -111,6 +111,8 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
   const [notice, setNotice] = useState('');
   const [query, setQuery] = useState('');
   const [selectedOrg, setSelectedOrg] = useState<Row | null>(null);
+  const [editingCompany, setEditingCompany] = useState(false);
+  const [companyForm, setCompanyForm] = useState<Row>({});
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteExpiry, setInviteExpiry] = useState('7');
   const [inviteUrl, setInviteUrl] = useState('');
@@ -175,6 +177,28 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
       setNotice(next === 'suspended' ? 'Empresa suspensa. Os acessos de seus membros foram bloqueados.' : 'Empresa reativada.');
       setSelectedOrg(null); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar a empresa.'); }
+    finally { setSaving(false); }
+  };
+
+  const saveCompany = async () => {
+    if (!selectedOrg || String(companyForm.name ?? '').trim().length < 2) { setError('Informe o nome da empresa.'); return; }
+    setSaving(true); setError('');
+    try {
+      const db = getSupabaseClient();
+      const { error: e } = await db.from('organizations').update({
+        name: String(companyForm.name).trim().slice(0,160),
+        cnpj: String(companyForm.cnpj ?? '').trim() || null,
+        email: String(companyForm.email ?? '').trim() || null,
+        phone: String(companyForm.phone ?? '').trim() || null,
+        city: String(companyForm.city ?? '').trim() || null,
+        state: String(companyForm.state ?? '').trim().toUpperCase() || null,
+        technical_responsible: String(companyForm.technical_responsible ?? '').trim() || null,
+      }).eq('id', selectedOrg.id);
+      if (e) throw e;
+      const actor = await db.auth.getUser();
+      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'company_profile_updated', target_type: 'organization', target_id: selectedOrg.id, summary: `Cadastro de ${companyForm.name} atualizado.` });
+      setNotice('Cadastro da empresa atualizado.'); setEditingCompany(false); setSelectedOrg(null); await refresh();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar o cadastro.'); }
     finally { setSaving(false); }
   };
 
@@ -297,7 +321,7 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
     const members = overview.memberships.filter((m) => String(m.organization_id) === String(org.id));
     const projects = overview.projects.filter((p) => String(p.organization_id) === String(org.id));
     const sub = subscriptions.find((s) => s.organization_id === org.id);
-    return <button key={org.id} onClick={() => setSelectedOrg(org)} className="group rounded-2xl border border-line bg-surface p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md">
+    return <button key={org.id} onClick={() => { setSelectedOrg(org); setCompanyForm({ name: org.name ?? '', cnpj: org.cnpj ?? '', email: org.email ?? '', phone: org.phone ?? '', city: org.city ?? '', state: org.state ?? '', technical_responsible: org.technical_responsible ?? '' }); setEditingCompany(false); }} className="group rounded-2xl border border-line bg-surface p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md">
       <div className="flex items-start justify-between gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand/10 text-sm font-bold text-brand">{initials(org.name)}</div><Badge value={org.platform_status ?? 'active'}/></div>
       <h3 className="mt-4 truncate text-base font-semibold text-ink">{org.name}</h3><p className="mt-1 truncate text-xs text-ink-muted">{[org.city,org.state].filter(Boolean).join(' · ') || 'Localização não informada'}</p>
       <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3"><div><p className="text-lg font-semibold tabular-nums text-ink">{members.length}</p><p className="text-[10px] text-ink-muted">Usuários</p></div><div><p className="text-lg font-semibold tabular-nums text-ink">{projects.length}</p><p className="text-[10px] text-ink-muted">Projetos</p></div><div><p className="text-sm font-semibold text-ink">{sub ? money(sub.amount) : '—'}</p><p className="text-[10px] text-ink-muted">Mensalidade</p></div></div>
@@ -310,7 +334,10 @@ export function SuperAdminWorkspace({ section, onNavigate }: { section: string; 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Metric title="Total de empresas" value={overview.organizations.length} detail="Organizações cadastradas" icon={Building2}/><Metric title="Ativas" value={activeCompanies} detail="Com acesso liberado" icon={CheckCircle2} tone="green"/><Metric title="Suspensas" value={suspendedCompanies} detail="Acesso bloqueado" icon={Shield} tone="rose"/><Metric title="Onboarding pendente" value={overview.organizations.filter((o) => !o.onboarding_completed).length} detail="Cadastro incompleto" icon={Clock3} tone="amber"/></div>
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><SectionTitle title="Portfólio de empresas" subtitle="Abra uma empresa para visualizar seus dados e administrar o acesso."/><SearchBox value={query} onChange={setQuery} placeholder="Buscar empresa, cidade ou CNPJ..."/></div>
       {filtered(overview.organizations).length ? <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">{companyCards(filtered(overview.organizations))}</div> : <Empty title="Nenhuma empresa cadastrada" detail="Quando uma empresa for criada pelo fluxo de convite, ela aparecerá aqui." icon={Building2}/>}
-      {selectedOrg && <div className="rounded-2xl border border-brand/30 bg-surface p-5 shadow-lg"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-widest text-brand">Ficha da empresa</p><h3 className="mt-1 text-xl font-semibold text-ink">{selectedOrg.name}</h3><p className="mt-1 text-xs text-ink-muted">{selectedOrg.cnpj || 'CNPJ não informado'} · {selectedOrg.email || 'E-mail não informado'}</p></div><button onClick={() => setSelectedOrg(null)} className="rounded-lg p-2 text-ink-muted hover:bg-surface-hover"><X className="h-4 w-4"/></button></div><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Responsável técnico</p><p className="mt-1 text-sm font-semibold text-ink">{selectedOrg.technical_responsible || 'Não informado'}</p></div><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Telefone</p><p className="mt-1 text-sm font-semibold text-ink">{selectedOrg.phone || 'Não informado'}</p></div><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Criada em</p><p className="mt-1 text-sm font-semibold text-ink">{date(selectedOrg.created_at)}</p></div><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Onboarding</p><p className="mt-1 text-sm font-semibold text-ink">{selectedOrg.onboarding_completed ? 'Concluído' : `Etapa ${selectedOrg.onboarding_step ?? 1}`}</p></div></div><div className="mt-5 flex flex-wrap items-center justify-between gap-3"><div className="text-xs text-ink-muted">{overview.memberships.filter((m) => m.organization_id === selectedOrg.id).length} usuários · {overview.projects.filter((p) => p.organization_id === selectedOrg.id).length} projetos · {overview.jobs.filter((j) => j.organization_id === selectedOrg.id).length} trabalhos técnicos</div><button disabled={saving} onClick={() => void updateOrgStatus(selectedOrg)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${selectedOrg.platform_status === 'suspended' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>{selectedOrg.platform_status === 'suspended' ? 'Reativar empresa' : 'Suspender empresa'}</button></div></div>}
+      {selectedOrg && <div className="rounded-2xl border border-brand/30 bg-surface p-5 shadow-lg"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-widest text-brand">Ficha da empresa</p><h3 className="mt-1 text-xl font-semibold text-ink">{selectedOrg.name}</h3><p className="mt-1 text-xs text-ink-muted">{selectedOrg.cnpj || 'CNPJ não informado'} · {selectedOrg.email || 'E-mail não informado'}</p></div><button onClick={() => setSelectedOrg(null)} className="rounded-lg p-2 text-ink-muted hover:bg-surface-hover"><X className="h-4 w-4"/></button></div><div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Responsável técnico</p><p className="mt-1 text-sm font-semibold text-ink">{selectedOrg.technical_responsible || 'Não informado'}</p></div><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Telefone</p><p className="mt-1 text-sm font-semibold text-ink">{selectedOrg.phone || 'Não informado'}</p></div><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Criada em</p><p className="mt-1 text-sm font-semibold text-ink">{date(selectedOrg.created_at)}</p></div><div className="rounded-xl bg-surface-subtle p-3"><p className="text-xs text-ink-muted">Onboarding</p><p className="mt-1 text-sm font-semibold text-ink">{selectedOrg.onboarding_completed ? 'Concluído' : `Etapa ${selectedOrg.onboarding_step ?? 1}`}</p></div></div>{editingCompany && <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[
+  ['name','Nome da empresa'],['cnpj','CNPJ'],['email','E-mail'],['phone','Telefone'],['city','Cidade'],['state','UF'],['technical_responsible','Responsável técnico']
+].map(([key,caption]) => <label key={key} className="text-xs font-medium text-ink-muted">{caption}<input value={companyForm[key] ?? ''} onChange={(e) => setCompanyForm((prev) => ({ ...prev, [key]: e.target.value }))} className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></label>)}<div className="sm:col-span-2 xl:col-span-3 flex justify-end gap-2"><button onClick={() => setEditingCompany(false)} className="rounded-xl border border-line px-4 py-2 text-sm font-semibold text-ink">Cancelar</button><button disabled={saving} onClick={() => void saveCompany()} className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white">Salvar cadastro</button></div></div>}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><div className="text-xs text-ink-muted">{overview.memberships.filter((m) => m.organization_id === selectedOrg.id).length} usuários · {overview.projects.filter((p) => p.organization_id === selectedOrg.id).length} projetos · {overview.jobs.filter((j) => j.organization_id === selectedOrg.id).length} trabalhos técnicos</div><div className="flex items-center gap-2"><button disabled={saving} onClick={() => setEditingCompany((v) => !v)} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink">{editingCompany ? 'Fechar edição' : 'Editar cadastro'}</button><button disabled={saving} onClick={() => void updateOrgStatus(selectedOrg)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${selectedOrg.platform_status === 'suspended' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>{selectedOrg.platform_status === 'suspended' ? 'Reativar empresa' : 'Suspender empresa'}</button></div></div></div>}
     </div>;
 
     if (section === 'platformProjects') return <div className="space-y-5">
