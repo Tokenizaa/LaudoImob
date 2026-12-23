@@ -22,16 +22,27 @@ function env(key: string): string {
 
 export function getSupabaseServerUrl(): string {
   // Never fall back to secrets in VITE_*; URL is public and safe as fallback only for server runtime compatibility.
-  return env('SUPABASE_URL') || env('VITE_SUPABASE_URL');
+  return env('SUPABASE_URL');
 }
 
 export function getSupabaseAnonServerKey(): string {
-  return env('SUPABASE_ANON_KEY') || env('VITE_SUPABASE_ANON_KEY');
+  return env('SUPABASE_ANON_KEY') || env('SUPABASE_PUBLISHABLE_KEY');
 }
 
 export function getSupabaseServiceRoleKey(): string {
   // Strictly server-side only — NEVER read from VITE_*.
   return env('SUPABASE_SERVICE_ROLE_KEY');
+}
+
+/**
+ * Public, browser-safe configuration for runtime initialization.
+ * This intentionally excludes SUPABASE_SERVICE_ROLE_KEY and every other secret.
+ */
+export function getSupabasePublicRuntimeConfig(): { url: string; anonKey: string } | null {
+  const url = getSupabaseServerUrl();
+  const anonKey = getSupabaseAnonServerKey();
+  if (!url || !anonKey || !/^https?:\\/\\//i.test(url)) return null;
+  return { url, anonKey };
 }
 
 export function isSupabaseServerConfigured(): boolean {
