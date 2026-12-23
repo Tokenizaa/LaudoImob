@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { updateOrganization } from '../lib/dataService';
+import { hasPermission } from '../lib/rbac';
 import { toUserFriendlyError } from '../lib/userMessages';
 import type { MemberRole, Organization, ReportTemplate } from '../types/domain';
 import { TemplatesLibraryView } from './TemplatesLibraryView';
@@ -12,7 +13,7 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({ org, role, templates, onRefresh }: SettingsViewProps) {
-  const isAdmin = role === 'admin';
+  const canManageOrganization = hasPermission(role, 'org.manage');
   const [subTab, setSubTab] = useState<'organizacao' | 'modelos' | 'armazenamento'>('modelos');
   const [name, setName] = useState(org.name);
   const [cnpj, setCnpj] = useState(org.cnpj || '');
@@ -23,7 +24,7 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
 
   const handleSaveOrg = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isAdmin) return;
+    if (!canManageOrganization) return;
     setSaving(true);
     setMessage(null);
     try {
@@ -100,7 +101,7 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
                 Razão social ou nome da empresa
               </label>
               <input
-                disabled={!isAdmin}
+                disabled={!canManageOrganization}
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -110,7 +111,7 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
             <div>
               <label className="block text-xs font-medium text-ink-secondary mb-1.5">CNPJ</label>
               <input
-                disabled={!isAdmin}
+                disabled={!canManageOrganization}
                 value={cnpj}
                 onChange={(e) => setCnpj(e.target.value)}
                 className="bt-input font-mono tabular-nums"
@@ -122,7 +123,7 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
                   Município
                 </label>
                 <input
-                  disabled={!isAdmin}
+                  disabled={!canManageOrganization}
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   className="bt-input"
@@ -131,7 +132,7 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
               <div>
                 <label className="block text-xs font-medium text-ink-secondary mb-1.5">UF</label>
                 <input
-                  disabled={!isAdmin}
+                  disabled={!canManageOrganization}
                   maxLength={2}
                   value={stateUf}
                   onChange={(e) => setStateUf(e.target.value)}
@@ -153,7 +154,7 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
             </p>
           )}
 
-          {isAdmin ? (
+          {canManageOrganization ? (
             <button
               type="submit"
               disabled={saving}
@@ -163,7 +164,7 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
             </button>
           ) : (
             <p className="text-xs text-ink-muted">
-              Apenas administradores podem alterar os dados da empresa.
+              Apenas o proprietário ou um administrador da empresa pode alterar estes dados.
             </p>
           )}
         </form>

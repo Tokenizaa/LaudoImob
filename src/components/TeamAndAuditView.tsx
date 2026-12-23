@@ -1,10 +1,14 @@
 import { Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  createOrganizationInvitation,
   deleteProfessional,
+  listOrganizationInvitations,
+  revokeOrganizationInvitation,
   saveProfessional,
   updateMemberRole,
   updateOrganization,
+  type OrganizationInvitation,
 } from '../lib/dataService';
 import { countActiveAdmins, evaluateMemberChange } from '../lib/governance';
 import { hasPermission } from '../lib/rbac';
@@ -52,7 +56,10 @@ export function TeamAndAuditView({
   auditLogs,
   onRefresh,
 }: TeamAndAuditViewProps) {
-  const canManageOrg = hasPermission(role, 'org.manage');
+  const canManageOrganization = hasPermission(role, 'org.manage');
+  const canManageMembers = hasPermission(role, 'members.manage');
+  const canManageProfessionals = hasPermission(role, 'professionals.manage');
+  const canViewAudit = hasPermission(role, 'audit.view');
   const activeAdminsCount = countActiveAdmins(members);
 
   const [orgName, setOrgName] = useState(org.name);
@@ -73,9 +80,56 @@ export function TeamAndAuditView({
   const [feedback, setFeedback] = useState<{ type: 'info' | 'error'; text: string } | null>(null);
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<Exclude<MemberRole, 'owner'>>('colaborador');
+  const [inviteLink, setInviteLink] = useState('');
+  const [invitations, setInvitations] = useState<OrganizationInvitation[]>([]);
+
+  const refreshInvitations = async () => {
+    if (!canManageMembers) { setInvitations([]); return; }
+    try { setInvitations(await listOrganizationInvitations(org.id)); }
+    catch { setInvitations([]); }
+  };
+
+  useEffect(() => { void refreshInvitations(); }, [org.id, canManageMembers]);
+
+  const handleCreateInvitation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canManageMembers) return;
+    try {
+      const result = await createOrganizationInvitation(org.id, inviteEmail, inviteRole);
+      setInviteLink(result.url);
+      setInviteEmail('');
+      setFeedback({ type: 'info', text: `Convite criado para ${result.invitation.email}. Compartilhe o link com essa pessoa; o aceite exige o mesmo e-mail.` });
+      await refreshInvitations();
+    } catch (err) {
+      setFeedback({ type: 'error', text: err instanceof Error ? err.message : 'Não foi possível criar o convite.' });
+    }
+  };
+
+  const handleRevokeInvitation = async (invitation: OrganizationInvitation) => {
+    if (!canManageMembers) return;
+    try {
+      await revokeOrganizationInvitation(org.id, invitation.id);
+      setFeedback({ type: 'info', text: `Convite de ${invitation.email} revogado.` });
+      await refreshInvitations();
+    } catch (err) {
+      setFeedback({ type: 'error', text: err instanceof Error ? err.message : 'Não foi possível revogar o convite.' });
+    }
+  };
+
+  const handleCopyInvitationLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setFeedback({ type: 'info', text: 'Link do convite copiado.' });
+    } catch {
+      setFeedback({ type: 'error', text: 'Não foi possível copiar o link. Selecione e copie o endereço manualmente.' });
+    }
+  };
 
   const handleSaveOrg = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canManageOrganization) return;
     try {
       await updateOrganization(org.id, {
         name: orgName.trim(),
@@ -92,7 +146,7 @@ export function TeamAndAuditView({
 
   const handleAddProf = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prof.name.trim() || !prof.registrationNumber.trim()) return;
+    if (!canManageProfessionals || !prof.name.trim() || !prof.registrationNumber.trim()) return;
     try {
       await saveProfessional(org.id, {
         name: prof.name.trim(),
@@ -130,6 +184,7 @@ export function TeamAndAuditView({
     nextRole: MemberRole,
     nextStatus: 'ativo' | 'suspenso',
   ) => {
+    if (!canManageMembers) return;
     const check = evaluateMemberChange(members, currentUserUid, member.uid, nextRole, nextStatus);
     if (!check.allowed) {
       setFeedback({
@@ -261,24 +316,24 @@ export function TeamAndAuditView({
         <div className="grid sm:grid-cols-4 gap-3 text-[14px]">
           <div className="sm:col-span-2">
             <label className="block text-[var(--text-muted)] mb-1">Nome / Razão social</label>
-            <input disabled={!canManageOrg} value={orgName} onChange={(e) => setOrgName(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]" />
+            <input disabled={!canManageOrganization} value={orgName} onChange={(e) => setOrgName(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]" />
           </div>
           <div>
             <label className="block text-[var(--text-muted)] mb-1">CNPJ</label>
-            <input disabled={!canManageOrg} value={orgCnpj} onChange={(e) => setOrgCnpj(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono disabled:bg-[var(--bg-surface-subtle)]" />
+            <input disabled={!canManageOrganization} value={orgCnpj} onChange={(e) => setOrgCnpj(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono disabled:bg-[var(--bg-surface-subtle)]" />
           </div>
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2">
               <label className="block text-[var(--text-muted)] mb-1">Cidade</label>
-              <input disabled={!canManageOrg} value={orgCity} onChange={(e) => setOrgCity(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]" />
+              <input disabled={!canManageOrganization} value={orgCity} onChange={(e) => setOrgCity(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[15px] disabled:bg-[var(--bg-surface-subtle)]" />
             </div>
             <div>
               <label className="block text-[var(--text-muted)] mb-1">UF</label>
-              <input disabled={!canManageOrg} maxLength={2} value={orgState} onChange={(e) => setOrgState(e.target.value.toUpperCase())} className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[15px] font-mono disabled:bg-[var(--bg-surface-subtle)]" />
+              <input disabled={!canManageOrganization} maxLength={2} value={orgState} onChange={(e) => setOrgState(e.target.value.toUpperCase())} className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[15px] font-mono disabled:bg-[var(--bg-surface-subtle)]" />
             </div>
           </div>
         </div>
-        {canManageOrg && (
+        {canManageOrganization && (
           <div className="flex justify-end">
             <button type="submit" className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer">
               Atualizar organização
@@ -290,7 +345,7 @@ export function TeamAndAuditView({
       {/* Professionals CREA/CAU */}
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
         <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Profissionais habilitados (CREA / CAU)</h2>
-        {canManageOrg && (
+        {canManageProfessionals && (
           <form onSubmit={handleAddProf} className="grid sm:grid-cols-4 gap-3 pb-4 border-b border-[var(--border-subtle)] text-[14px]">
             <input required value={prof.name} onChange={(e) => setProf({ ...prof, name: e.target.value })} placeholder="Nome completo *" className="rounded-lg border border-[var(--border-strong)] px-3 py-2" />
             <input value={prof.formation} onChange={(e) => setProf({ ...prof, formation: e.target.value })} placeholder="Formação" className="rounded-lg border border-[var(--border-strong)] px-3 py-2" />
@@ -323,7 +378,7 @@ export function TeamAndAuditView({
                     {p.defaultArtRrt ? ` · ART/RRT ${p.defaultArtRrt}` : ''}
                   </p>
                 </div>
-                {canManageOrg && (
+                {canManageProfessionals && (
                   <button
                     type="button"
                     aria-label={`Remover profissional ${p.name}`}
@@ -346,7 +401,47 @@ export function TeamAndAuditView({
         </div>
       </div>
 
-      {/* RBAC Members */}
+      {canManageMembers && (
+        <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4">
+          <div>
+            <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Convidar usuários para a empresa</h2>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">Gere um link de uso único, válido por 7 dias. Compartilhe com a pessoa; não enviamos e-mail automaticamente.</p>
+          </div>
+          <form onSubmit={handleCreateInvitation} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_190px_auto]">
+            <input type="email" required value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="E-mail do usuário" className="min-w-0 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm" />
+            <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value as Exclude<MemberRole, 'owner'>)} className="rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-sm">
+              {(Object.keys(ROLE_LABELS) as MemberRole[]).filter((candidateRole) => candidateRole !== 'owner').map((candidateRole) => (
+                <option key={candidateRole} value={candidateRole}>{ROLE_LABELS[candidateRole]}</option>
+              ))}
+            </select>
+            <button type="submit" className="rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-primary-hover)] cursor-pointer">Gerar convite</button>
+          </form>
+          {inviteLink && (
+            <div className="flex flex-col gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3 sm:flex-row sm:items-center">
+              <input readOnly value={inviteLink} aria-label="Link do convite criado" className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-secondary)] outline-none" />
+              <button type="button" onClick={handleCopyInvitationLink} className="rounded-md border border-[var(--border-strong)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-surface)]">Copiar link</button>
+            </div>
+          )}
+          <div className="space-y-2">
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">Convites recentes</h3>
+            {invitations.length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">Nenhum convite cadastrado.</p>
+            ) : invitations.map((invitation) => (
+              <div key={invitation.id} className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-subtle)] py-2.5 text-sm">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-[var(--text-primary)]">{invitation.email}</p>
+                  <p className="text-xs text-[var(--text-muted)]">{ROLE_LABELS[invitation.role]} · {invitation.status} · expira {new Date(invitation.expiresAt).toLocaleDateString('pt-BR')}</p>
+                </div>
+                {invitation.status === 'pendente' && (
+                  <button type="button" onClick={() => void handleRevokeInvitation(invitation)} className="rounded-md border border-[var(--border-strong)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--status-error-fg)]">Revogar</button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {canManageMembers && (
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-x-auto">
         <div className="px-5 py-4 border-b border-[var(--border-subtle)]">
           <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Membros e permissões (RBAC)</h2>
@@ -367,8 +462,8 @@ export function TeamAndAuditView({
             {members.map((m) => {
               const isSelf = currentUserUid === m.uid;
               const isLastActiveAdmin =
-                m.role === 'admin' && m.status === 'ativo' && activeAdminsCount <= 1;
-              const lockAdminControls = isSelf || isLastActiveAdmin;
+                (m.role === 'owner' || m.role === 'admin') && m.status === 'ativo' && activeAdminsCount <= 1;
+              const lockAdminControls = isSelf || isLastActiveAdmin || m.role === 'owner';
 
               return (
                 <tr key={m.uid}>
@@ -378,7 +473,7 @@ export function TeamAndAuditView({
                   </td>
                   <td className="px-5 py-3 text-[var(--text-muted)]">{m.email}</td>
                   <td className="px-5 py-3">
-                    {canManageOrg ? (
+                    {canManageMembers ? (
                       <select
                         value={m.role}
                         disabled={lockAdminControls}
@@ -394,16 +489,18 @@ export function TeamAndAuditView({
                         }
                         className="rounded border border-[var(--border-strong)] px-2 py-1 text-[14px] disabled:bg-[var(--bg-surface-subtle)] disabled:text-[var(--text-muted)]"
                       >
-                        {(Object.keys(ROLE_LABELS) as MemberRole[]).map((r) => (
-                          <option key={r} value={r}>{ROLE_LABELS[r]}</option>
-                        ))}
+                        {(Object.keys(ROLE_LABELS) as MemberRole[])
+                          .filter((candidateRole) => candidateRole !== 'owner')
+                          .map((r) => (
+                            <option key={r} value={r}>{ROLE_LABELS[r]}</option>
+                          ))}
                       </select>
                     ) : (
                       ROLE_LABELS[m.role]
                     )}
                   </td>
                   <td className="px-5 py-3">
-                    {canManageOrg ? (
+                    {canManageMembers ? (
                       <select
                         value={m.status}
                         disabled={lockAdminControls}
@@ -432,8 +529,10 @@ export function TeamAndAuditView({
           </tbody>
         </table>
       </div>
+      )}
 
       {/* Audit Logs */}
+      {canViewAudit && (
       <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-x-auto">
         <div className="px-5 py-4 border-b border-[var(--border-subtle)]">
           <h2 className="text-[15px] font-semibold text-[var(--text-primary)]">Trilha de auditoria imutável</h2>
@@ -466,6 +565,7 @@ export function TeamAndAuditView({
           </tbody>
         </table>
       </div>
+      )}
     </div>
   );
 }

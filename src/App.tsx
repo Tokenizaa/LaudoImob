@@ -71,7 +71,9 @@ import {
 } from './lib/onboarding';
 import { subscribeDataChangedEvent } from './lib/businessOperations';
 import { toUserFriendlyError } from './lib/userMessages';
+import { canAccessNavigation, hasPermission } from './lib/rbac';
 import {
+  acceptOrganizationInvitation,
   clearDemoData,
   fetchOrganization,
   getOrCreateUserProfile,
@@ -187,6 +189,16 @@ export default function App() {
     }
     try { return window.localStorage.getItem('pending_platform_invite'); } catch { return null; }
   });
+  const [organizationInvitationToken, setOrganizationInvitationToken] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const fromUrl = new URLSearchParams(window.location.search).get('organization_invite');
+    if (fromUrl) {
+      try { window.localStorage.setItem('pending_organization_invite', fromUrl); } catch { /* storage unavailable */ }
+      return fromUrl;
+    }
+    try { return window.localStorage.getItem('pending_organization_invite'); } catch { return null; }
+  });
+  const [organizationInvitationError, setOrganizationInvitationError] = useState<string | null>(null);
 
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
@@ -230,16 +242,29 @@ export default function App() {
 
   const loadVerifiedUserOrgs = useCallback(async () => {
     try {
+      if (organizationInvitationToken) {
+        await getOrCreateUserProfile();
+        try {
+          await acceptOrganizationInvitation(organizationInvitationToken);
+          setOrganizationInvitationError(null);
+        } catch (inviteError) {
+          setOrganizationInvitationError(inviteError instanceof Error ? inviteError.message : 'Não foi possível aceitar o convite da empresa.');
+        } finally {
+          setOrganizationInvitationToken(null);
+          try { window.localStorage.removeItem('pending_organization_invite'); } catch { /* storage unavailable */ }
+          const currentUrl = new URL(window.location.href);
+          currentUrl.searchParams.delete('organization_invite');
+          window.history.replaceState({}, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`);
+        }
+      }
       const profile = await getOrCreateUserProfile();
       const superadmin = Boolean(profile?.isSuperadmin);
       setIsSuperadmin(superadmin);
       if (superadmin) setNav('platformOverview');
-      const orgIds = Array.from(
-        new Set([
-          ...(profile?.orgIds ?? []),
-          ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
-        ]),
-      );
+      const orgIds = Array.from(new Set([
+        ...(profile?.orgIds ?? []),
+        ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
+      ]));
       const loadedOrgs: Organization[] = [];
       for (const oid of orgIds) {
         try {
@@ -251,14 +276,13 @@ export default function App() {
       }
       setAvailableOrgs(loadedOrgs);
       if (loadedOrgs.length > 0) {
-        const preferred =
-          loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
+        const preferred = loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
         setActiveOrg(preferred);
       }
     } catch (err) {
       console.error('Erro ao carregar perfil:', err);
     }
-  }, []);
+  }, [organizationInvitationToken]);
 
   useEffect(() => {
     const syncRoute = () => {
@@ -384,7 +408,7 @@ export default function App() {
       const myRole = me.role;
       setRole(myRole);
 
-      if (myRole === 'admin' || myRole === 'revisor') {
+      if (hasPermission(myRole, 'audit.view')) {
         try {
           const logs = await listAuditLogs(activeOrg.id);
           setAuditLogs(logs);
@@ -560,14 +584,23 @@ export default function App() {
   };
 
   const navigateTo = (key: NavKey) => {
+    if (!isSuperadmin && !canAccessNavigation(role, key)) return;
     setSelectedJob(null);
     setSelectedProperty(null);
     setNav(key);
   };
 
   const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
-  const visibleSidebarNav = isSuperadmin ? SUPERADMIN_NAV : SIDEBAR_NAV;
-  const visibleMobileNav = isSuperadmin ? SUPERADMIN_MOBILE_NAV : MOBILE_NAV;
+  const visibleSidebarNav = isSuperadmin ? SUPERADMIN_NAV : SIDEBAR_NAV.filter((item) => canAccessNavigation(role, item.key));
+  const visibleMobileNav = isSuperadmin ? SUPERADMIN_MOBILE_NAV : MOBILE_NAV.filter((item) => canAccessNavigation(role, item.key));
+
+  useEffect(() => {
+    if (!isSuperadmin && !canAccessNavigation(role, nav)) {
+      setSelectedJob(null);
+      setSelectedProperty(null);
+      setNav('dashboard');
+    }
+  }, [isSuperadmin, role, nav]);
 
   if (route.kind === 'landing') {
     return (
@@ -749,6 +782,12 @@ export default function App() {
   if (!activeOrg && !isSuperadmin) {
     return (
       <ErrorBoundary>
+        <>
+        {organizationInvitationError && (
+          <div role="alert" className="fixed top-4 left-1/2 z-[100] -translate-x-1/2 max-w-xl rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[var(--status-error-fg)] shadow-lg">
+            {organizationInvitationError}
+          </div>
+        )}
         <AuthGate
           mode="onboarding"
           platformInvitationToken={platformInvitationToken}
@@ -769,6 +808,7 @@ export default function App() {
           }}
           onNavigatePublic={navigateToPath}
         />
+        </>
       </ErrorBoundary>
     );
   }
@@ -844,6 +884,11 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
+        {organizationInvitationError && (
+          <div role="alert" className="fixed top-4 left-1/2 z-[100] -translate-x-1/2 max-w-xl rounded-xl border border-[var(--status-error-border)] bg-[var(--status-error-bg)] px-4 py-3 text-sm text-[var(--status-error-fg)] shadow-lg">
+            {organizationInvitationError}
+          </div>
+        )}
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:flex-col lg:w-60 lg:fixed lg:inset-y-0 bg-[var(--bg-sidebar)] text-[var(--text-sidebar)] border-r border-[var(--border-sidebar)]">
           <div className="px-5 h-15 flex items-center border-b border-[var(--border-sidebar)] shrink-0">

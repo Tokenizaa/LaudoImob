@@ -182,6 +182,25 @@ export function hasPermission(role: MemberRole | undefined, action: PermissionAc
   return ROLE_PERMISSIONS[role]?.has(action) ?? false;
 }
 
+export function canAccessNavigation(role: MemberRole | undefined, key: string): boolean {
+  if (!role) return false;
+  switch (key) {
+    case 'dashboard':
+    case 'intelligence':
+    case 'tutorials': return true;
+    case 'properties': return hasPermission(role, 'properties.read');
+    case 'clients': return hasPermission(role, 'clients.read');
+    case 'jobs': return hasPermission(role, 'jobs.read');
+    case 'documents': return hasPermission(role, 'documents.read');
+    case 'field': return hasPermission(role, 'inspection.record');
+    case 'team':
+      return hasPermission(role, 'members.manage') || hasPermission(role, 'audit.view') || hasPermission(role, 'professionals.manage') || hasPermission(role, 'org.manage');
+    case 'settings':
+      return hasPermission(role, 'org.manage') || hasPermission(role, 'settings.manage') || hasPermission(role, 'templates.manage');
+    default: return false;
+  }
+}
+
 export function canAccessOrgResource(userOrgId: string | null, targetOrgId: string | null): boolean {
   if (!userOrgId || !targetOrgId) return false;
   return userOrgId === targetOrgId;

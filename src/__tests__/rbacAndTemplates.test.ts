@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NATIVE_TEMPLATES, getDefaultTemplateForModality } from '../data/nativeTemplates';
-import { canAccessOrgResource, hasPermission } from '../lib/rbac';
+import { canAccessNavigation, canAccessOrgResource, hasPermission } from '../lib/rbac';
+import { evaluateMemberChange } from '../lib/governance';
 
 describe('RBAC, multi-tenant isolation, and native templates', () => {
   it('isolates resources across organizations', () => {
@@ -20,6 +21,25 @@ describe('RBAC, multi-tenant isolation, and native templates', () => {
     expect(hasPermission('colaborador', 'jobs.delete')).toBe(false);
   });
 
+  it('aligns navigation with each role permission set', () => {
+    expect(canAccessNavigation('owner', 'settings')).toBe(true);
+    expect(canAccessNavigation('admin', 'team')).toBe(true);
+    expect(canAccessNavigation('gestor', 'team')).toBe(true);
+    expect(canAccessNavigation('revisor', 'team')).toBe(true);
+    expect(canAccessNavigation('colaborador', 'field')).toBe(true);
+    expect(canAccessNavigation('consulta', 'field')).toBe(false);
+    expect(canAccessNavigation('consulta', 'team')).toBe(false);
+    expect(canAccessNavigation('consulta', 'settings')).toBe(false);
+    expect(canAccessNavigation('colaborador', 'settings')).toBe(false);
+  });
+  it('requires formal ownership transfer instead of a role dropdown change', () => {
+    const members = [
+      { uid: 'owner-1', displayName: 'Owner', email: 'owner@example.com', role: 'owner' as const, status: 'ativo' as const },
+      { uid: 'admin-1', displayName: 'Admin', email: 'admin@example.com', role: 'admin' as const, status: 'ativo' as const },
+    ];
+    expect(evaluateMemberChange(members, 'owner-1', 'admin-1', 'owner', 'ativo').allowed).toBe(false);
+    expect(evaluateMemberChange(members, 'admin-1', 'owner-1', 'admin', 'ativo').allowed).toBe(false);
+  });
   it('ships all 6 native templates ready for immediate operation', () => {
     expect(NATIVE_TEMPLATES.length).toBe(6);
     expect(NATIVE_TEMPLATES.every((t) => t.sourceType === 'nativo')).toBe(true);

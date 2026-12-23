@@ -294,6 +294,14 @@ export async function createOrganization(input: OrganizationCreateInput): Promis
   return promise;
 }
 
+export async function acceptOrganizationInvitation(token: string): Promise<Organization> {
+  const client = getSupabaseClient();
+  const { data, error } = await client.rpc('accept_organization_invitation', { p_token: token });
+  if (error) throw error;
+  if (!data) throw new Error('O convite não retornou a empresa vinculada.');
+  return rowToCamel<Organization>(data as Record<string, unknown>);
+}
+
 export async function acceptPlatformInvitation(input: {
   token: string;
   name: string;
@@ -427,6 +435,48 @@ export interface OrganizationInvitation {
   status: 'pendente' | 'aceito' | 'revogado' | 'expirado';
   expiresAt: string;
   createdAt?: unknown;
+}
+
+export async function createOrganizationInvitation(
+  orgId: string,
+  email: string,
+  role: Exclude<MemberRole, 'owner'>,
+): Promise<{ invitation: OrganizationInvitation; url: string }> {
+  const user = await requireUser();
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) throw new Error('Informe um endereço de e-mail válido.');
+  const token = `${crypto.randomUUID()}${crypto.randomUUID().replace(/-/g, '')}`;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client.from('organization_invitations').insert({
+      organization_id: orgId, email: normalizedEmail, role, token_hash: tokenHash,
+      invited_by: user.id, expires_at: expiresAt,
+    }).select('id, organization_id, email, role, status, expires_at, created_at').single();
+    if (error) throw error;
+    await logAudit(orgId, 'create_invitation', 'member_invitation', String(data.id), `Convite criado para ${normalizedEmail} com papel ${role}.`);
+    const inviteUrl = new URL('/app', window.location.origin);
+    inviteUrl.searchParams.set('organization_invite', token);
+    return { invitation: rowToCamel<OrganizationInvitation>(data as Record<string, unknown>), url: inviteUrl.toString() };
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, 'organization_invitations');
+  }
+}
+
+export async function revokeOrganizationInvitation(orgId: string, invitationId: string): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client.from('organization_invitations')
+      .update({ status: 'revogado' }).eq('organization_id', orgId).eq('id', invitationId)
+      .eq('status', 'pendente').select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('O convite não está mais pendente ou já foi revogado.');
+    await logAudit(orgId, 'revoke_invitation', 'member_invitation', invitationId, 'Convite revogado.');
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `organization_invitations/${invitationId}`);
+  }
 }
 
 export async function listOrganizationInvitations(orgId: string): Promise<OrganizationInvitation[]> {

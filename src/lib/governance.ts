@@ -49,6 +49,13 @@ export function evaluateMemberChange(
     };
   }
 
+  // Ownership is changed only by the dedicated atomic transfer RPC.
+  if (nextRole === 'owner' && target.role !== 'owner') {
+    return { allowed: false, isSensitive: true, reason: 'A atribuição do papel de proprietário exige a transferência formal de propriedade.' };
+  }
+  if (target.role === 'owner' && (roleChanged || statusChanged)) {
+    return { allowed: false, isSensitive: true, reason: 'O proprietário só pode ser alterado pelo fluxo formal de transferência de propriedade.' };
+  }
   // Only an active owner can alter another owner or grant the owner role
   if ((target.role === 'owner' || nextRole === 'owner') && actor && actor.role !== 'owner') {
     return {
