@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Building2, Mail, MapPin, Phone, Plus, Search, UserRound, BriefcaseBusiness, Home, FolderKanban } from 'lucide-react';
+import { ArrowLeft, Mail, MapPin, Phone, Plus, Search, UserRound, Users, BriefcaseBusiness, Home, FolderKanban } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase';
 
 type Row = Record<string, any>;
