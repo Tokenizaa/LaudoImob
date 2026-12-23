@@ -131,8 +131,24 @@ export interface Professional {
   updatedAt?: unknown;
 }
 
+export interface BusinessProject {
+  id: string;
+  organizationId: string;
+  name: string;
+  code?: string;
+  description?: string;
+  status: 'planning' | 'active' | 'on_hold' | 'completed' | 'cancelled' | 'archived';
+  startDate?: string;
+  targetDate?: string;
+  ownerUid?: string;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface Client {
   id: string;
+  organizationId?: string;
   type: 'PF' | 'PJ';
   name: string;
   document?: string;
@@ -256,6 +272,7 @@ export type DossierSectionStatus =
 
 export interface Property {
   id: string;
+  projectId?: string;
   code?: string;
   title: string;
   category: 'urbano' | 'rural';
@@ -326,6 +343,7 @@ export interface Property {
 
 export interface PropertyDocument {
   id: string;
+  projectId?: string;
   propertyId: string;
   name: string;
   category: PropertyDocumentCategory;
@@ -354,6 +372,7 @@ export interface PropertyDocument {
 
 export interface PropertyEvidence {
   id: string;
+  projectId?: string;
   propertyId: string;
   title: string;
   kind: EvidenceKind;
@@ -377,6 +396,7 @@ export interface PropertyEvidence {
 
 export interface PropertyHistoryEvent {
   id: string;
+  projectId?: string;
   propertyId: string;
   eventType: PropertyHistoryEventType;
   title: string;
@@ -407,6 +427,7 @@ export interface DossierSnapshot {
 
 export interface TechnicalJob {
   id: string;
+  projectId?: string;
   code?: string;
   title: string;
   modality: JobModality;
@@ -792,6 +813,7 @@ export interface ReportSectionContent {
 
 export interface TechnicalReport {
   id: string;
+  projectId?: string;
   title: string;
   templateId: string;
   templateVersion: string;
