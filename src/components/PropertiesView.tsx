@@ -2,6 +2,7 @@ import { Plus, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatNumber } from '../engine/valuationEngine';
 import { deleteProperty, saveProperty } from '../lib/dataService';
+import { getSupabaseClient } from '../lib/supabase';
 import { hasPermission } from '../lib/rbac';
 import {
   RESEARCH_STATUS_LABELS,
@@ -60,6 +61,7 @@ const emptyProp = {
   infrastructure: '',
   surroundings: '',
   clientId: '',
+  projectId: '',
   notes: '',
 };
 
@@ -87,6 +89,18 @@ export function PropertiesView({
   const [form, setForm] = useState(emptyProp);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [businessProjects, setBusinessProjects] = useState<Array<{id:string;name:string;status:string}>>([]);
+
+  useEffect(() => {
+    let active = true;
+    void getSupabaseClient().from('business_projects').select('id,name,status').eq('organization_id', orgId).not('status','in','(archived,cancelled)').order('updated_at',{ascending:false})
+      .then(({data,error}) => {
+        if (!active) return;
+        if (error) { console.warn('Não foi possível carregar projetos para o imóvel:', error); return; }
+        setBusinessProjects(data ?? []);
+      });
+    return () => { active = false; };
+  }, [orgId]);
 
   const canWrite = hasPermission(role, 'properties.write');
   const canDelete = hasPermission(role, 'org.manage');
@@ -143,6 +157,7 @@ export function PropertiesView({
       infrastructure: p.infrastructure ?? '',
       surroundings: p.surroundings ?? '',
       clientId: p.clientId ?? '',
+      projectId: p.projectId ?? '',
       notes: p.notes ?? '',
     });
     setStep(1);
@@ -194,6 +209,7 @@ export function PropertiesView({
           infrastructure: form.infrastructure.trim() || undefined,
           surroundings: form.surroundings.trim() || undefined,
           clientId: form.clientId || undefined,
+          projectId: form.projectId || undefined,
           notes: form.notes.trim() || undefined,
         },
         editingId ?? undefined,
@@ -451,6 +467,19 @@ export function PropertiesView({
                       </select>
                     </div>
                   </div>
+                  {businessProjects.length > 0 && (
+                    <div>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Projeto empresarial</label>
+                      <select
+                        value={form.projectId}
+                        onChange={(e) => setForm({ ...form, projectId: e.target.value })}
+                        className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)] bg-[var(--bg-surface)]"
+                      >
+                        <option value="">Sem projeto / vincular depois</option>
+                        {businessProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                      </select>
+                    </div>
+                  )}
                   <div>
                     <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Identificação do imóvel *</label>
                     <input
