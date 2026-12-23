@@ -217,7 +217,7 @@ function collectLegacyFiles(): string[] {
   return result.sort();
 }
 
-export async function runMigration(orgId?: string, apply = false): Promise<MigrationReport> {
+export async function runMigration(orgId?: string, apply = false, actorUid?: string): Promise<MigrationReport> {
   const report: MigrationReport = {
     migrationVersion: MIGRATION_VERSION,
     databaseId: DATABASE_ID,
@@ -270,6 +270,14 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
     });
   }
 
+  const validActorUid = Boolean(actorUid && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(actorUid));
+  if (apply && !validActorUid) {
+    report.errors.push({
+      documentId: '__actor__',
+      error: 'Informe --actor-uid com o UUID de um usuário autenticado da organização. Não use identificadores artificiais como migration-system.',
+    });
+  }
+
   // Backup/export do estado existente (quando o Supabase estiver acessível)
   const adminAvailable = isAdminSupabaseAvailable();
   if (!adminAvailable) {
@@ -279,7 +287,7 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
     });
   }
 
-  if (apply && adminAvailable && orgId && report.missingSourceFiles.length === 0) {
+  if (apply && adminAvailable && orgId && validActorUid && report.missingSourceFiles.length === 0) {
     for (const doc of docs) {
       const documentId = documentIdFor(orgId, doc);
       report.writes.attempted++;
@@ -300,10 +308,10 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
         const input = {
           documentId,
           content: doc.content,
-          updatedBy: 'migration-system',
+          updatedBy: actorUid!,
           changeNote: `Migracao ${MIGRATION_VERSION} (${MIGRATED_AT}) do caminho ${doc.originalPath}`,
         };
-        await createDocumentVersion(orgId, input, 'migration-system');
+        await createDocumentVersion(orgId, input, actorUid!);
         report.writes.succeeded++;
         report.conflicts.push({
           documentId,
@@ -344,7 +352,8 @@ export async function runMigration(orgId?: string, apply = false): Promise<Migra
 if (process.argv[1]?.includes('migrateAgentDocuments')) {
   const orgId = process.argv.find((a) => a.startsWith('--org-id='))?.split('=')[1];
   const apply = process.argv.includes('--apply');
-  runMigration(orgId, apply).then((r) => {
+  const actorUid = process.argv.find((a) => a.startsWith('--actor-uid='))?.split('=')[1];
+  runMigration(orgId, apply, actorUid).then((r) => {
     console.log(JSON.stringify({
       migrationVersion: r.migrationVersion,
       databaseId: r.databaseId,
@@ -354,7 +363,7 @@ if (process.argv[1]?.includes('migrateAgentDocuments')) {
       adminAvailable: r.errors.some((e) => e.documentId === '__admin__') ? false : true,
       reportFile: `scripts/migration-output/migration-${r.migrationVersion}-${r.organizationId ?? 'dry-run'}.json`,
     }, null, 2));
-    process.exit(r.writes.failed > 0 || r.errors.length > 1 ? 1 : 0);
+    process.exit(r.writes.failed > 0 || r.errors.length > 0 ? 1 : 0);
   }).catch((err) => {
     console.error('Falha na migracao:', err);
     process.exit(1);
