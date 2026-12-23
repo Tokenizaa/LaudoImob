@@ -167,7 +167,7 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
 
   it('keeps Supabase SQL schema synchronized with Property fields and research tables', () => {
     const schema = readFileSync(
-      resolve(process.cwd(), 'supabase/migrations/20261222000001_initial_schema.sql'),
+      resolve(process.cwd(), 'supabase/migrations/20261223060635_20261222000001_initial_schema.sql'),
       'utf8',
     );
     expect(schema).toContain('CREATE TABLE IF NOT EXISTS public.property_research_runs');
