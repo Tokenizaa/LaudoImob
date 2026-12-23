@@ -20,6 +20,8 @@ export function PlatformProjectsView({ organizations, onRefresh }: Props) {
   const [clientOptions, setClientOptions] = useState<Row[]>([]);
   const [clientSelection, setClientSelection] = useState('');
   const [recordSelection, setRecordSelection] = useState('');
+  const [editingProject, setEditingProject] = useState(false);
+  const [projectForm, setProjectForm] = useState({name:'',code:'',description:'',start_date:'',target_date:''});
   const [unassigned, setUnassigned] = useState<{jobs:Row[];properties:Row[];documents:Row[];evidence:Row[];reports:Row[]}>({jobs:[],properties:[],documents:[],evidence:[],reports:[]});
 
   const refresh = useCallback(async () => {
@@ -33,6 +35,8 @@ export function PlatformProjectsView({ organizations, onRefresh }: Props) {
 
   const openProject = async (project: Row) => {
     setSelected(project);
+    setEditingProject(false);
+    setProjectForm({name:project.name||'',code:project.code||'',description:project.description||'',start_date:project.start_date||'',target_date:project.target_date||''});
     const db = getSupabaseClient();
     const [jobs, properties, documents, evidence, reports, clients, clientOptions, freeJobs, freeProperties, freeDocuments, freeEvidence, freeReports] = await Promise.all([
       db.from('jobs').select('*').eq('project_id', project.id).order('created_at', { ascending: false }),
@@ -136,9 +140,9 @@ export function PlatformProjectsView({ organizations, onRefresh }: Props) {
     <section className="rounded-3xl border border-line bg-surface p-5 sm:p-7">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0"><p className="text-xs font-bold uppercase tracking-[.16em] text-brand">Projeto empresarial</p><h1 className="mt-2 text-2xl font-semibold text-ink">{selected.name}</h1><p className="mt-1 text-sm text-ink-muted">{selected.organizations?.name ?? organizations.find(o=>o.id===selected.organization_id)?.name ?? 'Empresa'}{selected.code ? ' · '+selected.code : ''}</p></div>
-        <select value={selected.status} disabled={saving} onChange={(e)=>void updateProject({status:e.target.value})} className="h-10 rounded-xl border border-line bg-surface px-3 text-sm text-ink">{Object.entries(STATUS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
+        <div className="flex flex-wrap items-center gap-2"><select value={selected.status} disabled={saving} onChange={(e)=>void updateProject({status:e.target.value})} className="h-10 rounded-xl border border-line bg-surface px-3 text-sm text-ink">{Object.entries(STATUS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><button onClick={()=>setEditingProject(v=>!v)} className="h-10 rounded-xl border border-line px-3 text-sm font-semibold text-ink">{editingProject?'Fechar edição':'Editar projeto'}</button></div>
       </div>
-      <p className="mt-5 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-ink-secondary">{selected.description || 'Este projeto ainda não possui uma descrição.'}</p>
+      {editingProject ? <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="text-xs text-ink-muted">Nome<input value={projectForm.name} onChange={e=>setProjectForm(v=>({...v,name:e.target.value}))} className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></label><label className="text-xs text-ink-muted">Código<input value={projectForm.code} onChange={e=>setProjectForm(v=>({...v,code:e.target.value}))} className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></label><label className="text-xs text-ink-muted sm:col-span-2">Descrição<textarea rows={3} value={projectForm.description} onChange={e=>setProjectForm(v=>({...v,description:e.target.value}))} className="mt-1 w-full rounded-xl border border-line bg-surface p-3 text-sm text-ink"/></label><label className="text-xs text-ink-muted">Início<input type="date" value={projectForm.start_date} onChange={e=>setProjectForm(v=>({...v,start_date:e.target.value}))} className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></label><label className="text-xs text-ink-muted">Previsão de conclusão<input type="date" value={projectForm.target_date} onChange={e=>setProjectForm(v=>({...v,target_date:e.target.value}))} className="mt-1 h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></label><div className="sm:col-span-2 flex justify-end"><button disabled={saving||projectForm.name.trim().length<2} onClick={()=>void updateProject({...projectForm,name:projectForm.name.trim(),code:projectForm.code.trim()||null,description:projectForm.description.trim()||null,start_date:projectForm.start_date||null,target_date:projectForm.target_date||null})} className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{saving?'Salvando…':'Salvar projeto'}</button></div></div> : <p className="mt-5 max-w-3xl whitespace-pre-wrap text-sm leading-6 text-ink-secondary">{selected.description || 'Este projeto ainda não possui uma descrição.'}</p>}
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[['Trabalhos técnicos',details.jobs.length,BriefcaseBusiness],['Imóveis',details.properties.length,Home],['Documentos',details.documents.length,FileText],['Evidências',details.evidence.length,Images],['Laudos',details.reports.length,CheckCircle2],['Clientes',details.clients.length,Users]].map(([title,value,Icon]:any)=><div key={title} className="rounded-2xl bg-surface-subtle p-4"><Icon className="h-4 w-4 text-brand"/><p className="mt-3 text-2xl font-semibold tabular-nums text-ink">{value}</p><p className="text-xs text-ink-muted">{title}</p></div>)}
       </div>
