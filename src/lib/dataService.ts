@@ -294,6 +294,26 @@ export async function createOrganization(input: OrganizationCreateInput): Promis
   return promise;
 }
 
+export async function acceptPlatformInvitation(input: {
+  token: string;
+  name: string;
+  cnpj?: string;
+  city?: string;
+  state?: string;
+}): Promise<Organization> {
+  const client = getSupabaseClient();
+  const { data, error } = await client.rpc('accept_platform_invitation', {
+    p_token: input.token,
+    p_org_name: input.name.trim().slice(0, 160),
+    p_cnpj: input.cnpj?.trim().slice(0, 32) || null,
+    p_city: input.city?.trim().slice(0, 100) || null,
+    p_state: input.state?.trim().slice(0, 10) || null,
+  });
+  if (error) throw error;
+  if (!data) throw new Error('O convite não retornou a empresa criada.');
+  return rowToCamel<Organization>(data as Record<string, unknown>);
+}
+
 export async function fetchOrganization(orgId: string): Promise<Organization | null> {
   try {
     const client = getSupabaseClient();
