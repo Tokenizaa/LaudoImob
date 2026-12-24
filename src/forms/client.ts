@@ -1,4 +1,5 @@
 import type { Client } from '../types/domain';
+import { validateForm } from './validation';
 
 export type ClientFormValues = Pick<
   Client,
@@ -35,14 +36,5 @@ export function validateClientForm(values: ClientFormValues): string | null {
   if (values.name.trim().length < 2) {
     return 'Informe o nome ou razão social do cliente com pelo menos 2 caracteres.';
   }
-
-  if (values.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
-    return 'Informe um endereço de e-mail válido.';
-  }
-
-  if (values.state?.trim() && !/^[A-Za-z]{2}$/.test(values.state.trim())) {
-    return 'A UF deve conter exatamente duas letras.';
-  }
-
-  return null;
+  return validateForm('client', values as unknown as Record<string, unknown>);
 }
