@@ -135,6 +135,7 @@ export function JobCreationOnboarding({
     void getSupabaseClient()
       .from('business_project_clients')
       .select('client_id')
+      .eq('organization_id', orgId)
       .eq('project_id', projectId)
       .then(({ data, error }) => {
         if (!active || error) {
@@ -1017,9 +1018,36 @@ export function JobCreationOnboarding({
             <select
               value={propertyId}
               onChange={(e) => {
+                const previous = properties.find((item) => item.id === propertyId);
                 const nextId = e.target.value;
                 setPropertyId(nextId);
                 const selected = properties.find((item) => item.id === nextId);
+                if (!nextId && previous) {
+                  setNewPropCategory('urbano');
+                  setNewPropType('Apartamento');
+                  setNewPropTitle('');
+                  setNewPropAddress('');
+                  setNewPropNeighborhood('');
+                  setNewPropCity('');
+                  setNewPropState('');
+                  setNewPropZip('');
+                  setNewPropPrivateArea('');
+                  setNewPropBuiltArea('');
+                  setNewPropUsefulArea('');
+                  if (previous.projectId && projectId === previous.projectId) setProjectId('');
+                  if (previous.clientId && clientId === previous.clientId) {
+                    setClientId('');
+                    setNewClientType('PF');
+                    setNewClientName('');
+                    setNewClientDocument('');
+                    setNewClientEmail('');
+                    setNewClientPhone('');
+                    setNewClientAddress('');
+                    setNewClientCity('');
+                    setNewClientState('');
+                    setRequesterName((current) => current === clients.find((item) => item.id === previous.clientId)?.name ? '' : current);
+                  }
+                }
                 if (selected) {
                   setNewPropCategory(selected.category);
                   setNewPropType(selected.propertyType ?? 'Apartamento');
