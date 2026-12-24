@@ -50,7 +50,7 @@ import {
   updateOrganization,
 } from '../lib/dataService';
 import { formatFileSize, uploadOriginalFile } from '../lib/fileStorage';
-import { logOutUser } from '../lib/supabase';
+import { getSupabaseClient, logOutUser } from '../lib/supabase';
 import {
   ONBOARDING_STEPS,
   clearOnboardingDraft,
@@ -233,6 +233,10 @@ export function FirstAccessOnboarding({
     existingClients.find((c) => c.id === (initialDraft.clientId ?? '')) ?? null,
   );
 
+  const [selectedProjectId, setSelectedProjectId] = useState(initialDraft.projectId ?? '');
+  const [businessProjects, setBusinessProjects] = useState<Array<{ id: string; name: string; status: string }>>([]);
+
+
   // Step 4: Property
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>(
     initialDraft.propertyId ?? existingProperties[0]?.id ?? '',
@@ -349,6 +353,54 @@ export function FirstAccessOnboarding({
     }
   }, [existingOrg, org]);
 
+  useEffect(() => {
+    if (!org?.id) {
+      setBusinessProjects([]);
+      return;
+    }
+    let active = true;
+    void getSupabaseClient()
+      .from('business_projects')
+      .select('id,name,status')
+      .eq('organization_id', org.id)
+      .not('status', 'in', '(archived,cancelled)')
+      .order('updated_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          console.warn('Não foi possível carregar projetos no onboarding:', error);
+          return;
+        }
+        setBusinessProjects(data ?? []);
+      });
+    return () => { active = false; };
+  }, [org?.id]);
+
+  useEffect(() => {
+    if (!org?.id || !selectedProjectId || activeClient) return;
+    let active = true;
+    void getSupabaseClient()
+      .from('business_project_clients')
+      .select('client_id')
+      .eq('organization_id', org.id)
+      .eq('project_id', selectedProjectId)
+      .then(({ data, error }) => {
+        if (!active || error) {
+          if (error) console.warn('Não foi possível recuperar o cliente do projeto:', error);
+          return;
+        }
+        const linkedIds = Array.from(new Set((data ?? []).map((row) => row.client_id).filter(Boolean)));
+        if (linkedIds.length !== 1) return;
+        const linkedClient = existingClients.find((client) => client.id === linkedIds[0]);
+        if (!linkedClient) return;
+        setSelectedClientId(linkedClient.id);
+        setSavedClientRecord(linkedClient);
+        setClientMode('existing');
+      });
+    return () => { active = false; };
+  }, [org?.id, selectedProjectId, existingClients, activeClient]);
+
+
   // Persist draft automatically (including guide session for pause/resume continuity)
   useEffect(() => {
     saveOnboardingDraft(user.uid, {
@@ -356,6 +408,7 @@ export function FirstAccessOnboarding({
       orgId: org?.id,
       orgForm,
       clientId: savedClientRecord?.id || selectedClientId || undefined,
+      projectId: selectedProjectId || undefined,
       clientMode,
       clientForm,
       propertyId: savedPropertyRecord?.id || selectedPropertyId || undefined,
@@ -377,6 +430,7 @@ export function FirstAccessOnboarding({
     org?.id,
     orgForm,
     selectedClientId,
+    selectedProjectId,
     savedClientRecord?.id,
     clientMode,
     clientForm,
@@ -670,6 +724,7 @@ export function FirstAccessOnboarding({
         return;
       }
       setSavedPropertyRecord(found);
+      if (found.projectId) setSelectedProjectId(found.projectId);
       if (!jobForm.title.trim()) {
         setJobForm((prev) => ({
           ...prev,
@@ -720,6 +775,7 @@ export function FirstAccessOnboarding({
         matricula: propertyForm.matricula.trim() || undefined,
         notes: propertyForm.notes.trim() || undefined,
         clientId: activeClient?.id || undefined,
+        projectId: selectedProjectId || undefined,
         requesterName: activeClient?.name || undefined,
         onboardingCompleted: true,
         onboardingStep: 5,
@@ -788,6 +844,7 @@ export function FirstAccessOnboarding({
         status: 'planejamento' as const,
         clientId: activeClient?.id || undefined,
         propertyId: activeProperty?.id || undefined,
+        projectId: selectedProjectId || activeProperty?.projectId || undefined,
         purpose: jobForm.purpose.trim().slice(0, 200) || undefined,
         objective: jobForm.objective.trim().slice(0, 300) || undefined,
         referenceDate: new Date().toISOString().slice(0, 10),
@@ -1669,6 +1726,21 @@ export function FirstAccessOnboarding({
           {/* STEP 4 — Primeiro Imóvel */}
           {step === 4 && (
             <div className="space-y-5">
+              {businessProjects.length > 0 && (
+                <Field label="Projeto empresarial" htmlFor="onb-project-select">
+                  <Select
+                    id="onb-project-select"
+                    value={selectedProjectId}
+                    onChange={(e) => setSelectedProjectId(e.target.value)}
+                  >
+                    <option value="">Vincular a um projeto depois</option>
+                    {businessProjects.map((project) => (
+                      <option key={project.id} value={project.id}>{project.name}</option>
+                    ))}
+                  </Select>
+                  <p className="mt-1 text-xs text-[var(--text-muted)]">O imóvel e o primeiro trabalho serão associados ao projeto selecionado.</p>
+                </Field>
+              )}
               {existingProperties.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   <Button
