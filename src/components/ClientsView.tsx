@@ -2,7 +2,7 @@ import { ArrowLeft, ArrowRight, FolderKanban, Plus, Search, Trash2, X } from 'lu
 import { useEffect, useState } from 'react';
 import { deleteClient, saveClient } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
-import type { Client, MemberRole, TechnicalJob } from '../types/domain';
+import type { Client, MemberRole, Property, TechnicalJob } from '../types/domain';
 
 interface ClientsViewProps {
   orgId: string;
