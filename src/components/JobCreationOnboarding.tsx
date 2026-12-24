@@ -366,11 +366,13 @@ export function JobCreationOnboarding({
   const [marketInfo, setMarketInfo] = useState('');
   const [restrictions, setRestrictions] = useState('');
 
-  const fillStep6 = useCallback(() => {
+  const fillStep6 = useCallback((listing: RealDemoProperty | null = realDemoProperty) => {
     setValuationMethod((scenario.job.valuationMethod ?? 'comparativo_direto') as ValuationMethod);
     setObjective(scenario.job.objective || '');
     setDueDate(scenario.job.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
-    setMarketInfo(realDemoProperty ? `Anúncio real de oferta para aferição: ${realDemoProperty.source.url}. Preço anunciado, não transação.` : 'Pesquisa de mercado pendente; não foram inseridos comparáveis fictícios.');
+    setMarketInfo(listing
+      ? `Anúncio real de oferta para aferição: ${listing.source.url}. Preço anunciado: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(listing.totalPrice)}; área publicada: ${listing.area} m². Não é transação.`
+      : 'Pesquisa de mercado pendente; não foram inseridos comparáveis fictícios.');
     setRestrictions('Acesso ao imóvel a combinar com o contratante.');
     markDemoFilled(6, ['valuationMethod', 'objective', 'dueDate', 'marketInfo', 'restrictions']);
   }, [scenario, realDemoProperty]);
@@ -394,7 +396,7 @@ export function JobCreationOnboarding({
     if (!listing) return;
     fillStep4(listing);
     fillStep5();
-    fillStep6();
+    fillStep6(listing);
   }, [fillStep1, fillStep2, fillStep3, fillStep4, fillStep5, fillStep6]);
 
   // ---------------- Validacao por etapa ----------------
