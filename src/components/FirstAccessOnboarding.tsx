@@ -10,6 +10,7 @@ import {
   FlaskConical,
   Home,
   LogOut,
+  Loader2,
   Paperclip,
   RefreshCw,
   Scale,
