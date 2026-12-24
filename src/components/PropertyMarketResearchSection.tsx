@@ -165,7 +165,7 @@ export function PropertyMarketResearchSection({
     if (!property.neighborhood) warnings.push('Bairro não informado: os resultados não podem ser refinados pelo entorno imediato.');
     if (!hasCoordinates) warnings.push('Coordenadas geográficas ausentes: a pesquisa fica em abrangência municipal, sem filtro espacial real por raio.');
     const areaUsed = property.privateArea || property.usefulArea || property.builtArea || property.landArea;
-    const titleAreaMatch = property.title.match(/(\\d+(?:[.,]\\d+)?)\\s*m(?:²|2)/i);
+    const titleAreaMatch = property.title.match(/(\d+(?:[.,]\d+)?)\s*m(?:²|2)/i);
     const titleArea = titleAreaMatch ? Number(titleAreaMatch[1].replace(',', '.')) : undefined;
     if (
       property.category === 'urbano' &&
