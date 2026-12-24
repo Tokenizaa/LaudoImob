@@ -304,8 +304,6 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
         </table>
       </div>
 
-      )}
-
       </>
       )}
 
