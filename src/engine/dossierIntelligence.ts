@@ -240,7 +240,7 @@ export function computePropertyResearchFingerprint(property: Partial<Property>):
     zipCode: (property.zipCode || '').replace(/\D/g, ''),
     lat: typeof property.latitude === 'number' ? Number(property.latitude.toFixed(4)) : null,
     lng: typeof property.longitude === 'number' ? Number(property.longitude.toFixed(4)) : null,
-    area: property.privateArea || property.builtArea || property.landArea || null,
+    area: property.privateArea || property.usefulArea || property.builtArea || property.landArea || null,
     ruralAreaHa: property.ruralAreaHa || null,
     bedrooms: property.bedrooms ?? null,
     bathrooms: property.bathrooms ?? null,

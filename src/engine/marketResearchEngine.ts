@@ -99,7 +99,7 @@ export function buildSearchCriteriaFromProperty(
   overrides?: Partial<MarketSearchCriteria>,
 ): SearchCriteriaBuildResult {
   const missingAttributes: string[] = [];
-  const targetArea = property?.privateArea || property?.builtArea || property?.landArea;
+  const targetArea = property?.privateArea || property?.usefulArea || property?.builtArea || property?.landArea;
 
   if (!property?.city) missingAttributes.push('Município');
   if (!property?.state) missingAttributes.push('UF');

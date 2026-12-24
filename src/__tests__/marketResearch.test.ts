@@ -56,6 +56,18 @@ describe('marketResearchEngine', () => {
     );
   });
 
+  it('prefers useful area over total built area when private area is not available', () => {
+    const result = buildSearchCriteriaFromProperty({
+      ...sampleProperty,
+      privateArea: undefined,
+      usefulArea: 85,
+      builtArea: 120,
+    });
+    expect(result.criteria.targetArea).toBe(85);
+    expect(result.criteria.minArea).toBe(64);
+    expect(result.criteria.maxArea).toBe(106);
+  });
+
   it('prevents mixing residential, commercial, land, industrial, and rural properties', () => {
     expect(isCompatiblePropertyCategory('urbano', 'Apartamento', 'urbano', 'Apartamento').compatible).toBe(true);
     expect(isCompatiblePropertyCategory('urbano', 'Apartamento', 'urbano', 'Sala Comercial').compatible).toBe(false);
