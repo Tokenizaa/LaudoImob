@@ -108,6 +108,7 @@ export interface OnboardingDraft {
     zipCode: string;
     landArea: string;
     builtArea: string;
+    usefulArea?: string;
     matricula: string;
     notes: string;
   };
