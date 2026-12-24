@@ -199,7 +199,6 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
           )}
         </section>
       ) : (
-      {!selectedClient && <>
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
@@ -306,7 +305,7 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
 
       )}
 
-      </>}
+      )}
 
       {/* Modal */}
       {showModal && (
