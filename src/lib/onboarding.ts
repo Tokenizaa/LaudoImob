@@ -92,6 +92,8 @@ export interface OnboardingDraft {
     email: string;
     phone: string;
     address: string;
+    city?: string;
+    state?: string;
     notes: string;
   };
   propertyId?: string;
