@@ -41,6 +41,8 @@ import {
   executeNationalMarketSearch as executeMarketSearch,
   listNationalMarketProviderStatuses as listMarketProviderStatuses,
 } from './src/server/nationalMarketResearch.ts';
+import { collectPublicDemoPropertyListings } from './src/server/nationalMarketCollectors.ts';
+import type { RawMarketListing } from './src/engine/marketResearchEngine.ts';
 import {
   retrieveGroundedEvidence,
   type RagInputRecord,
@@ -285,6 +287,8 @@ function countContextEvidence(context?: Record<string, unknown>): number {
 }
 
 export interface CreateAppOptions {
+  /** Optional real-listing collector injection for deterministic HTTP tests. */
+  demoPropertyCollector?: (criteria: MarketSearchCriteria) => Promise<RawMarketListing[]>;
   /** Optional dependency injection strictly for automated HTTP tests. */
   verifyToken?: (idToken: string) => Promise<VerifiedCaller>;
   lookupMember?: (params: {
@@ -304,6 +308,7 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/ai/providers': ['GET', 'POST'],
   '/api/rag/retrieve': ['POST'],
   '/api/market/providers': ['GET', 'POST'],
+  '/api/demo/random-property': ['POST'],
   '/api/market/search': ['POST'],
   '/api/market/auto-search': ['POST'],
   '/api/market/auto-search/status': ['POST'],
@@ -767,6 +772,74 @@ export async function createApp(options: CreateAppOptions = {}) {
   };
   app.get('/api/market/providers', marketSearchAuth, handleMarketProviders);
   app.post('/api/market/providers', marketSearchAuth, handleMarketProviders);
+
+  // Random real listing for platform testing. Public HTML/JSON-LD only; no browser automation.
+  app.post('/api/demo/random-property', marketSearchAuth, async (req: Request, res: Response) => {
+    try {
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const criteriaRaw =
+        body.criteria && typeof body.criteria === 'object' && !Array.isArray(body.criteria)
+          ? (body.criteria as Record<string, unknown>)
+          : body;
+      const criteria = normalizeCriteriaFromBody(criteriaRaw, 'Apartamento');
+      if (!criteria.city || !criteria.state || !criteria.propertyType) {
+        res.status(400).json({ error: 'Informe cidade, UF e tipologia para selecionar um imóvel real de teste.' });
+        return;
+      }
+
+      const collector = options.demoPropertyCollector ?? collectPublicDemoPropertyListings;
+      const listings = await collector(criteria);
+      const eligible = listings.filter((item) =>
+        item.dataNature === 'anuncio' && item.transactionType === 'oferta' &&
+        Boolean(item.listingUrl && item.sourceName && item.city && item.state && item.totalPrice && item.area),
+      );
+      if (eligible.length === 0) {
+        res.status(404).json({
+          code: 'DEMO_PROPERTY_NOT_FOUND',
+          error: 'Nenhum anúncio público com preço, área e origem verificáveis foi encontrado para essa localização e tipologia. Nenhum dado fictício foi usado como substituto.',
+        });
+        return;
+      }
+
+      const selected = eligible[Math.floor(Math.random() * eligible.length)];
+      res.json({
+        property: {
+          title: selected.title || `Imóvel anunciado em ${selected.city}/${selected.state}`,
+          propertyType: selected.propertyType || criteria.propertyType,
+          category: selected.propertyCategory || criteria.propertyCategory,
+          address: selected.address,
+          neighborhood: selected.neighborhood,
+          city: selected.city,
+          state: selected.state,
+          zipCode: selected.zipCode,
+          area: selected.area,
+          totalPrice: selected.totalPrice,
+          bedrooms: selected.bedrooms,
+          bathrooms: selected.bathrooms,
+          parkingSpaces: selected.parkingSpaces,
+          latitude: selected.latitude,
+          longitude: selected.longitude,
+          images: selected.images || [],
+        },
+        source: {
+          providerId: selected.providerId,
+          name: selected.sourceName,
+          url: selected.listingUrl,
+          dataNature: 'anuncio',
+          transactionType: 'oferta',
+          publishedAt: selected.publishedAt,
+          collectedAt: new Date().toISOString(),
+          limitations: selected.limitations || 'Preço anunciado, não preço de transação. Conferir os dados diretamente na página de origem.',
+        },
+        selection: { candidateCount: eligible.length, strategy: 'random' },
+        isDemo: true,
+        demoPurpose: 'afericao_da_plataforma',
+      });
+    } catch (error: unknown) {
+      console.error('Erro em /api/demo/random-property:', error);
+      res.status(502).json({ error: 'Não foi possível localizar anúncios reais para preencher os dados de teste. Tente novamente mais tarde.' });
+    }
+  });
 
   // Automated Market Research — real provider execution (no fake data, no unauthorized scraping)
   app.post('/api/market/search', marketSearchAuth, async (req: Request, res: Response) => {
