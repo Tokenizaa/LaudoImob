@@ -67,10 +67,10 @@ describe('Arquitetura de navegação BaseTécnica', () => {
     expect(MOBILE_BOTTOM_ITEMS).toHaveLength(5);
     expect(MOBILE_BOTTOM_ITEMS.map((i) => i.shortLabel)).toEqual([
       'Painel',
-      'Imóveis',
-      'Documentos',
-      'Campo',
-      'Trabalhos',
+      'Clientes',
+      'Inteligência',
+      'Equipe',
+      'Ajustes',
     ]);
   });
 

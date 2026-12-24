@@ -135,7 +135,7 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div>
           <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">Clientes</h1>
-          <p className="mt-1 text-[15px] text-[var(--text-muted)]">Cadastro completo de contratantes PF e PJ e histórico de trabalhos.</p>
+          <p className="mt-1 text-[15px] text-[var(--text-muted)]">Cadastro de contratantes PF e PJ. Cada cliente reúne seus projetos e, dentro deles, os imóveis, trabalhos técnicos, documentos e dossiês.</p>
         </div>
         {canWrite && (
           <button
@@ -237,7 +237,7 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
               <th className="px-4 py-3 font-medium">CPF / CNPJ</th>
               <th className="px-4 py-3 font-medium">Contato</th>
               <th className="px-4 py-3 font-medium">Localidade</th>
-              <th className="px-4 py-3 font-medium text-right">Trabalhos</th>
+              <th className="px-4 py-3 font-medium text-right">Projetos</th>
               <th className="px-4 py-3 font-medium text-right">Ações</th>
             </tr>
           </thead>

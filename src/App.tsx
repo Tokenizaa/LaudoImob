@@ -158,8 +158,9 @@ const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: type
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
   { key: 'clients', shortLabel: 'Clientes', icon: Users },
-  { key: 'documents', shortLabel: 'Dossiês', icon: FileText },
-  { key: 'field', shortLabel: 'Campo', icon: Camera },
+  { key: 'intelligence', shortLabel: 'Inteligência', icon: BrainCircuit },
+  { key: 'team', shortLabel: 'Equipe', icon: ShieldCheck },
+  { key: 'settings', shortLabel: 'Ajustes', icon: Settings },
 ];
 
 export default function App() {
@@ -204,7 +205,6 @@ export default function App() {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
-  const [clientsMenuOpen, setClientsMenuOpen] = useState(false);
   const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(false);
   const [tutorialsMenuOpen, setTutorialsMenuOpen] = useState(false);
   const [tutorialCategory, setTutorialCategory] = useState<TutorialCategoryId | null>(null);
