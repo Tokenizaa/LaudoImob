@@ -569,7 +569,7 @@ export function JobCreationOnboarding({
     newPropBuiltArea, newPropUsefulArea, constructiveStandard, conservationState,
     apparentAge, parkingSpaces, bedrooms, bathrooms, floors, topography, infrastructure,
     surroundings, purpose, jobDescription, objective, modality, referenceDate, dueDate,
-    artRrtNumber, valuationMethod, marketInfo, restrictions, requesterName, demoDataUsed,
+    artRrtNumber, valuationMethod, marketInfo, restrictions, requesterName, demoDataUsed, realDemoProperty,
   ]);
 
   // ---------------- Resumo da revisao ----------------
