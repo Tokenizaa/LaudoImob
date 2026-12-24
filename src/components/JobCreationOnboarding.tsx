@@ -496,7 +496,7 @@ export function JobCreationOnboarding({
           city: newPropCity.trim(),
           state: newPropState.trim(),
           zipCode: newPropZip.trim() || undefined,
-          landArea: 0,
+          landArea: undefined,
           builtArea: builtAreaNum,
           privateArea: privateAreaNum,
           usefulArea: usefulAreaNum,
