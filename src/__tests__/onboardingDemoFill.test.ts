@@ -234,7 +234,10 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).toContain("setClientId('')");
     expect(code).toContain("setPropertyId('')");
     expect(code).toContain('setPurpose(scenario.job.purpose ||');
-    expect(code).toContain('setConstructiveStandard(scenario.property.constructiveStandard ||');
+    expect(code).toContain("setConstructiveStandard('')");
+    expect(code).toContain('fetchRandomRealDemoProperty');
+    expect(code).toContain('setBedrooms(listing?.bedrooms == null ?');
+    expect(code).not.toContain('setConstructiveStandard(scenario.property.constructiveStandard ||');
     expect(code).toContain('objective: jobDescription.trim() || objective.trim() || undefined');
     expect(code).toContain('valuationMethod,');
     expect(readProjectFile('src/types/domain.ts')).toContain('marketInfo?: string;');
