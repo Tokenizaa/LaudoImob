@@ -12,6 +12,9 @@ vi.mock('../lib/demoPropertyClient.ts', () => ({
     zipCode: '90020-000',
     area: 72,
     totalPrice: 450000,
+    bedrooms: 2,
+    bathrooms: 1,
+    parkingSpaces: 1,
     images: [],
     source: {
       providerId: 'internet_anuncios',
@@ -140,6 +143,11 @@ describe('seedExplicitDemoData & clearDemoData (Supabase)', () => {
     expect(propertyPayload?.notes).toContain('portal-teste.example');
     expect(propertyPayload?.built_area).toBeUndefined();
     expect(propertyPayload?.land_area).toBeUndefined();
+    expect(propertyPayload?.bedrooms).toBe(2);
+    expect(propertyPayload?.bathrooms).toBe(1);
+    expect(propertyPayload?.parking_spaces).toBe(1);
+    expect(propertyPayload?.apparent_age).toBeUndefined();
+    expect(propertyPayload?.constructive_standard).toBeUndefined();
   });
 
   it('bloqueia execução quando usuário não possui vínculo ativo', async () => {
