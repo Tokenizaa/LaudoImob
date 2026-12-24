@@ -56,6 +56,8 @@ import {
   type TechnicalJob,
   type ValuationMethod,
 } from '../types/domain';
+import { EMPTY_CLIENT_FORM, validateClientForm, type ClientFormValues } from '../forms/client';
+import { ClientFormFields } from './forms/ClientFormFields';
 import { Button } from './ui/DesignSystem';
 import { getSupabaseClient } from '../lib/supabase';
 import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty, type RealDemoProperty } from '../lib/demoPropertyClient';
