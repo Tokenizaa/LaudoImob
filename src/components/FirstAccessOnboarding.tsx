@@ -239,7 +239,7 @@ export function FirstAccessOnboarding({
 
   // Step 4: Property
   const [selectedPropertyId, setSelectedPropertyId] = useState<string>(
-    initialDraft.propertyId ?? existingProperties[0]?.id ?? '',
+    initialDraft.propertyId ?? '',
   );
   const [propertyMode, setPropertyMode] = useState<'new' | 'existing'>(
     initialDraft.propertyMode ?? (existingProperties.length > 0 && !initialDraft.propertyForm?.address ? 'existing' : 'new'),
