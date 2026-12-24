@@ -59,6 +59,7 @@ import {
 } from '../types/domain';
 import { Button } from './ui/DesignSystem';
 import { getSupabaseClient } from '../lib/supabase';
+import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty, type RealDemoProperty } from '../lib/demoPropertyClient';
 
 type OnboardingStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
@@ -112,6 +113,9 @@ export function JobCreationOnboarding({
   const [propertyId, setPropertyId] = useState(initialPropertyId ?? '');
   const [businessProjects, setBusinessProjects] = useState<Array<{id:string;name:string;status:string}>>([]);
   const [projectId, setProjectId] = useState('');
+  const [companyLocation, setCompanyLocation] = useState({ city: '', state: '' });
+  const [loadingDemoProperty, setLoadingDemoProperty] = useState(false);
+  const [realDemoProperty, setRealDemoProperty] = useState<RealDemoProperty | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -120,6 +124,17 @@ export function JobCreationOnboarding({
         if (!active) return;
         if (error) { console.warn('Projetos empresariais indisponíveis no onboarding:', error); return; }
         setBusinessProjects(data ?? []);
+      });
+    return () => { active = false; };
+  }, [orgId]);
+
+  useEffect(() => {
+    let active = true;
+    void getSupabaseClient().from('organizations').select('city,state').eq('id', orgId).maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) { console.warn('Localização da empresa indisponível para dados de teste:', error); return; }
+        setCompanyLocation({ city: data?.city || '', state: data?.state || '' });
       });
     return () => { active = false; };
   }, [orgId]);
@@ -234,24 +249,49 @@ export function JobCreationOnboarding({
   const [newPropBuiltArea, setNewPropBuiltArea] = useState('');
   const [newPropUsefulArea, setNewPropUsefulArea] = useState('');
 
-  const fillStep3 = useCallback(() => {
-    // Cadastra um imovel ficticio novo (nao sobrescreve/vincula um real existente).
-    setPropertyId('');
-    setNewPropCategory(scenario.property.category);
-    setNewPropType(scenario.property.propertyType);
-    setNewPropTitle(scenario.property.title);
-    setNewPropAddress(scenario.property.address || '');
-    setNewPropNeighborhood(scenario.property.neighborhood || '');
-    setNewPropCity(scenario.property.city);
-    setNewPropState(scenario.property.state);
-    setNewPropZip(scenario.property.zipCode || '');
-    setNewPropPrivateArea(String(scenario.property.privateArea ?? ''));
-    setNewPropBuiltArea(String(scenario.property.builtArea ?? ''));
-    setNewPropUsefulArea(String(scenario.property.usefulArea ?? ''));
-    markDemoFilled(3, ['newPropCategory', 'newPropType', 'newPropTitle', 'newPropAddress', 'newPropNeighborhood', 'newPropCity', 'newPropState', 'newPropZip', 'newPropPrivateArea', 'newPropBuiltArea', 'newPropUsefulArea']);
-  }, [scenario]);
+  const fillStep3 = useCallback(async (): Promise<RealDemoProperty | null> => {
+    setError(null);
+    const city = companyLocation.city.trim();
+    const state = companyLocation.state.trim();
+    if (!city || !state) {
+      setError('Cadastre a cidade e a UF da empresa para buscar um anúncio real na mesma região.');
+      return null;
+    }
+    setLoadingDemoProperty(true);
+    try {
+      const listing = await fetchRandomRealDemoProperty({
+        orgId,
+        city,
+        state,
+        propertyType: newPropType || scenario.property.propertyType || 'Apartamento',
+        category: newPropCategory,
+      });
+      setPropertyId('');
+      setRealDemoProperty(listing);
+      setNewPropCategory(listing.category);
+      setNewPropType(listing.propertyType);
+      setNewPropTitle(`[DEMO] ${listing.title}`);
+      setNewPropAddress(listing.address || '');
+      setNewPropNeighborhood(listing.neighborhood || '');
+      setNewPropCity(listing.city);
+      setNewPropState(listing.state);
+      setNewPropZip(listing.zipCode || '');
+      // JSON-LD floorSize é mantido como área útil anunciada; não inferir área construída.
+      setNewPropPrivateArea('');
+      setNewPropBuiltArea('');
+      setNewPropUsefulArea(String(listing.area));
+      markDemoFilled(3, ['newPropCategory', 'newPropType', 'newPropTitle', 'newPropAddress', 'newPropNeighborhood', 'newPropCity', 'newPropState', 'newPropZip', 'newPropUsefulArea']);
+      return listing;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Não foi possível localizar um anúncio real para teste.');
+      return null;
+    } finally {
+      setLoadingDemoProperty(false);
+    }
+  }, [companyLocation, orgId, newPropType, newPropCategory, scenario]);
 
   const clearStep3 = useCallback(() => {
+    setRealDemoProperty(null);
     clearDemoStep(3, [
       { field: 'newPropCategory', run: () => setNewPropCategory('urbano') },
       { field: 'newPropType', run: () => setNewPropType('Apartamento') },
@@ -279,19 +319,20 @@ export function JobCreationOnboarding({
   const [infrastructure, setInfrastructure] = useState('');
   const [surroundings, setSurroundings] = useState('');
 
-  const fillStep4 = useCallback(() => {
-    setConstructiveStandard(scenario.property.constructiveStandard || '');
-    setConservationState(scenario.property.conservationState || '');
-    setApparentAge(String(scenario.property.apparentAge ?? ''));
-    setParkingSpaces(String(scenario.property.parkingSpaces ?? ''));
-    setBedrooms(String(scenario.property.bedrooms ?? ''));
-    setBathrooms(String(scenario.property.bathrooms ?? ''));
-    setFloors(String(scenario.property.floors ?? ''));
-    setTopography(scenario.property.topography || '');
-    setInfrastructure(scenario.property.infrastructure || '');
-    setSurroundings(scenario.property.surroundings || '');
-    markDemoFilled(4, ['constructiveStandard', 'conservationState', 'apparentAge', 'parkingSpaces', 'bedrooms', 'bathrooms', 'floors', 'topography', 'infrastructure', 'surroundings']);
-  }, [scenario]);
+  const fillStep4 = useCallback((listing: RealDemoProperty | null = realDemoProperty) => {
+    // Somente características efetivamente publicadas no anúncio são preenchidas.
+    setConstructiveStandard('');
+    setConservationState('');
+    setApparentAge('');
+    setParkingSpaces(listing?.parkingSpaces == null ? '' : String(listing.parkingSpaces));
+    setBedrooms(listing?.bedrooms == null ? '' : String(listing.bedrooms));
+    setBathrooms(listing?.bathrooms == null ? '' : String(listing.bathrooms));
+    setFloors('');
+    setTopography('');
+    setInfrastructure('');
+    setSurroundings('');
+    markDemoFilled(4, ['parkingSpaces', 'bedrooms', 'bathrooms']);
+  }, [realDemoProperty]);
 
   const clearStep4 = useCallback(() => {
     clearDemoStep(4, [
@@ -330,10 +371,10 @@ export function JobCreationOnboarding({
     setValuationMethod((scenario.job.valuationMethod ?? 'comparativo_direto') as ValuationMethod);
     setObjective(scenario.job.objective || '');
     setDueDate(scenario.job.dueDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10));
-    setMarketInfo('Comparáveis de imóveis similares na mesma região (dados de teste).');
+    setMarketInfo(realDemoProperty ? `Anúncio real de oferta para aferição: ${realDemoProperty.source.url}. Preço anunciado, não transação.` : 'Pesquisa de mercado pendente; não foram inseridos comparáveis fictícios.');
     setRestrictions('Acesso ao imóvel a combinar com o contratante.');
     markDemoFilled(6, ['valuationMethod', 'objective', 'dueDate', 'marketInfo', 'restrictions']);
-  }, [scenario]);
+  }, [scenario, realDemoProperty]);
 
   const clearStep6 = useCallback(() => {
     clearDemoStep(6, [
@@ -347,11 +388,12 @@ export function JobCreationOnboarding({
   }, []);
 
   // Preenche todas as etapas de uma vez (usado na revisao para popular o cenario de teste completo).
-  const fillAllSteps = useCallback(() => {
+  const fillAllSteps = useCallback(async () => {
     fillStep1();
     fillStep2();
-    fillStep3();
-    fillStep4();
+    const listing = await fillStep3();
+    if (!listing) return;
+    fillStep4(listing);
     fillStep5();
     fillStep6();
   }, [fillStep1, fillStep2, fillStep3, fillStep4, fillStep5, fillStep6]);
@@ -468,7 +510,7 @@ export function JobCreationOnboarding({
           topography: topography.trim() || undefined,
           infrastructure: infrastructure.trim() || undefined,
           surroundings: surroundings.trim() || undefined,
-          notes: `${DEMO_NOTE} Imovel cadastrado durante a criacao do trabalho. ${demoDataUsed ? 'Dado de teste.' : ''}`,
+          notes: `${DEMO_NOTE} Imovel cadastrado durante a criacao do trabalho. ${realDemoProperty ? buildRealDemoPropertyProvenance(realDemoProperty) : demoDataUsed ? 'Dados de demonstração sem fonte imobiliária real.' : ''}`,
           isDemo: demoDataUsed,
         });
         resolvedPropertyId = id;
@@ -560,13 +602,14 @@ export function JobCreationOnboarding({
     items.push({ label: 'Método considerado', value: METHOD_LABELS[valuationMethod] ?? valuationMethod });
     if (marketInfo.trim()) items.push({ label: 'Pesquisa de mercado', value: marketInfo.trim() });
     if (restrictions.trim()) items.push({ label: 'Restrições', value: restrictions.trim() });
-    if (demoDataUsed) items.push({ label: 'Tipo', value: 'Demonstração (fictício)' });
+    if (demoDataUsed) items.push({ label: 'Tipo', value: realDemoProperty ? 'Aferição — imóvel real de anúncio público' : 'Demonstração (dados ilustrativos)' });
+    if (realDemoProperty) items.push({ label: 'Fonte do imóvel', value: realDemoProperty.source.name });
     return items;
   }, [
     jobTitle, modality, purpose, jobDescription, clientId, newClientName, requesterName,
     propertyId, newPropTitle, newPropAddress, newPropCity, newPropState, constructiveStandard,
     conservationState, newPropPrivateArea, newPropBuiltArea, parkingSpaces, objective,
-    valuationMethod, marketInfo, restrictions, demoDataUsed, clients, properties,
+    valuationMethod, marketInfo, restrictions, demoDataUsed, realDemoProperty, clients, properties,
   ]);
 
   const pendingItems = useMemo(() => {
@@ -597,7 +640,7 @@ export function JobCreationOnboarding({
         variant="secondary"
         size="sm"
         onClick={fill}
-        disabled={saving}
+        disabled={saving || loadingDemoProperty}
         className="flex items-center gap-1.5 text-[13px]"
       >
         <Zap className="h-3.5 w-3.5" /> Preencher com dados de teste
