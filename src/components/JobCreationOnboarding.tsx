@@ -877,7 +877,19 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cliente cadastrado</label>
             <select
               value={clientId}
-              onChange={(e) => setClientId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setClientId(nextId);
+                const selected = clients.find((item) => item.id === nextId);
+                if (selected) {
+                  setNewClientType(selected.type);
+                  setNewClientName(selected.name ?? '');
+                  setNewClientDocument(selected.document ?? '');
+                  setNewClientEmail(selected.email ?? '');
+                  setNewClientPhone(selected.phone ?? '');
+                  setRequesterName((current) => current.trim() ? current : selected.name ?? '');
+                }
+              }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
             >
               <option value="">Selecionar cliente existente</option>
@@ -964,7 +976,35 @@ export function JobCreationOnboarding({
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Imóvel cadastrado</label>
             <select
               value={propertyId}
-              onChange={(e) => setPropertyId(e.target.value)}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setPropertyId(nextId);
+                const selected = properties.find((item) => item.id === nextId);
+                if (selected) {
+                  setNewPropCategory(selected.category);
+                  setNewPropType(selected.propertyType ?? 'Apartamento');
+                  setNewPropTitle(selected.title ?? '');
+                  setNewPropAddress(selected.address ?? '');
+                  setNewPropNeighborhood(selected.neighborhood ?? '');
+                  setNewPropCity(selected.city ?? '');
+                  setNewPropState(selected.state ?? '');
+                  setNewPropZip(selected.zipCode ?? '');
+                  setNewPropPrivateArea(selected.privateArea !== undefined ? String(selected.privateArea) : '');
+                  setNewPropBuiltArea(selected.builtArea !== undefined ? String(selected.builtArea) : '');
+                  setNewPropUsefulArea(selected.usefulArea !== undefined ? String(selected.usefulArea) : '');
+                  setProjectId((current) => current || selected.projectId || '');
+                  setClientId((current) => current || selected.clientId || '');
+                  const propertyClient = clients.find((item) => item.id === selected.clientId);
+                  if (propertyClient) {
+                    setNewClientType(propertyClient.type);
+                    setNewClientName(propertyClient.name ?? '');
+                    setNewClientDocument(propertyClient.document ?? '');
+                    setNewClientEmail(propertyClient.email ?? '');
+                    setNewClientPhone(propertyClient.phone ?? '');
+                    setRequesterName((current) => current.trim() ? current : propertyClient.name ?? '');
+                  }
+                }
+              }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
             >
               <option value="">Selecionar imóvel existente</option>
