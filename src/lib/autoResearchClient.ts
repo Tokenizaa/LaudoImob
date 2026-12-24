@@ -98,7 +98,16 @@ export async function triggerPropertyAutoResearch(params: {
   triggerReason: PropertyResearchRun['triggerReason'];
   criteriaOverrides?: Partial<MarketSearchCriteria>;
   force?: boolean;
-}): Promise<{ started: boolean; runId?: string; criteria?: MarketSearchCriteria; fingerprint?: string; reason?: string }> {
+}): Promise<{
+    started: boolean;
+    runId?: string;
+    criteria?: MarketSearchCriteria;
+    fingerprint?: string;
+    reason?: string;
+    status?: MarketResearchLifecycleStatus;
+    candidateCount?: number;
+    coverageNote?: string;
+  }> {
   const { orgId, property, triggerReason, criteriaOverrides, force } = params;
   const locCheck = hasSufficientLocationForSearch(property);
   if (!locCheck.sufficient) {
@@ -164,7 +173,15 @@ export async function triggerPropertyAutoResearch(params: {
 
   await persistCompletedAutoResearch(orgId, property.id, body, fingerprint, triggerReason);
 
-  return { started: true, runId: body.runId, criteria, fingerprint };
+  return {
+    started: true,
+    runId: body.runId,
+    criteria,
+    fingerprint,
+    status: body.status,
+    candidateCount: body.result.candidates.length,
+    coverageNote: body.result.coverageNote,
+  };
 }
 
 async function persistCompletedAutoResearch(
@@ -176,37 +193,35 @@ async function persistCompletedAutoResearch(
 ): Promise<void> {
   const result = body.result;
   const counts = result?.counts ?? summarizeCandidatesCounts(result?.candidates ?? []);
-  try {
-    await savePropertyResearchRun(
-      orgId,
-      propertyId,
-      body.runId,
-      {
-        status: body.status,
-        triggerReason,
-        startedAtIso: body.startedAtIso,
-        finishedAtIso: body.finishedAtIso || new Date().toISOString(),
-        criteria: result?.criteriaUsed ?? {
-          propertyCategory: 'urbano',
-          propertyType: '',
-          city: '',
-          state: '',
-          radiusKm: 2,
-          minSamples: 6,
-          transactionFilter: 'todos',
-        },
-        adjustmentsApplied: result?.adjustmentsApplied ?? [],
-        providersQueried: result?.providersQueried ?? [],
-        counts,
-        warnings: result?.warnings ?? [],
-        coverageNote: result?.coverageNote,
-        errorMessage: body.errorMessage,
+  // The API executes the search synchronously and does not create the database row.
+  // Upsert is therefore required here; UPDATE-only silently succeeds with zero affected rows.
+  await savePropertyResearchRun(
+    orgId,
+    propertyId,
+    body.runId,
+    {
+      status: body.status,
+      triggerReason,
+      startedAtIso: body.startedAtIso,
+      finishedAtIso: body.finishedAtIso || new Date().toISOString(),
+      criteria: result?.criteriaUsed ?? {
+        propertyCategory: 'urbano',
+        propertyType: '',
+        city: '',
+        state: '',
+        radiusKm: 2,
+        minSamples: 6,
+        transactionFilter: 'todos',
       },
-      true,
-    );
-  } catch {
-    // ignore secondary update mismatch if already finalized
-  }
+      adjustmentsApplied: result?.adjustmentsApplied ?? [],
+      providersQueried: result?.providersQueried ?? [],
+      counts,
+      warnings: result?.warnings ?? [],
+      coverageNote: result?.coverageNote,
+      errorMessage: body.errorMessage,
+    },
+    false,
+  );
 
   if (result?.candidates && result.candidates.length > 0) {
     await savePropertyResearchCandidatesBatch(orgId, propertyId, result.candidates);

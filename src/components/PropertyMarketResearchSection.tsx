@@ -155,6 +155,32 @@ export function PropertyMarketResearchSection({
   }, [candidates, natureFilter]);
 
   const counts = useMemo(() => summarizeCandidatesCounts(candidates), [candidates]);
+  const researchDataWarnings = useMemo(() => {
+    const warnings: string[] = [];
+    const hasCoordinates =
+      typeof property.latitude === 'number' &&
+      Number.isFinite(property.latitude) &&
+      typeof property.longitude === 'number' &&
+      Number.isFinite(property.longitude);
+    if (!property.neighborhood) warnings.push('Bairro não informado: os resultados não podem ser refinados pelo entorno imediato.');
+    if (!hasCoordinates) warnings.push('Coordenadas geográficas ausentes: a pesquisa fica em abrangência municipal, sem filtro espacial real por raio.');
+    const areaUsed = property.privateArea || property.usefulArea || property.builtArea || property.landArea;
+    const titleAreaMatch = property.title.match(/(\\d+(?:[.,]\\d+)?)\\s*m(?:²|2)/i);
+    const titleArea = titleAreaMatch ? Number(titleAreaMatch[1].replace(',', '.')) : undefined;
+    if (
+      property.category === 'urbano' &&
+      /apartamento/i.test(property.propertyType) &&
+      !property.privateArea &&
+      !property.usefulArea &&
+      property.builtArea
+    ) {
+      warnings.push(`Área privativa/útil não informada: a pesquisa utiliza a área construída cadastrada (${formatNumber(property.builtArea)} m²).`);
+    }
+    if (titleArea && areaUsed && Math.abs(titleArea - areaUsed) > Math.max(2, titleArea * 0.05)) {
+      warnings.push(`Inconsistência cadastral: o título indica ${formatNumber(titleArea)} m², mas o campo de área utilizado na pesquisa contém ${formatNumber(areaUsed)} m². Confirme a metragem antes de avaliar comparabilidade.`);
+    }
+    return warnings;
+  }, [property]);
 
   const handleRun = async (reason: PropertyResearchRun['triggerReason'], force = false) => {
     setTriggering(true);
@@ -169,10 +195,20 @@ export function PropertyMarketResearchSection({
       });
       if (!res.started) {
         setFeedback({ type: 'warn', text: res.reason || 'Não foi possível iniciar a pesquisa.' });
+      } else if (res.status === 'sem_referencias' || (res.candidateCount ?? 0) === 0) {
+        setFeedback({
+          type: 'warn',
+          text: res.coverageNote || 'Pesquisa executada e registrada, mas nenhuma referência foi retornada pelas fontes consultadas. Confira os diagnósticos por fonte e complete os dados do imóvel.',
+        });
+      } else if (res.status === 'parcial') {
+        setFeedback({
+          type: 'warn',
+          text: res.coverageNote || `Pesquisa parcialmente concluída: ${res.candidateCount} referência(s) retornada(s). Revise os diagnósticos das fontes.`,
+        });
       } else {
         setFeedback({
           type: 'ok',
-          text: 'Pesquisa concluída. Resultados e proveniência foram salvos no dossiê.',
+          text: `Pesquisa concluída e registrada: ${res.candidateCount ?? 0} referência(s) retornada(s). Revise os comparáveis antes de incorporá-los.`,
         });
       }
       await onReload();
@@ -319,6 +355,15 @@ export function PropertyMarketResearchSection({
             </div>
           )}
         </div>
+
+        {researchDataWarnings.length > 0 && (
+          <div className="rounded-lg border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-4 py-3 space-y-1.5 text-[13px] text-[var(--status-warning-fg)]">
+            <p className="font-semibold">Qualidade dos dados do imóvel — impacto na pesquisa</p>
+            <ul className="list-disc pl-5 space-y-1">
+              {researchDataWarnings.map((warning) => <li key={warning}>{warning}</li>)}
+            </ul>
+          </div>
+        )}
 
         {/* Criteria editor */}
         {showCriteria && (
