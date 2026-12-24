@@ -61,6 +61,8 @@ import {
   type OnboardingStepNumber,
 } from '../lib/onboarding';
 import { toUserFriendlyError } from '../lib/userMessages';
+import { EMPTY_CLIENT_FORM, validateClientForm, type ClientFormValues } from '../forms/client';
+import { ClientFormFields } from './forms/ClientFormFields';
 import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from '../lib/demoPropertyClient';
 import {
   MODALITY_LABELS,
@@ -215,13 +217,16 @@ export function FirstAccessOnboarding({
   const [clientMode, setClientMode] = useState<'new' | 'existing'>(
     initialDraft.clientMode ?? (existingClients.length > 0 && !initialDraft.clientForm?.name ? 'existing' : 'new'),
   );
-  const [clientForm, setClientForm] = useState({
-    type: initialDraft.clientForm?.type ?? ('PF' as 'PF' | 'PJ'),
+  const [clientForm, setClientForm] = useState<ClientFormValues>({
+    ...EMPTY_CLIENT_FORM,
+    type: initialDraft.clientForm?.type ?? 'PF',
     name: initialDraft.clientForm?.name ?? '',
     document: initialDraft.clientForm?.document ?? '',
     email: initialDraft.clientForm?.email ?? '',
     phone: initialDraft.clientForm?.phone ?? '',
     address: initialDraft.clientForm?.address ?? '',
+    city: initialDraft.clientForm?.city ?? '',
+    state: initialDraft.clientForm?.state ?? '',
     notes: initialDraft.clientForm?.notes ?? '',
   });
   const [savedClientRecord, setSavedClientRecord] = useState<Client | null>(
@@ -603,8 +608,9 @@ export function FirstAccessOnboarding({
       setStep(4);
       return;
     }
-    if (clientForm.name.trim().length < 2) {
-      setError('Informe o nome completo ou razão social do cliente.');
+    const clientValidationError = validateClientForm(clientForm);
+    if (clientValidationError) {
+      setError(clientValidationError);
       return;
     }
     setBusy(true);
@@ -620,6 +626,8 @@ export function FirstAccessOnboarding({
         email: clientForm.email.trim() || undefined,
         phone: clientForm.phone.trim() || undefined,
         address: clientForm.address.trim() || undefined,
+        city: clientForm.city.trim() || undefined,
+        state: clientForm.state.trim().toUpperCase() || undefined,
         notes: clientForm.notes.trim() || undefined,
         ...(isDemoClient ? { isDemo: true } : {}),
       };
@@ -932,7 +940,7 @@ export function FirstAccessOnboarding({
       }
       const nextClient =
         clientForm.type === 'PJ' ? demoData.step3ClientFormPJ : demoData.step3ClientFormPF;
-      setClientForm(nextClient);
+      setClientForm({ ...EMPTY_CLIENT_FORM, ...nextClient });
       markDemoStep(3);
       setInfoMessage(
         `Cliente ${nextClient.type} fictício preenchido (${DEMO_PREFIX}). Nada foi salvo ainda — revise e clique em "Salvar cliente e avançar".`,
@@ -1637,6 +1645,8 @@ export function FirstAccessOnboarding({
                           email: selected.email ?? '',
                           phone: selected.phone ?? '',
                           address: selected.address ?? '',
+                          city: selected.city ?? '',
+                          state: selected.state ?? '',
                           notes: selected.notes ?? '',
                         }));
                       }
@@ -1651,80 +1661,7 @@ export function FirstAccessOnboarding({
                   </Select>
                 </Field>
               ) : (
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <Field label="Tipo de pessoa" htmlFor="onb-cli-type" required>
-                    <Select
-                      id="onb-cli-type"
-                      value={clientForm.type}
-                      onChange={(e) =>
-                        setClientForm((p) => ({ ...p, type: e.target.value as 'PF' | 'PJ' }))
-                      }
-                    >
-                      <option value="PF">Pessoa Física (PF)</option>
-                      <option value="PJ">Pessoa Jurídica (PJ)</option>
-                    </Select>
-                  </Field>
-                  <Field label={clientForm.type === 'PJ' ? 'CNPJ' : 'CPF'} htmlFor="onb-cli-doc">
-                    <Input
-                      id="onb-cli-doc"
-                      value={clientForm.document}
-                      onChange={(e) => setClientForm((p) => ({ ...p, document: e.target.value }))}
-                      placeholder={clientForm.type === 'PJ' ? '00.000.000/0001-00' : '000.000.000-00'}
-                      className="font-mono"
-                    />
-                  </Field>
-                  <div className="sm:col-span-2">
-                    <Field
-                      label={clientForm.type === 'PJ' ? 'Razão social / Nome' : 'Nome completo'}
-                      htmlFor="onb-cli-name"
-                      required
-                    >
-                      <Input
-                        id="onb-cli-name"
-                        value={clientForm.name}
-                        onChange={(e) => setClientForm((p) => ({ ...p, name: e.target.value }))}
-                        placeholder="Ex.: Maria Oliveira Santos ou Construtora Alfa"
-                      />
-                    </Field>
-                  </div>
-                  <Field label="E-mail" htmlFor="onb-cli-email">
-                    <Input
-                      id="onb-cli-email"
-                      type="email"
-                      value={clientForm.email}
-                      onChange={(e) => setClientForm((p) => ({ ...p, email: e.target.value }))}
-                      placeholder="cliente@email.com"
-                    />
-                  </Field>
-                  <Field label="Telefone" htmlFor="onb-cli-phone">
-                    <Input
-                      id="onb-cli-phone"
-                      value={clientForm.phone}
-                      onChange={(e) => setClientForm((p) => ({ ...p, phone: e.target.value }))}
-                      placeholder="(11) 98888-0000"
-                    />
-                  </Field>
-                  <div className="sm:col-span-2">
-                    <Field label="Endereço" htmlFor="onb-cli-address">
-                      <Input
-                        id="onb-cli-address"
-                        value={clientForm.address}
-                        onChange={(e) => setClientForm((p) => ({ ...p, address: e.target.value }))}
-                        placeholder="Endereço completo (opcional)"
-                      />
-                    </Field>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Field label="Observações" htmlFor="onb-cli-notes">
-                      <Textarea
-                        id="onb-cli-notes"
-                        value={clientForm.notes}
-                        onChange={(e) => setClientForm((p) => ({ ...p, notes: e.target.value }))}
-                        placeholder="Informações relevantes sobre o contratante (opcional)"
-                      />
-                    </Field>
-                  </div>
-                </div>
+                <ClientFormFields value={clientForm} onChange={setClientForm} />
               )}
             </div>
           )}
