@@ -1,4 +1,4 @@
-import type { ClientFormValues } from '../forms/client';
+import type { ClientFormValues } from '../../forms/client';
 
 interface ClientFormFieldsProps {
   value: ClientFormValues;
