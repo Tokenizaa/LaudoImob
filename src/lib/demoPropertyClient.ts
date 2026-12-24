@@ -1,0 +1,97 @@
+import { getAccessToken } from './supabase.ts';
+
+export interface RealDemoProperty {
+  title: string;
+  propertyType: string;
+  category: 'urbano' | 'rural';
+  address?: string;
+  neighborhood?: string;
+  city: string;
+  state: string;
+  zipCode?: string;
+  area: number;
+  totalPrice: number;
+  bedrooms?: number;
+  bathrooms?: number;
+  parkingSpaces?: number;
+  latitude?: number;
+  longitude?: number;
+  images: Array<{ url: string; isMain?: boolean; position?: number }>;
+  source: {
+    providerId: string;
+    name: string;
+    url: string;
+    dataNature: 'anuncio';
+    transactionType: 'oferta';
+    publishedAt?: string;
+    collectedAt: string;
+    limitations: string;
+  };
+  candidateCount: number;
+}
+
+interface DemoPropertyApiResponse {
+  property: Omit<RealDemoProperty, 'source' | 'candidateCount'>;
+  source: RealDemoProperty['source'];
+  selection: { candidateCount: number; strategy: 'random' };
+  isDemo: true;
+  demoPurpose: 'afericao_da_plataforma';
+  error?: string;
+}
+
+export async function fetchRandomRealDemoProperty(input: {
+  orgId: string;
+  city: string;
+  state: string;
+  propertyType: string;
+  category?: 'urbano' | 'rural';
+}): Promise<RealDemoProperty> {
+  const token = await getAccessToken();
+  if (!token) throw new Error('Sessão expirada. Faça login novamente para buscar um imóvel real de teste.');
+
+  const response = await fetch('/api/demo/random-property', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({
+      orgId: input.orgId,
+      criteria: {
+        city: input.city,
+        state: input.state,
+        propertyType: input.propertyType,
+        propertyCategory: input.category || 'urbano',
+        transactionFilter: 'oferta',
+        minSamples: 3,
+      },
+    }),
+  });
+
+  const payload = (await response.json()) as DemoPropertyApiResponse;
+  if (!response.ok || !payload.property || !payload.source?.url) {
+    throw new Error(payload.error || 'Nenhum anúncio real verificável foi encontrado. Os campos não foram preenchidos com dados inventados.');
+  }
+
+  return {
+    ...payload.property,
+    source: payload.source,
+    candidateCount: payload.selection?.candidateCount ?? 1,
+  };
+}
+
+export function buildRealDemoPropertyProvenance(property: RealDemoProperty): string {
+  const price = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(property.totalPrice);
+  const area = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(property.area);
+  return [
+    '[DEMO] IMÓVEL REAL — DADO DE AFERIÇÃO DA PLATAFORMA.',
+    `Anúncio público: ${property.source.name}.`,
+    `Fonte original: ${property.source.url}`,
+    `Preço anunciado: ${price} (oferta; não é preço de transação).`,
+    `Área publicada: ${area} m² (conferir a definição da área no anúncio original).`,
+    `Coletado em: ${property.source.collectedAt}.`,
+    property.source.publishedAt ? `Data de publicação informada pela fonte: ${property.source.publishedAt}.` : '',
+    property.source.limitations,
+    'Dados usados exclusivamente para aferição da plataforma; não representam cliente, vistoria, medição, matrícula ou avaliação técnica real. Conferir todos os campos na fonte antes de qualquer uso profissional.',
+  ].filter(Boolean).join(' ');
+}
