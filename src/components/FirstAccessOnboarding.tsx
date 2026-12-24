@@ -212,7 +212,7 @@ export function FirstAccessOnboarding({
 
   // Step 3: Client
   const [selectedClientId, setSelectedClientId] = useState<string>(
-    initialDraft.clientId ?? existingClients[0]?.id ?? '',
+    initialDraft.clientId ?? '',
   );
   const [clientMode, setClientMode] = useState<'new' | 'existing'>(
     initialDraft.clientMode ?? (existingClients.length > 0 && !initialDraft.clientForm?.name ? 'existing' : 'new'),
