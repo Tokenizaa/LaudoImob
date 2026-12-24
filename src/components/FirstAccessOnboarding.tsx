@@ -60,6 +60,7 @@ import {
   type OnboardingStepNumber,
 } from '../lib/onboarding';
 import { toUserFriendlyError } from '../lib/userMessages';
+import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from '../lib/demoPropertyClient';
 import {
   MODALITY_LABELS,
   ROLE_LABELS,
@@ -186,6 +187,7 @@ export function FirstAccessOnboarding({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [loadingDemoProperty, setLoadingDemoProperty] = useState(false);
 
   // Step 1: Organization
   const [orgForm, setOrgForm] = useState({
@@ -899,7 +901,7 @@ export function FirstAccessOnboarding({
     onPauseToDashboard?.({ ...org, onboardingStep: step });
   };
 
-  const handleFillDemoForCurrentStep = () => {
+  const handleFillDemoForCurrentStep = async () => {
     setError(null);
     if (step === 1) {
       setOrgForm(demoData.step1OrgForm);
@@ -940,11 +942,45 @@ export function FirstAccessOnboarding({
       if (savedPropertyRecord && existingProperties.some((item) => item.id === savedPropertyRecord.id)) {
         setSavedPropertyRecord(null);
       }
-      setPropertyForm(demoData.step4PropertyForm);
-      markDemoStep(4);
-      setInfoMessage(
-        `Imóvel residencial fictício preenchido (${DEMO_PREFIX}), coerente com o cliente e com proprietário independente. Nada foi salvo ainda.`,
-      );
+      const city = propertyForm.city.trim() || orgForm.city.trim();
+      const state = propertyForm.state.trim() || orgForm.state.trim();
+      if (!city || !state) {
+        setError('Informe a cidade e a UF da empresa na etapa Empresa antes de buscar um imóvel real para teste.');
+        return;
+      }
+      setLoadingDemoProperty(true);
+      try {
+        const listing = await fetchRandomRealDemoProperty({
+          orgId: org?.id || '',
+          city,
+          state,
+          propertyType: propertyForm.propertyType || 'Apartamento',
+          category: propertyForm.category,
+        });
+        setPropertyForm((current) => ({
+          ...current,
+          title: `[DEMO] ${listing.title}`,
+          propertyType: listing.propertyType || current.propertyType,
+          category: listing.category,
+          address: listing.address || '',
+          city: listing.city,
+          state: listing.state,
+          zipCode: listing.zipCode || '',
+          landArea: '',
+          builtArea: String(listing.area),
+          ownerName: '',
+          matricula: '',
+          notes: buildRealDemoPropertyProvenance(listing),
+        }));
+        markDemoStep(4);
+        setInfoMessage(
+          `Anúncio real selecionado aleatoriamente em ${listing.source.name}. Preço anunciado: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(listing.totalPrice)}. Fonte e limitações registradas nas observações. Revise antes de salvar.`,
+        );
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Não foi possível encontrar um anúncio real para teste.');
+      } finally {
+        setLoadingDemoProperty(false);
+      }
       return;
     }
     if (step === 5) {
@@ -1341,13 +1377,13 @@ export function FirstAccessOnboarding({
               type="button"
               variant="secondary"
               size="sm"
-              disabled={busy || uploadingDoc || savingDemoDocs}
+              disabled={busy || uploadingDoc || savingDemoDocs || loadingDemoProperty}
               onClick={handleFillDemoForCurrentStep}
               className="shrink-0"
               data-testid={`fill-demo-step-${step}`}
             >
-              <FlaskConical className="h-4 w-4 text-[var(--accent-primary-fg)]" aria-hidden="true" />
-              Preencher com dados de teste
+              {loadingDemoProperty ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <FlaskConical className="h-4 w-4 text-[var(--accent-primary-fg)]" aria-hidden="true" />}
+              {loadingDemoProperty ? 'Buscando imóvel real…' : 'Preencher com dados de teste'}
             </Button>
           </div>
 
