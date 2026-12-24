@@ -45,6 +45,7 @@ import type {
   ValuationEvidenceLink,
 } from '../types/domain.ts';
 import { camelToRow, rowToCamel, timestampToMillis } from './dbMappers.ts';
+import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from './demoPropertyClient.ts';
 import { removeOriginalFile, uploadOriginalFile } from './fileStorage.ts';
 import { evaluateMemberChange } from './governance.ts';
 import {
@@ -1570,7 +1571,63 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     return result;
   }
 
-  const scenario = buildDemoScenario(orgId, user.id);
+  const scenarioTemplate = buildDemoScenario(orgId, user.id);
+  const { data: organization, error: organizationError } = await client
+    .from('organizations')
+    .select('city,state')
+    .eq('id', orgId)
+    .maybeSingle();
+  if (organizationError || !organization?.city || !organization?.state) {
+    result.failures.push('imóvel: informe cidade e UF no cadastro da empresa para selecionar um anúncio real de teste.');
+    return result;
+  }
+
+  let realListing;
+  try {
+    realListing = await fetchRandomRealDemoProperty({
+      orgId,
+      city: String(organization.city),
+      state: String(organization.state),
+      propertyType: scenarioTemplate.property.propertyType,
+      category: scenarioTemplate.property.category,
+    });
+  } catch (error) {
+    result.failures.push(`imóvel: ${error instanceof Error ? error.message : 'nenhum anúncio real verificável encontrado'}`);
+    return result;
+  }
+
+  const scenario = {
+    ...scenarioTemplate,
+    property: {
+      ...scenarioTemplate.property,
+      title: `[DEMO] ${realListing.title}`,
+      category: realListing.category,
+      propertyType: realListing.propertyType,
+      address: realListing.address,
+      street: realListing.address,
+      neighborhood: realListing.neighborhood,
+      city: realListing.city,
+      state: realListing.state,
+      zipCode: realListing.zipCode,
+      landArea: undefined,
+      builtArea: undefined,
+      privateArea: undefined,
+      usefulArea: realListing.area,
+      ownerName: undefined,
+      matricula: undefined,
+      cartorio: undefined,
+      inscricaoImobiliaria: undefined,
+      latitude: realListing.latitude,
+      longitude: realListing.longitude,
+      geocodeSource: realListing.latitude && realListing.longitude ? 'anuncio_publico' : undefined,
+      geocodePrecision: realListing.latitude && realListing.longitude ? 'manual' as const : 'nenhuma' as const,
+      notes: buildRealDemoPropertyProvenance(realListing),
+    },
+    job: {
+      ...scenarioTemplate.job,
+      title: `[DEMO] Avaliação de Mercado — ${realListing.title}`,
+    },
+  };
   const clientId = demoScopedId(orgId, DEMO_IDS.client);
   const propertyId = demoScopedId(orgId, DEMO_IDS.property);
   const jobId = demoScopedId(orgId, DEMO_IDS.job);
