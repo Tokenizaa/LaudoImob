@@ -46,7 +46,9 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(handlerBody).toContain('setOrgForm(demoData.step1OrgForm)');
     expect(handlerBody).toContain('setDemoResponsiblePreview(true)');
     expect(handlerBody).toContain('setClientForm(nextClient)');
-    expect(handlerBody).toContain('setPropertyForm(demoData.step4PropertyForm)');
+    expect(handlerBody).toContain('fetchRandomRealDemoProperty');
+    expect(handlerBody).toContain('buildRealDemoPropertyProvenance');
+    expect(handlerBody).not.toContain('setPropertyForm(demoData.step4PropertyForm)');
     expect(handlerBody).toContain('setJobForm(nextJob)');
     expect(handlerBody).toContain('setStagedDemoDocs(demoData.step6DocumentForm.previewDocs)');
     expect(handlerBody).toContain('setDemoReviewPreview(true)');
@@ -104,6 +106,16 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
 
     // Imóvel comercial opcional vinculado ao cliente PJ
     expect(scenario.commercialProperty.clientId).toBe(scenario.clientPJ.id);
+  });
+
+  it('5b. A criação de novo trabalho busca imóvel real, não inventa características ausentes e grava a fonte do anúncio', () => {
+    const code = readProjectFile('src/components/JobCreationOnboarding.tsx');
+    expect(code).toContain('fetchRandomRealDemoProperty');
+    expect(code).toContain('buildRealDemoPropertyProvenance(realDemoProperty)');
+    expect(code).toContain('setNewPropUsefulArea(String(listing.area))');
+    expect(code).toContain("setApparentAge('')");
+    expect(code).toContain("setConstructiveStandard('')");
+    expect(code).not.toContain('setNewPropTitle(scenario.property.title)');
   });
 
   it('6. Usuário continua podendo editar qualquer campo preenchido (sem manipular DOM nem bloquear inputs)', () => {
