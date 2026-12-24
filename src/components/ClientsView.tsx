@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { deleteClient, saveClient } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import type { Client, MemberRole, Property, TechnicalJob } from '../types/domain';
+import { EMPTY_CLIENT_FORM, clientToFormValues, validateClientForm, type ClientFormValues } from '../forms/client';
+import { ClientFormFields } from './forms/ClientFormFields';
 
 interface ClientsViewProps {
   orgId: string;
@@ -17,17 +19,7 @@ interface ClientsViewProps {
   onRefresh: () => Promise<void>;
 }
 
-const emptyForm = {
-  type: 'PJ' as 'PF' | 'PJ',
-  name: '',
-  document: '',
-  email: '',
-  phone: '',
-  address: '',
-  city: '',
-  state: 'SP',
-  notes: '',
-};
+const emptyForm: ClientFormValues = { ...EMPTY_CLIENT_FORM };
 
 export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob, openCreateRequest = 0, onRequestCreate, onCreateRequestHandled, onRefresh }: ClientsViewProps) {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
@@ -35,7 +27,7 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
   const [typeFilter, setTypeFilter] = useState<'all' | 'PF' | 'PJ'>('all');
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState<ClientFormValues>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,25 +64,16 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
 
   const openEdit = (c: Client) => {
     setEditingId(c.id);
-    setForm({
-      type: c.type,
-      name: c.name,
-      document: c.document ?? '',
-      email: c.email ?? '',
-      phone: c.phone ?? '',
-      address: c.address ?? '',
-      city: c.city ?? '',
-      state: c.state ?? 'SP',
-      notes: c.notes ?? '',
-    });
+    setForm(clientToFormValues(c));
     setError(null);
     setShowModal(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (form.name.trim().length < 2) {
-      setError('Informe o nome ou razão social do cliente.');
+    const validationError = validateClientForm(form);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setSaving(true);
@@ -324,86 +307,7 @@ export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob,
               </button>
             </div>
             <form onSubmit={handleSubmit} className="p-5 space-y-4">
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipo</label>
-                  <select
-                    value={form.type}
-                    onChange={(e) => setForm({ ...form, type: e.target.value as 'PF' | 'PJ' })}
-                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
-                  >
-                    <option value="PJ">Pessoa Jurídica</option>
-                    <option value="PF">Pessoa Física</option>
-                  </select>
-                </div>
-                <div className="col-span-2">
-                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">
-                    {form.type === 'PJ' ? 'Razão social *' : 'Nome completo *'}
-                  </label>
-                  <input
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">
-                    {form.type === 'PJ' ? 'CNPJ' : 'CPF'}
-                  </label>
-                  <input
-                    value={form.document}
-                    onChange={(e) => setForm({ ...form, document: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Telefone</label>
-                  <input
-                    value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">E-mail</label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
-                />
-              </div>
-              <div>
-                <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Endereço</label>
-                <input
-                  value={form.address}
-                  onChange={(e) => setForm({ ...form, address: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div className="col-span-2">
-                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cidade</label>
-                  <input
-                    value={form.city}
-                    onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] text-[var(--text-primary)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">UF</label>
-                  <input
-                    maxLength={2}
-                    value={form.state}
-                    onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })}
-                    className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono text-[var(--text-primary)]"
-                  />
-                </div>
-              </div>
+              <ClientFormFields value={form} onChange={setForm} />
               {error && <p className="text-[14px] text-[var(--status-error-fg)]">{error}</p>}
               <div className="flex justify-end gap-2 pt-2 border-t border-[var(--border-subtle)]">
                 <button
