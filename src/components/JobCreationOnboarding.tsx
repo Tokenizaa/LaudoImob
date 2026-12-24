@@ -417,12 +417,18 @@ export function JobCreationOnboarding({
         if (!modality) return 'Selecione a modalidade técnica.';
         return null;
       case 2: {
-        const hasExisting = Boolean(clientId.trim());
-        const hasNew = Boolean(newClientName.trim()) && Boolean(newClientDocument.trim());
-        if (!hasExisting && !hasNew) {
-          return 'Selecione um cliente existente ou cadastre um novo cliente (nome e documento).';
-        }
-        return null;
+        if (clientId.trim()) return null;
+        return validateClientForm({
+          ...EMPTY_CLIENT_FORM,
+          type: newClientType,
+          name: newClientName,
+          document: newClientDocument,
+          email: newClientEmail,
+          phone: newClientPhone,
+          address: newClientAddress,
+          city: newClientCity,
+          state: newClientState,
+        });
       }
       case 3: {
         const hasExisting = Boolean(propertyId.trim());
@@ -442,7 +448,7 @@ export function JobCreationOnboarding({
       case 7:
         return null;
     }
-  }, [jobTitle, modality, purpose, jobDescription, referenceDate, clientId, newClientName, newClientDocument, propertyId, newPropTitle, newPropCity, newPropState, objective]);
+  }, [jobTitle, modality, purpose, jobDescription, referenceDate, clientId, newClientType, newClientName, newClientDocument, newClientEmail, newClientPhone, newClientAddress, newClientCity, newClientState, propertyId, newPropTitle, newPropCity, newPropState, objective]);
 
   const canAdvance = (stepNum: OnboardingStep) => !validateStep(stepNum);
 
