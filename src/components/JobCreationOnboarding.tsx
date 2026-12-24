@@ -13,9 +13,8 @@
  *  6. Parametros da avaliacao
  *  7. Revisao e criacao
  *
- * Cada etapa contem um botoes discreto "Preencher com dados de teste" que preenche
- * APENAS os campos daquela etapa com dados do cenario ficticio centralizado
- * (src/data/demoFixtures.ts), sem apagar etapas anteriores e sem persistir nada.
+ * O botão de imóvel consulta anúncios públicos reais no servidor (fetch/JSON-LD),
+ * respeita robots.txt e registra a fonte. Campos ausentes não são inventados.
  * So ao concluir a etapa 7 o trabalho e o imovel/cliente sao persistidos.
  * Quando dados de teste foram usados, o trabalho e marcado como demonstracao
  * (isDemo: true + prefixo "[DEMO]") para nao confundir com registros reais.
@@ -597,6 +596,7 @@ export function JobCreationOnboarding({
     if (conservationState.trim()) items.push({ label: 'Estado de conservação', value: conservationState.trim() });
     if (newPropPrivateArea.trim()) items.push({ label: 'Área privativa (m²)', value: newPropPrivateArea.trim() });
     if (newPropBuiltArea.trim()) items.push({ label: 'Área construída (m²)', value: newPropBuiltArea.trim() });
+    if (newPropUsefulArea.trim()) items.push({ label: 'Área útil / anunciada (m²)', value: newPropUsefulArea.trim() });
     if (parkingSpaces.trim()) items.push({ label: 'Vagas de garagem', value: parkingSpaces.trim() });
     if (objective.trim()) items.push({ label: 'Objetivo da avaliação', value: objective.trim() });
     items.push({ label: 'Método considerado', value: METHOD_LABELS[valuationMethod] ?? valuationMethod });
@@ -608,7 +608,7 @@ export function JobCreationOnboarding({
   }, [
     jobTitle, modality, purpose, jobDescription, clientId, newClientName, requesterName,
     propertyId, newPropTitle, newPropAddress, newPropCity, newPropState, constructiveStandard,
-    conservationState, newPropPrivateArea, newPropBuiltArea, parkingSpaces, objective,
+    conservationState, newPropPrivateArea, newPropBuiltArea, newPropUsefulArea, parkingSpaces, objective,
     valuationMethod, marketInfo, restrictions, demoDataUsed, realDemoProperty, clients, properties,
   ]);
 
