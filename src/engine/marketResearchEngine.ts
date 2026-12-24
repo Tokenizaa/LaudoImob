@@ -25,6 +25,7 @@ export interface RawMarketListing {
   area?: number;
   address?: string;
   neighborhood?: string;
+  zipCode?: string;
   city?: string;
   state?: string;
   latitude?: number;
