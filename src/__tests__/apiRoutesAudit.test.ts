@@ -89,6 +89,7 @@ const TEST_ROUTER_CONFIG: AiRouterConfig = {
 let server: Server;
 let baseUrl: string;
 const calledProviders: string[] = [];
+let demoListingsAvailable = true;
 
 beforeAll(async () => {
   const app = await createApp({
@@ -118,6 +119,25 @@ beforeAll(async () => {
       }
       return { text: 'Análise técnica revisável baseada exclusivamente nos dados enviados.' };
     },
+    demoPropertyCollector: async () => demoListingsAvailable ? [{
+      providerId: 'internet_anuncios',
+      sourceName: 'portal-teste.example',
+      listingUrl: 'https://portal-teste.example/imovel/123',
+      title: 'Apartamento anunciado — Centro Histórico',
+      propertyCategory: 'urbano',
+      propertyType: 'Apartamento',
+      transactionType: 'oferta',
+      dataNature: 'anuncio',
+      totalPrice: 450000,
+      area: 72,
+      address: 'Rua dos Andradas, 100',
+      neighborhood: 'Centro Histórico',
+      zipCode: '90020-000',
+      city: 'Porto Alegre',
+      state: 'RS',
+      bedrooms: 2,
+      bathrooms: 1,
+    }] : [],
   });
 
   await new Promise<void>((resolve) => {
@@ -202,6 +222,7 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
       { method: 'GET', path: '/api/market/providers' },
       { method: 'POST', path: '/api/market/providers', body: { orgId: 'org_1' } },
       { method: 'POST', path: '/api/market/search', body: { orgId: 'org_1' } },
+      { method: 'POST', path: '/api/demo/random-property', body: { orgId: 'org_1', criteria: { city: 'Porto Alegre', state: 'RS', propertyType: 'Apartamento' } } },
       { method: 'POST', path: '/api/market/auto-search', body: { orgId: 'org_1' } },
       { method: 'POST', path: '/api/market/auto-search/status', body: { orgId: 'org_1', runId: 'r1' } },
       { method: 'POST', path: '/api/geocode/lookup', body: { orgId: 'org_1', city: 'São Paulo' } },
@@ -219,6 +240,34 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
       const badAuth = await reqJson(ep.path, { method: ep.method, token: 'tok_invalido', body: ep.body });
       expect(badAuth.status, `${ep.method} ${ep.path} token invalido`).toBe(401);
     }
+  });
+
+  it('seleciona imóvel real aleatório de anúncio público e não substitui ausência por dados fictícios', async () => {
+    demoListingsAvailable = true;
+    const found = await reqJson('/api/demo/random-property', {
+      method: 'POST',
+      token: 'tok_admin',
+      body: { orgId: 'org_1', criteria: { city: 'Porto Alegre', state: 'RS', propertyType: 'Apartamento' } },
+    });
+    expect(found.status).toBe(200);
+    expect(found.data).toMatchObject({
+      isDemo: true,
+      demoPurpose: 'afericao_da_plataforma',
+      property: { title: 'Apartamento anunciado — Centro Histórico', area: 72, totalPrice: 450000, city: 'Porto Alegre', state: 'RS' },
+      source: { name: 'portal-teste.example', url: 'https://portal-teste.example/imovel/123', dataNature: 'anuncio', transactionType: 'oferta' },
+      selection: { strategy: 'random', candidateCount: 1 },
+    });
+
+    demoListingsAvailable = false;
+    const empty = await reqJson('/api/demo/random-property', {
+      method: 'POST',
+      token: 'tok_admin',
+      body: { orgId: 'org_1', criteria: { city: 'Porto Alegre', state: 'RS', propertyType: 'Apartamento' } },
+    });
+    expect(empty.status).toBe(404);
+    expect(empty.data).toMatchObject({ code: 'DEMO_PROPERTY_NOT_FOUND' });
+    expect(empty.data.error).toContain('Nenhum dado fictício foi usado como substituto');
+    demoListingsAvailable = true;
   });
 
   it('aplica RBAC e isolamento multi-tenant (403)', async () => {
