@@ -260,6 +260,19 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
   const description = decodeHtml(safeText(candidate?.description || '', 500));
   const city = safeText(addressObj.addressLocality, 100);
   const rawState = safeText(addressObj.addressRegion, 80);
+  const neighborhood = safeText(addressObj.addressNeighborhood || addressObj.sublocality || addressObj.addressSuburb, 120);
+  const zipCode = safeText(addressObj.postalCode, 20);
+  const collectedAtIso = new Date().toISOString();
+  const rawImages = Array.isArray(candidate?.image) ? candidate.image : [candidate?.image];
+  const images = rawImages.map((item: any) => typeof item === 'string' ? item : item?.url || item?.contentUrl)
+    .filter((value: unknown): value is string => typeof value === 'string')
+    .map((value: string) => validateSafeOutboundHttpsUrl(value)?.toString())
+    .filter((value: string | undefined): value is string => Boolean(value))
+    .slice(0, 8)
+    .map((imageUrl: string, position: number) => ({
+      url: imageUrl, position, isMain: position === 0, portal: url.hostname.replace(/^www\./, ''),
+      listingUrl: url.toString(), collectedAtIso,
+    }));
   const stateMap: Record<string, string> = { 'rio grande do sul': 'RS', 'sao paulo': 'SP', 'rio de janeiro': 'RJ', 'minas gerais': 'MG', 'parana': 'PR', 'santa catarina': 'SC', 'bahia': 'BA', 'pernambuco': 'PE', 'ceara': 'CE', 'goias': 'GO', 'distrito federal': 'DF', 'espirito santo': 'ES', 'mato grosso': 'MT', 'mato grosso do sul': 'MS', 'para': 'PA', 'paraiba': 'PB', 'rio grande do norte': 'RN', 'maranhao': 'MA', 'piaui': 'PI', 'amazonas': 'AM', 'rondonia': 'RO', 'roraima': 'RR', 'acre': 'AC', 'amapa': 'AP', 'alagoas': 'AL', 'sergipe': 'SE', 'tocantins': 'TO' };
   const state = stateMap[normalizeText(rawState)] || rawState.toUpperCase();
   if (!city || !rawState || normalizeText(city) !== normalizeText(criteria.city) || state !== criteria.state.toUpperCase()) return null;
@@ -284,13 +297,16 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
     limitations: 'Preço anunciado, não preço efetivamente negociado. Dados extraídos de metadados estruturados publicados pela página.',
     totalPrice: price,
     area,
-    address: address || undefined,
+    address: safeText(addressObj.streetAddress, 220) || address || undefined,
+    neighborhood: neighborhood || undefined,
+    zipCode: zipCode || undefined,
     city,
     state,
     latitude,
     longitude,
     bedrooms: parseNumber(candidate?.numberOfRooms),
     bathrooms: parseNumber(candidate?.numberOfBathroomsTotal),
+    images: images.length ? images : undefined,
     publishedAt: safeText(candidate?.datePosted, 32) || undefined,
   };
 }
@@ -446,6 +462,16 @@ async function collectInternetListings(criteria: MarketSearchCriteria): Promise<
       message: `${urls.size} página(s) candidata(s) descobertas; ${listings.length} anúncio(s) com preço e área estruturados coletados. Páginas sem dados verificáveis foram descartadas.`,
     },
   };
+}
+
+/** Coleta anúncios públicos reais para aferição do onboarding. Usa somente fetch/HTML/JSON-LD,
+ * respeita robots.txt e não inicializa Playwright ou navegador. */
+export async function collectPublicDemoPropertyListings(criteria: MarketSearchCriteria): Promise<RawMarketListing[]> {
+  const { listings } = await collectInternetListings(criteria);
+  return listings.filter((item) =>
+    item.dataNature === 'anuncio' && item.transactionType === 'oferta' &&
+    Boolean(item.listingUrl && item.sourceName && item.city && item.state && item.totalPrice && item.area),
+  );
 }
 
 export async function collectNationalMarketEvidence(criteria: MarketSearchCriteria): Promise<{
