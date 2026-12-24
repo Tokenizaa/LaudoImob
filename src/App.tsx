@@ -518,7 +518,7 @@ export default function App() {
     setOnboardingInitialPropertyId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
-    setClientsMenuOpen(true);
+
     setNav('clients');
     setClientCreateRequest((value) => value + 1);
   };
@@ -530,7 +530,7 @@ export default function App() {
     setOnboardingInitialPropertyId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
-    setClientsMenuOpen(true);
+
     setNav('properties');
     setPropertyCreateRequest((value) => value + 1);
   };
@@ -545,7 +545,7 @@ export default function App() {
     setSelectedJob(null);
     setSelectedProperty(property);
     setDossierTab('documentacao');
-    setClientsMenuOpen(true);
+
     setNav('properties');
   };
 
@@ -584,7 +584,7 @@ export default function App() {
     setSelectedJob(null);
     setSelectedProperty(property);
     setDossierTab('visao_geral');
-    setClientsMenuOpen(true);
+
     setNav('properties');
   };
 
@@ -1506,7 +1506,7 @@ export default function App() {
                 properties={properties}
                 onOpenJob={openJobDetail}
                 openCreateRequest={clientCreateRequest}
-                onRequestCreate={handleCreateJob}
+                onRequestCreate={startClientCreation}
                 onCreateRequestHandled={() => setClientCreateRequest(0)}
                 onRefresh={refreshOrgData}
               />
