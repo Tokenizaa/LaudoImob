@@ -92,6 +92,30 @@ export function PropertyOnboardingModal({
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [businessProjects, setBusinessProjects] = useState<Array<{id:string;name:string;status:string}>>([]);
+
+  // Selecting a project recovers its linked client(s). Auto-select only when
+  // the relationship is unambiguous; multiple clients remain a user decision.
+  useEffect(() => {
+    if (!projectId) return;
+    let active = true;
+    void getSupabaseClient()
+      .from('business_project_clients')
+      .select('client_id')
+      .eq('project_id', projectId)
+      .then(({ data, error }) => {
+        if (!active || error) {
+          if (error) console.warn('Não foi possível recuperar os clientes do projeto:', error);
+          return;
+        }
+        const linkedIds = Array.from(new Set((data ?? []).map((row) => row.client_id).filter(Boolean)));
+        if (linkedIds.length !== 1) return;
+        const linkedClient = clients.find((client) => client.id === linkedIds[0]);
+        if (!linkedClient) return;
+        setClientId((current) => current || linkedClient.id);
+        setRequesterName((current) => current.trim() ? current : linkedClient.name);
+      });
+    return () => { active = false; };
+  }, [projectId, clients]);
   const [requesterName, setRequesterName] = useState('');
   const [matricula, setMatricula] = useState('');
   const [inscricaoImobiliaria, setInscricaoImobiliaria] = useState('');
@@ -604,7 +628,12 @@ export function PropertyOnboardingModal({
                   <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Cliente cadastrado</label>
                   <select
                     value={clientId}
-                    onChange={(e) => setClientId(e.target.value)}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setClientId(nextId);
+                      const selected = clients.find((client) => client.id === nextId);
+                      if (selected) setRequesterName((current) => current.trim() ? current : selected.name);
+                    }}
                     className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
                   >
                     <option value="">Sem vínculo agora</option>
