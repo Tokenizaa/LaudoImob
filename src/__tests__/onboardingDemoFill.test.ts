@@ -314,7 +314,10 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
 
   it('12. Botão global de carga demo (seedExplicitDemoData) continua compatível com a mesma fonte central', () => {
     const dataService = readProjectFile('src/lib/dataService.ts');
-    expect(dataService).toContain('const scenario = buildDemoScenario(orgId, user.id);');
+    expect(dataService).toContain('const scenarioTemplate = buildDemoScenario(orgId, user.id);');
+    expect(dataService).toContain('fetchRandomRealDemoProperty');
+    expect(dataService).toContain('buildRealDemoPropertyProvenance(realListing)');
+    expect(dataService).not.toContain('const scenario = buildDemoScenario(orgId, user.id);');
     expect(dataService).toContain('DEMO_IDS.client');
     expect(dataService).toContain('DEMO_IDS.property');
     expect(dataService).toContain('DEMO_IDS.job');
