@@ -1014,68 +1014,39 @@ export default function App() {
                   ? <p className="px-3 pt-4 pb-1 text-[9px] font-bold tracking-[.16em] text-[var(--text-sidebar-muted)]">{groupLabel}</p>
                   : null;
                 if (item.key === 'clients') {
-                  const clientSections = [
-                    { key: 'clients' as NavKey, label: 'Clientes', visible: true },
-                    { key: 'properties' as NavKey, label: 'Imóveis', visible: canAccessNavigation(role, 'properties') },
-                    { key: 'jobs' as NavKey, label: 'Trabalhos técnicos', visible: canAccessNavigation(role, 'jobs') },
-                    { key: 'documents' as NavKey, label: 'Documentos e dossiês', visible: canAccessNavigation(role, 'documents') },
-                  ];
                   return (
                     <div key={item.key} className="space-y-0.5">
                       <button
                         type="button"
-                        aria-expanded={clientsMenuOpen}
-                        onClick={() => {
-                          setClientsMenuOpen((open) => !open);
-                          if (!['clients', 'properties', 'jobs', 'documents'].includes(nav)) navigateTo('clients');
-                        }}
+                        onClick={() => navigateTo('clients')}
                         className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
                           isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0" />
                         <span className="flex-1 text-left">Clientes e projetos</span>
-                        <ChevronDown className={`h-4 w-4 transition-transform duration-150 ${clientsMenuOpen ? 'rotate-180' : ''}`} />
                       </button>
-                      {clientsMenuOpen && (
+                      {selectedProperty && (
                         <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
-                          {clientSections.filter((section) => section.visible).map((section) => (
+                          <p className="px-2.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">Projeto aberto</p>
+                          <p className="px-2.5 pb-1 text-xs font-medium text-white truncate" title={selectedProperty.title}>{selectedProperty.title}</p>
+                          {DOSSIER_TABS.map((section) => (
                             <button
                               key={section.key}
                               type="button"
-                              onClick={() => navigateTo(section.key)}
-                              className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors cursor-pointer ${
-                                nav === section.key && !selectedProperty && !selectedJob
-                                  ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)]'
+                              onClick={() => { setNav('properties'); setDossierTab(section.key); }}
+                              className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
+                                nav !== 'documents' && dossierTab === section.key
+                                  ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
                                   : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
                               }`}
                             >
                               {section.label}
                             </button>
                           ))}
-                          {selectedProperty && (
-                            <>
-                              <p className="px-2.5 pt-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">Projeto / imóvel aberto</p>
-                              <p className="px-2.5 pb-1 text-xs font-medium text-white truncate" title={selectedProperty.title}>{selectedProperty.title}</p>
-                              {DOSSIER_TABS.map((section) => (
-                                <button
-                                  key={section.key}
-                                  type="button"
-                                  onClick={() => { setNav('properties'); setDossierTab(section.key); }}
-                                  className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
-                                    nav !== 'documents' && dossierTab === section.key
-                                      ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
-                                      : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
-                                  }`}
-                                >
-                                  {section.label}
-                                </button>
-                              ))}
-                              <button type="button" onClick={() => setNav('documents')} className="w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white">
-                                Central documental
-                              </button>
-                            </>
-                          )}
+                          <button type="button" onClick={() => setNav('documents')} className="w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white">
+                            Documentos e dossiê
+                          </button>
                         </div>
                       )}
                     </div>
@@ -1532,6 +1503,8 @@ export default function App() {
                 role={role}
                 clients={clients}
                 jobs={jobs}
+                properties={properties}
+                onOpenJob={openJobDetail}
                 openCreateRequest={clientCreateRequest}
                 onRequestCreate={handleCreateJob}
                 onCreateRequestHandled={() => setClientCreateRequest(0)}

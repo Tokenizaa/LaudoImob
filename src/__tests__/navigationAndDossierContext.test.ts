@@ -53,12 +53,14 @@ describe('Arquitetura de navegação BaseTécnica', () => {
     expect(DOSSIER_SECTIONS.map((s) => s.key)).toContain('gestao_documental');
   });
 
-  it('remove Central de documentos como acesso independente no sidebar desktop', () => {
+  it('organiza a navegação empresarial pela entidade Cliente, com projetos como contexto interno', () => {
     expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('documents');
     expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.label.toLowerCase())).not.toContain(
       'central de documentos',
     );
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('properties');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('clients');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('properties');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('jobs');
   });
 
   it('preserva exatamente 5 destinos principais no menu inferior mobile', () => {

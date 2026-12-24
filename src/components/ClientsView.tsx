@@ -1,4 +1,4 @@
-import { Plus, Search, Trash2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FolderKanban, Plus, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { deleteClient, saveClient } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
@@ -9,6 +9,8 @@ interface ClientsViewProps {
   role: MemberRole;
   clients: Client[];
   jobs: TechnicalJob[];
+  properties: Property[];
+  onOpenJob: (job: TechnicalJob) => void;
   openCreateRequest?: number;
   onRequestCreate?: () => void;
   onCreateRequestHandled?: () => void;
@@ -27,7 +29,8 @@ const emptyForm = {
   notes: '',
 };
 
-export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0, onRequestCreate, onCreateRequestHandled, onRefresh }: ClientsViewProps) {
+export function ClientsView({ orgId, role, clients, jobs, properties, onOpenJob, openCreateRequest = 0, onRequestCreate, onCreateRequestHandled, onRefresh }: ClientsViewProps) {
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'all' | 'PF' | 'PJ'>('all');
   const [showModal, setShowModal] = useState(false);
@@ -38,6 +41,9 @@ export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0,
 
   const canWrite = hasPermission(role, 'clients.write');
   const canDelete = hasPermission(role, 'org.manage');
+
+  const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
+  const selectedClientProjects = selectedClient ? jobs.filter((job) => job.clientId === selectedClient.id) : [];
 
   const filtered = clients.filter((c) => {
     const matchType = typeFilter === 'all' || c.type === typeFilter;
@@ -143,6 +149,57 @@ export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0,
         )}
       </div>
 
+      {selectedClient ? (
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <button type="button" onClick={() => setSelectedClientId(null)} className="mb-3 inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-fg)] hover:underline">
+                <ArrowLeft className="h-4 w-4" /> Voltar para clientes
+              </button>
+              <h2 className="font-display text-2xl font-semibold text-[var(--text-primary)]">{selectedClient.name}</h2>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">Projetos deste cliente. Cada projeto reúne seu imóvel, trabalho técnico, documentos e dossiê.</p>
+            </div>
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 text-sm">
+              <span className="text-[var(--text-muted)]">Projetos</span>
+              <strong className="ml-3 text-lg tabular-nums text-[var(--text-primary)]">{selectedClientProjects.length}</strong>
+            </div>
+          </div>
+          {selectedClientProjects.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface)] px-6 py-12 text-center">
+              <FolderKanban className="mx-auto h-8 w-8 text-[var(--text-muted)]" />
+              <h3 className="mt-3 font-semibold text-[var(--text-primary)]">Nenhum projeto cadastrado</h3>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">Os projetos criados para este cliente aparecerão aqui.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+              {selectedClientProjects.map((project) => {
+                const property = properties.find((item) => item.id === project.propertyId);
+                return (
+                  <button key={project.id} type="button" onClick={() => onOpenJob(project)} className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)]">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--bg-surface-subtle)] text-[var(--accent-primary-fg)]"><FolderKanban className="h-5 w-5" /></span>
+                        <div className="min-w-0">
+                          <h3 className="truncate font-semibold text-[var(--text-primary)]">{project.title}</h3>
+                          <p className="mt-0.5 text-xs text-[var(--text-muted)]">{project.code || project.id.slice(0, 8)}</p>
+                        </div>
+                      </div>
+                      <ArrowRight className="h-4 w-4 shrink-0 text-[var(--text-muted)] transition-transform group-hover:translate-x-1" />
+                    </div>
+                    <div className="mt-4 rounded-lg bg-[var(--bg-surface-subtle)] px-3 py-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Imóvel vinculado</p>
+                      <p className="mt-1 truncate text-sm font-medium text-[var(--text-primary)]">{property?.title || 'Imóvel não informado'}</p>
+                      {property?.city && <p className="mt-0.5 text-xs text-[var(--text-muted)]">{property.city}{property.state ? `/${property.state}` : ''}</p>}
+                    </div>
+                    <p className="mt-3 text-xs text-[var(--text-muted)]">Abrir projeto para acessar trabalho técnico, documentação e dossiê</p>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      ) : (
+      {!selectedClient && <>
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3 sm:items-center justify-between">
         <div className="relative flex-1 max-w-sm">
@@ -195,9 +252,9 @@ export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0,
               filtered.map((c) => {
                 const count = jobs.filter((j) => j.clientId === c.id).length;
                 return (
-                  <tr key={c.id} className="hover:bg-[var(--bg-surface-hover)]">
+                  <tr key={c.id} onClick={() => setSelectedClientId(c.id)} className="cursor-pointer hover:bg-[var(--bg-surface-hover)]">
                     <td className="px-4 py-3">
-                      <p className="font-medium text-[var(--text-primary)]">{c.name}</p>
+                      <p className="font-medium text-[var(--accent-primary-fg)] hover:underline">{c.name}</p>
                       <p className="text-[14px] text-[var(--text-muted)]">
                         {c.type === 'PJ' ? 'Pessoa Jurídica' : 'Pessoa Física'}
                         {c.isDemo ? ' · Demonstrativo' : ''}
@@ -221,7 +278,7 @@ export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0,
                         {canWrite && (
                           <button
                             type="button"
-                            onClick={() => openEdit(c)}
+                            onClick={(event) => { event.stopPropagation(); openEdit(c); }}
                             className="text-[14px] font-medium text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
                           >
                             Editar
@@ -230,7 +287,7 @@ export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0,
                         {canDelete && (
                           <button
                             type="button"
-                            onClick={() => handleDelete(c.id)}
+                            onClick={(event) => { event.stopPropagation(); void handleDelete(c.id); }}
                             aria-label="Excluir cliente"
                             className="text-[var(--text-muted)] hover:text-[var(--status-error-fg)] p-1 cursor-pointer"
                           >
@@ -246,6 +303,10 @@ export function ClientsView({ orgId, role, clients, jobs, openCreateRequest = 0,
           </tbody>
         </table>
       </div>
+
+      )}
+
+      </>}
 
       {/* Modal */}
       {showModal && (
