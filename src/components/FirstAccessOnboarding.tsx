@@ -1708,20 +1708,7 @@ export function FirstAccessOnboarding({
                       setSelectedClientId(nextId);
                       const selected = existingClients.find((item) => item.id === nextId) ?? null;
                       setSavedClientRecord(selected);
-                      if (selected) {
-                        setClientForm((current) => ({
-                          ...current,
-                          type: selected.type,
-                          name: selected.name ?? '',
-                          document: selected.document ?? '',
-                          email: selected.email ?? '',
-                          phone: selected.phone ?? '',
-                          address: selected.address ?? '',
-                          city: selected.city ?? '',
-                          state: selected.state ?? '',
-                          notes: selected.notes ?? '',
-                        }));
-                      }
+
                     }}
                   >
                     <option value="">Selecione um cliente...</option>
@@ -1792,23 +1779,6 @@ export function FirstAccessOnboarding({
                       const selected = existingProperties.find((item) => item.id === nextId) ?? null;
                       setSavedPropertyRecord(selected);
                       if (selected) {
-                        setPropertyForm((current) => ({
-                          ...current,
-                          category: selected.category,
-                          propertyType: selected.propertyType ?? current.propertyType,
-                          title: selected.title ?? current.title,
-                          purpose: selected.purpose ?? current.purpose,
-                          ownerName: selected.ownerName ?? current.ownerName,
-                          address: selected.address ?? current.address,
-                          city: selected.city ?? current.city,
-                          state: selected.state ?? current.state,
-                          zipCode: selected.zipCode ?? current.zipCode,
-                          landArea: selected.landArea !== undefined ? String(selected.landArea) : current.landArea,
-                          builtArea: selected.builtArea !== undefined ? String(selected.builtArea) : current.builtArea,
-                          usefulArea: selected.usefulArea !== undefined ? String(selected.usefulArea) : current.usefulArea,
-                          matricula: selected.matricula ?? current.matricula,
-                          notes: selected.notes ?? current.notes,
-                        }));
                         if (selected.clientId) {
                           const relatedClient = existingClients.find((item) => item.id === selected.clientId) ?? null;
                           if (relatedClient) {
