@@ -731,8 +731,13 @@ export function FirstAccessOnboarding({
         setSelectedProjectId(found.projectId);
       } else if (selectedProjectId) {
         const { id: _propertyId, createdBy: _createdBy, createdAt: _createdAt, updatedAt: _updatedAt, ...propertyData } = found;
-        await saveProperty(org.id, { ...propertyData, projectId: selectedProjectId }, found.id);
-        setSavedPropertyRecord({ ...found, projectId: selectedProjectId });
+        try {
+          await saveProperty(org.id, { ...propertyData, projectId: selectedProjectId }, found.id);
+          setSavedPropertyRecord({ ...found, projectId: selectedProjectId });
+        } catch (err) {
+          setError(toUserFriendlyError(err, 'Não foi possível vincular o imóvel ao projeto selecionado.'));
+          return;
+        }
       }
       setSavedPropertyRecord((current) => current ?? found);
       if (!jobForm.title.trim()) {
