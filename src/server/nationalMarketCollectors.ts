@@ -304,7 +304,7 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
     state,
     latitude,
     longitude,
-    bedrooms: parseNumber(candidate?.numberOfRooms),
+    bedrooms: parseNumber(candidate?.numberOfBedrooms),
     bathrooms: parseNumber(candidate?.numberOfBathroomsTotal),
     images: images.length ? images : undefined,
     publishedAt: safeText(candidate?.datePosted, 32) || undefined,
