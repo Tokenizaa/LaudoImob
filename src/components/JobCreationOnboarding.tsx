@@ -242,7 +242,7 @@ export function JobCreationOnboarding({
   const [newPropAddress, setNewPropAddress] = useState('');
   const [newPropNeighborhood, setNewPropNeighborhood] = useState('');
   const [newPropCity, setNewPropCity] = useState('');
-  const [newPropState, setNewPropState] = useState('SP');
+  const [newPropState, setNewPropState] = useState('');
   const [newPropZip, setNewPropZip] = useState('');
   const [newPropPrivateArea, setNewPropPrivateArea] = useState('');
   const [newPropBuiltArea, setNewPropBuiltArea] = useState('');
@@ -250,8 +250,8 @@ export function JobCreationOnboarding({
 
   const fillStep3 = useCallback(async (): Promise<RealDemoProperty | null> => {
     setError(null);
-    const city = companyLocation.city.trim();
-    const state = companyLocation.state.trim();
+    const city = newPropCity.trim() || companyLocation.city.trim();
+    const state = newPropState.trim() || companyLocation.state.trim();
     if (!city || !state) {
       setError('Cadastre a cidade e a UF da empresa para buscar um anúncio real na mesma região.');
       return null;
@@ -298,7 +298,7 @@ export function JobCreationOnboarding({
       { field: 'newPropAddress', run: () => setNewPropAddress('') },
       { field: 'newPropNeighborhood', run: () => setNewPropNeighborhood('') },
       { field: 'newPropCity', run: () => setNewPropCity('') },
-      { field: 'newPropState', run: () => setNewPropState('SP') },
+      { field: 'newPropState', run: () => setNewPropState('') },
       { field: 'newPropZip', run: () => setNewPropZip('') },
       { field: 'newPropPrivateArea', run: () => setNewPropPrivateArea('') },
       { field: 'newPropBuiltArea', run: () => setNewPropBuiltArea('') },
