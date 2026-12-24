@@ -138,6 +138,9 @@ describe('seedExplicitDemoData & clearDemoData (Supabase)', () => {
     const propertyPayload = propertyCall?.payload as Record<string, unknown>;
     expect(propertyPayload?.title).toContain('Apartamento real anunciado');
     expect(propertyPayload?.address).toBe('Rua dos Andradas, 100');
+    expect(propertyPayload?.street_number).toBeUndefined();
+    expect(propertyPayload?.complement).toBeUndefined();
+    expect(propertyPayload?.region_characteristics).toBeUndefined();
     expect(propertyPayload?.city).toBe('Porto Alegre');
     expect(propertyPayload?.useful_area).toBe(72);
     expect(propertyPayload?.notes).toContain('portal-teste.example');
