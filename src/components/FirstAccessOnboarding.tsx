@@ -949,10 +949,14 @@ export function FirstAccessOnboarding({
         setError('Informe a cidade e a UF da empresa na etapa Empresa antes de buscar um imóvel real para teste.');
         return;
       }
+      if (!org?.id) {
+        setError('Salve primeiro os dados da empresa para buscar um imóvel real de teste.');
+        return;
+      }
       setLoadingDemoProperty(true);
       try {
         const listing = await fetchRandomRealDemoProperty({
-          orgId: org?.id || '',
+          orgId: org.id,
           city,
           state,
           propertyType: propertyForm.propertyType || 'Apartamento',
