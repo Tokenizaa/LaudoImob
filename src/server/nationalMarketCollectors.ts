@@ -254,7 +254,7 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
   const area = parseNumber(typeof floor === 'object' ? floor.value : floor) || parseNumber(candidate?.additionalProperty?.find?.((p: any) => /area|metragem/i.test(p.name || ''))?.value);
   if (!price || !area) return null;
   const addressObj = candidate?.address || {};
-  const address = typeof addressObj === 'string' ? addressObj : [addressObj.streetAddress, addressObj.addressLocality, addressObj.addressRegion].filter(Boolean).join(', ');
+  const address = typeof addressObj === 'string' ? safeText(addressObj, 220) : safeText(addressObj.streetAddress, 220);
   const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
   const title = decodeHtml(safeText(titleMatch?.[1] || candidate?.name || 'Imóvel anunciado', 220));
   const description = decodeHtml(safeText(candidate?.description || '', 500));
@@ -306,6 +306,7 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
     longitude,
     bedrooms: parseNumber(candidate?.numberOfBedrooms),
     bathrooms: parseNumber(candidate?.numberOfBathroomsTotal),
+    parkingSpaces: parseNumber(candidate?.numberOfParkingSpaces),
     images: images.length ? images : undefined,
     publishedAt: safeText(candidate?.datePosted, 32) || undefined,
   };
