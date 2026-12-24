@@ -236,8 +236,8 @@ export function JobCreationOnboarding({
   }, []);
 
   // ---------------- Etapa 3 - Imovel ----------------
-  const [newPropCategory, setNewPropCategory] = useState<'urbano' | 'rural'>('urbano');
-  const [newPropType, setNewPropType] = useState('Apartamento');
+  const [newPropCategory, setNewPropCategory] = useState<'urbano' | 'rural'>(scenario.property.category);
+  const [newPropType, setNewPropType] = useState(scenario.property.propertyType);
   const [newPropTitle, setNewPropTitle] = useState('');
   const [newPropAddress, setNewPropAddress] = useState('');
   const [newPropNeighborhood, setNewPropNeighborhood] = useState('');
