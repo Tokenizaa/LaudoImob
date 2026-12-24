@@ -377,7 +377,7 @@ export function FirstAccessOnboarding({
   }, [org?.id]);
 
   useEffect(() => {
-    if (!org?.id || !selectedProjectId || activeClient) return;
+    if (!org?.id || !selectedProjectId || (clientMode === 'existing' && selectedClientId)) return;
     let active = true;
     void getSupabaseClient()
       .from('business_project_clients')
@@ -398,7 +398,7 @@ export function FirstAccessOnboarding({
         setClientMode('existing');
       });
     return () => { active = false; };
-  }, [org?.id, selectedProjectId, existingClients, activeClient]);
+  }, [org?.id, selectedProjectId, existingClients, clientMode, selectedClientId]);
 
 
   // Persist draft automatically (including guide session for pause/resume continuity)
