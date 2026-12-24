@@ -84,6 +84,7 @@ export interface OnboardingDraft {
     professionalRegistration: string;
   };
   clientId?: string;
+  projectId?: string;
   clientMode?: 'new' | 'existing';
   clientForm?: {
     type: 'PF' | 'PJ';
