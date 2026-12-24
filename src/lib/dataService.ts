@@ -1582,7 +1582,7 @@ export async function seedExplicitDemoData(orgId: string): Promise<DemoSeedResul
     return result;
   }
 
-  let realListing;
+  let realListing: Awaited<ReturnType<typeof fetchRandomRealDemoProperty>>;
   try {
     realListing = await fetchRandomRealDemoProperty({
       orgId,
