@@ -210,6 +210,9 @@ export function JobCreationOnboarding({
   const [newClientDocument, setNewClientDocument] = useState('');
   const [newClientEmail, setNewClientEmail] = useState('');
   const [newClientPhone, setNewClientPhone] = useState('');
+  const [newClientAddress, setNewClientAddress] = useState('');
+  const [newClientCity, setNewClientCity] = useState('');
+  const [newClientState, setNewClientState] = useState('');
   const [requesterName, setRequesterName] = useState('');
 
   const fillStep2 = useCallback(() => {
@@ -220,6 +223,9 @@ export function JobCreationOnboarding({
     setNewClientDocument(scenario.client.document || '');
     setNewClientEmail(scenario.client.email || '');
     setNewClientPhone(scenario.client.phone || '');
+    setNewClientAddress('');
+    setNewClientCity('');
+    setNewClientState('');
     setRequesterName(scenario.client.name);
     markDemoFilled(2, ['newClientType', 'newClientName', 'newClientDocument', 'newClientEmail', 'newClientPhone', 'requesterName']);
   }, [scenario]);
@@ -231,6 +237,9 @@ export function JobCreationOnboarding({
       { field: 'newClientDocument', run: () => setNewClientDocument('') },
       { field: 'newClientEmail', run: () => setNewClientEmail('') },
       { field: 'newClientPhone', run: () => setNewClientPhone('') },
+      { field: 'newClientAddress', run: () => setNewClientAddress('') },
+      { field: 'newClientCity', run: () => setNewClientCity('') },
+      { field: 'newClientState', run: () => setNewClientState('') },
       { field: 'requesterName', run: () => setRequesterName('') },
     ]);
   }, []);
@@ -464,8 +473,9 @@ export function JobCreationOnboarding({
           document: newClientDocument.trim() || undefined,
           email: newClientEmail.trim() || undefined,
           phone: newClientPhone.trim() || undefined,
-          city: newPropCity.trim() || undefined,
-          state: newPropState.trim() || undefined,
+          address: newClientAddress.trim() || undefined,
+          city: newClientCity.trim() || undefined,
+          state: newClientState.trim().toUpperCase() || undefined,
           notes: `${DEMO_NOTE} Cliente cadastrado durante a criacao do trabalho. ${demoDataUsed ? 'Dado de teste.' : ''}`,
           isDemo: demoDataUsed,
         });
@@ -566,7 +576,7 @@ export function JobCreationOnboarding({
     }
   }, [
     orgId, clientId, newClientType, newClientName, newClientDocument, newClientEmail,
-    newClientPhone, propertyId, newPropCategory, newPropType, newPropTitle, newPropAddress,
+    newClientPhone, newClientAddress, newClientCity, newClientState, propertyId, newPropCategory, newPropType, newPropTitle, newPropAddress,
     newPropNeighborhood, newPropCity, newPropState, newPropZip, newPropPrivateArea,
     newPropBuiltArea, newPropUsefulArea, constructiveStandard, conservationState,
     apparentAge, parkingSpaces, bedrooms, bathrooms, floors, topography, infrastructure,
@@ -878,6 +888,7 @@ export function JobCreationOnboarding({
             <select
               value={clientId}
               onChange={(e) => {
+                const previous = clients.find((item) => item.id === clientId);
                 const nextId = e.target.value;
                 setClientId(nextId);
                 const selected = clients.find((item) => item.id === nextId);
@@ -887,7 +898,20 @@ export function JobCreationOnboarding({
                   setNewClientDocument(selected.document ?? '');
                   setNewClientEmail(selected.email ?? '');
                   setNewClientPhone(selected.phone ?? '');
+                  setNewClientAddress(selected.address ?? '');
+                  setNewClientCity(selected.city ?? '');
+                  setNewClientState(selected.state ?? '');
                   setRequesterName((current) => current.trim() ? current : selected.name ?? '');
+                } else if (!nextId && previous) {
+                  setNewClientType('PF');
+                  setNewClientName('');
+                  setNewClientDocument('');
+                  setNewClientEmail('');
+                  setNewClientPhone('');
+                  setNewClientAddress('');
+                  setNewClientCity('');
+                  setNewClientState('');
+                  setRequesterName((current) => current === previous.name ? '' : current);
                 }
               }}
               className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
@@ -898,58 +922,36 @@ export function JobCreationOnboarding({
               ))}
             </select>
           </div>
-          <div>
-            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Tipo do novo cliente</label>
-            <select
-              value={newClientType}
-              onChange={(e) => setNewClientType(e.target.value as 'PF' | 'PJ')}
-              className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)]"
-            >
-              <option value="PF">Pessoa física</option>
-              <option value="PJ">Pessoa jurídica</option>
-            </select>
-          </div>
         </div>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Nome *</label>
-            <input
-              value={newClientName}
-              onChange={(e) => setNewClientName(e.target.value)}
-              placeholder={newClientType === 'PF' ? 'Maria Silva Santos' : 'Construtora Exemplo Ltda.'}
-              className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
+        {(() => {
+          const clientValues: ClientFormValues = {
+            ...EMPTY_CLIENT_FORM,
+            type: newClientType,
+            name: newClientName,
+            document: newClientDocument,
+            email: newClientEmail,
+            phone: newClientPhone,
+            address: newClientAddress,
+            city: newClientCity,
+            state: newClientState,
+          };
+          return (
+            <ClientFormFields
+              value={clientValues}
+              readOnly={Boolean(clientId)}
+              onChange={(next) => {
+                setNewClientType(next.type);
+                setNewClientName(next.name);
+                setNewClientDocument(next.document ?? '');
+                setNewClientEmail(next.email ?? '');
+                setNewClientPhone(next.phone ?? '');
+                setNewClientAddress(next.address ?? '');
+                setNewClientCity(next.city ?? '');
+                setNewClientState(next.state ?? '');
+              }}
             />
-          </div>
-          <div>
-            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Documento (CPF/CNPJ) *</label>
-            <input
-              value={newClientDocument}
-              onChange={(e) => setNewClientDocument(e.target.value)}
-              placeholder="111.222.333-44 ou 00.000.000/0001-00"
-              className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] font-mono"
-            />
-          </div>
-        </div>
-        <div className="grid sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">E-mail</label>
-            <input
-              value={newClientEmail}
-              onChange={(e) => setNewClientEmail(e.target.value)}
-              placeholder="maria@exemplo.local"
-              className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
-            />
-          </div>
-          <div>
-            <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Telefone</label>
-            <input
-              value={newClientPhone}
-              onChange={(e) => setNewClientPhone(e.target.value)}
-              placeholder="(11) 98765-4321"
-              className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px]"
-            />
-          </div>
-        </div>
+          );
+        })()}
         <div>
           <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Solicitante / contratante (se diferente do cliente)</label>
           <input
