@@ -1,5 +1,32 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 
+vi.mock('../lib/demoPropertyClient.ts', () => ({
+  fetchRandomRealDemoProperty: vi.fn(async () => ({
+    title: 'Apartamento real anunciado — Centro Histórico',
+    propertyType: 'Apartamento',
+    category: 'urbano',
+    address: 'Rua dos Andradas, 100',
+    neighborhood: 'Centro Histórico',
+    city: 'Porto Alegre',
+    state: 'RS',
+    zipCode: '90020-000',
+    area: 72,
+    totalPrice: 450000,
+    images: [],
+    source: {
+      providerId: 'internet_anuncios',
+      name: 'portal-teste.example',
+      url: 'https://portal-teste.example/imovel/123',
+      dataNature: 'anuncio',
+      transactionType: 'oferta',
+      collectedAt: '2026-12-24T00:00:00.000Z',
+      limitations: 'Preço anunciado, não preço de transação.',
+    },
+    candidateCount: 1,
+  })),
+  buildRealDemoPropertyProvenance: vi.fn(() => 'Fonte: https://portal-teste.example/imovel/123'),
+}));
+
 const fromMock = vi.fn();
 const getUserMock = vi.fn();
 
@@ -77,6 +104,11 @@ describe('seedExplicitDemoData & clearDemoData (Supabase)', () => {
           maybeSingle: async () => ({ data: { role: 'owner', status: 'ativo' }, error: null }),
         });
       }
+      if (table === 'organizations') {
+        return buildChain({
+          maybeSingle: async () => ({ data: { city: 'Porto Alegre', state: 'RS' }, error: null }),
+        });
+      }
       return {
         ...buildChain({}),
         upsert: vi.fn(async (payload: unknown) => {
@@ -98,6 +130,16 @@ describe('seedExplicitDemoData & clearDemoData (Supabase)', () => {
     const clientCall = upsertCalls.find((c) => c.table === 'clients');
     expect((clientCall?.payload as Record<string, unknown>)?.id).toBe(`${ORG_ID}_${DEMO_IDS.client}`);
     expect((clientCall?.payload as Record<string, unknown>)?.is_demo).toBe(true);
+
+    const propertyCall = upsertCalls.find((c) => c.table === 'properties');
+    const propertyPayload = propertyCall?.payload as Record<string, unknown>;
+    expect(propertyPayload?.title).toContain('Apartamento real anunciado');
+    expect(propertyPayload?.address).toBe('Rua dos Andradas, 100');
+    expect(propertyPayload?.city).toBe('Porto Alegre');
+    expect(propertyPayload?.useful_area).toBe(72);
+    expect(propertyPayload?.notes).toContain('portal-teste.example');
+    expect(propertyPayload?.built_area).toBeUndefined();
+    expect(propertyPayload?.land_area).toBeUndefined();
   });
 
   it('bloqueia execução quando usuário não possui vínculo ativo', async () => {
