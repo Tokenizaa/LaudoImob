@@ -247,6 +247,7 @@ export function FirstAccessOnboarding({
     zipCode: initialDraft.propertyForm?.zipCode ?? '',
     landArea: initialDraft.propertyForm?.landArea ?? '',
     builtArea: initialDraft.propertyForm?.builtArea ?? '',
+    usefulArea: initialDraft.propertyForm?.usefulArea ?? '',
     matricula: initialDraft.propertyForm?.matricula ?? '',
     notes: initialDraft.propertyForm?.notes ?? '',
   });
@@ -707,6 +708,7 @@ export function FirstAccessOnboarding({
         zipCode: propertyForm.zipCode.trim() || undefined,
         landArea: parseOptionalNumber(propertyForm.landArea),
         builtArea: parseOptionalNumber(propertyForm.builtArea),
+        usefulArea: parseOptionalNumber(propertyForm.usefulArea),
         matricula: propertyForm.matricula.trim() || undefined,
         notes: propertyForm.notes.trim() || undefined,
         clientId: activeClient?.id || undefined,
@@ -972,7 +974,8 @@ export function FirstAccessOnboarding({
           state: listing.state,
           zipCode: listing.zipCode || '',
           landArea: '',
-          builtArea: String(listing.area),
+          builtArea: '',
+          usefulArea: String(listing.area),
           ownerName: '',
           matricula: '',
           notes: buildRealDemoPropertyProvenance(listing),
@@ -1882,6 +1885,16 @@ export function FirstAccessOnboarding({
                         setPropertyForm((p) => ({ ...p, builtArea: e.target.value }))
                       }
                       placeholder="Ex.: 140"
+                      className="font-mono"
+                    />
+                  </Field>
+                  <Field label="Área útil / anunciada (m²)" htmlFor="onb-prop-useful">
+                    <Input
+                      id="onb-prop-useful"
+                      inputMode="decimal"
+                      value={propertyForm.usefulArea}
+                      onChange={(e) => setPropertyForm((p) => ({ ...p, usefulArea: e.target.value }))}
+                      placeholder="Área publicada pela fonte"
                       className="font-mono"
                     />
                   </Field>
