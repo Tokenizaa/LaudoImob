@@ -1579,6 +1579,7 @@ export function getFirstAccessOnboardingDemoData(scenario: DemoScenario) {
       zipCode: scenario.property.zipCode || '',
       landArea: String(scenario.property.landArea ?? 0),
       builtArea: String(scenario.property.builtArea ?? 0),
+      usefulArea: String(scenario.property.usefulArea ?? 0),
       matricula: scenario.property.matricula || '',
       notes: scenario.property.notes || `${DEMO_NOTE} Origem: ${DEMO_DATA_ORIGIN}.`,
     },
