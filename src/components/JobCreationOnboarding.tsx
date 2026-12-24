@@ -128,6 +128,36 @@ export function JobCreationOnboarding({
   }, [orgId]);
 
   useEffect(() => {
+    if (!projectId || clientId) return;
+    let active = true;
+    void getSupabaseClient()
+      .from('business_project_clients')
+      .select('client_id')
+      .eq('project_id', projectId)
+      .then(({ data, error }) => {
+        if (!active || error) {
+          if (error) console.warn('Não foi possível recuperar o cliente vinculado ao projeto:', error);
+          return;
+        }
+        const linkedIds = Array.from(new Set((data ?? []).map((row) => row.client_id).filter(Boolean)));
+        if (linkedIds.length !== 1) return;
+        const selected = clients.find((item) => item.id === linkedIds[0]);
+        if (!selected) return;
+        setClientId(selected.id);
+        setNewClientType(selected.type);
+        setNewClientName(selected.name ?? '');
+        setNewClientDocument(selected.document ?? '');
+        setNewClientEmail(selected.email ?? '');
+        setNewClientPhone(selected.phone ?? '');
+        setNewClientAddress(selected.address ?? '');
+        setNewClientCity(selected.city ?? '');
+        setNewClientState(selected.state ?? '');
+        setRequesterName((current) => current.trim() ? current : selected.name ?? '');
+      });
+    return () => { active = false; };
+  }, [projectId, clientId, clients]);
+
+  useEffect(() => {
     let active = true;
     void getSupabaseClient().from('organizations').select('city,state').eq('id', orgId).maybeSingle()
       .then(({ data, error }) => {
