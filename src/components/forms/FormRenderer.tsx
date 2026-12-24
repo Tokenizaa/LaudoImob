@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { FormFieldDefinition, FormId } from '../../forms/types';
 import { getFormDefinition } from '../../forms/registry';
 
@@ -7,7 +8,7 @@ export interface FormRendererProps {
   onChange: (next: Record<string, unknown>) => void;
   readOnly?: boolean;
   disabledFields?: readonly string[];
-  renderCustomField?: (field: FormFieldDefinition, value: unknown, setValue: (value: unknown) => void) => React.ReactNode;
+  renderCustomField?: (field: FormFieldDefinition, value: unknown, setValue: (value: unknown) => void ) => ReactNode;
 }
 
 const controlClass = 'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[15px] text-[var(--text-primary)] focus:border-[var(--focus-ring)] focus:outline-none disabled:opacity-60';
