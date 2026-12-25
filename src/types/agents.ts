@@ -28,6 +28,7 @@ export type AgentToolId =
   | 'auditValuation'
   | 'retrieveGroundedEvidence'
   | 'searchKnowledgeBase'
+  | 'searchLegalBase'
   | 'guideOnboarding'
   | 'manageOrganization'
   | 'manageClients'

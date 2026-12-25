@@ -40,6 +40,7 @@ import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeMarketSearch, listMarketProviderStatuses } from './marketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 import { searchKnowledge } from './knowledgeRetrieval.ts';
+import { searchLegalKnowledge } from './knowledgeLegalRetrieval.ts';
 
 export interface AgentToolContextSnapshot {
   property?: Property;
@@ -732,6 +733,101 @@ export async function runAuthorizedAgentTool(
           toolId,
           ok: false,
           summary: `Falha na busca na base de conhecimento: ${err instanceof Error ? err.message : 'erro desconhecido'}`,
+          data: {},
+          sources: [],
+          limitations: [],
+        };
+      }
+    }
+
+    case 'searchLegalBase': {
+      const query =
+        typeof args.query === 'string' && args.query.trim()
+          ? args.query
+          : undefined;
+      if (!query) {
+        return {
+          toolId,
+          ok: false,
+          summary: 'Informe o termo de busca na biblioteca jurídica.',
+          data: {},
+          sources: [],
+          limitations: ['Termo de busca obrigatório.'],
+        };
+      }
+      const tipoAto =
+        typeof args.tipo_ato === 'string' ? args.tipo_ato : undefined;
+      const juriscao =
+        typeof args.juriscao === 'string' ? args.juriscao : undefined;
+      const uf = typeof args.uf === 'string' ? args.uf : undefined;
+      const tribunal =
+        typeof args.tribunal === 'string' ? args.tribunal : undefined;
+      const assuntoJuridico =
+        typeof args.assunto_juridico === 'string' ? args.assunto_juridico : undefined;
+      const ramoDireito =
+        typeof args.ramo_direito === 'string' ? args.ramo_direito : undefined;
+      const situacao =
+        typeof args.situacao === 'string' ? args.situacao : undefined;
+      const textoConsolidado =
+        typeof args.texto_consolidado === 'boolean' ? args.texto_consolidado : undefined;
+      const topK =
+        typeof args.top_k === 'number' ? args.top_k : 10;
+      try {
+        const search = await searchLegalKnowledge({
+          query,
+          tipoAto,
+          juriscao,
+          uf,
+          tribunal,
+          assuntoJuridico,
+          ramoDireito,
+          situacao,
+          textoConsolidado,
+          topK,
+        });
+        return {
+          toolId,
+          ok: true,
+          summary: `Busca jurídica (${search.mode}): ${search.chunks.length} trecho(s) recuperado(s) de ${search.totalConsidered} registro(s).`,
+          data: {
+            mode: search.mode,
+            totalConsidered: search.totalConsidered,
+            chunks: search.chunks.map((c) => ({
+              id: c.id,
+              documentId: c.documentId,
+              documentTitulo: c.documentTitulo,
+              tipoAto: c.tipoAto,
+              numeroAto: c.numeroAto,
+              anoAto: c.anoAto,
+              ementa: c.ementa,
+              autorOrgao: c.autorOrgao,
+              juriscao: c.juriscao,
+              uf: c.uf,
+              dataPublicacao: c.dataPublicacao,
+              dataVigencia: c.dataVigencia,
+              versao: c.versao,
+              situacao: c.situacao,
+              artigo: c.artigo,
+              paragrafo: c.paragrafo,
+              inciso: c.inciso,
+              alinea: c.alinea,
+              pagina: c.pagina,
+              conteudo: c.conteudo,
+              score: c.score,
+              fonte: c.fonte,
+              urlOriginal: c.urlOriginal,
+            })),
+          },
+          sources: search.chunks.map(
+            (c) => `${c.documentTitulo} (${c.tipoAto} ${c.numeroAto ?? ''}/${c.anoAto ?? ''})`,
+          ),
+          limitations: search.warnings,
+        };
+      } catch (err) {
+        return {
+          toolId,
+          ok: false,
+          summary: `Falha na busca jurídica: ${err instanceof Error ? err.message : 'erro desconhecido'}`,
           data: {},
           sources: [],
           limitations: [],

@@ -112,6 +112,7 @@ const VALID_TOOL_IDS = new Set<AgentToolId>([
   'auditValuation',
   'retrieveGroundedEvidence',
   'searchKnowledgeBase',
+  'searchLegalBase',
   'guideOnboarding',
   'manageOrganization',
   'manageClients',

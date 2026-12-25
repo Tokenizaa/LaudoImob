@@ -33,6 +33,21 @@ import {
   handleDeleteKnowledgeDocument,
 } from './src/server/knowledgeApiHandlers.ts';
 import {
+  handleListKnowledgeLegalSources,
+  handleCreateKnowledgeLegalSource,
+  handleUpdateKnowledgeLegalSource,
+  handleListKnowledgeLegalDocuments,
+  handleGetKnowledgeLegalDocument,
+  handleListLegalDocumentVersions,
+  handleLegalDocumentSignedUrl,
+  handleLegalSearch,
+  handleLegalCrossSearch,
+  handleLegalCrawlRun,
+  handleLegalCrawlStatus,
+  handleReindexLegalDocument,
+  handleDeleteKnowledgeLegalDocument,
+} from './src/server/knowledgeLegalApiHandlers.ts';
+import {
   listAiProviderStatuses,
   runAiModelRouter,
   type AiRouterConfig,
@@ -348,6 +363,17 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/knowledge/crawl/run': ['POST'],
   '/api/knowledge/crawl/status': ['GET'],
   '/api/knowledge/documents/:documentId/reindex': ['POST'],
+  '/api/legal/sources': ['GET', 'POST'],
+  '/api/legal/sources/:sourceId': ['PATCH'],
+  '/api/legal/documents': ['GET'],
+  '/api/legal/documents/:documentId': ['GET', 'DELETE'],
+  '/api/legal/documents/:documentId/versions': ['GET'],
+  '/api/legal/documents/:documentId/signed-url': ['GET'],
+  '/api/legal/search': ['POST'],
+  '/api/legal/cross-search': ['POST'],
+  '/api/legal/crawl/run': ['POST'],
+  '/api/legal/crawl/status': ['GET'],
+  '/api/legal/documents/:documentId/reindex': ['POST'],
 };
 
 export async function createApp(options: CreateAppOptions = {}) {
@@ -1132,6 +1158,47 @@ export async function createApp(options: CreateAppOptions = {}) {
   });
   app.delete('/api/knowledge/documents/:documentId', aiAssistAuth, async (req: Request, res: Response) => {
     await handleDeleteKnowledgeDocument(req, res);
+  });
+
+  // Biblioteca Jurídica e Judicial (acervo global de conhecimento jurídico)
+  app.get('/api/legal/sources', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleListKnowledgeLegalSources(req, res);
+  });
+  app.post('/api/legal/sources', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleCreateKnowledgeLegalSource(req, res);
+  });
+  app.patch('/api/legal/sources/:sourceId', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleUpdateKnowledgeLegalSource(req, res);
+  });
+  app.get('/api/legal/documents', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleListKnowledgeLegalDocuments(req, res);
+  });
+  app.get('/api/legal/documents/:documentId', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleGetKnowledgeLegalDocument(req, res);
+  });
+  app.get('/api/legal/documents/:documentId/versions', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleListLegalDocumentVersions(req, res);
+  });
+  app.get('/api/legal/documents/:documentId/signed-url', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleLegalDocumentSignedUrl(req, res);
+  });
+  app.post('/api/legal/search', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleLegalSearch(req, res);
+  });
+  app.post('/api/legal/cross-search', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleLegalCrossSearch(req, res);
+  });
+  app.post('/api/legal/crawl/run', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleLegalCrawlRun(req, res);
+  });
+  app.get('/api/legal/crawl/status', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleLegalCrawlStatus(req, res);
+  });
+  app.post('/api/legal/documents/:documentId/reindex', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleReindexLegalDocument(req, res);
+  });
+  app.delete('/api/legal/documents/:documentId', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleDeleteKnowledgeLegalDocument(req, res);
   });
 
   // Structured 405 (wrong HTTP method on known route) & 404 (unknown route) for all /api/* requests
