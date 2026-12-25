@@ -7,10 +7,20 @@
  * A fragmentação é semântica: respeita seções, páginas e ordem original.
  */
 
-import { PDFParse } from 'pdf-parse';
 import mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
+
+/**
+ * Carrega pdf-parse de forma preguiçosa (somente quando um PDF realmente
+ * precisar ser processado). Evita que pdfjs-dist (dependencia do pdf-parse)
+ * seja carregado durante o bootstrap do servidor em ambientes Node.js
+ * (ex: Vercel Functions), onde APIs de navegador como DOMMatrix nao estao
+ * disponiveis e causariam ReferenceError ao inicializar a aplicacao.
+ */
+async function loadPdfParse(): Promise<typeof import('pdf-parse')> {
+  return await import('pdf-parse');
+}
 
 import type {
   KnowledgeChunkCreateInput,
@@ -41,6 +51,7 @@ export interface ExtractedDocument {
 /* ------------------------------------------------------------------ */
 
 export async function extractPdf(buffer: Buffer): Promise<ExtractedDocument> {
+  const { PDFParse } = await loadPdfParse();
   const parser = new PDFParse({ data: buffer });
   const data = await parser.getText();
   const textoIntegral: string = data.text || '';
