@@ -20,6 +20,19 @@ import {
   handleDocumentAdminStatus,
 } from './src/server/agentDocumentHandlers.ts';
 import {
+  handleListKnowledgeSources,
+  handleCreateKnowledgeSource,
+  handleUpdateKnowledgeSource,
+  handleListKnowledgeDocuments,
+  handleGetKnowledgeDocument,
+  handleDocumentSignedUrl,
+  handleKnowledgeSearch,
+  handleKnowledgeCrawlRun,
+  handleKnowledgeCrawlStatus,
+  handleReindexDocument,
+  handleDeleteKnowledgeDocument,
+} from './src/server/knowledgeApiHandlers.ts';
+import {
   listAiProviderStatuses,
   runAiModelRouter,
   type AiRouterConfig,
@@ -174,6 +187,7 @@ const VALID_RAG_SOURCE_TYPES = new Set<RagInputRecord['sourceType']>([
   'research_candidate',
   'market_sample',
   'finding',
+  'knowledge_document',
 ]);
 
 function normalizeCriteriaFromBody(
@@ -325,6 +339,15 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/agent-documents/:documentId/versions': ['GET'],
   '/api/agent-documents/:documentId/restore': ['POST'],
   '/api/agent-documents/admin/status': ['GET'],
+  '/api/knowledge/sources': ['GET', 'POST'],
+  '/api/knowledge/sources/:sourceId': ['PATCH'],
+  '/api/knowledge/documents': ['GET'],
+  '/api/knowledge/documents/:documentId': ['GET', 'DELETE'],
+  '/api/knowledge/documents/:documentId/signed-url': ['GET'],
+  '/api/knowledge/search': ['POST'],
+  '/api/knowledge/crawl/run': ['POST'],
+  '/api/knowledge/crawl/status': ['GET'],
+  '/api/knowledge/documents/:documentId/reindex': ['POST'],
 };
 
 export async function createApp(options: CreateAppOptions = {}) {
@@ -1074,6 +1097,41 @@ export async function createApp(options: CreateAppOptions = {}) {
   });
   app.get('/api/agent-documents/admin/status', agentApiAuth, async (_req: Request, res: Response) => {
     await handleDocumentAdminStatus(_req, res);
+  });
+
+  // Biblioteca Documental Técnica (acervo global de conhecimento institucional)
+  app.get('/api/knowledge/sources', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleListKnowledgeSources(req, res);
+  });
+  app.post('/api/knowledge/sources', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleCreateKnowledgeSource(req, res);
+  });
+  app.patch('/api/knowledge/sources/:sourceId', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleUpdateKnowledgeSource(req, res);
+  });
+  app.get('/api/knowledge/documents', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleListKnowledgeDocuments(req, res);
+  });
+  app.get('/api/knowledge/documents/:documentId', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleGetKnowledgeDocument(req, res);
+  });
+  app.get('/api/knowledge/documents/:documentId/signed-url', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleDocumentSignedUrl(req, res);
+  });
+  app.post('/api/knowledge/search', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleKnowledgeSearch(req, res);
+  });
+  app.post('/api/knowledge/crawl/run', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleKnowledgeCrawlRun(req, res);
+  });
+  app.get('/api/knowledge/crawl/status', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleKnowledgeCrawlStatus(req, res);
+  });
+  app.post('/api/knowledge/documents/:documentId/reindex', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleReindexDocument(req, res);
+  });
+  app.delete('/api/knowledge/documents/:documentId', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleDeleteKnowledgeDocument(req, res);
   });
 
   // Structured 405 (wrong HTTP method on known route) & 404 (unknown route) for all /api/* requests

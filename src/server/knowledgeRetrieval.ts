@@ -1,0 +1,168 @@
+/**
+ * Recuperação (RAG) sobre a Biblioteca Documental Técnica.
+ *
+ * Reutiliza retrieveGroundedEvidence de ragEngine.ts (busca léxica +
+ * vetorial NVIDIA + rerank neural) sobre os trechos indexados do acervo,
+ * enriquecendo cada resultado com documento de origem, página, seção e
+ * metadados de citação exigidos pelos agentes.
+ */
+
+import {
+  retrieveGroundedEvidence,
+  type RagInputRecord,
+} from './ragEngine.ts';
+import {
+  searchKnowledgeChunks,
+} from './knowledgeStore.ts';
+import type {
+  KnowledgeProcessingStatus,
+  KnowledgeSearchOptions,
+  KnowledgeSearchResult,
+} from '../types/knowledge.ts';
+
+/**
+ * Constrói o registro de evidência a partir de um trecho indexado, preservando
+ * o título do documento e a instituição como fonte de citação.
+ */
+function recordFromChunk(chunk: {
+  id: string;
+  conteudo: string;
+  secao?: string | null;
+  subsecao?: string | null;
+  pagina?: number | null;
+  ordem: number;
+  document: {
+    id: string;
+    titulo: string;
+    instituicao?: string | null;
+    versao?: string | null;
+    tipo_documental: string;
+    url_original: string;
+    condicoes_uso?: string | null;
+  };
+}): RagInputRecord {
+  const secao = chunk.secao ? ` | Seção: ${chunk.secao}` : '';
+  const pagina = chunk.pagina ? ` | Página: ${chunk.pagina}` : '';
+  return {
+    id: chunk.id,
+    sourceType: 'knowledge_document' as RagInputRecord['sourceType'],
+    sourceName: chunk.document.instituicao || 'Acervo técnico LaudoImob',
+    title: chunk.document.titulo,
+    content: [
+      chunk.document.titulo,
+      secao,
+      pagina,
+      chunk.conteudo.slice(0, 1800),
+    ].filter(Boolean).join(' | '),
+    dataNature: undefined,
+    propertyCategory: undefined,
+    propertyType: undefined,
+    isDemo: false,
+  };
+}
+
+export interface SearchKnowledgeInput {
+  query: string;
+  tema?: string;
+  metodo?: string;
+  tipoDocumental?: string;
+  instituicao?: string;
+  sourceId?: string;
+  topK?: number;
+}
+
+/**
+ * Busca híbrida no acervo documental técnico.
+ *
+ * Retorna trechos ordenados por relevância (híbrida léxica + vetorial +
+ * rerank quando a NVIDIA estiver configurada), cada qual com referência de
+ * origem: documento, instituição, versão, página, seção, URL original e
+ * condições de uso.
+ */
+export async function searchKnowledge(
+  input: SearchKnowledgeInput,
+): Promise<{
+  chunks: KnowledgeSearchResult[];
+  mode: string;
+  totalConsidered: number;
+  embeddingModel?: string;
+  rerankModel?: string;
+  warnings: string[];
+}> {
+  const topK = Math.max(1, Math.min(30, input.topK ?? 10));
+
+  const chunks = await searchKnowledgeChunks({
+    tema: input.tema,
+    metodo: input.metodo,
+    tipoDocumental: input.tipoDocumental,
+    instituicao: input.instituicao,
+    sourceId: input.sourceId,
+    status: 'indexado',
+    limit: 2000,
+  });
+
+  if (chunks.length === 0) {
+    return {
+      chunks: [],
+      mode: 'vazio',
+      totalConsidered: 0,
+      warnings: ['Nenhum trecho indexado encontrado para os filtros informados.'],
+    };
+  }
+
+  const byId = new Map<string, (typeof chunks)[number]>();
+  const records: RagInputRecord[] = [];
+  for (const chunk of chunks) {
+    byId.set('knowledge_document:' + chunk.id, chunk);
+    records.push(recordFromChunk(chunk));
+  }
+
+  const rag = await retrieveGroundedEvidence(records, {
+    query: input.query,
+    topK,
+    excludeDemo: true,
+  });
+
+  const results: KnowledgeSearchResult[] = [];
+  for (const chunk of rag.chunks) {
+    const base = byId.get(chunk.id);
+    if (!base) continue;
+    const doc = base.document as Record<string, unknown>;
+    const docStatus = (doc.status_processamento ?? doc.statusProcessamento ?? '') as string;
+    if (!['indexado', 'baixado', 'processado'].includes(docStatus)) continue;
+    results.push({
+      id: base.id,
+      documentId: String(doc.id ?? ''),
+      documentTitulo: String(doc.titulo ?? ''),
+      instituicao: (doc.instituicao ?? undefined) as string | undefined,
+      versao: (doc.versao ?? undefined) as string | undefined,
+      tipoDocumental: (doc.tipo_documental as KnowledgeSearchResult['tipoDocumental']) ?? 'outro',
+      urlOriginal: String(doc.url_original ?? ''),
+      pagina: base.pagina ?? undefined,
+      secao: base.secao ?? undefined,
+      subsecao: base.subsecao ?? undefined,
+      conteudo: chunk.content,
+      score: chunk.score,
+      lexicalScore: chunk.lexicalScore,
+      vectorScore: chunk.vectorScore,
+      fonte: chunk.sourceName,
+      metadados: {
+        sha256: (doc.sha256 ?? undefined) as string | undefined,
+        condicoesUso: (doc.condicoes_uso ?? undefined) as string | undefined,
+        ordem: base.ordem,
+        ...(base.metadados as Record<string, unknown>),
+      },
+    });
+  }
+
+  return {
+    chunks: results,
+    mode: rag.mode,
+    totalConsidered: rag.totalConsidered,
+    embeddingModel: rag.embeddingModel,
+    rerankModel: rag.rerankModel,
+    warnings: rag.warnings,
+  };
+}
+
+export type { KnowledgeProcessingStatus };

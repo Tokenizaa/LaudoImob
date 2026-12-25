@@ -39,6 +39,7 @@ import type {
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeMarketSearch, listMarketProviderStatuses } from './marketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
+import { searchKnowledge } from './knowledgeRetrieval.ts';
 
 export interface AgentToolContextSnapshot {
   property?: Property;
@@ -665,10 +666,84 @@ export async function runAuthorizedAgentTool(
       };
     }
 
+    case 'searchKnowledgeBase': {
+      const query =
+        typeof args.query === 'string' && args.query.trim()
+          ? args.query
+          : undefined;
+      if (!query) {
+        return {
+          toolId,
+          ok: false,
+          summary: 'Informe o termo de busca na base de conhecimento.',
+          data: {},
+          sources: [],
+          limitations: ['Termo de busca obrigatório.'],
+        };
+      }
+      const tema =
+        typeof args.tema === 'string' ? args.tema : undefined;
+      const metodo =
+        typeof args.metodo === 'string' ? args.metodo : undefined;
+      const tipoDocumental =
+        typeof args.tipo_documental === 'string' ? args.tipo_documental : undefined;
+      const instituicao =
+        typeof args.instituicao === 'string' ? args.instituicao : undefined;
+      const topK =
+        typeof args.top_k === 'number' ? args.top_k : 10;
+      try {
+        const search = await searchKnowledge({
+          query,
+          tema,
+          metodo,
+          tipoDocumental,
+          instituicao,
+          topK,
+        });
+        return {
+          toolId,
+          ok: true,
+          summary: `Busca na base de conhecimento (${search.mode}): ${search.chunks.length} trecho(s) recuperado(s) de ${search.totalConsidered} registro(s).`,
+          data: {
+            mode: search.mode,
+            totalConsidered: search.totalConsidered,
+            chunks: search.chunks.map((c) => ({
+              id: c.id,
+              documentId: c.documentId,
+              documentTitulo: c.documentTitulo,
+              instituicao: c.instituicao,
+              versao: c.versao,
+              tipoDocumental: c.tipoDocumental,
+              pagina: c.pagina,
+              secao: c.secao,
+              subsecao: c.subsecao,
+              conteudo: c.conteudo,
+              score: c.score,
+              fonte: c.fonte,
+            })),
+          },
+          sources: search.chunks.map(
+            (c) => `${c.documentTitulo} (p. ${c.pagina ?? '?'})`,
+          ),
+          limitations: search.warnings,
+        };
+      } catch (err) {
+        return {
+          toolId,
+          ok: false,
+          summary: `Falha na busca na base de conhecimento: ${err instanceof Error ? err.message : 'erro desconhecido'}`,
+          data: {},
+          sources: [],
+          limitations: [],
+        };
+      }
+    }
+
     case 'retrieveGroundedEvidence': {
-      const query = typeof args.query === 'string' && args.query.trim()
-        ? args.query
-        : `${prop?.propertyType || 'imovel'} ${prop?.neighborhood || ''} ${prop?.city || ''}`;
+      const query =
+        typeof args.query === 'string' && args.query.trim()
+          ? args.query
+          : `${prop?.propertyType || 'imovel'} ${prop?.neighborhood || ''} ${prop?.city || ''}`;
       const records: RagInputRecord[] = [
         ...docs.map((d) => ({
           id: d.id,

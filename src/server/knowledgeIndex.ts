@@ -1,0 +1,280 @@
+/**
+ * Indexação vetorial da Biblioteca Documental Técnica.
+ *
+ * Executa, para cada arquivo coletado:
+ * 1. Extração de texto por formato (PDF/DOCX/XLSX/PPTX/TXT)
+ * 2. Fragmentação semântica preservando página, seção e ordem
+ * 3. Classificação temática (títulos/métodos do domínio de avaliações)
+ * 4. Geração de embeddings via NVIDIA NIM (nemotron-3.5-embed-1b) quando a
+ *    credencial estiver disponível; senão, indexa apenas lexicalmente
+ * 5. Persistência de trechos em knowledge_document_chunks
+ *
+ * Reutiliza extractTextsWithNvidia/embedTextsWithNvidia de ragEngine.ts para
+ * manter um único provedor de embeddings na plataforma.
+ */
+
+import {
+  DEFAULT_NVIDIA_EMBED_MODEL,
+  DEFAULT_NVIDIA_EMBED_URL,
+  embedTextsWithNvidia,
+} from './ragEngine.ts';
+import {
+  chunkExtractedDocument,
+  classifyThemes,
+  extractDocument,
+  type ExtractedDocument,
+} from './knowledgeProcessor.ts';
+import {
+  documentExistsBySha256,
+  getKnowledgeDocument,
+  recordProcessingHistory,
+  replaceDocumentChunks,
+  updateDocumentProcessing,
+  upsertKnowledgeDocument,
+} from './knowledgeStore.ts';
+import type { CrawledFile, KnowledgeSource } from '../types/knowledge.ts';
+
+const EMBED_BATCH = 16;
+const EMBED_TIMEOUT_MS = 60_000;
+
+function apiKeyFromEnv(): string | undefined {
+  const key = process.env.NVIDIA_API_KEY?.trim();
+  return key && !key.startsWith('SUA_') && key.length > 10 ? key : undefined;
+}
+
+/**
+ * Processa um arquivo baixado pelo crawler até a indexação dos trechos.
+ * Retorna { chunksIndexed, skippedDuplicate } para o relatório do crawl.
+ */
+export async function indexDocumentFile(
+  file: CrawledFile,
+  source: KnowledgeSource,
+  executionId: string,
+): Promise<{ chunksIndexed: number; skippedDuplicate?: boolean }> {
+  const t0 = Date.now();
+
+  // Duplicidade por SHA-256: mesmo arquivo já coletado em outra fonte ou
+  // recrawl de fonte já processada → atualiza apenas o histórico.
+  const existingId = await documentExistsBySha256(file.sha256);
+  if (existingId) {
+    const existing = await getKnowledgeDocument(existingId);
+    if (existing?.status_processamento === 'indexado') {
+      await recordProcessingHistory({
+        execution_id: executionId,
+        source_id: source.id,
+        document_id: existingId,
+        operacao: 'descoberta',
+        resultado: 'pulado',
+        tentativas: 1,
+        tempo_processamento_ms: Date.now() - t0,
+        metadados: { url: file.url, motivo: 'sha256_ja_indexado' },
+      });
+      return { chunksIndexed: 0, skippedDuplicate: true };
+    }
+  }
+
+  // 1. Extração
+  let extracted: ExtractedDocument;
+  try {
+    extracted = await extractDocument(Buffer.from(file.buffer), file.mimeType, file.fileName);
+  } catch (err) {
+    await recordProcessingHistory({
+      execution_id: executionId,
+      source_id: source.id,
+      operacao: 'extracao',
+      resultado: 'falha',
+      erro: String(err instanceof Error ? err.message : 'erro desconhecido'),
+      tentativas: 1,
+      tempo_processamento_ms: Date.now() - t0,
+      metadados: { url: file.url, mimeType: file.mimeType },
+    });
+    throw err;
+  }
+
+  await recordProcessingHistory({
+    execution_id: executionId,
+    source_id: source.id,
+    operacao: 'extracao',
+    resultado: 'sucesso',
+    tentativas: 1,
+    tempo_processamento_ms: Date.now() - t0,
+    metadados: {
+      url: file.url,
+      metodo: extracted.metodo,
+      paginas: extracted.paginas,
+      tamanhoBytes: file.sizeBytes,
+    },
+  });
+
+  // 2. Fragmentação semântica
+  const chunks = chunkExtractedDocument(extracted, {
+    documentoTitulo: file.fileName,
+    arquivo: file.fileName,
+  });
+
+  // 3. Classificação temática a partir do título + texto integral
+  const temas = classifyThemes(file.fileName, extracted.textoIntegral);
+  const metodos = detectMetodos(extracted.textoIntegral);
+
+  // 4. Registro/atualização do documento
+  const { document: documentRow, created } = await upsertKnowledgeDocument({
+    source_id: source.id,
+    titulo: file.fileName,
+    descricao: `Coletado automaticamente de ${source.nome} (${source.instituicao}).`,
+    autor: undefined,
+    instituicao: source.instituicao,
+    tipo_documental: detectTipoDocumental(file.fileName, extracted.textoIntegral),
+    assunto_tecnico: temas,
+    metodo_avaliacao: metodos,
+    url_original: file.url,
+    sha256: file.sha256,
+    storage_bucket: 'knowledge-documents',
+    storage_path: `knowledge/${source.id}/${file.sha256}_${file.fileName}`,
+    tamanho_bytes: file.sizeBytes,
+    mime_type: file.mimeType,
+    paginas: extracted.paginas,
+    condicoes_uso: source.licenca ?? undefined,
+  });
+  const documentId = documentRow.id;
+
+  // 5. Embeddings (opcional: depende de NVIDIA_API_KEY real)
+  const apiKey = apiKeyFromEnv();
+  let embeddingModel: string | null = null;
+  let vectors: number[][] | null = null;
+
+  if (apiKey && chunks.length > 0) {
+    try {
+      const texts = chunks.map((c) => c.conteudo);
+      const result = await embedTextsInBatches(texts, 'passage', apiKey);
+      vectors = result.vectors;
+      embeddingModel = result.model;
+      await recordProcessingHistory({
+        execution_id: executionId,
+        source_id: source.id,
+        document_id: documentId,
+        operacao: 'embedding',
+        resultado: 'sucesso',
+        tentativas: 1,
+        tempo_processamento_ms: Date.now() - t0,
+        metadados: {
+          modelo: embeddingModel,
+          vetores: vectors.length,
+          url: file.url,
+        },
+      });
+    } catch (err) {
+      await recordProcessingHistory({
+        execution_id: executionId,
+        source_id: source.id,
+        document_id: documentId,
+        operacao: 'embedding',
+        resultado: 'falha',
+        erro: String(err instanceof Error ? err.message : 'erro desconhecido'),
+        tentativas: 1,
+        tempo_processamento_ms: Date.now() - t0,
+        metadados: { url: file.url },
+      });
+      // Não bloqueia a indexação: busca lexical continua funcionando.
+    }
+  }
+
+  // 6. Grava trechos (substitui versão anterior em caso de reprocessamento)
+  const chunkInputs = chunks.map((chunk, idx) => ({
+    document_id: documentId,
+    pagina: chunk.pagina,
+    secao: chunk.secao,
+    subsecao: chunk.subsecao,
+    ordem: chunk.ordem,
+    conteudo: chunk.conteudo,
+    conteudo_estruturado: chunk.conteudo_estruturado,
+    metadados: chunk.metadados,
+    embedding: vectors?.[idx] ?? null,
+    embedding_model: embeddingModel,
+  }));
+  await replaceDocumentChunks(documentId, chunkInputs);
+
+  await updateDocumentProcessing(documentId, {
+    status_processamento: 'indexado',
+    paginas: extracted.paginas,
+    indexado_em: new Date().toISOString(),
+  });
+
+  await recordProcessingHistory({
+    execution_id: executionId,
+    source_id: source.id,
+    document_id: documentId,
+    operacao: 'indexacao',
+    resultado: 'sucesso',
+    tentativas: 1,
+    tempo_processamento_ms: Date.now() - t0,
+    metadados: {
+      url: file.url,
+      chunks: chunkInputs.length,
+      embeddings: vectors ? chunkInputs.length : 0,
+      modelo: embeddingModel,
+    },
+  });
+
+  return { chunksIndexed: chunkInputs.length };
+}
+
+/**
+ * Detecção heurística de métodos de avaliação mencionados no texto.
+ */
+function detectMetodos(text: string): string[] {
+  const lower = text.toLowerCase();
+  const found: string[] = [];
+  const probes: Array<[string, RegExp]> = [
+    ['comparativo_direto', /comparativo direto/],
+    ['tratamento_por_fatores', /tratamento por fatores/],
+    ['inferencia_estatistica', /infer[eê]ncia estat[íi]stica/],
+    ['evolutivo', /m[ée]todo evolutivo/],
+    ['involutivo', /m[ée]todo involutivo/],
+    ['renda', /m[ée]todo da renda|capitalização da renda/],
+    ['custo', /m[ée]todo de custo|custo de reprodução/],
+  ];
+  for (const [name, re] of probes) {
+    if (re.test(lower)) found.push(name);
+  }
+  return found;
+}
+
+function detectTipoDocumental(fileName: string, text: string): 'laudo_completo' | 'laudo_simplificado' | 'parecer' | 'relatorio' | 'manual' | 'modelo' | 'estudo' | 'artigo' | 'norma' | 'cartilha' | 'apresentacao' | 'dissertacao' | 'tese' | 'outro' {
+  const lower = `${fileName} ${text}`.toLowerCase();
+  if (/manual/.test(lower)) return 'manual';
+  if (/modelo de laudo|laudo completo/.test(lower)) return 'laudo_completo';
+  if (/dissertação|dissertacao/.test(lower)) return 'dissertacao';
+  if (/tese|tes(e|s)/.test(lower)) return 'tese';
+  if (/cartilha/.test(lower)) return 'cartilha';
+  if (/norma|nbr [0-9]/.test(lower)) return 'norma';
+  if (/parecer/.test(lower)) return 'parecer';
+  if (/estudo|tcc|trabalho de conclusão/.test(lower)) return 'estudo';
+  if (/relat[óo]rio/.test(lower)) return 'relatorio';
+  if (/laudo/.test(lower)) return 'laudo_simplificado';
+  return 'outro';
+}
+
+/**
+ * Embeddings em lotes para respeitar limites da API de embeddings.
+ */
+async function embedTextsInBatches(
+  texts: string[],
+  inputType: 'query' | 'passage',
+  nvidiaApiKey: string,
+): Promise<{ model: string; vectors: number[][] }> {
+  const model = DEFAULT_NVIDIA_EMBED_MODEL;
+  const allVectors: number[][] = [];
+  for (let i = 0; i < texts.length; i += EMBED_BATCH) {
+    const batch = texts.slice(i, i + EMBED_BATCH);
+    const result = await embedTextsWithNvidia({
+      texts: batch.map((t) => t.slice(0, 2000)),
+      inputType,
+      apiKey: nvidiaApiKey,
+      model,
+      endpointUrl: DEFAULT_NVIDIA_EMBED_URL,
+      timeoutMs: EMBED_TIMEOUT_MS,
+    });
+    allVectors.push(...result.vectors);
+  }
+  return { model, vectors: allVectors };
+}

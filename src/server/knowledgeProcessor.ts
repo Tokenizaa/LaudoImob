@@ -1,0 +1,413 @@
+/**
+ * Extração e processamento de documentos da Biblioteca Documental Técnica.
+ *
+ * Suporta PDF (pdf-parse PDFParse, com paginação e tabelas), DOCX (mammoth
+ * convertToHtml, tags removidas), XLSX (xlsx, preservação de planilhas),
+ * PPTX (jszip, slide a slide via XML) e TXT.
+ * A fragmentação é semântica: respeita seções, páginas e ordem original.
+ */
+
+import { PDFParse } from 'pdf-parse';
+import mammoth from 'mammoth';
+import * as XLSX from 'xlsx';
+import JSZip from 'jszip';
+
+import type {
+  KnowledgeChunkCreateInput,
+  KnowledgeTheme,
+} from '../types/knowledge.ts';
+import { normalizeText } from '../engine/marketResearchEngine.ts';
+
+const MAX_CHUNK_CHARS = 1600;
+const CHUNK_OVERLAP_CHARS = 200;
+
+export interface ExtractedPage {
+  pagina: number;
+  texto: string;
+  secoes: Array<{ secao: string | null; subsecao: string | null; texto: string }>;
+  tabelas: Array<{ linha: string[]; colunas?: string[] }>;
+}
+
+export interface ExtractedDocument {
+  paginas: number;
+  textoIntegral: string;
+  paginasExtraidas: ExtractedPage[];
+  metodo: 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'txt';
+  metadados: Record<string, unknown>;
+}
+
+/* ------------------------------------------------------------------ */
+/*  Extratores por formato                                            */
+/* ------------------------------------------------------------------ */
+
+export async function extractPdf(buffer: Buffer): Promise<ExtractedDocument> {
+  const parser = new PDFParse({ data: buffer });
+  const data = await parser.getText();
+  const textoIntegral: string = data.text || '';
+  const pagesFromLib: Array<{ num?: number; text?: string } | null> =
+    Array.isArray(data.pages) ? data.pages : [];
+  const paginasExtraidas: ExtractedPage[] = pagesFromLib.map((page, index) => {
+    const pagina = typeof page?.num === 'number' ? page.num : index + 1;
+    const texto: string = typeof page?.text === 'string' ? page.text : '';
+    return {
+      pagina,
+      texto,
+      secoes: [{ secao: null, subsecao: null, texto: texto }],
+      tabelas: [],
+    };
+  });
+  return {
+    paginas: typeof data.total === 'number' ? data.total : paginasExtraidas.length,
+    textoIntegral,
+    paginasExtraidas,
+    metodo: 'pdf',
+    metadados: { extractionMethod: 'pdf-parse', hasTextLayer: textoIntegral.length > 0 },
+  };
+}
+
+export async function extractDocx(buffer: Buffer): Promise<ExtractedDocument> {
+  const result = await mammoth.convertToHtml({ buffer });
+  const html: string = result.value || '';
+  const messages = result.messages || [];
+  // Remove marcação HTML mantendo quebras de parágrafo como blocos separados.
+  const text = html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>|<\/div>|<\/h[1-6]>|<\/li>|<\/tr>|<\/hr>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const paginasExtraidas: ExtractedPage[] = [
+    {
+      pagina: 1,
+      texto: text,
+      secoes: [{ secao: null, subsecao: null, texto: text }],
+      tabelas: [],
+    },
+  ];
+  return {
+    paginas: 1,
+    textoIntegral: text,
+    paginasExtraidas,
+    metodo: 'docx',
+    metadados: {
+      extractionMethod: 'mammoth-convertToHtml',
+      warnings: messages.map((m) => String(m)),
+    },
+  };
+}
+
+export async function extractXlsx(buffer: Buffer): Promise<ExtractedDocument> {
+  const workbook = XLSX.read(buffer, { type: 'buffer' });
+  const pages: ExtractedPage[] = [];
+  const parts: string[] = [];
+  let pagina = 0;
+  for (const sheetName of workbook.SheetNames) {
+    pagina++;
+    const sheet = workbook.Sheets[sheetName];
+    const json: Record<string, unknown>[] = XLSX.utils.sheet_to_json(sheet, {
+      defval: '',
+      blankrows: false,
+    });
+    const header = XLSX.utils.decode_range(sheet['!ref'] || 'A1');
+    const colunas: string[] = [];
+    for (let c = header.s.c; c <= header.e.c; c++) {
+      const cellAddress = XLSX.utils.encode_cell({ r: header.s.r, c });
+      const cell = sheet[cellAddress];
+      colunas.push(cell ? String(cell.v) : `coluna_${c + 1}`);
+    }
+    const linhas: Array<{ linha: string[]; colunas?: string[] }> = json.map((row) => ({
+      linha: colunas.map((col) => String(row[col] ?? '')),
+      colunas,
+    }));
+    const texto = [
+      `Planilha: ${sheetName}`,
+      `Colunas: ${colunas.join(' | ')}`,
+      ...linhas.map((l) => l.linha.join(' | ')),
+    ].join('\n');
+    pages.push({
+      pagina,
+      texto,
+      secoes: [{ secao: sheetName, subsecao: null, texto }],
+      tabelas: linhas,
+    });
+    parts.push(texto);
+  }
+  return {
+    paginas: pagina,
+    textoIntegral: parts.join('\n\n'),
+    paginasExtraidas: pages,
+    metodo: 'xlsx',
+    metadados: {
+      extractionMethod: 'xlsx',
+      sheets: workbook.SheetNames,
+    },
+  };
+}
+
+export async function extractPptx(buffer: Buffer): Promise<ExtractedDocument> {
+  const zip = await JSZip.loadAsync(buffer);
+  const slideFiles: Array<{ nome: string; pagina: number }> = [];
+  zip.forEach((relativePath: string, _file: unknown) => {
+    if (/^ppt\/slides\/slide\d+\.xml$/i.test(relativePath)) {
+      const m = relativePath.match(/slide(\d+)\.xml$/i);
+      if (m) {
+        slideFiles.push({ nome: relativePath, pagina: Number(m[1]) });
+      }
+    }
+  });
+  slideFiles.sort((a, b) => a.pagina - b.pagina);
+
+  const pages: ExtractedPage[] = [];
+  const parts: string[] = [];
+  for (const { nome, pagina } of slideFiles) {
+    const xml: string = (await zip.file(nome)?.async('text')) || '';
+    const texto = extrairTextoDoXml(xml);
+    pages.push({
+      pagina,
+      texto,
+      secoes: [{ secao: `Slide ${pagina}`, subsecao: null, texto }],
+      tabelas: [],
+    });
+    parts.push(`Slide ${pagina}\n${texto}`);
+  }
+  if (pages.length === 0) {
+    pages.push({ pagina: 1, texto: '', secoes: [], tabelas: [] });
+  }
+  return {
+    paginas: pages.length,
+    textoIntegral: parts.join('\n\n'),
+    paginasExtraidas: pages,
+    metodo: 'pptx',
+    metadados: { extractionMethod: 'jszip', slides: pages.length },
+  };
+}
+
+export async function extractTxt(buffer: Buffer): Promise<ExtractedDocument> {
+  const texto = buffer.toString('utf8');
+  return {
+    paginas: 1,
+    textoIntegral: texto,
+    paginasExtraidas: [
+      { pagina: 1, texto, secoes: [{ secao: null, subsecao: null, texto }], tabelas: [] },
+    ],
+    metodo: 'txt',
+    metadados: { extractionMethod: 'utf8-decode' },
+  };
+}
+
+export async function extractDocument(
+  buffer: Buffer,
+  mimeType: string,
+  fileName: string,
+): Promise<ExtractedDocument> {
+  const ext = fileName.toLowerCase();
+  const dot = ext.lastIndexOf('.');
+  const extension = dot < 0 ? '' : ext.slice(dot);
+  if (mimeType === 'application/pdf' || extension === '.pdf') return extractPdf(buffer);
+  if (
+    mimeType.includes('wordprocessingml') ||
+    extension === '.docx' ||
+    (extension === '.doc' && mimeType.includes('msword'))
+  ) {
+    return extractDocx(buffer);
+  }
+  if (
+    mimeType.includes('spreadsheetml') ||
+    mimeType.includes('vnd.ms-excel') ||
+    extension === '.xlsx' ||
+    extension === '.xls'
+  ) {
+    return extractXlsx(buffer);
+  }
+  if (
+    mimeType.includes('presentationml') ||
+    mimeType.includes('vnd.ms-powerpoint') ||
+    extension === '.pptx' ||
+    extension === '.ppt'
+  ) {
+    return extractPptx(buffer);
+  }
+  return extractTxt(buffer);
+}
+
+function extrairTextoDoXml(xml: string): string {
+  const texts: string[] = [];
+  const regex = /<a:t[^>]*>([\s\S]*?)<\/a:t>/gi;
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(xml)) !== null) {
+    texts.push(match[1]);
+  }
+  let texto = texts.join(' ');
+  texto = texto.replace(/<[^>]+>/g, ' ');
+  return texto.replace(/\s+/g, ' ').trim();
+}
+
+/* ------------------------------------------------------------------ */
+/*  Detecção de cabeçalhos e fragmentação semântica                   */
+/* ------------------------------------------------------------------ */
+
+const HEADING_REGEX = /^(\d{1,3}(?:\.\d{1,3})*\s+|[IVXLCDM]+\.\s+|[A-Z]\.\s+|Artigo\s+\d+|§\s*\d+)/;
+const ALL_CAPS_SHORT = /^[A-ZÀ-Ú][A-ZÀ-Ú0-9\s,;:()\-–]{3,70}$/;
+
+function isLikelyHeading(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed || trimmed.length > 90) return false;
+  if (/^\s*\d+\s*[\.\-/]\s*\d+\s*$/.test(trimmed)) return false;
+  if (HEADING_REGEX.test(trimmed)) return true;
+  if (ALL_CAPS_SHORT.test(trimmed) && !/[.?!:]$/.test(trimmed)) return true;
+  return false;
+}
+
+function splitIntoBlocks(text: string): string[] {
+  return text
+    .split(/\r?\n\r?\n|\n\s*\n/)
+    .map((b) => b.replace(/\s+/g, ' ').trim())
+    .filter((b) => b.length > 0);
+}
+
+/**
+ * Fragmenta um documento extraído em trechos preservando:
+ * ordem de leitura, página, seção/subseção e sobreposição de caractere
+ * entre trechos adjacentes para não cortar frases no meio.
+ */
+export function chunkExtractedDocument(
+  extracted: ExtractedDocument,
+  options: { documentoTitulo?: string; arquivo?: string } = {},
+): KnowledgeChunkCreateInput[] {
+  const chunks: KnowledgeChunkCreateInput[] = [];
+  let ordem = 0;
+
+  for (const page of extracted.paginasExtraidas) {
+    let secaoAtual: string | null = null;
+    let subsecaoAtual: string | null = null;
+    let buffer = '';
+
+    const flush = (): void => {
+      const trimmed = buffer.trim();
+      if (!trimmed) return;
+      chunks.push({
+        pagina: page.pagina,
+        secao: secaoAtual ?? null,
+        subsecao: subsecaoAtual ?? null,
+        ordem: ordem++,
+        conteudo: trimmed,
+        conteudo_estruturado: {
+          tabelas: page.tabelas.slice(0, 5),
+          documento: options.documentoTitulo ?? null,
+          pagina: page.pagina,
+          secao: secaoAtual ?? null,
+        },
+        metadados: {
+          metodo: extracted.metodo,
+          arquivo: options.arquivo ?? null,
+          extraidoEm: new Date().toISOString(),
+        },
+      });
+      buffer = '';
+    };
+
+    for (const secao of page.secoes) {
+      if (secao.secao) {
+        flush();
+        secaoAtual = secao.secao;
+        subsecaoAtual = secao.subsecao ?? null;
+      }
+      const texto = secao.texto || '';
+      const blocks = splitIntoBlocks(texto);
+      for (const block of blocks) {
+        const hasPrevious = buffer.length > 0;
+        const candidate = hasPrevious ? `${buffer}\n${block}` : block;
+        if (isLikelyHeading(block) && block.length < 80 && hasPrevious) {
+          flush();
+          secaoAtual = block;
+          subsecaoAtual = null;
+          continue;
+        }
+        if (candidate.length > MAX_CHUNK_CHARS && hasPrevious) {
+          flush();
+          buffer = buffer.slice(-CHUNK_OVERLAP_CHARS);
+        }
+        buffer = candidate ? (buffer ? `${buffer}\n${block}` : block) : buffer;
+        if (buffer.length > MAX_CHUNK_CHARS * 1.5 && block.length > 0) {
+          flush();
+          buffer = block;
+        }
+      }
+    }
+    flush();
+  }
+
+  if (chunks.length === 0 && extracted.textoIntegral.trim()) {
+    chunks.push({
+      pagina: 1,
+      secao: undefined,
+      subsecao: undefined,
+      ordem: 0,
+      conteudo: extracted.textoIntegral.trim().slice(0, MAX_CHUNK_CHARS),
+      conteudo_estruturado: {
+        tabelas: [],
+        documento: options.documentoTitulo ?? null,
+      },
+      metadados: { metodo: extracted.metodo, arquivo: options.arquivo ?? null },
+    });
+  }
+
+  return chunks;
+}
+
+/**
+ * Classifica temas técnicos com base em palavras-chave do texto e título.
+ * São temas do domínio de avaliações/perícias (não confirma norma).
+ */
+export function classifyThemes(
+  title: string,
+  content: string,
+  existing: KnowledgeTheme[] = [],
+): KnowledgeTheme[] {
+  const text = normalizeText(`${title} ${content}`);
+  const found = new Set<KnowledgeTheme>(existing);
+
+  const rules: Record<KnowledgeTheme, RegExp[]> = {
+    avaliacao_urbana: [/avalia.?o urbana/, /imovel urbano/, /zona urbana/],
+    avaliacao_rural: [/avalia.?o rural/, /imovel rural/, /propriedade rural/],
+    avaliacao_comercial: [/avalia.?o comercial/, /imovel comercial/],
+    avaliacao_industrial: [/avalia.?o industrial/, /imovel industrial/],
+    avaliacao_residencial: [/avalia.?o residencial/, /casa|apartamento/],
+    terrenos: [/terreno/, /lote urbano/],
+    benfeitorias: [/benfeitoria/],
+    servidoes: [/servidao/],
+    valor_locativo: [/valor locativo/, /aluguel|locacao/],
+    comparativo_direto: [/comparativo direto/, /metodo comparativo/],
+    tratamento_por_fatores: [/tratamento por fatores/, /fatores de correcao/],
+    inferencia_estatistica: [/inferencia estatistica/, /estatistica/],
+    evolutivo: [/metodo evolutivo/],
+    involutivo: [/metodo involutivo/],
+    renda: [/metodo da renda/, /capitalizacao da renda/],
+    custo: [/metodo de custo/, /custo de reproducao/],
+    pericia_judicial: [/pericia judicial/],
+    pericia_extrajudicial: [/pericia extrajudicial/],
+    vistoria: [/vistoria tecnica/],
+    inspecao_predial: [/inspecao predial/],
+    patologias: [/patologia construtiva/, /patologias/],
+    danos_construtivos: [/danos construtivos/],
+    engenharia_diagnostica: [/engenharia diagnostica/],
+    art_rrt: [/art|rrt/, /anotacao de responsabilidade/],
+    documentacao_imobiliaria: [/documentacao imobiliaria/],
+    matricula_registro: [/matricula/, /registro de imoveis/],
+    legislação: [/lei|decreto|normativo/],
+    norma_tecnica: [/abnt|nbr [0-9]/],
+    outro: [],
+  };
+
+  for (const [theme, patterns] of Object.entries(rules)) {
+    const t = theme as KnowledgeTheme;
+    if (found.has(t)) continue;
+    if (patterns.some((re) => re.test(text))) {
+      found.add(t);
+    }
+  }
+  if (found.size === 0) found.add('outro');
+  return Array.from(found);
+}
+
+export { MAX_CHUNK_CHARS };

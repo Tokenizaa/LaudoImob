@@ -27,6 +27,7 @@ export type AgentToolId =
   | 'prepareTechnicalReport'
   | 'auditValuation'
   | 'retrieveGroundedEvidence'
+  | 'searchKnowledgeBase'
   | 'guideOnboarding'
   | 'manageOrganization'
   | 'manageClients'

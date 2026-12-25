@@ -1143,7 +1143,13 @@ export interface AiProviderStatus {
 
 export interface DocumentEmbedding {
   id: string;
-  sourceType: 'property_document' | 'property_evidence' | 'research_candidate' | 'market_sample' | 'finding';
+  sourceType:
+    | 'property_document'
+    | 'property_evidence'
+    | 'research_candidate'
+    | 'market_sample'
+    | 'finding'
+    | 'knowledge_document';
   sourceId: string;
   propertyId?: string;
   jobId?: string;
@@ -1177,7 +1183,13 @@ export interface ValuationEvidenceLink {
 
 export interface RagEvidenceChunk {
   id: string;
-  sourceType: 'property_document' | 'property_evidence' | 'research_candidate' | 'market_sample' | 'finding';
+  sourceType:
+    | 'property_document'
+    | 'property_evidence'
+    | 'research_candidate'
+    | 'market_sample'
+    | 'finding'
+    | 'knowledge_document';
   sourceId: string;
   sourceName: string;
   title: string;
