@@ -67,7 +67,7 @@ import {
 import { toUserFriendlyError } from '../lib/userMessages';
 import { EMPTY_CLIENT_FORM, validateClientForm, type ClientFormValues } from '../forms/client';
 import { ClientFormFields } from './forms/ClientFormFields';
-import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from '../lib/demoPropertyClient';
+import { buildDemoCatalogPropertyProvenance, fetchRandomDemoCatalogProperty } from '../lib/demoPropertyClient';
 import {
   MODALITY_LABELS,
   ROLE_LABELS,
@@ -1100,7 +1100,7 @@ export function FirstAccessOnboarding({
       }
       setLoadingDemoProperty(true);
       try {
-        const listing = await fetchRandomRealDemoProperty({
+        const listing = await fetchRandomDemoCatalogProperty({
           orgId: org.id,
           city,
           state,
@@ -1116,16 +1116,16 @@ export function FirstAccessOnboarding({
           city: listing.city,
           state: listing.state,
           zipCode: listing.zipCode || '',
-          landArea: '',
-          builtArea: '',
-          usefulArea: String(listing.area),
+          landArea: listing.landArea == null ? '' : String(listing.landArea),
+          builtArea: listing.builtArea == null ? '' : String(listing.builtArea),
+          usefulArea: String(listing.usefulArea ?? listing.area),
           ownerName: '',
           matricula: '',
-          notes: buildRealDemoPropertyProvenance(listing),
+          notes: buildDemoCatalogPropertyProvenance(listing),
         }));
         markDemoStep(3);
         setInfoMessage(
-          `Anúncio real selecionado aleatoriamente em ${listing.source.name}. Preço anunciado: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(listing.totalPrice)}. Fonte e limitações registradas nas observações. Revise antes de salvar.`,
+          `Imóvel sintético selecionado do catálogo interno de demonstração (${listing.catalog.name}). Valor apenas ilustrativo; não é anúncio nem amostra de mercado. Revise os campos antes de salvar.`,
         );
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Não foi possível encontrar um anúncio real para teste.');
