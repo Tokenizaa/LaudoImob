@@ -6,7 +6,6 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : undefined,
-  testTimeout: 60000,
   reporter: [
     ['html', { outputFolder: 'tests/e2e/report' }],
     ['list'],
@@ -29,7 +28,6 @@ export default defineConfig({
   webServer: {
     command: 'npx tsx server.ts',
     port: 3000,
-    reusedExistingServer: true,
     timeout: 120_000,
   },
 });

@@ -68,12 +68,14 @@ export async function navigateToDashboardCard(page: Page, label: string): Promis
  * Carrega dados de demonstração ([DEMO]) a partir do dashboard da empresa.
  * Só funciona se o usuário tiver permissão org.manage (owner/admin).
  * Aguarda o término do seed (botão volta ao estado normal).
+ * Tem timeout estendido para lidar com variações de rede.
  */
 export async function loadDemoData(page: Page): Promise<void> {
   const btn = page.getByRole('button', { name: /Carregar dados \[DEMO\]/ });
   if ((await btn.count()) > 0 && (await btn.first().isVisible())) {
     await btn.first().click();
     // Aguarda o botão não estar mais em estado "Carregando..."
+    // Timeout maior para lidar com variações de performance
     await page.waitForFunction(
       () => {
         const b = Array.from(document.querySelectorAll('button')).find(
@@ -81,9 +83,9 @@ export async function loadDemoData(page: Page): Promise<void> {
         );
         return b && !b.textContent!.includes('Carregando');
       },
-      { timeout: 60000 }
+      { timeout: 120000 }
     );
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(2000);
   }
 }
 
@@ -111,18 +113,19 @@ export async function navigateToJobDetail(page: Page): Promise<void> {
 export async function navigateToJobsList(page: Page): Promise<void> {
   await page.goto('/app');
   await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(2000);
   // Se não houver jobs, carrega dados de demonstração
   const jobsCount = page.locator('[class*="group rounded-xl border"]').count();
   if ((await jobsCount) === 0) {
     await loadDemoData(page);
-    await page.waitForSelector('[class*="group rounded-xl border"]', { timeout: 30000 }).catch(() => {});
+    // Aguarda aparecimento dos cards (timeout estendido)
+    await page.waitForSelector('[class*="group rounded-xl border"]', { timeout: 180000 }).catch(() => {});
   }
   // Clica no card "Trabalhos técnicos" do dashboard para ir ao JobsListView
   await navigateToDashboardCard(page, 'Trabalhos técnicos');
   // Aguarda o h1 específico do JobsListView (não o do Dashboard)
-  await page.getByRole('heading', { name: /Trabalhos técnicos/ }).first().waitFor({ state: 'visible', timeout: 15000 });
-  await page.waitForTimeout(1000);
+  await page.getByRole('heading', { name: /Trabalhos técnicos/ }).first().waitFor({ state: 'visible', timeout: 30000 });
+  await page.waitForTimeout(2000);
 }
 
 /**

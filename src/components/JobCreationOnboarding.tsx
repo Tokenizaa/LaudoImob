@@ -158,7 +158,7 @@ export function JobCreationOnboarding({
         setRequesterName((current) => current.trim() ? current : selected.name ?? '');
       });
     return () => { active = false; };
-  }, [projectId, clientId, clients]);
+  }, [projectId, clients]);
 
   useEffect(() => {
     let active = true;
