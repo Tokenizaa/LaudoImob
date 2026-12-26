@@ -1,4 +1,5 @@
 import type { Client } from '../types/domain';
+import { validateForm } from './validation';
 
 export type ClientFormValues = {
   type: 'PF' | 'PJ';
@@ -42,5 +43,5 @@ export function validateClientForm(values: ClientFormValues): string | null {
   if (values.name.trim().length < 2) {
     return 'Informe o nome ou razão social do cliente com pelo menos 2 caracteres.';
   }
-  return '';
+  return validateForm('client', values as unknown as Record<string, unknown>);
 }
