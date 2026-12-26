@@ -314,6 +314,7 @@ export function FirstAccessOnboarding({
   const [demoResponsiblePreview, setDemoResponsiblePreview] = useState<boolean>(
     () => Boolean(initialDraft.demoFilledSteps?.includes(2)),
   );
+  const [demoResponsibleIdentity, setDemoResponsibleIdentity] = useState<{ displayName: string; email: string; registrationNumber: string; formation: string; note: string } | null>(null);
   const [stagedDemoDocs, setStagedDemoDocs] = useState<OnboardingAttachedDocSummary[]>([]);
   const [stagedDemoImages, setStagedDemoImages] = useState<DemoImageCatalogItem[]>([]);
   const [demoReviewPreview, setDemoReviewPreview] = useState<boolean>(
@@ -987,21 +988,39 @@ export function FirstAccessOnboarding({
   const handleFillDemoForCurrentStep = async () => {
     setError(null);
     if (step === 1) {
-      setOrgForm(demoData.step1OrgForm);
+      const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
+      const companyNames = ['Engenharia e Avaliações', 'Núcleo Técnico Imobiliário', 'Perícias e Consultoria', 'Avalia Sul Engenharia'];
+      setOrgForm({
+        ...demoData.step1OrgForm,
+        name: `${DEMO_PREFIX} ${companyNames[Math.floor(Math.random() * companyNames.length)]} ${suffix}`,
+        cnpj: '',
+        phone: '(51) 3000-0000',
+        email: `empresa.demo.${suffix.toLowerCase()}@example.invalid`,
+        address: 'Rua de Demonstração, 100 — endereço fictício',
+        city: 'Porto Alegre',
+        state: 'RS',
+      });
       markDemoStep(1);
       setInfoMessage(
         org
-          ? 'Dados fictícios preenchidos apenas localmente para teste. Revise antes de salvar para não alterar sua organização real.'
-          : 'Empresa de demonstração preenchida (domínio reservado @example.invalid). Ao continuar, será criada uma organização marcada como demonstração; o convite continua obrigatório.',
+          ? 'Dados [DEMO] preenchidos apenas localmente. A organização existente não será sobrescrita.'
+          : 'Empresa [DEMO] fictícia preenchida. A conta autenticada, o e-mail do convite e o vínculo real permanecem inalterados.',
       );
       return;
     }
     if (step === 2) {
+      const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
+      const names = ['Marcos Vinícius Andrade', 'Fernanda Costa Ribeiro', 'Rafael Martins Lopes', 'Juliana Pereira Duarte'];
+      setDemoResponsibleIdentity({
+        displayName: `${DEMO_PREFIX} ${names[Math.floor(Math.random() * names.length)]}`,
+        email: `responsavel.demo.${suffix.toLowerCase()}@example.invalid`,
+        registrationNumber: `DEMO-CREA-RS ${suffix}`,
+        formation: 'Engenharia Civil — perfil demonstrativo, sem habilitação profissional real',
+        note: 'Identidade fictícia para testes. Não representa profissional habilitado nem substitui ART/RRT.',
+      });
       setDemoResponsiblePreview(true);
       markDemoStep(2);
-      setInfoMessage(
-        'Prévia do responsável fictício exibida abaixo. Sua conta autenticada real e seu vínculo não foram alterados.',
-      );
+      setInfoMessage('Responsável [DEMO] fictício gerado. A identidade autenticada e o vínculo do convite não foram modificados.');
       return;
     }
     if (step === 3) {
@@ -1012,7 +1031,15 @@ export function FirstAccessOnboarding({
       }
       const nextClient =
         clientForm.type === 'PJ' ? demoData.step3ClientFormPJ : demoData.step3ClientFormPF;
-      setClientForm({ ...EMPTY_CLIENT_FORM, ...nextClient });
+      const clientSuffix = Math.random().toString(36).slice(2, 7).toUpperCase();
+      const demoClient = {
+        ...nextClient,
+        name: `${DEMO_PREFIX} ${nextClient.type === 'PJ' ? 'Empresa Cliente' : 'Cliente Demonstrativo'} ${clientSuffix}`,
+        document: '',
+        email: `cliente.demo.${clientSuffix.toLowerCase()}@example.invalid`,
+        notes: `${DEMO_PREFIX} Dados fictícios para validação do sistema. Não utilizar como identificação real.`,
+      };
+      setClientForm({ ...EMPTY_CLIENT_FORM, ...demoClient });
       markDemoStep(3);
       setInfoMessage(
         `Cliente ${nextClient.type} fictício preenchido (${DEMO_PREFIX}). Nada foi salvo ainda — revise e clique em "Salvar cliente e avançar".`,
@@ -1656,14 +1683,14 @@ export function FirstAccessOnboarding({
                     {DEMO_DOCUMENT_BANNER}
                   </p>
                   <p className="text-[var(--text-primary)]">
-                    <strong>Responsável fictício:</strong> {demoData.step2ResponsiblePreview.displayName} ·{' '}
-                    <span className="font-mono">{demoData.step2ResponsiblePreview.registrationNumber}</span>
+                    <strong>Responsável fictício:</strong> {(demoResponsibleIdentity ?? demoData.step2ResponsiblePreview).displayName} ·{' '}
+                    <span className="font-mono">{(demoResponsibleIdentity ?? demoData.step2ResponsiblePreview).registrationNumber}</span>
                   </p>
                   <p className="text-[var(--text-secondary)]">
-                    {demoData.step2ResponsiblePreview.formation} · {demoData.step2ResponsiblePreview.email}
+                    {(demoResponsibleIdentity ?? demoData.step2ResponsiblePreview).formation} · {(demoResponsibleIdentity ?? demoData.step2ResponsiblePreview).email}
                   </p>
                   <p className="text-[var(--text-muted)]">
-                    {demoData.step2ResponsiblePreview.note}
+                    {(demoResponsibleIdentity ?? demoData.step2ResponsiblePreview).note}
                   </p>
                 </div>
               )}
