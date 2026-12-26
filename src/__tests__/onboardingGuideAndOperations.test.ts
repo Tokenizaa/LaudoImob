@@ -223,16 +223,16 @@ describe('onboarding_guide — Os 11 testes obrigatórios de evolução do onboa
     }
   });
 
-  it('3. Orientação contextual única para todas as 7 etapas', () => {
+  it('3. Orientação contextual única para todas as 6 etapas', () => {
     const welcomes = new Set<string>();
-    for (let s = 1; s <= 7; s++) {
+    for (let s = 1; s <= 6; s++) {
       const meta = getStepGuidanceMeta(s as OnboardingStepNumber, {});
       expect(meta.welcomeMessage.length).toBeGreaterThan(20);
       expect(meta.conceptTip.length).toBeGreaterThan(20);
       expect(meta.quickPrompts.length).toBeGreaterThan(0);
       welcomes.add(meta.welcomeMessage);
     }
-    expect(welcomes.size).toBe(7);
+    expect(welcomes.size).toBe(6);
   });
 
   it('4. Sugestões estruturadas a partir de linguagem natural', () => {
@@ -300,6 +300,7 @@ describe('onboarding_guide — Os 11 testes obrigatórios de evolução do onboa
     try {
       saveOnboardingDraft('u_resume', {
         step: 3,
+        stepVersion: 2,
         orgId: 'org_1',
         guideSession: {
           messages: [{ id: 'm1', role: 'user', text: 'Dúvida sobre PJ', step: 3, timestampIso: '2026-01-01T00:00:00Z' }],
@@ -307,7 +308,7 @@ describe('onboarding_guide — Os 11 testes obrigatórios de evolução do onboa
         },
       });
       const loaded = loadOnboardingDraft('u_resume');
-      expect(loaded?.step).toBe(4);
+      expect(loaded?.step).toBe(3);
       expect(loaded?.guideSession?.messages).toHaveLength(1);
       expect(loaded?.guideSession?.messages[0].text).toBe('Dúvida sobre PJ');
     } finally {
@@ -326,8 +327,8 @@ describe('onboarding_guide — Os 11 testes obrigatórios de evolução do onboa
     const gaps = analyzeOnboardingStepGaps(1, { name: 'Ana Engenharia', state: 'XYZ' }).gaps;
     expect(gaps.some((g) => g.severity === 'inconsistencia' && g.field === 'state')).toBe(true);
     // Minimização de contexto remove campos não permitidos
-    const minimized = sanitizeOnboardingContext(3, { name: 'Cli', secretToken: 'abc', extraDoc: 'huge' });
-    expect(minimized).toEqual({ name: 'Cli' });
+    const minimized = sanitizeOnboardingContext(3, { title: 'Apartamento demo', city: 'Porto Alegre', secretToken: 'abc', extraDoc: 'huge' });
+    expect(minimized).toEqual({ title: 'Apartamento demo', city: 'Porto Alegre' });
   });
 
   it('10. Isolamento multi-tenant no middleware pré-org/pós-org', async () => {
