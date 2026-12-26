@@ -897,11 +897,11 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const collector = options.demoPropertyCollector ?? collectPublicDemoPropertyListings;
-      const liveListings = await collector(criteria);
       const token = extractBearerToken(req.headers.authorization);
       const storedListings = token ? await loadDemoRealPropertyListings(token, criteria) : [];
+      const liveListings = storedListings.length > 0 ? [] : await collector(criteria);
       const listingsByUrl = new Map<string, RawMarketListing>();
-      for (const item of [...liveListings, ...storedListings]) {
+      for (const item of [...storedListings, ...liveListings]) {
         if (item.listingUrl) listingsByUrl.set(item.listingUrl, item);
       }
       const listings = Array.from(listingsByUrl.values());
@@ -1134,9 +1134,11 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const startedAtIso = new Date().toISOString();
-      const result = await executeMarketSearch(criteria);
       const token = extractBearerToken(req.headers.authorization);
-      const storedListings = token ? await loadDemoRealPropertyListings(token, criteria) : [];
+      const [result, storedListings] = await Promise.all([
+        executeMarketSearch(criteria),
+        token ? loadDemoRealPropertyListings(token, criteria) : Promise.resolve([]),
+      ]);
       if (storedListings.length > 0) {
         const storedCandidates = storedListings.map((listing) =>
           normalizeAndScoreCandidate(listing, result.criteriaUsed, result.searchId, new Date().toISOString()),
