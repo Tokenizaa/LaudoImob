@@ -70,11 +70,10 @@ export const ONBOARDING_FIELD_LABELS: Readonly<Record<string, string>> = {
 const ALLOWED_FIELDS_BY_STEP: Readonly<Record<OnboardingStepNumber, ReadonlyArray<string>>> = {
   1: ['name', 'cnpj', 'city', 'state', 'address', 'phone', 'email', 'technicalResponsible', 'professionalRegistration'],
   2: ['name', 'technicalResponsible', 'professionalRegistration', 'role', 'membershipStatus'],
-  3: ['type', 'name', 'document', 'email', 'phone', 'address', 'notes'],
-  4: ['category', 'propertyType', 'title', 'purpose', 'ownerName', 'address', 'city', 'state', 'zipCode', 'landArea', 'builtArea', 'matricula', 'notes'],
-  5: ['family', 'modality', 'title', 'purpose', 'objective', 'valuationMethod', 'notes'],
-  6: ['docCount', 'hasProperty', 'hasJob'],
-  7: ['hasOrg', 'hasClient', 'hasProperty', 'hasJob', 'docCount'],
+  3: ['category', 'propertyType', 'title', 'purpose', 'ownerName', 'address', 'city', 'state', 'zipCode', 'landArea', 'builtArea', 'matricula', 'notes'],
+  4: ['family', 'modality', 'title', 'purpose', 'objective', 'valuationMethod', 'notes'],
+  5: ['docCount', 'hasProperty', 'hasJob'],
+  6: ['hasOrg', 'hasClient', 'hasProperty', 'hasJob', 'docCount'],
 };
 
 const VALID_UFS = new Set([
@@ -114,7 +113,7 @@ function isValidDigitsCount(raw: string, allowed: number[]): boolean {
 
 /**
  * Detecta campos obrigatórios faltantes, recomendados e inconsistências cadastrais
- * para cada uma das 7 etapas sem perguntar novamente por informações já preenchidas.
+ * para cada uma das 6 etapas sem perguntar novamente por informações já preenchidas.
  */
 export function analyzeOnboardingStepGaps(
   step: OnboardingStepNumber,
@@ -191,160 +190,40 @@ export function analyzeOnboardingStepGaps(
       });
     }
   } else if (step === 3) {
-    if (!fields.name || fields.name.length < 2) {
-      gaps.push({
-        field: 'name',
-        label: ONBOARDING_FIELD_LABELS.name,
-        severity: 'obrigatorio',
-        message: 'Informe quem está contratando o serviço (nome completo ou razão social).',
-      });
+    if (!fields.title || fields.title.length < 2) {
+      gaps.push({ field: 'title', label: ONBOARDING_FIELD_LABELS.title, severity: 'obrigatorio', message: 'Informe uma identificação para o imóvel.' });
     }
-    if (fields.document) {
-      const expected = fields.type === 'PJ' ? [14] : fields.type === 'PF' ? [11] : [11, 14];
-      if (!isValidDigitsCount(fields.document, expected)) {
-        gaps.push({
-          field: 'document',
-          label: ONBOARDING_FIELD_LABELS.document,
-          severity: 'inconsistencia',
-          message:
-            fields.type === 'PJ'
-              ? 'Para Pessoa Jurídica (PJ), o CNPJ deve ter 14 dígitos.'
-              : 'Confira o número de documento: CPF tem 11 dígitos e CNPJ tem 14.',
-        });
-      }
-    }
-    if (fields.email && !isValidEmailFormat(fields.email)) {
-      gaps.push({
-        field: 'email',
-        label: ONBOARDING_FIELD_LABELS.email,
-        severity: 'inconsistencia',
-        message: 'O e-mail do cliente parece inválido.',
-      });
-    }
-    if (!fields.phone && !fields.email) {
-      gaps.push({
-        field: 'phone',
-        label: 'Contato',
-        severity: 'recomendado',
-        message: 'Adicionar telefone ou e-mail facilita o envio de atualizações e documentos.',
-      });
-    }
-  } else if (step === 4) {
     if (!fields.city) {
-      gaps.push({
-        field: 'city',
-        label: ONBOARDING_FIELD_LABELS.city,
-        severity: 'obrigatorio',
-        message: 'A cidade do imóvel é obrigatória para pesquisas de mercado e identificação.',
-      });
+      gaps.push({ field: 'city', label: ONBOARDING_FIELD_LABELS.city, severity: 'obrigatorio', message: 'A cidade do imóvel é obrigatória para identificação e pesquisas futuras.' });
     }
     if (!fields.state) {
-      gaps.push({
-        field: 'state',
-        label: ONBOARDING_FIELD_LABELS.state,
-        severity: 'obrigatorio',
-        message: 'Informe a sigla do estado (UF) do imóvel.',
-      });
+      gaps.push({ field: 'state', label: ONBOARDING_FIELD_LABELS.state, severity: 'obrigatorio', message: 'Informe a sigla do estado (UF) do imóvel.' });
     } else if (!VALID_UFS.has(fields.state.toUpperCase())) {
-      gaps.push({
-        field: 'state',
-        label: ONBOARDING_FIELD_LABELS.state,
-        severity: 'inconsistencia',
-        message: `A UF "${fields.state}" não foi reconhecida. Use 2 letras (ex.: PR, MG, SP).`,
-      });
-    }
-    if (!fields.ownerName) {
-      gaps.push({
-        field: 'ownerName',
-        label: ONBOARDING_FIELD_LABELS.ownerName,
-        severity: 'recomendado',
-        message: 'O proprietário é independente do contratante. Você pode preencher se for diferente ou souber o nome.',
-      });
-    }
-    const landNum = fields.landArea ? Number(fields.landArea.replace(/\./g, '').replace(',', '.')) : NaN;
-    const builtNum = fields.builtArea ? Number(fields.builtArea.replace(/\./g, '').replace(',', '.')) : NaN;
-    if (fields.landArea && (!Number.isFinite(landNum) || landNum < 0)) {
-      gaps.push({
-        field: 'landArea',
-        label: ONBOARDING_FIELD_LABELS.landArea,
-        severity: 'inconsistencia',
-        message: 'Informe uma área de terreno numérica válida (não negativa).',
-      });
-    }
-    if (fields.builtArea && (!Number.isFinite(builtNum) || builtNum < 0)) {
-      gaps.push({
-        field: 'builtArea',
-        label: ONBOARDING_FIELD_LABELS.builtArea,
-        severity: 'inconsistencia',
-        message: 'Informe uma área construída numérica válida (não negativa).',
-      });
+      gaps.push({ field: 'state', label: ONBOARDING_FIELD_LABELS.state, severity: 'inconsistencia', message: `A UF "${fields.state}" não foi reconhecida. Use 2 letras (ex.: PR, MG, SP).` });
     }
     if (!fields.address) {
-      gaps.push({
-        field: 'address',
-        label: ONBOARDING_FIELD_LABELS.address,
-        severity: 'recomendado',
-        message: 'O endereço completo ajuda na localização e nas pesquisas de imóveis comparáveis.',
-      });
+      gaps.push({ field: 'address', label: ONBOARDING_FIELD_LABELS.address, severity: 'recomendado', message: 'O endereço completo ajuda na localização e nas pesquisas de imóveis comparáveis.' });
     }
-  } else if (step === 5) {
+  } else if (step === 4) {
     if (!fields.title || fields.title.length < 2) {
-      gaps.push({
-        field: 'title',
-        label: ONBOARDING_FIELD_LABELS.title,
-        severity: 'obrigatorio',
-        message: 'Dê um título claro para identificar facilmente esta avaliação ou vistoria.',
-      });
+      gaps.push({ field: 'title', label: ONBOARDING_FIELD_LABELS.title, severity: 'obrigatorio', message: 'Dê um título claro para identificar esta avaliação, vistoria ou perícia.' });
     }
     if (!fields.purpose) {
-      gaps.push({
-        field: 'purpose',
-        label: ONBOARDING_FIELD_LABELS.purpose,
-        severity: 'recomendado',
-        message: 'Informar a finalidade (ex.: venda, garantia, inventário) orienta o escopo técnico.',
-      });
+      gaps.push({ field: 'purpose', label: ONBOARDING_FIELD_LABELS.purpose, severity: 'recomendado', message: 'Informar a finalidade ajuda a definir o escopo técnico do trabalho.' });
+    }
+  } else if (step === 5) {
+    if (fields.hasProperty !== 'true') {
+      gaps.push({ field: 'hasProperty', label: 'Imóvel vinculado', severity: 'inconsistencia', message: 'Conclua o cadastro do imóvel na etapa 3 antes de vincular documentos.' });
+    }
+    if (fields.docCount === '0' || !fields.docCount) {
+      gaps.push({ field: 'docCount', label: 'Documentos iniciais', severity: 'recomendado', message: 'Anexe os documentos disponíveis; o dossiê poderá ser complementado posteriormente.' });
     }
   } else if (step === 6) {
     if (fields.hasProperty !== 'true') {
-      gaps.push({
-        field: 'hasProperty',
-        label: 'Imóvel vinculado',
-        severity: 'inconsistencia',
-        message: 'Para anexar documentos iniciais aqui, volte à etapa 4 e salve o imóvel.',
-      });
-    }
-    if (fields.docCount === '0' || !fields.docCount) {
-      gaps.push({
-        field: 'docCount',
-        label: 'Documentos iniciais',
-        severity: 'recomendado',
-        message: 'Matrícula, IPTU e planta são os mais úteis no início, mas você pode pular e anexar depois.',
-      });
-    }
-  } else if (step === 7) {
-    if (fields.hasClient !== 'true') {
-      gaps.push({
-        field: 'hasClient',
-        label: 'Cliente',
-        severity: 'recomendado',
-        message: 'Nenhum cliente vinculado ainda — você pode cadastrar na etapa 3 ou mais tarde.',
-      });
-    }
-    if (fields.hasProperty !== 'true') {
-      gaps.push({
-        field: 'hasProperty',
-        label: 'Imóvel',
-        severity: 'recomendado',
-        message: 'Nenhum imóvel vinculado ainda — você pode voltar à etapa 4 ou cadastrar depois.',
-      });
+      gaps.push({ field: 'hasProperty', label: 'Imóvel', severity: 'inconsistencia', message: 'O imóvel ainda não foi vinculado ao primeiro trabalho.' });
     }
     if (fields.hasJob !== 'true') {
-      gaps.push({
-        field: 'hasJob',
-        label: 'Trabalho inicial',
-        severity: 'recomendado',
-        message: 'Nenhum trabalho técnico criado ainda — você pode criar na etapa 5.',
-      });
+      gaps.push({ field: 'hasJob', label: 'Trabalho inicial', severity: 'inconsistencia', message: 'Conclua a etapa 4 para criar o primeiro trabalho técnico.' });
     }
   }
 
@@ -383,57 +262,24 @@ export function getStepGuidanceMeta(
       ],
     },
     3: {
-      welcomeMessage:
-        'Vamos cadastrar o contratante do serviço. Se preferir, escreva algo como "O cliente é uma empresa chamada ABC Engenharia, e-mail..." e eu sugiro os campos para você confirmar.',
-      conceptTip:
-        'Cliente (contratante) é quem solicita o trabalho — ele não precisa ser o proprietário do imóvel. Você pode definir o proprietário separadamente na próxima etapa.',
-      quickPrompts: [
-        'Qual a diferença entre cliente e proprietário?',
-        'O que é obrigatório para cadastrar um cliente PJ?',
-        'Posso selecionar um cliente depois?',
-      ],
+      welcomeMessage: 'Agora vamos identificar o imóvel que será objeto do trabalho. Você pode informar tipo, cidade/UF, áreas e endereço, ou usar um imóvel sintético do catálogo de demonstração.',
+      conceptTip: 'Os dados do catálogo são fictícios e servem apenas para testar o preenchimento. Não são anúncios nem amostras de mercado.',
+      quickPrompts: ['Qual a diferença entre área do terreno e área construída?', 'Quando escolher categoria urbana ou rural?', 'Quais dados do imóvel são essenciais?'],
     },
     4: {
-      welcomeMessage:
-        'Agora vamos identificar o imóvel. Você pode me dizer o tipo, cidade/UF, áreas ou proprietário em linguagem natural e conferir minhas sugestões antes de aplicar.',
-      conceptTip:
-        'Os vínculos entre cliente, proprietário e imóvel são independentes. Campos técnicos como matrícula, áreas e endereço completo podem ser complementados no dossiê.',
-      quickPrompts: [
-        'Qual a diferença entre área do terreno e área construída?',
-        'Quando escolher categoria urbana ou rural?',
-        'Preciso informar o proprietário agora?',
-      ],
+      welcomeMessage: 'Nesta etapa você define a operação técnica: avaliação, vistoria, perícia ou exame técnico.',
+      conceptTip: 'A finalidade e o objetivo orientam o escopo do trabalho. O método avaliatório pode ser refinado durante a execução técnica.',
+      quickPrompts: ['Qual a diferença entre avaliação, vistoria e perícia?', 'Quais finalidades são mais comuns?', 'Posso ajustar o método depois?'],
     },
     5: {
-      welcomeMessage:
-        'Escolha se o primeiro trabalho será uma avaliação (estimativa de valor) ou uma vistoria (constatação técnica do estado físico do imóvel).',
-      conceptTip:
-        'Finalidade diz para que serve o trabalho (ex.: garantia bancária, compra e venda, inventário). O método inicial pode ser ajustado durante a execução técnica.',
-      quickPrompts: [
-        'Qual a diferença entre avaliação e vistoria?',
-        'Quais finalidades são mais comuns?',
-        'Posso mudar o método avaliatório depois?',
-      ],
+      welcomeMessage: 'Anexe os documentos disponíveis para iniciar o dossiê do imóvel e do trabalho.',
+      conceptTip: 'Separe cada documento pelo escopo correto para manter o dossiê organizado e rastreável. Você poderá complementar o acervo depois.',
+      quickPrompts: ['Quais documentos são mais importantes para começar?', 'O que fazer se ainda não tenho a matrícula?'],
     },
     6: {
-      welcomeMessage:
-        'Aqui você pode anexar os primeiros arquivos disponíveis. Se não estiver com os documentos em mãos, pode avançar sem problemas e anexar no dossiê depois.',
-      conceptTip:
-        'Separe cada documento pelo escopo correto (cliente, imóvel ou trabalho) para manter o dossiê organizado e rastreável.',
-      quickPrompts: [
-        'Quais documentos são mais importantes para começar?',
-        'O que fazer se ainda não tenho a matrícula?',
-      ],
-    },
-    7: {
-      welcomeMessage:
-        'Estamos na revisão final. Confira abaixo o que já foi cadastrado e o que pode ser completado com calma dentro da plataforma.',
-      conceptTip:
-        'Ao concluir, você acessa imediatamente seu espaço de trabalho com todos os dados já salvos. Nenhuma informação é perdida se você pausar antes.',
-      quickPrompts: [
-        'O que ainda falta para deixar o cadastro completo?',
-        'Posso editar cliente ou imóvel após concluir?',
-      ],
+      welcomeMessage: 'Confira os dados da empresa, responsável, imóvel, operação e documentos antes de concluir a configuração inicial.',
+      conceptTip: 'Ao concluir, você acessa o espaço de trabalho com os registros já vinculados e poderá complementar as informações posteriormente.',
+      quickPrompts: ['O que ainda falta para deixar o cadastro completo?', 'Posso editar o imóvel ou o trabalho depois?'],
     },
   };
 
