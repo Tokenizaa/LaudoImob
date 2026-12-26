@@ -35,7 +35,7 @@ describe('First-access onboarding routing & resumable progress', () => {
 
   it('define as 6 etapas visíveis após consolidar cliente na etapa da organização', () => {
     expect(ONBOARDING_STEPS).toHaveLength(6);
-    expect(ONBOARDING_STEPS.map((s) => s.number)).toEqual([1, 2, 4, 5, 6, 7]);
+    expect(ONBOARDING_STEPS.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6]);
   });
 
   it('direciona novo usuário sem organização para etapa 1', () => {
@@ -57,7 +57,7 @@ describe('First-access onboarding routing & resumable progress', () => {
         properties: [],
         jobs: [],
       }),
-    ).toBe(4);
+    ).toBe(3);
   });
 
   it('direciona organização com cliente mas sem imóvel para etapa 4', () => {
@@ -79,7 +79,7 @@ describe('First-access onboarding routing & resumable progress', () => {
         properties: [{ id: 'prop_1' }],
         jobs: [],
       }),
-    ).toBe(5);
+    ).toBe(4);
   });
 
   it('direciona usuário existente com estrutura completa direto para o painel (null)', () => {
