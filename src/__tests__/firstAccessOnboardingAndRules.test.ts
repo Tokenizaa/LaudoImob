@@ -71,7 +71,7 @@ describe('First-access onboarding routing & resumable progress', () => {
     ).toBe(4);
   });
 
-  it('direciona organização com imóvel mas sem trabalho para etapa 5', () => {
+  it('direciona organização com imóvel mas sem trabalho para etapa 4', () => {
     expect(
       determineInitialOnboardingStep({
         org: makeOrg(),
@@ -102,6 +102,7 @@ describe('First-access onboarding routing & resumable progress', () => {
     });
     const draft = loadOnboardingDraft('uid_owner');
     expect(draft?.step).toBe(5);
+    expect(draft?.stepVersion).toBe(2);
     expect(getOnboardingDraftKey('uid_owner')).toContain('uid_owner');
     expect(
       determineInitialOnboardingStep({
