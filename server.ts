@@ -264,7 +264,7 @@ async function loadDemoRealPropertyListings(
       .eq('city', criteria.city)
       .eq('state', criteria.state)
       .ilike('property_type', criteria.propertyType)
-      .gte('published_at', new Date(Date.now() - criteria.maxAgeMonths * 30.4375 * 86_400_000).toISOString())
+      .gte('published_at', new Date(Date.now() - (criteria.maxAgeMonths ?? 12) * 30.4375 * 86_400_000).toISOString())
       .limit(100);
 
     if (error || !Array.isArray(data)) {
