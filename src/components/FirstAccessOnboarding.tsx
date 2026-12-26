@@ -425,7 +425,8 @@ export function FirstAccessOnboarding({
         if (draft.propertyId) setSelectedPropertyId(draft.propertyId);
         if (draft.propertyMode) setPropertyMode(draft.propertyMode);
         if (draft.propertyForm) setPropertyForm((v) => ({ ...v, ...draft.propertyForm }));
-        if (draft.jobForm) setJobForm((v) => ({ ...v, ...draft.jobForm, valuationMethod: (draft.jobForm.valuationMethod ?? v.valuationMethod) as ValuationMethod }));
+        const restoredJobForm = draft.jobForm;
+        if (restoredJobForm) setJobForm((v) => ({ ...v, ...restoredJobForm, valuationMethod: (restoredJobForm.valuationMethod ?? v.valuationMethod) as ValuationMethod }));
         if (draft.jobId) setSavedJobId(draft.jobId);
         if (draft.attachedDocs) setAttachedDocs(draft.attachedDocs);
         if (draft.documentForm) {
