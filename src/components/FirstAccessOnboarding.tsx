@@ -465,8 +465,8 @@ export function FirstAccessOnboarding({
       demoFilledSteps: Array.from(demoFilledSteps),
       guideSession: { messages: guideMessages.slice(-30), isOpen: guideOpen },
     };
-    saveOnboardingDraft(user.uid, draft);
     if (!draftHydrated) return;
+    saveOnboardingDraft(user.uid, draft);
     const timer = window.setTimeout(() => {
       void saveOnboardingDraftToServer(user.uid, draft).catch((saveError) =>
         console.warn('[Onboarding] Falha ao persistir rascunho no Supabase:', saveError),
