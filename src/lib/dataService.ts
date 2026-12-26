@@ -1,4 +1,5 @@
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
+import type { OnboardingDraft } from './onboarding.ts';
 import {
   buildDemoScenario,
   DEMO_IDS,
@@ -303,8 +304,47 @@ export async function acceptOrganizationInvitation(token: string): Promise<Organ
   return rowToCamel<Organization>(data as Record<string, unknown>);
 }
 
+export async function hasPendingPlatformInvitationForCurrentUser(): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc('has_pending_platform_invitation_for_current_user');
+  if (error) throw error;
+  return data === true;
+}
+
+export async function loadOnboardingDraftFromServer(userId: string): Promise<OnboardingDraft | null> {
+  const user = await requireUser();
+  if (user.id !== userId) throw new Error('Não é permitido acessar o rascunho de outro usuário.');
+  const { data, error } = await getSupabaseClient()
+    .from('onboarding_drafts')
+    .select('draft')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.draft && typeof data.draft === 'object' ? data.draft as OnboardingDraft : null;
+}
+
+export async function saveOnboardingDraftToServer(userId: string, draft: OnboardingDraft): Promise<void> {
+  const user = await requireUser();
+  if (user.id !== userId) throw new Error('Não é permitido salvar rascunho de outro usuário.');
+  const now = new Date().toISOString();
+  const { error } = await getSupabaseClient().from('onboarding_drafts').upsert({
+    user_id: userId,
+    organization_id: draft.orgId ?? null,
+    step: draft.step,
+    draft: { ...draft, updatedAtIso: now },
+    updated_at: now,
+  }, { onConflict: 'user_id' });
+  if (error) throw error;
+}
+
+export async function deleteOnboardingDraftFromServer(userId: string): Promise<void> {
+  const user = await requireUser();
+  if (user.id !== userId) throw new Error('Não é permitido remover rascunho de outro usuário.');
+  const { error } = await getSupabaseClient().from('onboarding_drafts').delete().eq('user_id', userId);
+  if (error) throw error;
+}
+
 export async function acceptPlatformInvitation(input: {
-  token: string;
+  token?: string;
   name: string;
   cnpj?: string;
   city?: string;
@@ -312,14 +352,16 @@ export async function acceptPlatformInvitation(input: {
   isDemo?: boolean;
 }): Promise<Organization> {
   const client = getSupabaseClient();
-  const { data, error } = await client.rpc('accept_platform_invitation', {
-    p_token: input.token,
+  const commonArgs = {
     p_org_name: input.name.trim().slice(0, 160),
     p_cnpj: input.cnpj?.trim().slice(0, 32) || null,
     p_city: input.city?.trim().slice(0, 100) || null,
     p_state: input.state?.trim().slice(0, 10) || null,
     p_is_demo: Boolean(input.isDemo),
-  });
+  };
+  const { data, error } = input.token
+    ? await client.rpc('accept_platform_invitation', { p_token: input.token, ...commonArgs })
+    : await client.rpc('accept_platform_invitation_for_current_user', commonArgs);
   if (error) throw error;
   if (!data) throw new Error('O convite não retornou a empresa criada.');
   return rowToCamel<Organization>(data as Record<string, unknown>);
