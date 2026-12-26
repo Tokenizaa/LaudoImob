@@ -425,7 +425,7 @@ export function FirstAccessOnboarding({
         if (draft.propertyId) setSelectedPropertyId(draft.propertyId);
         if (draft.propertyMode) setPropertyMode(draft.propertyMode);
         if (draft.propertyForm) setPropertyForm((v) => ({ ...v, ...draft.propertyForm }));
-        if (draft.jobForm) setJobForm((v) => ({ ...v, ...draft.jobForm }));
+        if (draft.jobForm) setJobForm((v) => ({ ...v, ...draft.jobForm, valuationMethod: (draft.jobForm.valuationMethod ?? v.valuationMethod) as ValuationMethod }));
         if (draft.jobId) setSavedJobId(draft.jobId);
         if (draft.attachedDocs) setAttachedDocs(draft.attachedDocs);
         if (draft.documentForm) {
@@ -611,7 +611,7 @@ export function FirstAccessOnboarding({
         // following profile update fails, retrying step 1 updates this org
         // instead of attempting to consume the one-time invitation twice.
         const created = await acceptPlatformInvitation({
-          token: platformInvitationToken,
+          token: platformInvitationToken ?? undefined,
           name,
           cnpj: orgForm.cnpj || undefined,
           city: orgForm.city || undefined,
