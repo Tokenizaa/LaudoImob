@@ -41,6 +41,8 @@ create index if not exists demo_real_property_catalog_lookup_idx
 
 alter table public.demo_real_property_catalog enable row level security;
 
+grant select on public.demo_real_property_catalog to authenticated;
+
 drop policy if exists "Authenticated users can read active demo real listings"
   on public.demo_real_property_catalog;
 
