@@ -44,6 +44,12 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     const handlerBody = code.slice(handlerStart, handlerEnd);
 
     expect(handlerBody).toContain('setOrgForm({');
+    expect(handlerBody).toContain("documentType: 'CNPJ'");
+    expect(code).toContain('onb-org-document-type');
+    expect(code).toContain('CNPJ — Pessoa Jurídica');
+    expect(code).toContain('CPF — Pessoa Física / profissional autônomo');
+    expect(code).toContain("{orgForm.documentType && (");
+    expect(code).toContain("label={orgForm.documentType === 'CNPJ' ? 'CNPJ da empresa' : 'CPF do profissional'}");
     expect(handlerBody).toContain('name: `${DEMO_PREFIX}');
     expect(handlerBody).toContain('@example.invalid');
     expect(handlerBody).toContain('setDemoResponsiblePreview(true)');
