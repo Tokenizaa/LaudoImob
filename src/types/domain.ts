@@ -64,6 +64,8 @@ export interface Organization {
   city?: string;
   state?: string;
   address?: string;
+  zipCode?: string;
+  neighborhood?: string;
   phone?: string;
   email?: string;
   technicalResponsible?: string;
@@ -83,6 +85,8 @@ export interface OrganizationCreateInput {
   city?: string;
   state?: string;
   address?: string;
+  zipCode?: string;
+  neighborhood?: string;
   phone?: string;
   email?: string;
   technicalResponsible?: string;
@@ -98,6 +102,8 @@ export interface OrganizationUpdatePatch {
   city?: string;
   state?: string;
   address?: string;
+  zipCode?: string;
+  neighborhood?: string;
   phone?: string;
   email?: string;
   technicalResponsible?: string;

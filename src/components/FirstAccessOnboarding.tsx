@@ -182,8 +182,8 @@ export function FirstAccessOnboarding({
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [step, setStep] = useState<OnboardingStepNumber>(() => {
     if (!existingOrg) return 1;
-    if (initialStep >= 2 && initialStep <= 7) return initialStep;
-    return initialDraft.step >= 2 ? initialDraft.step : 2;
+    if (initialStep >= 2 && initialStep <= 7) return initialStep === 3 ? 4 : initialStep;
+    return initialDraft.step >= 2 ? (initialDraft.step === 3 ? 4 : initialDraft.step) : 2;
   });
 
   const [org, setOrg] = useState<Organization | null>(existingOrg);
@@ -195,6 +195,8 @@ export function FirstAccessOnboarding({
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [loadingDemoProperty, setLoadingDemoProperty] = useState(false);
+  const [lookingUpCep, setLookingUpCep] = useState(false);
+  const [locatingAddress, setLocatingAddress] = useState(false);
 
   // Step 1: Organization
   const [orgForm, setOrgForm] = useState({
@@ -204,6 +206,8 @@ export function FirstAccessOnboarding({
     city: existingOrg?.city ?? initialDraft.orgForm?.city ?? '',
     state: existingOrg?.state ?? initialDraft.orgForm?.state ?? '',
     address: existingOrg?.address ?? initialDraft.orgForm?.address ?? '',
+    zipCode: existingOrg?.zipCode ?? initialDraft.orgForm?.zipCode ?? '',
+    neighborhood: existingOrg?.neighborhood ?? initialDraft.orgForm?.neighborhood ?? '',
     phone: existingOrg?.phone ?? initialDraft.orgForm?.phone ?? '',
     email: existingOrg?.email ?? initialDraft.orgForm?.email ?? user.email ?? '',
     technicalResponsible:
@@ -553,6 +557,38 @@ export function FirstAccessOnboarding({
   const jobFamilyLabel =
     jobForm.family === 'avaliacao' ? 'Avaliação' : jobForm.family === 'pericia' ? 'Perícia' : 'Vistoria';
 
+  const lookupOrganizationCep = async (rawCep: string) => {
+    const cep = rawCep.replace(/\\D/g, '');
+    if (cep.length !== 8) return;
+    setLookingUpCep(true);
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`);
+      if (!response.ok) throw new Error('Não foi possível consultar o CEP.');
+      const result = await response.json();
+      if (result.erro) throw new Error('CEP não encontrado. Confira os números informados.');
+      setOrgForm((current) => ({ ...current, address: result.logradouro || current.address, neighborhood: result.bairro || current.neighborhood, city: result.localidade || current.city, state: result.uf || current.state }));
+      setInfoMessage('Endereço localizado pelo CEP. Confira o número e o complemento.');
+    } catch (lookupError) {
+      setError(lookupError instanceof Error ? lookupError.message : 'Falha ao consultar o CEP.');
+    } finally { setLookingUpCep(false); }
+  };
+
+  const locateOrganizationAddress = () => {
+    if (!navigator.geolocation) { setError('Este navegador não oferece suporte à localização automática.'); return; }
+    setLocatingAddress(true);
+    navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+      try {
+        const query = new URLSearchParams({ format: 'jsonv2', lat: String(coords.latitude), lon: String(coords.longitude), zoom: '18', addressdetails: '1' });
+        const response = await fetch(`https://nominatim.openstreetmap.org/reverse?${query.toString()}`);
+        if (!response.ok) throw new Error('Não foi possível localizar o endereço.');
+        const result = await response.json(), address = result.address ?? {};
+        setOrgForm((current) => ({ ...current, address: [address.road, address.house_number].filter(Boolean).join(', ') || current.address, neighborhood: address.suburb || address.neighbourhood || current.neighborhood, city: address.city || address.town || address.village || current.city, state: address.state_code?.replace(/^BR-/, '') || current.state, zipCode: address.postcode || current.zipCode }));
+        setInfoMessage('Localização identificada. Confira e ajuste o endereço antes de salvar.');
+      } catch (err) { setError(err instanceof Error ? err.message : 'Falha ao identificar o endereço.'); }
+      finally { setLocatingAddress(false); }
+    }, (err) => { setLocatingAddress(false); setError(err.code === err.PERMISSION_DENIED ? 'Permita o acesso à localização no navegador para preencher o endereço.' : 'Não foi possível obter sua localização. Informe o endereço manualmente.'); }, { enableHighAccuracy: false, timeout: 12000, maximumAge: 60000 });
+  };
+
   const persistStepProgress = async (targetOrgId: string, nextStep: OnboardingStepNumber) => {
     try {
       await updateOrganization(targetOrgId, { onboardingStep: nextStep });
@@ -572,6 +608,7 @@ export function FirstAccessOnboarding({
     }
     setBusy(true);
     try {
+      let organizationToSync: Organization | null = org;
       if (org) {
         if (demoFilledSteps.has(1)) {
           await persistStepProgress(org.id, 2);
@@ -585,6 +622,8 @@ export function FirstAccessOnboarding({
           city: orgForm.city || undefined,
           state: orgForm.state || undefined,
           address: orgForm.address || undefined,
+          zipCode: orgForm.zipCode || undefined,
+          neighborhood: orgForm.neighborhood || undefined,
           phone: orgForm.phone || undefined,
           email: orgForm.email || undefined,
           technicalResponsible: orgForm.technicalResponsible || undefined,
@@ -598,12 +637,15 @@ export function FirstAccessOnboarding({
           city: orgForm.city || undefined,
           state: orgForm.state.toUpperCase() || undefined,
           address: orgForm.address || undefined,
+          zipCode: orgForm.zipCode || undefined,
+          neighborhood: orgForm.neighborhood || undefined,
           phone: orgForm.phone || undefined,
           email: orgForm.email || undefined,
           technicalResponsible: orgForm.technicalResponsible || undefined,
           professionalRegistration: orgForm.professionalRegistration || undefined,
           onboardingStep: 2,
         };
+        organizationToSync = updatedOrg;
         setOrg(updatedOrg);
         onOrgCreatedOrUpdated(updatedOrg);
       } else {
@@ -624,6 +666,8 @@ export function FirstAccessOnboarding({
 
         await updateOrganization(created.id, {
           address: orgForm.address || undefined,
+          zipCode: orgForm.zipCode || undefined,
+          neighborhood: orgForm.neighborhood || undefined,
           phone: orgForm.phone || undefined,
           email: orgForm.email || undefined,
           technicalResponsible: orgForm.technicalResponsible || undefined,
@@ -634,6 +678,8 @@ export function FirstAccessOnboarding({
         const initializedOrg: Organization = {
           ...created,
           address: orgForm.address || undefined,
+          zipCode: orgForm.zipCode || undefined,
+          neighborhood: orgForm.neighborhood || undefined,
           phone: orgForm.phone || undefined,
           email: orgForm.email || undefined,
           technicalResponsible: orgForm.technicalResponsible || undefined,
@@ -641,8 +687,25 @@ export function FirstAccessOnboarding({
           onboardingCompleted: false,
           onboardingStep: 2,
         };
+        organizationToSync = initializedOrg;
         setOrg(initializedOrg);
         onOrgCreatedOrUpdated(initializedOrg);
+      }
+      if (organizationToSync) {
+        const normalizedDocument = orgForm.cnpj.replace(/\\D/g, '');
+        const matchingClient = existingClients.find((item) => normalizedDocument && item.document?.replace(/\\D/g, '') === normalizedDocument)
+          ?? existingClients.find((item) => item.name.trim().toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
+        const clientPayload = {
+          type: orgForm.documentType === 'CPF' || (!orgForm.documentType && normalizedDocument.length > 0 && normalizedDocument.length <= 11) ? 'PF' as const : 'PJ' as const,
+          name, document: orgForm.cnpj.trim() || undefined, email: orgForm.email.trim() || undefined, phone: orgForm.phone.trim() || undefined,
+          address: orgForm.address.trim() || undefined, city: orgForm.city.trim() || undefined, state: orgForm.state.trim().toUpperCase() || undefined,
+          notes: orgForm.technicalResponsible.trim() ? `Representante/responsável principal: ${orgForm.technicalResponsible.trim()}` : undefined,
+          ...(demoFilledSteps.has(1) ? { isDemo: true } : {}),
+        };
+        const clientId = await saveClient(organizationToSync.id, clientPayload, matchingClient?.id);
+        const synchronizedClient: Client = { id: clientId, organizationId: organizationToSync.id, ...clientPayload, createdBy: user.uid };
+        setSavedClientRecord(synchronizedClient); setSelectedClientId(clientId); setClientMode('existing');
+        setClientForm({ ...EMPTY_CLIENT_FORM, type: clientPayload.type, name, document: clientPayload.document ?? '', email: clientPayload.email ?? '', phone: clientPayload.phone ?? '', address: clientPayload.address ?? '', city: clientPayload.city ?? '', state: clientPayload.state ?? '', notes: clientPayload.notes ?? '' });
       }
       if (!demoFilledSteps.has(1) && !propertyForm.city && orgForm.city) {
         setPropertyForm((p) => ({
@@ -669,8 +732,8 @@ export function FirstAccessOnboarding({
     }
     const ok = await verifyMembershipNow(org.id);
     if (!ok) return;
-    await persistStepProgress(org.id, 3);
-    setStep(3);
+    await persistStepProgress(org.id, 4);
+    setStep(4);
   };
 
   // --- Step 3 Submit (Client) ---
@@ -1251,8 +1314,9 @@ export function FirstAccessOnboarding({
     }
   };
 
-  const currentStepMeta = ONBOARDING_STEPS[step - 1];
-  const progressPercent = Math.round((step / 7) * 100);
+  const currentStepIndex = Math.max(0, ONBOARDING_STEPS.findIndex((item) => item.number === step));
+  const currentStepMeta = ONBOARDING_STEPS[currentStepIndex];
+  const progressPercent = Math.round(((currentStepIndex + 1) / ONBOARDING_STEPS.length) * 100);
 
   const guideStepFields = useMemo<Record<string, unknown>>(() => {
     if (step === 1) return orgForm;
@@ -1413,7 +1477,7 @@ export function FirstAccessOnboarding({
         <Card className="p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[14px] font-semibold text-[var(--text-primary)]">
-              Etapa {step} de 7 · {currentStepMeta.shortTitle}
+              Etapa {currentStepIndex + 1} de {ONBOARDING_STEPS.length} · {currentStepMeta.shortTitle}
             </span>
             <span className="text-[13px] font-mono tabular-nums text-[var(--text-muted)]">
               {progressPercent}%
@@ -1425,18 +1489,18 @@ export function FirstAccessOnboarding({
               style={{ width: `${progressPercent}%` }}
             />
           </div>
-          <ol className="hidden md:grid grid-cols-7 gap-2 pt-1">
+          <ol className="hidden md:grid grid-cols-6 gap-2 pt-1">
             {ONBOARDING_STEPS.map((s) => {
-              const completed = s.number < step;
+              const completed = ONBOARDING_STEPS.indexOf(s) < currentStepIndex;
               const active = s.number === step;
-              const reachable = Boolean(org) && s.number <= Math.max(step, 2);
+              const reachable = Boolean(org) && ONBOARDING_STEPS.indexOf(s) <= Math.max(currentStepIndex, 1);
               return (
                 <li key={s.number}>
                   <button
                     type="button"
-                    disabled={!reachable && s.number > step}
+                    disabled={!reachable && ONBOARDING_STEPS.indexOf(s) > currentStepIndex}
                     onClick={() => {
-                      if (s.number < step && (org || s.number === 1)) {
+                      if (ONBOARDING_STEPS.indexOf(s) < currentStepIndex && (org || s.number === 1)) {
                         setError(null);
                         setInfoMessage(null);
                         setStep(s.number);
@@ -1599,39 +1663,24 @@ export function FirstAccessOnboarding({
                     placeholder="contato@escritorio.com.br"
                   />
                 </Field>
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-2">
-                    <Field label="Cidade" htmlFor="onb-org-city">
-                      <Input
-                        id="onb-org-city"
-                        value={orgForm.city}
-                        onChange={(e) => setOrgForm((p) => ({ ...p, city: e.target.value }))}
-                        placeholder="São Paulo"
-                      />
+                <div className="sm:col-span-2 flex flex-wrap items-end gap-3">
+                  <div className="w-full sm:w-44">
+                    <Field label="CEP" htmlFor="onb-org-cep">
+                      <Input id="onb-org-cep" value={orgForm.zipCode} onChange={(e) => { const zipCode = e.target.value.replace(/\\D/g, '').slice(0, 8); setOrgForm((p) => ({ ...p, zipCode })); if (zipCode.length === 8) void lookupOrganizationCep(zipCode); }} placeholder="00000-000" inputMode="numeric" maxLength={9} />
                     </Field>
                   </div>
-                  <Field label="UF" htmlFor="onb-org-state">
-                    <Input
-                      id="onb-org-state"
-                      maxLength={2}
-                      value={orgForm.state}
-                      onChange={(e) =>
-                        setOrgForm((p) => ({ ...p, state: e.target.value.toUpperCase() }))
-                      }
-                      placeholder="SP"
-                      className="font-mono uppercase"
-                    />
-                  </Field>
+                  <Button type="button" variant="secondary" disabled={lookingUpCep} onClick={() => void lookupOrganizationCep(orgForm.zipCode)}>{lookingUpCep ? 'Buscando CEP…' : 'Buscar CEP'}</Button>
+                  <Button type="button" variant="secondary" disabled={locatingAddress} onClick={locateOrganizationAddress}>{locatingAddress ? 'Localizando…' : 'Usar minha localização'}</Button>
                 </div>
                 <div className="sm:col-span-2">
-                  <Field label="Endereço" htmlFor="onb-org-address">
-                    <Input
-                      id="onb-org-address"
-                      value={orgForm.address}
-                      onChange={(e) => setOrgForm((p) => ({ ...p, address: e.target.value }))}
-                      placeholder="Rua, número, sala ou bairro"
-                    />
+                  <Field label="Rua / logradouro" htmlFor="onb-org-address">
+                    <Input id="onb-org-address" value={orgForm.address} onChange={(e) => setOrgForm((p) => ({ ...p, address: e.target.value }))} placeholder="Preenchido automaticamente pelo CEP" />
                   </Field>
+                </div>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <Field label="Bairro" htmlFor="onb-org-neighborhood"><Input id="onb-org-neighborhood" value={orgForm.neighborhood} onChange={(e) => setOrgForm((p) => ({ ...p, neighborhood: e.target.value }))} /></Field>
+                  <Field label="Cidade" htmlFor="onb-org-city"><Input id="onb-org-city" value={orgForm.city} onChange={(e) => setOrgForm((p) => ({ ...p, city: e.target.value }))} placeholder="Porto Alegre" /></Field>
+                  <Field label="UF" htmlFor="onb-org-state"><Input id="onb-org-state" maxLength={2} value={orgForm.state} onChange={(e) => setOrgForm((p) => ({ ...p, state: e.target.value.toUpperCase() }))} placeholder="RS" className="font-mono uppercase" /></Field>
                 </div>
                 <Field label="Responsável técnico (opcional)" htmlFor="onb-org-rt">
                   <Input
@@ -1750,61 +1799,6 @@ export function FirstAccessOnboarding({
                     {(demoResponsibleIdentity ?? demoData.step2ResponsiblePreview).note}
                   </p>
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* STEP 3 — Primeiro Cliente */}
-          {step === 3 && (
-            <div className="space-y-5">
-              {existingClients.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant={clientMode === 'existing' ? 'primary' : 'secondary'}
-                    onClick={() => setClientMode('existing')}
-                  >
-                    Selecionar cliente existente ({existingClients.length})
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant={clientMode === 'new' ? 'primary' : 'secondary'}
-                    onClick={() => {
-                      setClientMode('new');
-                      setSelectedClientId('');
-                      if (savedClientRecord && existingClients.some((item) => item.id === savedClientRecord.id)) {
-                        setSavedClientRecord(null);
-                      }
-                    }}
-                  >
-                    Cadastrar novo cliente
-                  </Button>
-                </div>
-              )}
-
-              {clientMode === 'existing' && existingClients.length > 0 ? (
-                <Field label="Cliente existente" htmlFor="onb-client-select" required>
-                  <Select
-                    id="onb-client-select"
-                    value={selectedClientId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setSelectedClientId(nextId);
-                      const selected = existingClients.find((item) => item.id === nextId) ?? null;
-                      setSavedClientRecord(selected);
-
-                    }}
-                  >
-                    <option value="">Selecione um cliente...</option>
-                    {existingClients.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({c.type})
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : (
-                <ClientFormFields value={clientForm} onChange={setClientForm} />
               )}
             </div>
           )}
@@ -2503,7 +2497,7 @@ export function FirstAccessOnboarding({
                   onClick={() => {
                     setError(null);
                     setInfoMessage(null);
-                    setStep((s) => Math.max(1, s - 1) as OnboardingStepNumber);
+                    setStep((s) => (s === 4 ? 2 : Math.max(1, s - 1)) as OnboardingStepNumber);
                   }}
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -2552,13 +2546,6 @@ export function FirstAccessOnboarding({
                   onClick={() => void handleStep2Continue()}
                 >
                   Confirmar e continuar
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              )}
-
-              {step === 3 && (
-                <Button variant="primary" disabled={busy} onClick={() => void handleStep3Submit()}>
-                  {busy ? 'Salvando cliente...' : 'Salvar cliente e avançar'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
@@ -2617,7 +2604,7 @@ export function FirstAccessOnboarding({
           onMessagesChange={setGuideMessages}
           defaultOpen={guideOpen}
           onOpenChange={setGuideOpen}
-          canApplySuggestions={step === 1 || step === 3 || step === 4 || step === 5}
+          canApplySuggestions={step === 1 || step === 4 || step === 5}
           onApplySuggestions={handleApplyGuideSuggestions}
         />
       </main>

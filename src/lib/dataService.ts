@@ -266,6 +266,8 @@ export async function createOrganization(input: OrganizationCreateInput): Promis
       let org = rowToCamel<Organization>(data as Record<string, unknown>);
       const extraPatch: Record<string, unknown> = camelToRow({
         address: input.address?.trim() || undefined,
+        zipCode: input.zipCode?.trim() || undefined,
+        neighborhood: input.neighborhood?.trim() || undefined,
         phone: input.phone?.trim() || undefined,
         email: input.email?.trim() || undefined,
         technicalResponsible: input.technicalResponsible?.trim() || undefined,

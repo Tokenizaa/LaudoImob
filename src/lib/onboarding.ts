@@ -30,12 +30,6 @@ export const ONBOARDING_STEPS: readonly OnboardingStepMeta[] = [
     description: 'Confirme seu vínculo de administrador ativo e dados de acesso.',
   },
   {
-    number: 3,
-    shortTitle: 'Cliente',
-    title: 'Agora vamos cadastrar seu primeiro cliente.',
-    description: 'Informe quem está contratando o serviço ou selecione um cliente já cadastrado.',
-  },
-  {
     number: 4,
     shortTitle: 'Imóvel',
     title: 'Agora vamos cadastrar o imóvel que será objeto do seu trabalho.',
@@ -79,6 +73,8 @@ export interface OnboardingDraft {
     city: string;
     state: string;
     address: string;
+    zipCode?: string;
+    neighborhood?: string;
     phone: string;
     email: string;
     technicalResponsible: string;
@@ -164,7 +160,7 @@ export function loadOnboardingDraft(uid: string): OnboardingDraft | null {
     if (!Number.isFinite(stepNum) || stepNum < 1 || stepNum > 7) {
       return { ...parsed, step: 1 };
     }
-    return { ...parsed, step: Math.floor(stepNum) as OnboardingStepNumber };
+    return { ...parsed, step: (Math.floor(stepNum) === 3 ? 4 : Math.floor(stepNum)) as OnboardingStepNumber };
   } catch {
     return null;
   }
@@ -225,7 +221,7 @@ export function determineInitialOnboardingStep(params: {
 
   // Progressive routing for existing partial organizations.
   if (clients.length === 0 && properties.length === 0 && jobs.length === 0) {
-    return 3;
+    return 4;
   }
   if (properties.length === 0) {
     return 4;
@@ -233,5 +229,5 @@ export function determineInitialOnboardingStep(params: {
   if (jobs.length === 0) {
     return 5;
   }
-  return 3;
+  return 4;
 }
