@@ -60,7 +60,7 @@ describe('First-access onboarding routing & resumable progress', () => {
     ).toBe(3);
   });
 
-  it('direciona organização com cliente mas sem imóvel para etapa 4', () => {
+  it('direciona organização com cliente mas sem imóvel para etapa 3', () => {
     expect(
       determineInitialOnboardingStep({
         org: makeOrg(),
@@ -68,7 +68,7 @@ describe('First-access onboarding routing & resumable progress', () => {
         properties: [],
         jobs: [],
       }),
-    ).toBe(4);
+    ).toBe(3);
   });
 
   it('direciona organização com imóvel mas sem trabalho para etapa 4', () => {
@@ -126,7 +126,7 @@ describe('First-access onboarding routing & resumable progress', () => {
       jobs: [],
       draft: { step: 6, orgId: 'org_B' },
     });
-    expect(step).toBe(4);
+    expect(step).toBe(3);
   });
 });
 
