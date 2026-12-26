@@ -56,8 +56,8 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(handlerBody).toContain('setDemoResponsiblePreview(true)');
     expect(code).toContain('setClientForm({ ...EMPTY_CLIENT_FORM, type: clientPayload.type');
     expect(code).toContain('saveClient(organizationToSync.id, clientPayload, matchingClient?.id)');
-    expect(handlerBody).toContain('fetchRandomDemoCatalogProperty');
-    expect(handlerBody).toContain('buildDemoCatalogPropertyProvenance');
+    expect(handlerBody).toContain('fetchRandomRealDemoProperty');
+    expect(handlerBody).toContain('buildRealDemoPropertyProvenance');
     expect(handlerBody).not.toContain('setPropertyForm(demoData.step4PropertyForm)');
     expect(handlerBody).toContain('setJobForm(nextJob)');
     expect(handlerBody).toContain('setStagedDemoDocs(demoData.step6DocumentForm.previewDocs)');
@@ -331,24 +331,22 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
   });
 
 
-  it('21. O preenchimento do imóvel no onboarding usa catálogo persistente de fixtures, não depende de anúncios públicos', () => {
+  it('21. O preenchimento do imóvel no onboarding usa anúncios públicos reais persistidos para testes', () => {
     const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
     const client = readProjectFile('src/lib/demoPropertyClient.ts');
     const server = readProjectFile('server.ts');
-    const migration = readProjectFile('supabase/migrations/20261226100000_demo_property_catalog.sql');
+    const migration = readProjectFile('supabase/migrations/20261226120000_demo_real_property_catalog.sql');
 
-    expect(onboarding).toContain('fetchRandomDemoCatalogProperty');
-    expect(onboarding).toContain('buildDemoCatalogPropertyProvenance');
-    expect(onboarding).not.toContain('fetchRandomRealDemoProperty');
-    expect(client).toContain("fetch('/api/demo/catalog-property'");
-    expect(client).toContain('IMÓVEL SINTÉTICO DO CATÁLOGO INTERNO DE TESTES');
-    expect(server).toContain("app.post('/api/demo/catalog-property'");
-    expect(server).toContain(".from('demo_property_catalog')");
-    expect(server).toContain("'location_then_type'");
-    expect(migration).toContain('alter table public.demo_property_catalog enable row level security');
-    expect(migration).toContain('grant select on public.demo_property_catalog to authenticated');
-    expect(migration).toContain("('demo_prop_poa_apto_001'");
-    expect(migration).toContain("'DADO SINTÉTICO DE DEMONSTRAÇÃO");
+    expect(onboarding).toContain('fetchRandomRealDemoProperty');
+    expect(onboarding).toContain('buildRealDemoPropertyProvenance');
+    expect(onboarding).not.toContain('fetchRandomDemoCatalogProperty');
+    expect(client).toContain("fetch('/api/demo/random-property'");
+    expect(client).toContain('IMÓVEL REAL — DADO DE AFERIÇÃO DA PLATAFORMA');
+    expect(server).toContain('loadDemoRealPropertyListings');
+    expect(server).toContain(".from('demo_real_property_catalog')");
+    expect(migration).toContain('alter table public.demo_real_property_catalog enable row level security');
+    expect(migration).toContain('grant select on public.demo_real_property_catalog to authenticated');
+    expect(migration).toContain("unique(provider_id, external_id)");
   });
 
   it('12. Botão global de carga demo (seedExplicitDemoData) continua compatível com a mesma fonte central', () => {
