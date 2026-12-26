@@ -7,7 +7,7 @@ import type {
   TechnicalJob,
 } from '../types/domain.ts';
 
-export type OnboardingStepNumber = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type OnboardingStepNumber = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface OnboardingStepMeta {
   number: OnboardingStepNumber;
@@ -30,25 +30,25 @@ export const ONBOARDING_STEPS: readonly OnboardingStepMeta[] = [
     description: 'Confirme seu vínculo de administrador ativo e dados de acesso.',
   },
   {
-    number: 4,
+    number: 3,
     shortTitle: 'Imóvel',
     title: 'Agora vamos cadastrar o imóvel que será objeto do seu trabalho.',
     description: 'Os vínculos entre cliente, proprietário e imóvel permanecem independentes.',
   },
   {
-    number: 5,
+    number: 4,
     shortTitle: 'Operação',
     title: 'Qual será seu primeiro trabalho?',
     description: 'Escolha a modalidade inicial reutilizando a estrutura técnica padrão da plataforma.',
   },
   {
-    number: 6,
+    number: 5,
     shortTitle: 'Documentos',
     title: 'Documentos iniciais',
     description: 'Anexe arquivos do cliente, imóvel ou trabalho, ou pule para enviar depois.',
   },
   {
-    number: 7,
+    number: 6,
     shortTitle: 'Revisão',
     title: 'Revisão e conclusão',
     description: 'Confira o resumo da configuração inicial antes de acessar seu primeiro trabalho.',
@@ -160,7 +160,9 @@ export function loadOnboardingDraft(uid: string): OnboardingDraft | null {
     if (!Number.isFinite(stepNum) || stepNum < 1 || stepNum > 7) {
       return { ...parsed, step: 1 };
     }
-    return { ...parsed, step: (Math.floor(stepNum) === 3 ? 4 : Math.floor(stepNum)) as OnboardingStepNumber };
+    const legacyStep = Math.floor(stepNum);
+    const normalizedStep = legacyStep <= 2 ? legacyStep : legacyStep <= 4 ? 3 : legacyStep - 1;
+    return { ...parsed, step: Math.min(6, normalizedStep) as OnboardingStepNumber };
   } catch {
     return null;
   }
@@ -215,19 +217,19 @@ export function determineInitialOnboardingStep(params: {
   }
 
   // Resume valid draft step scoped to the same org when available.
-  if (draft && draft.orgId === org.id && draft.step >= 2 && draft.step <= 7) {
+  if (draft && draft.orgId === org.id && draft.step >= 2 && draft.step <= 6) {
     return draft.step;
   }
 
   // Progressive routing for existing partial organizations.
   if (clients.length === 0 && properties.length === 0 && jobs.length === 0) {
-    return 4;
+    return 3;
   }
   if (properties.length === 0) {
     return 4;
   }
   if (jobs.length === 0) {
-    return 5;
+    return 4;
   }
   return 4;
 }
