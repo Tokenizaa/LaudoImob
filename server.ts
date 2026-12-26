@@ -70,7 +70,12 @@ import {
   listNationalMarketProviderStatuses as listMarketProviderStatuses,
 } from './src/server/nationalMarketResearch.ts';
 import { collectPublicDemoPropertyListings } from './src/server/nationalMarketCollectors.ts';
-import type { RawMarketListing } from './src/engine/marketResearchEngine.ts';
+import {
+  deduplicateCandidates,
+  normalizeAndScoreCandidate,
+  summarizeCandidatesCounts,
+  type RawMarketListing,
+} from './src/engine/marketResearchEngine.ts';
 import {
   retrieveGroundedEvidence,
   type RagInputRecord,
@@ -243,6 +248,60 @@ function normalizeCriteriaFromBody(
         : 'todos',
     allowControlledRelaxation: rawCrit.allowControlledRelaxation !== false,
   };
+}
+
+async function loadDemoRealPropertyListings(
+  token: string,
+  criteria: MarketSearchCriteria,
+): Promise<RawMarketListing[]> {
+  try {
+    const db = createSupabaseUserClient(token);
+    const { data, error } = await db
+      .from('demo_real_property_catalog')
+      .select('*')
+      .eq('is_active', true)
+      .eq('is_demo', true)
+      .eq('city', criteria.city)
+      .eq('state', criteria.state)
+      .ilike('property_type', criteria.propertyType)
+      .limit(100);
+
+    if (error || !Array.isArray(data)) {
+      if (error) console.warn('Catálogo de anúncios reais de demonstração indisponível:', error.message);
+      return [];
+    }
+
+    return data.map((row: Record<string, unknown>) => ({
+      providerId: String(row.provider_id || 'quintoandar'),
+      sourceName: String(row.source_name || 'Fonte imobiliária'),
+      externalId: typeof row.external_id === 'string' ? row.external_id : undefined,
+      listingUrl: typeof row.listing_url === 'string' ? row.listing_url : undefined,
+      title: typeof row.title === 'string' ? row.title : undefined,
+      description: typeof row.description === 'string' ? row.description : undefined,
+      propertyCategory: row.property_category === 'rural' ? 'rural' : 'urbano',
+      propertyType: typeof row.property_type === 'string' ? row.property_type : criteria.propertyType,
+      transactionType: 'oferta',
+      dataNature: 'anuncio',
+      usageTerms: typeof row.usage_terms === 'string' ? row.usage_terms : undefined,
+      confidenceLevel: 'media',
+      limitations: typeof row.limitations === 'string' ? row.limitations : undefined,
+      totalPrice: typeof row.total_price === 'number' ? row.total_price : Number(row.total_price),
+      area: typeof row.area === 'number' ? row.area : Number(row.area),
+      address: typeof row.address === 'string' ? row.address : undefined,
+      neighborhood: typeof row.neighborhood === 'string' ? row.neighborhood : undefined,
+      city: typeof row.city === 'string' ? row.city : criteria.city,
+      state: typeof row.state === 'string' ? row.state : criteria.state,
+      bedrooms: typeof row.bedrooms === 'number' ? row.bedrooms : undefined,
+      bathrooms: typeof row.bathrooms === 'number' ? row.bathrooms : undefined,
+      parkingSpaces: typeof row.parking_spaces === 'number' ? row.parking_spaces : undefined,
+      publishedAt: typeof row.published_at === 'string' ? row.published_at : undefined,
+      isDemo: true,
+      images: Array.isArray(row.images) ? row.images as RawMarketListing['images'] : [],
+    }));
+  } catch (error) {
+    console.warn('Falha ao consultar catálogo de anúncios reais de demonstração:', error);
+    return [];
+  }
 }
 
 function sanitizeRagRecords(raw: unknown): RagInputRecord[] {
@@ -838,7 +897,14 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const collector = options.demoPropertyCollector ?? collectPublicDemoPropertyListings;
-      const listings = await collector(criteria);
+      const liveListings = await collector(criteria);
+      const token = extractBearerToken(req.headers.authorization);
+      const storedListings = token ? await loadDemoRealPropertyListings(token, criteria) : [];
+      const listingsByUrl = new Map<string, RawMarketListing>();
+      for (const item of [...liveListings, ...storedListings]) {
+        if (item.listingUrl) listingsByUrl.set(item.listingUrl, item);
+      }
+      const listings = Array.from(listingsByUrl.values());
       const eligible = listings.filter((item) =>
         item.dataNature === 'anuncio' && item.transactionType === 'oferta' &&
         Boolean(item.listingUrl && item.sourceName && item.city && item.state && item.totalPrice && item.area),
@@ -1069,6 +1135,30 @@ export async function createApp(options: CreateAppOptions = {}) {
 
       const startedAtIso = new Date().toISOString();
       const result = await executeMarketSearch(criteria);
+      const token = extractBearerToken(req.headers.authorization);
+      const storedListings = token ? await loadDemoRealPropertyListings(token, criteria) : [];
+      if (storedListings.length > 0) {
+        const storedCandidates = storedListings.map((listing) =>
+          normalizeAndScoreCandidate(listing, result.criteriaUsed, result.searchId, new Date().toISOString()),
+        );
+        result.candidates = deduplicateCandidates([...result.candidates, ...storedCandidates]);
+        result.counts = summarizeCandidatesCounts(result.candidates);
+        result.providersQueried.push({
+          providerId: 'quintoandar_demo_catalog',
+          name: 'QuintoAndar — anúncios públicos capturados para testes',
+          kind: 'dados_abertos_publicos',
+          dataNature: 'anuncio',
+          status: 'sucesso',
+          returnedCount: storedListings.length,
+          message: 'Anúncios públicos persistidos no catálogo de testes e associados à pesquisa. Preços são ofertas, não transações.',
+          elapsedMs: 0,
+        });
+        if (result.lifecycleStatus === 'sem_referencias' || result.lifecycleStatus === 'falha_temporaria') {
+          result.lifecycleStatus = 'parcial';
+        }
+        result.coverageNote = `${result.coverageNote} Catálogo de testes: ${storedListings.length} anúncios públicos adicionais disponíveis.`;
+        result.warnings.push('A pesquisa incluiu anúncios públicos persistidos no catálogo interno de testes. São ofertas anunciadas, não transações; revise cada amostra e confirme os dados na fonte antes de qualquer conclusão técnica.');
+      }
       const finishedAtIso = new Date().toISOString();
       const runRecord = {
         runId: `prun_${result.searchId}`,
