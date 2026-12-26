@@ -990,6 +990,8 @@ export function FirstAccessOnboarding({
     if (step === 1) {
       const suffix = Math.random().toString(36).slice(2, 7).toUpperCase();
       const companyNames = ['Engenharia e Avaliações', 'Núcleo Técnico Imobiliário', 'Perícias e Consultoria', 'Avalia Sul Engenharia'];
+      const responsibleNames = ['Marcos Vinícius Andrade', 'Fernanda Costa Ribeiro', 'Rafael Martins Lopes', 'Juliana Pereira Duarte'];
+      const responsibleName = responsibleNames[Math.floor(Math.random() * responsibleNames.length)];
       setOrgForm({
         ...demoData.step1OrgForm,
         name: `${DEMO_PREFIX} ${companyNames[Math.floor(Math.random() * companyNames.length)]} ${suffix}`,
@@ -999,6 +1001,8 @@ export function FirstAccessOnboarding({
         address: 'Rua de Demonstração, 100 — endereço fictício',
         city: 'Porto Alegre',
         state: 'RS',
+        technicalResponsible: `${DEMO_PREFIX} ${responsibleName}`,
+        professionalRegistration: `DEMO-CREA-RS ${suffix}`,
       });
       markDemoStep(1);
       setInfoMessage(
