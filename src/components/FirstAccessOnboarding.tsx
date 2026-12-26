@@ -197,6 +197,7 @@ export function FirstAccessOnboarding({
   const [loadingDemoProperty, setLoadingDemoProperty] = useState(false);
   const [lookingUpCep, setLookingUpCep] = useState(false);
   const [locatingAddress, setLocatingAddress] = useState(false);
+  const clientSyncStartedRef = useRef(false);
 
   // Step 1: Organization
   const [orgForm, setOrgForm] = useState({
@@ -523,6 +524,32 @@ export function FirstAccessOnboarding({
     }
   }, [step, org?.id]);
 
+  // Reconcile older onboarding drafts that reached the former client step.
+  useEffect(() => {
+    if (!draftHydrated || !org || savedClientRecord || selectedClientId || clientSyncStartedRef.current) return;
+    clientSyncStartedRef.current = true;
+    const normalizedDocument = (org.cnpj ?? '').replace(/\\D/g, '');
+    const matchingClient = existingClients.find((item) => normalizedDocument && item.document?.replace(/\\D/g, '') === normalizedDocument)
+      ?? existingClients.find((item) => item.name.trim().toLocaleLowerCase('pt-BR') === org.name.trim().toLocaleLowerCase('pt-BR'));
+    const payload = {
+      type: normalizedDocument.length > 0 && normalizedDocument.length <= 11 ? 'PF' as const : 'PJ' as const,
+      name: org.name, document: org.cnpj || undefined, email: org.email || undefined,
+      phone: org.phone || undefined, address: org.address || undefined, city: org.city || undefined,
+      state: org.state?.toUpperCase() || undefined,
+      notes: org.technicalResponsible ? `Representante/responsável principal: ${org.technicalResponsible}` : undefined,
+      ...(org.isDemo ? { isDemo: true } : {}),
+    };
+    void saveClient(org.id, payload, matchingClient?.id).then((clientId) => {
+      const record: Client = { id: clientId, organizationId: org.id, ...payload, createdBy: user.uid };
+      setSavedClientRecord(record); setSelectedClientId(clientId); setClientMode('existing');
+      setClientForm({ ...EMPTY_CLIENT_FORM, type: payload.type, name: payload.name, document: payload.document ?? '', email: payload.email ?? '', phone: payload.phone ?? '', address: payload.address ?? '', city: payload.city ?? '', state: payload.state ?? '', notes: payload.notes ?? '' });
+    }).catch((syncError) => {
+      clientSyncStartedRef.current = false;
+      setError(toUserFriendlyError(syncError, 'Não foi possível sincronizar o cadastro da organização como cliente.'));
+    });
+  }, [draftHydrated, org?.id, existingClients, savedClientRecord, selectedClientId, user.uid]);
+
+
   // Keep modality aligned with selected family
   const handleSelectFamily = (family: 'avaliacao' | 'vistoria' | 'pericia') => {
     const defaultModality: JobModality =
@@ -702,6 +729,7 @@ export function FirstAccessOnboarding({
           notes: orgForm.technicalResponsible.trim() ? `Representante/responsável principal: ${orgForm.technicalResponsible.trim()}` : undefined,
           ...(demoFilledSteps.has(1) ? { isDemo: true } : {}),
         };
+        clientSyncStartedRef.current = true;
         const clientId = await saveClient(organizationToSync.id, clientPayload, matchingClient?.id);
         const synchronizedClient: Client = { id: clientId, organizationId: organizationToSync.id, ...clientPayload, createdBy: user.uid };
         setSavedClientRecord(synchronizedClient); setSelectedClientId(clientId); setClientMode('existing');
@@ -1684,14 +1712,14 @@ export function FirstAccessOnboarding({
                   <Field label="Cidade" htmlFor="onb-org-city"><Input id="onb-org-city" value={orgForm.city} onChange={(e) => setOrgForm((p) => ({ ...p, city: e.target.value }))} placeholder="Porto Alegre" /></Field>
                   <Field label="UF" htmlFor="onb-org-state"><Input id="onb-org-state" maxLength={2} value={orgForm.state} onChange={(e) => setOrgForm((p) => ({ ...p, state: e.target.value.toUpperCase() }))} placeholder="RS" className="font-mono uppercase" /></Field>
                 </div>
-                <Field label="Responsável técnico (opcional)" htmlFor="onb-org-rt">
+                <Field label="Representante principal da empresa/profissional" htmlFor="onb-org-rt">
                   <Input
                     id="onb-org-rt"
                     value={orgForm.technicalResponsible}
                     onChange={(e) =>
                       setOrgForm((p) => ({ ...p, technicalResponsible: e.target.value }))
                     }
-                    placeholder="Nome do engenheiro ou arquiteto"
+                    placeholder="Nome completo do representante principal"
                   />
                 </Field>
                 <Field label="Registro profissional CREA/CAU (opcional)" htmlFor="onb-org-reg">
