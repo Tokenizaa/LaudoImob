@@ -329,7 +329,7 @@ export function FirstAccessOnboarding({
   const [stagedDemoDocs, setStagedDemoDocs] = useState<OnboardingAttachedDocSummary[]>([]);
   const [stagedDemoImages, setStagedDemoImages] = useState<DemoImageCatalogItem[]>([]);
   const [demoReviewPreview, setDemoReviewPreview] = useState<boolean>(
-    () => Boolean(initialDraft.demoFilledSteps?.includes(7)),
+    () => Boolean(initialDraft.demoFilledSteps?.includes(6)),
   );
   const [savingDemoDocs, setSavingDemoDocs] = useState(false);
   const [savingDemoPdf, setSavingDemoPdf] = useState(false);
