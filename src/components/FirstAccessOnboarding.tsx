@@ -183,8 +183,8 @@ export function FirstAccessOnboarding({
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [step, setStep] = useState<OnboardingStepNumber>(() => {
     if (!existingOrg) return 1;
-    if (initialStep >= 2 && initialStep <= 6) return initialStep === 3 || initialStep === 4 ? 3 : initialStep === 5 ? 4 : initialStep === 6 ? 5 : initialStep === 7 ? 6 : initialStep;
-    return initialDraft.step >= 2 ? (initialDraft.step === 3 || initialDraft.step === 4 ? 3 : initialDraft.step === 5 ? 4 : initialDraft.step === 6 ? 5 : initialDraft.step === 7 ? 6 : initialDraft.step) : 2;
+    if (initialStep >= 2 && initialStep <= 6) return initialStep;
+    return initialDraft.step >= 2 ? initialDraft.step : 2;
   });
 
   const [org, setOrg] = useState<Organization | null>(existingOrg);
