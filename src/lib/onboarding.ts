@@ -45,7 +45,7 @@ export const ONBOARDING_STEPS: readonly OnboardingStepMeta[] = [
     number: 5,
     shortTitle: 'Documentos',
     title: 'Documentos iniciais',
-    description: 'Anexe arquivos do cliente, imóvel ou trabalho, ou pule para enviar depois.',
+    description: 'Anexe os documentos disponíveis para compor o dossiê inicial. Você poderá complementar o acervo posteriormente.',
   },
   {
     number: 6,
