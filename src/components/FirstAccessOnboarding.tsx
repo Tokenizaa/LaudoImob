@@ -802,8 +802,8 @@ export function FirstAccessOnboarding({
           title: `${jobFamilyLabel} — ${found.title}`,
         }));
       }
-      await persistStepProgress(org.id, 4);
-      setStep(4);
+      await persistStepProgress(org.id, 3);
+      setStep(3);
       return;
     }
     const city = propertyForm.city.trim();
@@ -1128,7 +1128,7 @@ export function FirstAccessOnboarding({
           matricula: '',
           notes: buildRealDemoPropertyProvenance(listing),
         }));
-        markDemoStep(4);
+        markDemoStep(3);
         setInfoMessage(
           `Anúncio real selecionado aleatoriamente em ${listing.source.name}. Preço anunciado: ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(listing.totalPrice)}. Fonte e limitações registradas nas observações. Revise antes de salvar.`,
         );
@@ -1152,7 +1152,7 @@ export function FirstAccessOnboarding({
               }
             : demoData.step5JobFormValuation;
       setJobForm(nextJob);
-      markDemoStep(5);
+      markDemoStep(4);
       setInfoMessage(
         `Dados fictícios de ${jobForm.family === 'vistoria' ? 'vistoria' : jobForm.family === 'pericia' ? 'perícia' : 'avaliação'} preenchidos (${DEMO_PREFIX}). Revise e clique em "Criar trabalho e avançar".`,
       );
@@ -1166,14 +1166,14 @@ export function FirstAccessOnboarding({
       runIdempotentCatalogSync();
       const selectedImages = resolveDemoScenarioImages();
       setStagedDemoImages(selectedImages);
-      markDemoStep(6);
+      markDemoStep(5);
       setInfoMessage(
         `Metadados fictícios e ${selectedImages.length} imagem(ns) ilustrativa(s) preparados localmente. Nenhum arquivo binário ou Base64 foi gravado no banco.`,
       );
       return;
     }
     setDemoReviewPreview(true);
-    markDemoStep(7);
+    markDemoStep(6);
     setInfoMessage(
       'Modo de revisão de demonstração ativado. Você pode baixar um PDF de demonstração identificado antes de concluir.',
     );
