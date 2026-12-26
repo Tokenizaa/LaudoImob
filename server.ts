@@ -338,6 +338,7 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/rag/retrieve': ['POST'],
   '/api/market/providers': ['GET', 'POST'],
   '/api/demo/random-property': ['POST'],
+  '/api/demo/catalog-property': ['POST'],
   '/api/market/search': ['POST'],
   '/api/market/auto-search': ['POST'],
   '/api/market/auto-search/status': ['POST'],
@@ -887,6 +888,103 @@ export async function createApp(options: CreateAppOptions = {}) {
     } catch (error: unknown) {
       console.error('Erro em /api/demo/random-property:', error);
       res.status(502).json({ error: 'Não foi possível localizar anúncios reais para preencher os dados de teste. Tente novamente mais tarde.' });
+    }
+  });
+
+  // Internal synthetic property catalog for reliable onboarding/demo form filling.
+  // These fixtures are never returned as public listings or market comparables.
+  app.post('/api/demo/catalog-property', marketSearchAuth, async (req: Request, res: Response) => {
+    try {
+      const token = extractBearerToken(req.headers.authorization);
+      if (!token) {
+        res.status(401).json({ error: 'Autenticação obrigatória.' });
+        return;
+      }
+      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+      const criteriaRaw =
+        body.criteria && typeof body.criteria === 'object' && !Array.isArray(body.criteria)
+          ? (body.criteria as Record<string, unknown>)
+          : body;
+      const criteria = normalizeCriteriaFromBody(criteriaRaw, 'Apartamento');
+      if (!criteria.propertyType) {
+        res.status(400).json({ error: 'Selecione a tipologia do imóvel para carregar os dados de demonstração.' });
+        return;
+      }
+
+      const db = createSupabaseUserClient(token);
+      const category = criteria.propertyCategory === 'rural' ? 'rural' : 'urbano';
+      const propertyType = criteria.propertyType.trim();
+      const city = criteria.city.trim();
+      const state = criteria.state.trim().toUpperCase();
+
+      const queryCatalog = async (scope: 'exact' | 'type' | 'category') => {
+        let query = db
+          .from('demo_property_catalog')
+          .select('id,title,property_category,property_type,city,state,neighborhood,address,zip_code,land_area,built_area,useful_area,area,illustrative_price,bedrooms,bathrooms,parking_spaces,floors,constructive_standard,conservation_state,apparent_age,images,notes,dataset_version')
+          .eq('is_active', true)
+          .eq('is_demo', true)
+          .eq('property_category', category);
+        if (scope === 'exact') query = query.eq('property_type', propertyType).eq('city', city).eq('state', state);
+        if (scope === 'type') query = query.eq('property_type', propertyType);
+        return query.limit(50);
+      };
+
+      let result = await queryCatalog('exact');
+      let strategy: 'random' | 'location_then_type' = 'random';
+      if (result.error) throw result.error;
+      if (!result.data?.length) {
+        result = await queryCatalog('type');
+        strategy = 'location_then_type';
+        if (result.error) throw result.error;
+      }
+      if (!result.data?.length) {
+        result = await queryCatalog('category');
+        strategy = 'location_then_type';
+        if (result.error) throw result.error;
+      }
+      const candidates = result.data || [];
+      if (!candidates.length) {
+        res.status(404).json({
+          code: 'DEMO_PROPERTY_CATALOG_EMPTY',
+          error: 'Ainda não há imóveis de demonstração cadastrados para essa categoria. O catálogo precisa ser abastecido antes de usar este preenchimento.',
+        });
+        return;
+      }
+
+      const selected = candidates[Math.floor(Math.random() * candidates.length)];
+      res.json({
+        property: {
+          id: selected.id,
+          title: selected.title,
+          propertyType: selected.property_type,
+          category: selected.property_category,
+          address: selected.address,
+          neighborhood: selected.neighborhood,
+          city: selected.city,
+          state: selected.state,
+          zipCode: selected.zip_code,
+          landArea: selected.land_area == null ? undefined : Number(selected.land_area),
+          builtArea: selected.built_area == null ? undefined : Number(selected.built_area),
+          usefulArea: selected.useful_area == null ? undefined : Number(selected.useful_area),
+          area: Number(selected.area),
+          totalPrice: Number(selected.illustrative_price),
+          bedrooms: selected.bedrooms,
+          bathrooms: selected.bathrooms,
+          parkingSpaces: selected.parking_spaces,
+          images: Array.isArray(selected.images) ? selected.images : [],
+        },
+        catalog: {
+          name: 'Catálogo interno de imóveis de demonstração',
+          datasetVersion: selected.dataset_version,
+          notes: selected.notes,
+        },
+        selection: { candidateCount: candidates.length, strategy },
+        isDemo: true,
+        demoPurpose: 'afericao_da_plataforma',
+      });
+    } catch (error: unknown) {
+      console.error('Erro em /api/demo/catalog-property:', error);
+      res.status(502).json({ error: 'Não foi possível carregar um imóvel do catálogo interno de demonstração.' });
     }
   });
 
