@@ -307,7 +307,7 @@ export function FirstAccessOnboarding({
     initialDraft.guideSession?.messages ?? [],
   );
   const [guideOpen, setGuideOpen] = useState<boolean>(
-    initialDraft.guideSession?.isOpen ?? true,
+    initialDraft.guideSession?.isOpen ?? false,
   );
 
   // Centralized coherent demonstration scenario (never mutates DB until user saves)
