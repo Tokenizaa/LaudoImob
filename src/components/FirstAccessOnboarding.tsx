@@ -1091,11 +1091,11 @@ export function FirstAccessOnboarding({
       const city = propertyForm.city.trim() || orgForm.city.trim();
       const state = propertyForm.state.trim() || orgForm.state.trim();
       if (!city || !state) {
-        setError('Informe a cidade e a UF da empresa na etapa Empresa antes de buscar um imóvel real para teste.');
+        setError('Informe a cidade e a UF da empresa na etapa Empresa antes de carregar um imóvel do catálogo de demonstração.');
         return;
       }
       if (!org?.id) {
-        setError('Salve primeiro os dados da empresa para buscar um imóvel real de teste.');
+        setError('Salve primeiro os dados da empresa para carregar um imóvel do catálogo de demonstração.');
         return;
       }
       setLoadingDemoProperty(true);
@@ -1128,7 +1128,7 @@ export function FirstAccessOnboarding({
           `Imóvel sintético selecionado do catálogo interno de demonstração (${listing.catalog.name}). Valor apenas ilustrativo; não é anúncio nem amostra de mercado. Revise os campos antes de salvar.`,
         );
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Não foi possível encontrar um anúncio real para teste.');
+        setError(err instanceof Error ? err.message : 'Não foi possível carregar um imóvel do catálogo de demonstração.');
       } finally {
         setLoadingDemoProperty(false);
       }
@@ -1176,7 +1176,7 @@ export function FirstAccessOnboarding({
 
   const handlePersistStagedDemoDocs = async () => {
     if (!org || !activeProperty || stagedDemoDocs.length === 0) {
-      setError('Para gravar metadados de demonstração, conclua antes o cadastro do imóvel (etapa 4).');
+      setError('Para gravar metadados de demonstração, conclua antes o cadastro do imóvel (etapa 3).');
       return;
     }
     setError(null);
