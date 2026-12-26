@@ -47,7 +47,7 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(handlerBody).toContain('name: `${DEMO_PREFIX}');
     expect(handlerBody).toContain('@example.invalid');
     expect(handlerBody).toContain('setDemoResponsiblePreview(true)');
-    expect(handlerBody).toContain('setClientForm(nextClient)');
+    expect(handlerBody).toContain('setClientForm({ ...EMPTY_CLIENT_FORM, ...demoClient })');
     expect(handlerBody).toContain('fetchRandomRealDemoProperty');
     expect(handlerBody).toContain('buildRealDemoPropertyProvenance');
     expect(handlerBody).not.toContain('setPropertyForm(demoData.step4PropertyForm)');
@@ -126,7 +126,11 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).not.toContain('document.querySelector');
     expect(code).toContain('setOrgForm({');
     expect(code).toContain('name: `${DEMO_PREFIX}');
-    expect(code).toContain('onChange={(e) => setClientForm');
+    expect(code).toContain('ClientFormFields value={clientForm} onChange={setClientForm}');
+    const clientFields = readProjectFile('src/components/forms/ClientFormFields.tsx');
+    expect(clientFields).toContain('readOnly = false');
+    expect(clientFields).toContain('onChange({ ...value, [key]: next })');
+    expect(clientFields).toContain('onChange={(event) => update(');
     expect(code).toContain('onChange={(e) => setPropertyForm');
     expect(code).toContain('onChange={(e) => setJobForm');
   });
