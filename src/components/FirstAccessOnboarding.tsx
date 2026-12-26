@@ -1038,12 +1038,6 @@ export function FirstAccessOnboarding({
     }
   };
 
-  const handlePause = async () => {
-    if (!org) return;
-    await persistStepProgress(org.id, step);
-    onPauseToDashboard?.({ ...org, onboardingStep: step });
-  };
-
   const handleFillDemoForCurrentStep = async () => {
     setError(null);
     if (step === 1) {
@@ -1387,7 +1381,7 @@ export function FirstAccessOnboarding({
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
+      <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-6">
         {/* Welcome heading */}
         <div className="space-y-2">
           <h1 className="font-display text-[28px] sm:text-[34px] font-bold tracking-tight leading-tight text-[var(--text-primary)]">
@@ -1501,8 +1495,9 @@ export function FirstAccessOnboarding({
           </AlertBanner>
         )}
 
-        {/* Active step card */}
-        <Card className="p-5 sm:p-7 space-y-6">
+        {/* Formulário principal e assistente contextual em colunas independentes */}
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] items-start gap-5 xl:gap-6">
+        <Card className="min-w-0 p-5 sm:p-7 space-y-6">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
             <div className="space-y-1 min-w-0 flex-1">
               <h2 className="font-display text-[21px] sm:text-[23px] font-semibold text-[var(--text-primary)]">
@@ -2429,33 +2424,9 @@ export function FirstAccessOnboarding({
                   Voltar
                 </Button>
               )}
-              {org && onPauseToDashboard && step < 6 && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy || uploadingDoc}
-                  onClick={() => void handlePause()}
-                >
-                  Continuar depois
-                </Button>
-              )}
             </div>
 
             <div className="flex items-center gap-2.5 ml-auto">
-              {step === 5 && (
-                <Button
-                  variant="secondary"
-                  disabled={uploadingDoc}
-                  onClick={async () => {
-                    if (org) await persistStepProgress(org.id, 6);
-                    setError(null);
-                    setInfoMessage(null);
-                    setStep(6);
-                  }}
-                >
-                  Pular esta etapa
-                </Button>
-              )}
 
               {step === 1 && (
                 <Button variant="primary" disabled={busy} onClick={() => void handleStep1Submit()}>
@@ -2520,18 +2491,20 @@ export function FirstAccessOnboarding({
           </div>
         </Card>
 
-        {/* Discreet contextual onboarding specialist panel present on all 7 steps */}
-        <OnboardingGuidePanel
-          step={step}
-          orgId={org?.id}
-          fields={guideStepFields}
-          messages={guideMessages}
-          onMessagesChange={setGuideMessages}
-          defaultOpen={guideOpen}
-          onOpenChange={setGuideOpen}
-          canApplySuggestions={step === 1 || step === 3 || step === 4}
-          onApplySuggestions={handleApplyGuideSuggestions}
-        />
+        <aside className="w-full min-w-0 lg:sticky lg:top-6">
+          <OnboardingGuidePanel
+            step={step}
+            orgId={org?.id}
+            fields={guideStepFields}
+            messages={guideMessages}
+            onMessagesChange={setGuideMessages}
+            defaultOpen={guideOpen}
+            onOpenChange={setGuideOpen}
+            canApplySuggestions={step === 1 || step === 3 || step === 4}
+            onApplySuggestions={handleApplyGuideSuggestions}
+          />
+        </aside>
+        </div>
       </main>
     </div>
   );
