@@ -200,6 +200,7 @@ export function FirstAccessOnboarding({
   const [orgForm, setOrgForm] = useState({
     name: existingOrg?.name ?? initialDraft.orgForm?.name ?? '',
     cnpj: existingOrg?.cnpj ?? initialDraft.orgForm?.cnpj ?? '',
+    documentType: initialDraft.orgForm?.documentType ?? (existingOrg?.cnpj ? (existingOrg.cnpj.replace(/\D/g, '').length > 11 ? 'CNPJ' : 'CPF') : ''),
     city: existingOrg?.city ?? initialDraft.orgForm?.city ?? '',
     state: existingOrg?.state ?? initialDraft.orgForm?.state ?? '',
     address: existingOrg?.address ?? initialDraft.orgForm?.address ?? '',
@@ -1025,7 +1026,7 @@ export function FirstAccessOnboarding({
       setOrgForm({
         ...demoData.step1OrgForm,
         name: `${DEMO_PREFIX} ${companyNames[Math.floor(Math.random() * companyNames.length)]} ${suffix}`,
-        cnpj: '',
+        documentType: 'CNPJ',
         phone: '(51) 3000-0000',
         email: `empresa.demo.${suffix.toLowerCase()}@example.invalid`,
         address: 'Rua de Demonstração, 100 — endereço fictício',
@@ -1550,15 +1551,37 @@ export function FirstAccessOnboarding({
                     />
                   </Field>
                 </div>
-                <Field label="Documento da empresa/profissional (CNPJ ou CPF)" htmlFor="onb-org-cnpj">
-                  <Input
-                    id="onb-org-cnpj"
-                    value={orgForm.cnpj}
-                    onChange={(e) => setOrgForm((p) => ({ ...p, cnpj: e.target.value }))}
-                    placeholder="00.000.000/0001-00"
-                    className="font-mono"
-                  />
+                <Field label="Tipo de documento" htmlFor="onb-org-document-type">
+                  <Select
+                    id="onb-org-document-type"
+                    value={orgForm.documentType ?? ''}
+                    onChange={(e) => setOrgForm((p) => ({
+                      ...p,
+                      documentType: e.target.value as 'CNPJ' | 'CPF' | '',
+                      cnpj: '',
+                    }))}
+                  >
+                    <option value="">Selecione CNPJ ou CPF...</option>
+                    <option value="CNPJ">CNPJ — Pessoa Jurídica</option>
+                    <option value="CPF">CPF — Pessoa Física / profissional autônomo</option>
+                  </Select>
                 </Field>
+                {orgForm.documentType && (
+                  <Field
+                    label={orgForm.documentType === 'CNPJ' ? 'CNPJ da empresa' : 'CPF do profissional'}
+                    htmlFor="onb-org-cnpj"
+                  >
+                    <Input
+                      id="onb-org-cnpj"
+                      value={orgForm.cnpj}
+                      onChange={(e) => setOrgForm((p) => ({ ...p, cnpj: e.target.value }))}
+                      placeholder={orgForm.documentType === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'}
+                      inputMode="numeric"
+                      maxLength={orgForm.documentType === 'CNPJ' ? 18 : 14}
+                      className="font-mono"
+                    />
+                  </Field>
+                )}
                 <Field label="Telefone comercial" htmlFor="onb-org-phone">
                   <Input
                     id="onb-org-phone"
