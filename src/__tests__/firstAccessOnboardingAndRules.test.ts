@@ -33,9 +33,9 @@ describe('First-access onboarding routing & resumable progress', () => {
     });
   });
 
-  it('define exatamente as 7 etapas obrigatórias do onboarding', () => {
-    expect(ONBOARDING_STEPS).toHaveLength(7);
-    expect(ONBOARDING_STEPS.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+  it('define as 6 etapas visíveis após consolidar cliente na etapa da organização', () => {
+    expect(ONBOARDING_STEPS).toHaveLength(6);
+    expect(ONBOARDING_STEPS.map((s) => s.number)).toEqual([1, 2, 4, 5, 6, 7]);
   });
 
   it('direciona novo usuário sem organização para etapa 1', () => {
@@ -49,7 +49,7 @@ describe('First-access onboarding routing & resumable progress', () => {
     ).toBe(1);
   });
 
-  it('direciona organização sem cliente, imóvel ou trabalho para etapa 3', () => {
+  it('direciona organização sem cliente, imóvel ou trabalho para a etapa de imóvel após sincronização do cliente na etapa 1', () => {
     expect(
       determineInitialOnboardingStep({
         org: makeOrg(),
@@ -57,7 +57,7 @@ describe('First-access onboarding routing & resumable progress', () => {
         properties: [],
         jobs: [],
       }),
-    ).toBe(3);
+    ).toBe(4);
   });
 
   it('direciona organização com cliente mas sem imóvel para etapa 4', () => {
@@ -125,7 +125,7 @@ describe('First-access onboarding routing & resumable progress', () => {
       jobs: [],
       draft: { step: 6, orgId: 'org_B' },
     });
-    expect(step).toBe(3);
+    expect(step).toBe(4);
   });
 });
 

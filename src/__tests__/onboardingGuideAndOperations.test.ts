@@ -307,7 +307,7 @@ describe('onboarding_guide — Os 11 testes obrigatórios de evolução do onboa
         },
       });
       const loaded = loadOnboardingDraft('u_resume');
-      expect(loaded?.step).toBe(3);
+      expect(loaded?.step).toBe(4);
       expect(loaded?.guideSession?.messages).toHaveLength(1);
       expect(loaded?.guideSession?.messages[0].text).toBe('Dúvida sobre PJ');
     } finally {

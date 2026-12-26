@@ -23,14 +23,14 @@ function pdfContainsText(pdfBuffer: Uint8Array, text: string): boolean {
 }
 
 describe('Delegação — Preenchimento com dados fictícios realistas no onboarding (12 testes)', () => {
-  it('1. Botão "Preencher com dados de teste" é renderizado em todas as 7 etapas reais do onboarding', () => {
+  it('1. Botão "Preencher com dados de teste" é renderizado nas 6 etapas visíveis do onboarding', () => {
     const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
     expect(code).toContain('Preencher com dados de teste');
     expect(code).toContain('data-testid={`fill-demo-step-${step}`}');
-    // Inside the common active step card header (present for steps 1, 2, 3, 4, 5, 6, 7)
+    // The former client step is intentionally absent from the visible onboarding.
     expect(code).toContain('if (step === 1)');
     expect(code).toContain('if (step === 2)');
-    expect(code).toContain('if (step === 3)');
+    expect(code).not.toContain('{step === 3 && (');
     expect(code).toContain('if (step === 4)');
     expect(code).toContain('if (step === 5)');
     expect(code).toContain('if (step === 6)');
@@ -53,7 +53,8 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(handlerBody).toContain('name: `${DEMO_PREFIX}');
     expect(handlerBody).toContain('@example.invalid');
     expect(handlerBody).toContain('setDemoResponsiblePreview(true)');
-    expect(handlerBody).toContain('setClientForm({ ...EMPTY_CLIENT_FORM, ...demoClient })');
+    expect(code).toContain('setClientForm({ ...EMPTY_CLIENT_FORM, type: clientPayload.type');
+    expect(code).toContain('saveClient(organizationToSync.id, clientPayload, matchingClient?.id)');
     expect(handlerBody).toContain('fetchRandomRealDemoProperty');
     expect(handlerBody).toContain('buildRealDemoPropertyProvenance');
     expect(handlerBody).not.toContain('setPropertyForm(demoData.step4PropertyForm)');
@@ -132,7 +133,9 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).not.toContain('document.querySelector');
     expect(code).toContain('setOrgForm({');
     expect(code).toContain('name: `${DEMO_PREFIX}');
-    expect(code).toContain('ClientFormFields value={clientForm} onChange={setClientForm}');
+    expect(code).not.toContain('ClientFormFields value={clientForm} onChange={setClientForm}');
+    expect(code).toContain('lookupOrganizationCep');
+    expect(code).toContain('navigator.geolocation');
     const clientFields = readProjectFile('src/components/forms/ClientFormFields.tsx');
     expect(clientFields).toContain('readOnly = false');
     expect(clientFields).toContain('onChange({ ...value, [key]: next })');
@@ -287,7 +290,8 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
 
   it('17. Trocar para novo cliente ou imóvel limpa o vínculo anterior para impedir atualização acidental', () => {
     const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
-    expect(onboarding).toContain("setClientMode('new');\n                      setSelectedClientId('');");
+    expect(onboarding).not.toContain('Cadastrar novo cliente');
+    expect(onboarding).toContain('saveClient(organizationToSync.id, clientPayload, matchingClient?.id)');
     expect(onboarding).toContain("setPropertyMode('new');\n                      setSelectedPropertyId('');");
   });
 
