@@ -77,6 +77,7 @@ import {
   acceptOrganizationInvitation,
   clearDemoData,
   fetchOrganization,
+  hasPendingPlatformInvitationForCurrentUser,
   getOrCreateUserProfile,
   listAllOrgDocuments,
   listAllOrgEvidence,
@@ -179,6 +180,7 @@ export default function App() {
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
   const [isSuperadmin, setIsSuperadmin] = useState(false);
+  const [hasPendingPlatformInvitation, setHasPendingPlatformInvitation] = useState(false);
   const [platformInvitationToken, setPlatformInvitationToken] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     const fromUrl = new URLSearchParams(window.location.search).get('platform_invite');
@@ -265,6 +267,16 @@ export default function App() {
         ...(profile?.orgIds ?? []),
         ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
       ]));
+      if (orgIds.length === 0 && !superadmin) {
+        try {
+          setHasPendingPlatformInvitation(await hasPendingPlatformInvitationForCurrentUser());
+        } catch (inviteLookupError) {
+          console.warn('Não foi possível verificar convite empresarial pendente:', inviteLookupError);
+          setHasPendingPlatformInvitation(false);
+        }
+      } else {
+        setHasPendingPlatformInvitation(false);
+      }
       const loadedOrgs: Organization[] = [];
       for (const oid of orgIds) {
         try {
@@ -813,7 +825,7 @@ export default function App() {
         activeOnboardingStep >= 2 &&
         activeOnboardingStep < 7));
 
-  if (!activeOrg && !isSuperadmin && platformInvitationToken) {
+  if (!activeOrg && !isSuperadmin && (platformInvitationToken || hasPendingPlatformInvitation)) {
     return (
       <ErrorBoundary>
         <FirstAccessOnboarding
@@ -830,6 +842,7 @@ export default function App() {
             setActiveOrg(org);
             setMembershipStatus('unknown');
             setPlatformInvitationToken(null);
+            setHasPendingPlatformInvitation(false);
             try { window.localStorage.removeItem('pending_platform_invite'); } catch { /* storage unavailable */ }
             const currentUrl = new URL(window.location.href);
             currentUrl.searchParams.delete('platform_invite');
