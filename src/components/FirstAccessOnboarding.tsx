@@ -42,6 +42,9 @@ import {
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import {
   acceptPlatformInvitation,
+  deleteOnboardingDraftFromServer,
+  loadOnboardingDraftFromServer,
+  saveOnboardingDraftToServer,
   createPropertyDocument,
   getMyOrgMember,
   saveClient,
@@ -176,6 +179,7 @@ export function FirstAccessOnboarding({
     return { step: initialStep };
   }, [user.uid, existingOrg?.id, initialStep]);
 
+  const [draftHydrated, setDraftHydrated] = useState(false);
   const [step, setStep] = useState<OnboardingStepNumber>(() => {
     if (!existingOrg) return 1;
     if (initialStep >= 2 && initialStep <= 7) return initialStep;
@@ -402,9 +406,48 @@ export function FirstAccessOnboarding({
   }, [org?.id, selectedProjectId, existingClients, clientMode, selectedClientId]);
 
 
-  // Persist draft automatically (including guide session for pause/resume continuity)
+  // Load the cross-device draft before enabling server autosave.
   useEffect(() => {
-    saveOnboardingDraft(user.uid, {
+    let cancelled = false;
+    void loadOnboardingDraftFromServer(user.uid).then((remoteDraft) => {
+      if (cancelled) return;
+      const localDraft = loadOnboardingDraft(user.uid);
+      const remoteTime = remoteDraft?.updatedAtIso ? Date.parse(remoteDraft.updatedAtIso) : 0;
+      const localTime = localDraft?.updatedAtIso ? Date.parse(localDraft.updatedAtIso) : 0;
+      const draft = remoteDraft && remoteTime >= localTime ? remoteDraft : localDraft;
+      if (draft && (!existingOrg || !draft.orgId || draft.orgId === existingOrg.id)) {
+        setStep(draft.step);
+        if (draft.orgForm) setOrgForm((v) => ({ ...v, ...draft.orgForm }));
+        if (draft.clientId) setSelectedClientId(draft.clientId);
+        if (draft.clientMode) setClientMode(draft.clientMode);
+        if (draft.clientForm) setClientForm((v) => ({ ...v, ...draft.clientForm }));
+        if (draft.projectId) setSelectedProjectId(draft.projectId);
+        if (draft.propertyId) setSelectedPropertyId(draft.propertyId);
+        if (draft.propertyMode) setPropertyMode(draft.propertyMode);
+        if (draft.propertyForm) setPropertyForm((v) => ({ ...v, ...draft.propertyForm }));
+        if (draft.jobForm) setJobForm((v) => ({ ...v, ...draft.jobForm }));
+        if (draft.jobId) setSavedJobId(draft.jobId);
+        if (draft.attachedDocs) setAttachedDocs(draft.attachedDocs);
+        if (draft.documentForm) {
+          setDocScope(draft.documentForm.scope === 'trabalho' ? 'trabalho' : 'imovel');
+          setDocCategory(draft.documentForm.category);
+          setDocLabel(draft.documentForm.label);
+        }
+        if (draft.demoFilledSteps) setDemoFilledSteps(new Set(draft.demoFilledSteps));
+        if (draft.guideSession?.messages) setGuideMessages(draft.guideSession.messages as GuideMessage[]);
+        if (typeof draft.guideSession?.isOpen === 'boolean') setGuideOpen(draft.guideSession.isOpen);
+      }
+    }).catch((loadError) => {
+      console.warn('[Onboarding] Falha ao recuperar rascunho remoto; mantendo cache local:', loadError);
+    }).finally(() => {
+      if (!cancelled) setDraftHydrated(true);
+    });
+    return () => { cancelled = true; };
+  }, [user.uid, existingOrg?.id]);
+
+  // Persist the full form locally and in Supabase, so another browser can resume it.
+  useEffect(() => {
+    const draft: OnboardingDraft = {
       step,
       orgId: org?.id,
       orgForm,
@@ -420,35 +463,21 @@ export function FirstAccessOnboarding({
       attachedDocs,
       documentForm: { scope: docScope, category: docCategory, label: docLabel },
       demoFilledSteps: Array.from(demoFilledSteps),
-      guideSession: {
-        messages: guideMessages.slice(-30),
-        isOpen: guideOpen,
-      },
-    });
+      guideSession: { messages: guideMessages.slice(-30), isOpen: guideOpen },
+    };
+    saveOnboardingDraft(user.uid, draft);
+    if (!draftHydrated) return;
+    const timer = window.setTimeout(() => {
+      void saveOnboardingDraftToServer(user.uid, draft).catch((saveError) =>
+        console.warn('[Onboarding] Falha ao persistir rascunho no Supabase:', saveError),
+      );
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [
-    user.uid,
-    step,
-    org?.id,
-    orgForm,
-    selectedClientId,
-    selectedProjectId,
-    savedClientRecord?.id,
-    clientMode,
-    clientForm,
-    selectedPropertyId,
-    savedPropertyRecord?.id,
-    propertyMode,
-    propertyForm,
-    savedJobId,
-    savedJobRecord?.id,
-    jobForm,
-    attachedDocs,
-    docScope,
-    docCategory,
-    docLabel,
-    demoFilledSteps,
-    guideMessages,
-    guideOpen,
+    draftHydrated, user.uid, step, org?.id, orgForm, selectedClientId, selectedProjectId,
+    savedClientRecord?.id, clientMode, clientForm, selectedPropertyId, savedPropertyRecord?.id,
+    propertyMode, propertyForm, savedJobId, savedJobRecord?.id, jobForm, attachedDocs,
+    docScope, docCategory, docLabel, demoFilledSteps, guideMessages, guideOpen,
   ]);
 
   const verifyMembershipNow = async (targetOrgId: string): Promise<boolean> => {
@@ -576,9 +605,6 @@ export function FirstAccessOnboarding({
         setOrg(updatedOrg);
         onOrgCreatedOrUpdated(updatedOrg);
       } else {
-        if (!platformInvitationToken) {
-          throw new Error('A criação de uma organização exige um convite empresarial válido do Super Admin.');
-        }
         // The RPC atomically validates the invitation, creates the organization,
         // assigns the first administrator and marks the invitation as accepted.
         // Set local/parent state immediately after the RPC succeeds: if the
@@ -970,6 +996,9 @@ export function FirstAccessOnboarding({
         onboardingStep: 7,
       };
       clearOnboardingDraft(user.uid);
+      await deleteOnboardingDraftFromServer(user.uid).catch((draftError) =>
+        console.warn('[Onboarding] Não foi possível limpar o rascunho remoto após concluir:', draftError),
+      );
       onComplete(completedOrg, savedJobRecord);
     } catch (err) {
       console.error('[Onboarding] Erro ao concluir configuração:', err);
