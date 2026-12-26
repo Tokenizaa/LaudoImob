@@ -96,6 +96,7 @@ describe('First-access onboarding routing & resumable progress', () => {
   it('retoma etapa salva no rascunho da mesma organização sem duplicar cadastro', () => {
     saveOnboardingDraft('uid_owner', {
       step: 5,
+      stepVersion: 2,
       orgId: 'org_1',
       clientId: 'cli_1',
       propertyId: 'prop_1',
