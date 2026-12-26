@@ -34,7 +34,7 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(code).toContain('if (step === 3)');
     expect(code).toContain('if (step === 4)');
     expect(code).toContain('if (step === 5)');
-    expect(code).toContain('if (step === 6)');
+    expect(code).toContain('markDemoStep(6)');
     expect(code).toContain('setDemoReviewPreview(true)');
   });
 
