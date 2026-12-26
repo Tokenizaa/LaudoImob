@@ -1093,6 +1093,8 @@ export function FirstAccessOnboarding({
         phone: '(51) 3000-0000',
         email: `empresa.demo.${suffix.toLowerCase()}@example.invalid`,
         address: 'Rua de Demonstração, 100 — endereço fictício',
+        zipCode: '',
+        neighborhood: 'Centro Histórico',
         city: 'Porto Alegre',
         state: 'RS',
         technicalResponsible: `${DEMO_PREFIX} ${responsibleName}`,
