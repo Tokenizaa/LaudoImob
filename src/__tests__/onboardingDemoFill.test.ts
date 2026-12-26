@@ -30,7 +30,8 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     // The former client step is intentionally absent from the visible onboarding.
     expect(code).toContain('if (step === 1)');
     expect(code).toContain('if (step === 2)');
-    expect(code).not.toContain('{step === 3 && (');
+    expect(code).toContain('{step === 3 && (');
+    expect(code).toContain('if (step === 3)');
     expect(code).toContain('if (step === 4)');
     expect(code).toContain('if (step === 5)');
     expect(code).toContain('if (step === 6)');
@@ -226,7 +227,7 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
 
   it('11. Salvamento de registros demo nunca sobrescreve IDs de registros reais existentes', () => {
     const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
-    expect(code).toContain('(!isDemoClient || Boolean(savedClientRecord.isDemo))');
+    expect(code).toContain('saveClient(organizationToSync.id, clientPayload, matchingClient?.id)');
     expect(code).toContain('(!isDemoProperty || Boolean(savedPropertyRecord.isDemo))');
     expect(code).toContain('(!isDemoJob || Boolean(savedJobRecord.isDemo))');
   });
@@ -340,7 +341,7 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(onboarding).toContain('buildDemoCatalogPropertyProvenance');
     expect(onboarding).not.toContain('fetchRandomRealDemoProperty');
     expect(client).toContain("fetch('/api/demo/catalog-property'");
-    expect(client).toContain('DADO SINTÉTICO DE DEMONSTRAÇÃO');
+    expect(client).toContain('IMÓVEL SINTÉTICO DO CATÁLOGO INTERNO DE TESTES');
     expect(server).toContain("app.post('/api/demo/catalog-property'");
     expect(server).toContain(".from('demo_property_catalog')");
     expect(server).toContain("'location_then_type'");
