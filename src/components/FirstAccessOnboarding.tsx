@@ -2134,7 +2134,7 @@ export function FirstAccessOnboarding({
             <div className="space-y-5">
               {!activeProperty ? (
                 <AlertBanner tone="warning">
-                  Nenhum imóvel selecionado para anexar documentos. Você pode pular esta etapa e enviar arquivos depois dentro do dossiê.
+                  Nenhum imóvel está selecionado para vincular documentos. Volte à etapa Imóvel para revisar o cadastro antes de concluir.
                 </AlertBanner>
               ) : (
                 <div className="rounded-xl border border-dashed border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-5 space-y-4">
