@@ -183,7 +183,7 @@ export function FirstAccessOnboarding({
   const [step, setStep] = useState<OnboardingStepNumber>(() => {
     if (!existingOrg) return 1;
     if (initialStep >= 2 && initialStep <= 6) return initialStep === 3 || initialStep === 4 ? 3 : initialStep === 5 ? 4 : initialStep === 6 ? 5 : initialStep === 7 ? 6 : initialStep;
-    return initialDraft.step >= 2 ? initialDraft.step : 2;
+    return initialDraft.step >= 2 ? (initialDraft.step === 3 || initialDraft.step === 4 ? 3 : initialDraft.step === 5 ? 4 : initialDraft.step === 6 ? 5 : initialDraft.step === 7 ? 6 : initialDraft.step) : 2;
   });
 
   const [org, setOrg] = useState<Organization | null>(existingOrg);
@@ -423,7 +423,7 @@ export function FirstAccessOnboarding({
       const draft = remoteDraft && remoteTime >= localTime ? remoteDraft : localDraft;
       if (draft && (!existingOrg || !draft.orgId || draft.orgId === existingOrg.id)) {
         const resumedStep = draft.step === 3 || draft.step === 4 ? 3 : draft.step === 5 ? 4 : draft.step === 6 ? 5 : draft.step === 7 ? 6 : draft.step;
-        const requestedInitialStep = initialStep === 3 || initialStep === 4 ? 3 : initialStep === 5 ? 4 : initialStep === 6 ? 5 : initialStep === 7 ? 6 : initialStep;
+        const requestedInitialStep = initialStep === 3 ? 4 : initialStep;
         setStep(existingOrg && !draft.orgId ? Math.max(resumedStep, requestedInitialStep) as OnboardingStepNumber : resumedStep);
         if (draft.orgForm) setOrgForm((v) => ({ ...v, ...draft.orgForm }));
         if (draft.clientId) setSelectedClientId(draft.clientId);
@@ -802,8 +802,8 @@ export function FirstAccessOnboarding({
           title: `${jobFamilyLabel} — ${found.title}`,
         }));
       }
-      await persistStepProgress(org.id, 3);
-      setStep(3);
+      await persistStepProgress(org.id, 4);
+      setStep(4);
       return;
     }
     const city = propertyForm.city.trim();
@@ -880,8 +880,8 @@ export function FirstAccessOnboarding({
           title: `${jobFamilyLabel} — ${record.title}`,
         }));
       }
-      await persistStepProgress(org.id, 3);
-      setStep(3);
+      await persistStepProgress(org.id, 4);
+      setStep(4);
     } catch (err) {
       console.error('[Onboarding] Erro ao cadastrar imóvel:', err);
       setError(toUserFriendlyError(err, 'Não foi possível salvar o primeiro imóvel.'));
@@ -939,8 +939,8 @@ export function FirstAccessOnboarding({
       };
       setSavedJobId(jobId);
       setSavedJobRecord(record);
-      await persistStepProgress(org.id, 3);
-      setStep(3);
+      await persistStepProgress(org.id, 5);
+      setStep(5);
     } catch (err) {
       console.error('[Onboarding] Erro ao criar trabalho:', err);
       setError(toUserFriendlyError(err, 'Não foi possível criar a primeira operação.'));
@@ -1139,7 +1139,7 @@ export function FirstAccessOnboarding({
       }
       return;
     }
-    if (step === 3) {
+    if (step === 4) {
       const nextJob =
         jobForm.family === 'vistoria'
           ? demoData.step5JobFormInspection
@@ -1158,7 +1158,7 @@ export function FirstAccessOnboarding({
       );
       return;
     }
-    if (step === 3) {
+    if (step === 5) {
       setDocScope(demoData.step6DocumentForm.scope);
       setDocCategory(demoData.step6DocumentForm.category);
       setDocLabel(demoData.step6DocumentForm.label);
@@ -1273,8 +1273,8 @@ export function FirstAccessOnboarding({
       };
     }
     if (step === 3) return propertyForm;
-    if (step === 3) return jobForm;
-    if (step === 3) {
+    if (step === 4) return jobForm;
+    if (step === 5) {
       return {
         docCount: String(attachedDocs.length),
         hasProperty: String(Boolean(activeProperty)),
@@ -1339,7 +1339,7 @@ export function FirstAccessOnboarding({
       }
       return;
     }
-    if (step === 3) {
+    if (step === 4) {
       const { nextForm, appliedFields } = mergeConfirmedSuggestions(
         jobForm as unknown as Record<string, string>,
         suggestions,
@@ -1971,7 +1971,7 @@ export function FirstAccessOnboarding({
           )}
 
           {/* STEP 5 — Primeira Operação */}
-          {step === 3 && (
+          {step === 4 && (
             <div className="space-y-5">
               <div className="grid sm:grid-cols-3 gap-3.5">
                 <button
@@ -2134,7 +2134,7 @@ export function FirstAccessOnboarding({
           )}
 
           {/* STEP 6 — Documentos iniciais */}
-          {step === 3 && (
+          {step === 5 && (
             <div className="space-y-5">
               {!activeProperty ? (
                 <AlertBanner tone="warning">
@@ -2313,7 +2313,7 @@ export function FirstAccessOnboarding({
           )}
 
           {/* STEP 7 — Revisão e Conclusão */}
-          {step === 3 && (
+          {step === 6 && (
             <div className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <Card subtle className="p-4 space-y-1.5">
@@ -2441,15 +2441,15 @@ export function FirstAccessOnboarding({
             </div>
 
             <div className="flex items-center gap-2.5 ml-auto">
-              {step === 3 && (
+              {step === 5 && (
                 <Button
                   variant="secondary"
                   disabled={uploadingDoc}
                   onClick={async () => {
-                    if (org) await persistStepProgress(org.id, 3);
+                    if (org) await persistStepProgress(org.id, 6);
                     setError(null);
                     setInfoMessage(null);
-                    setStep(3);
+                    setStep(6);
                   }}
                 >
                   Pular esta etapa
@@ -2481,22 +2481,22 @@ export function FirstAccessOnboarding({
                 </Button>
               )}
 
-              {step === 3 && (
+              {step === 4 && (
                 <Button variant="primary" disabled={busy} onClick={() => void handleStep5Submit()}>
                   {busy ? 'Criando operação...' : 'Criar trabalho e avançar'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
 
-              {step === 3 && (
+              {step === 5 && (
                 <Button
                   variant="primary"
                   disabled={uploadingDoc}
                   onClick={async () => {
-                    if (org) await persistStepProgress(org.id, 3);
+                    if (org) await persistStepProgress(org.id, 6);
                     setError(null);
                     setInfoMessage(null);
-                    setStep(3);
+                    setStep(6);
                   }}
                 >
                   Avançar para revisão
@@ -2504,7 +2504,7 @@ export function FirstAccessOnboarding({
                 </Button>
               )}
 
-              {step === 3 && (
+              {step === 6 && (
                 <Button
                   variant="primary"
                   size="lg"
@@ -2528,7 +2528,7 @@ export function FirstAccessOnboarding({
           onMessagesChange={setGuideMessages}
           defaultOpen={guideOpen}
           onOpenChange={setGuideOpen}
-          canApplySuggestions={step === 1 || step === 3 || step === 3}
+          canApplySuggestions={step === 1 || step === 3 || step === 4}
           onApplySuggestions={handleApplyGuideSuggestions}
         />
       </main>
