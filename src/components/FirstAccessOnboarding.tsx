@@ -416,7 +416,7 @@ export function FirstAccessOnboarding({
       const localTime = localDraft?.updatedAtIso ? Date.parse(localDraft.updatedAtIso) : 0;
       const draft = remoteDraft && remoteTime >= localTime ? remoteDraft : localDraft;
       if (draft && (!existingOrg || !draft.orgId || draft.orgId === existingOrg.id)) {
-        setStep(draft.step);
+        setStep(existingOrg && !draft.orgId ? Math.max(draft.step, initialStep) as OnboardingStepNumber : draft.step);
         if (draft.orgForm) setOrgForm((v) => ({ ...v, ...draft.orgForm }));
         if (draft.clientId) setSelectedClientId(draft.clientId);
         if (draft.clientMode) setClientMode(draft.clientMode);
