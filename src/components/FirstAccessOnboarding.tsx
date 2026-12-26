@@ -67,7 +67,7 @@ import {
 import { toUserFriendlyError } from '../lib/userMessages';
 import { EMPTY_CLIENT_FORM, validateClientForm, type ClientFormValues } from '../forms/client';
 import { ClientFormFields } from './forms/ClientFormFields';
-import { buildDemoCatalogPropertyProvenance, fetchRandomDemoCatalogProperty } from '../lib/demoPropertyClient';
+import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from '../lib/demoPropertyClient';
 import {
   MODALITY_LABELS,
   ROLE_LABELS,
@@ -1100,13 +1100,16 @@ export function FirstAccessOnboarding({
       }
       setLoadingDemoProperty(true);
       try {
-        const listing = await fetchRandomDemoCatalogProperty({
+        const listing = await fetchRandomRealDemoProperty({
           orgId: org.id,
           city,
           state,
           propertyType: propertyForm.propertyType || 'Apartamento',
           category: propertyForm.category,
         });
+        const imageNote = listing.images[0]?.url
+          ? ` Imagem pública de capa: ${listing.images[0].url}.`
+          : '';
         setPropertyForm((current) => ({
           ...current,
           title: `[DEMO] ${listing.title}`,
@@ -1116,16 +1119,16 @@ export function FirstAccessOnboarding({
           city: listing.city,
           state: listing.state,
           zipCode: listing.zipCode || '',
-          landArea: listing.landArea == null ? '' : String(listing.landArea),
-          builtArea: listing.builtArea == null ? '' : String(listing.builtArea),
-          usefulArea: String(listing.usefulArea ?? listing.area),
+          landArea: '',
+          builtArea: '',
+          usefulArea: String(listing.area),
           ownerName: '',
           matricula: '',
-          notes: buildDemoCatalogPropertyProvenance(listing),
+          notes: `${buildRealDemoPropertyProvenance(listing)}${imageNote}`,
         }));
         markDemoStep(3);
         setInfoMessage(
-          `Imóvel sintético selecionado do catálogo interno de demonstração (${listing.catalog.name}). Valor apenas ilustrativo; não é anúncio nem amostra de mercado. Revise os campos antes de salvar.`,
+          `Anúncio público real selecionado de ${listing.source.name}: ${listing.candidateCount} anúncio(s) disponíveis para teste. Preço é oferta, não transação. Revise os campos e a fonte antes de salvar.`,
         );
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Não foi possível carregar um imóvel do catálogo de demonstração.');
