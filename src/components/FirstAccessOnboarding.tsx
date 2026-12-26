@@ -58,6 +58,7 @@ import {
   ONBOARDING_STEPS,
   clearOnboardingDraft,
   loadOnboardingDraft,
+  normalizeOnboardingDraft,
   saveOnboardingDraft,
   type OnboardingAttachedDocSummary,
   type OnboardingDraft,
@@ -420,10 +421,10 @@ export function FirstAccessOnboarding({
       const localDraft = loadOnboardingDraft(user.uid);
       const remoteTime = remoteDraft?.updatedAtIso ? Date.parse(remoteDraft.updatedAtIso) : 0;
       const localTime = localDraft?.updatedAtIso ? Date.parse(localDraft.updatedAtIso) : 0;
-      const draft = remoteDraft && remoteTime >= localTime ? remoteDraft : localDraft;
+      const draft = remoteDraft && remoteTime >= localTime ? normalizeOnboardingDraft(remoteDraft) : localDraft;
       if (draft && (!existingOrg || !draft.orgId || draft.orgId === existingOrg.id)) {
-        const resumedStep = draft.step === 3 || draft.step === 4 ? 3 : draft.step === 5 ? 4 : draft.step === 6 ? 5 : draft.step === 7 ? 6 : draft.step;
-        const requestedInitialStep = initialStep === 3 ? 4 : initialStep;
+        const resumedStep = draft.step;
+        const requestedInitialStep = initialStep;
         setStep(existingOrg && !draft.orgId ? Math.max(resumedStep, requestedInitialStep) as OnboardingStepNumber : resumedStep);
         if (draft.orgForm) setOrgForm((v) => ({ ...v, ...draft.orgForm }));
         if (draft.clientId) setSelectedClientId(draft.clientId);
