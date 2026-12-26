@@ -43,7 +43,9 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     const handlerEnd = code.indexOf('const handlePersistStagedDemoDocs');
     const handlerBody = code.slice(handlerStart, handlerEnd);
 
-    expect(handlerBody).toContain('setOrgForm(demoData.step1OrgForm)');
+    expect(handlerBody).toContain('setOrgForm({');
+    expect(handlerBody).toContain('name: `${DEMO_PREFIX}');
+    expect(handlerBody).toContain('@example.invalid');
     expect(handlerBody).toContain('setDemoResponsiblePreview(true)');
     expect(handlerBody).toContain('setClientForm(nextClient)');
     expect(handlerBody).toContain('fetchRandomRealDemoProperty');
@@ -122,7 +124,8 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     const code = readProjectFile('src/components/FirstAccessOnboarding.tsx');
     expect(code).not.toContain('document.getElementById');
     expect(code).not.toContain('document.querySelector');
-    expect(code).toContain('setOrgForm(demoData.step1OrgForm)');
+    expect(code).toContain('setOrgForm({');
+    expect(code).toContain('name: `${DEMO_PREFIX}');
     expect(code).toContain('onChange={(e) => setClientForm');
     expect(code).toContain('onChange={(e) => setPropertyForm');
     expect(code).toContain('onChange={(e) => setJobForm');
