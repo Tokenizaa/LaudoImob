@@ -75,6 +75,7 @@ export interface OnboardingDraft {
   orgForm?: {
     name: string;
     cnpj: string;
+    documentType?: 'CNPJ' | 'CPF' | '';
     city: string;
     state: string;
     address: string;
