@@ -65,6 +65,7 @@ export interface OnboardingAttachedDocSummary {
 
 export interface OnboardingDraft {
   step: OnboardingStepNumber;
+  stepVersion?: 2;
   orgId?: string;
   orgForm?: {
     name: string;
@@ -156,16 +157,26 @@ export function loadOnboardingDraft(uid: string): OnboardingDraft | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as OnboardingDraft;
     if (!parsed || typeof parsed !== 'object') return null;
-    const stepNum = Number(parsed.step);
-    if (!Number.isFinite(stepNum) || stepNum < 1 || stepNum > 7) {
-      return { ...parsed, step: 1 };
-    }
-    const legacyStep = Math.floor(stepNum);
-    const normalizedStep = legacyStep <= 2 ? legacyStep : legacyStep <= 4 ? 3 : legacyStep - 1;
-    return { ...parsed, step: Math.min(6, normalizedStep) as OnboardingStepNumber };
+    return normalizeOnboardingDraft(parsed);
   } catch {
     return null;
   }
+}
+
+
+export function normalizeOnboardingDraft(draft: OnboardingDraft): OnboardingDraft {
+  const stepNum = Number(draft.step);
+  if (!Number.isFinite(stepNum) || stepNum < 1) {
+    return { ...draft, step: 1, stepVersion: 2 };
+  }
+  if (draft.stepVersion === 2) {
+    return { ...draft, step: Math.min(6, Math.max(1, Math.floor(stepNum))) as OnboardingStepNumber, stepVersion: 2 };
+  }
+  // Legacy wizard: 1=company, 2=responsible, 3=client, 4=property, 5=job, 6=documents, 7=review.
+  // The client step is absorbed into company; property onward shifts back by one.
+  const legacyStep = Math.floor(stepNum);
+  const normalizedStep = legacyStep <= 2 ? legacyStep : legacyStep <= 4 ? 3 : legacyStep - 1;
+  return { ...draft, step: Math.min(6, Math.max(1, normalizedStep)) as OnboardingStepNumber, stepVersion: 2 };
 }
 
 export function saveOnboardingDraft(uid: string, draft: OnboardingDraft): void {
@@ -173,7 +184,7 @@ export function saveOnboardingDraft(uid: string, draft: OnboardingDraft): void {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.setItem(
       getOnboardingDraftKey(uid),
-      JSON.stringify({ ...draft, updatedAtIso: new Date().toISOString() }),
+      JSON.stringify({ ...normalizeOnboardingDraft(draft), updatedAtIso: new Date().toISOString() }),
     );
   } catch {
     // Ignore storage quota / private mode errors safely
