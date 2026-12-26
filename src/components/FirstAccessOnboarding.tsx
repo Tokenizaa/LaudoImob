@@ -182,8 +182,8 @@ export function FirstAccessOnboarding({
   const [draftHydrated, setDraftHydrated] = useState(false);
   const [step, setStep] = useState<OnboardingStepNumber>(() => {
     if (!existingOrg) return 1;
-    if (initialStep >= 2 && initialStep <= 7) return initialStep === 3 ? 4 : initialStep;
-    return initialDraft.step >= 2 ? (initialDraft.step === 3 ? 4 : initialDraft.step) : 2;
+    if (initialStep >= 2 && initialStep <= 6) return initialStep === 3 || initialStep === 4 ? 3 : initialStep === 5 ? 4 : initialStep === 6 ? 5 : initialStep === 7 ? 6 : initialStep;
+    return initialDraft.step >= 2 ? initialDraft.step : 2;
   });
 
   const [org, setOrg] = useState<Organization | null>(existingOrg);
@@ -422,8 +422,8 @@ export function FirstAccessOnboarding({
       const localTime = localDraft?.updatedAtIso ? Date.parse(localDraft.updatedAtIso) : 0;
       const draft = remoteDraft && remoteTime >= localTime ? remoteDraft : localDraft;
       if (draft && (!existingOrg || !draft.orgId || draft.orgId === existingOrg.id)) {
-        const resumedStep = draft.step === 3 ? 4 : draft.step;
-        const requestedInitialStep = initialStep === 3 ? 4 : initialStep;
+        const resumedStep = draft.step === 3 || draft.step === 4 ? 3 : draft.step === 5 ? 4 : draft.step === 6 ? 5 : draft.step === 7 ? 6 : draft.step;
+        const requestedInitialStep = initialStep === 3 || initialStep === 4 ? 3 : initialStep === 5 ? 4 : initialStep === 6 ? 5 : initialStep === 7 ? 6 : initialStep;
         setStep(existingOrg && !draft.orgId ? Math.max(resumedStep, requestedInitialStep) as OnboardingStepNumber : resumedStep);
         if (draft.orgForm) setOrgForm((v) => ({ ...v, ...draft.orgForm }));
         if (draft.clientId) setSelectedClientId(draft.clientId);
@@ -762,74 +762,8 @@ export function FirstAccessOnboarding({
     }
     const ok = await verifyMembershipNow(org.id);
     if (!ok) return;
-    await persistStepProgress(org.id, 4);
-    setStep(4);
-  };
-
-  // --- Step 3 Submit (Client) ---
-  const handleStep3Submit = async () => {
-    setError(null);
-    if (!org) {
-      setError('Cadastre ou selecione uma organização primeiro.');
-      return;
-    }
-    if (clientMode === 'existing') {
-      const found = existingClients.find((c) => c.id === selectedClientId);
-      if (!found) {
-        setError('Selecione um cliente existente ou cadastre um novo.');
-        return;
-      }
-      setSavedClientRecord(found);
-      await persistStepProgress(org.id, 4);
-      setStep(4);
-      return;
-    }
-    const clientValidationError = validateClientForm(clientForm);
-    if (clientValidationError) {
-      setError(clientValidationError);
-      return;
-    }
-    setBusy(true);
-    try {
-      const isDemoClient =
-        demoFilledSteps.has(3) ||
-        clientForm.name.toUpperCase().includes(DEMO_PREFIX) ||
-        clientForm.notes.includes(DEMO_DATA_ORIGIN);
-      const payload = {
-        type: clientForm.type,
-        name: clientForm.name.trim().slice(0, 180),
-        document: clientForm.document.trim() || undefined,
-        email: clientForm.email.trim() || undefined,
-        phone: clientForm.phone.trim() || undefined,
-        address: clientForm.address.trim() || undefined,
-        city: clientForm.city.trim() || undefined,
-        state: clientForm.state.trim().toUpperCase() || undefined,
-        notes: clientForm.notes.trim() || undefined,
-        ...(isDemoClient ? { isDemo: true } : {}),
-      };
-      // Never overwrite an unrelated real record when saving demo data
-      const existingClientId =
-        savedClientRecord?.id &&
-        (!isDemoClient || Boolean(savedClientRecord.isDemo)) &&
-        !existingClients.some((c) => c.id === savedClientRecord.id && c.id !== selectedClientId)
-          ? savedClientRecord.id
-          : undefined;
-      const clientId = await saveClient(org.id, payload, existingClientId);
-      const record: Client = {
-        id: clientId,
-        ...payload,
-        createdBy: user.uid,
-      };
-      setSavedClientRecord(record);
-      setSelectedClientId(clientId);
-      await persistStepProgress(org.id, 4);
-      setStep(4);
-    } catch (err) {
-      console.error('[Onboarding] Erro ao cadastrar cliente:', err);
-      setError(toUserFriendlyError(err, 'Não foi possível salvar o primeiro cliente.'));
-    } finally {
-      setBusy(false);
-    }
+    await persistStepProgress(org.id, 3);
+    setStep(3);
   };
 
   // --- Step 4 Submit (Property) ---
@@ -868,8 +802,8 @@ export function FirstAccessOnboarding({
           title: `${jobFamilyLabel} — ${found.title}`,
         }));
       }
-      await persistStepProgress(org.id, 5);
-      setStep(5);
+      await persistStepProgress(org.id, 3);
+      setStep(3);
       return;
     }
     const city = propertyForm.city.trim();
@@ -946,8 +880,8 @@ export function FirstAccessOnboarding({
           title: `${jobFamilyLabel} — ${record.title}`,
         }));
       }
-      await persistStepProgress(org.id, 5);
-      setStep(5);
+      await persistStepProgress(org.id, 3);
+      setStep(3);
     } catch (err) {
       console.error('[Onboarding] Erro ao cadastrar imóvel:', err);
       setError(toUserFriendlyError(err, 'Não foi possível salvar o primeiro imóvel.'));
@@ -1005,8 +939,8 @@ export function FirstAccessOnboarding({
       };
       setSavedJobId(jobId);
       setSavedJobRecord(record);
-      await persistStepProgress(org.id, 6);
-      setStep(6);
+      await persistStepProgress(org.id, 3);
+      setStep(3);
     } catch (err) {
       console.error('[Onboarding] Erro ao criar trabalho:', err);
       setError(toUserFriendlyError(err, 'Não foi possível criar a primeira operação.'));
@@ -1154,29 +1088,6 @@ export function FirstAccessOnboarding({
       return;
     }
     if (step === 3) {
-      setClientMode('new');
-      setSelectedClientId('');
-      if (savedClientRecord && existingClients.some((item) => item.id === savedClientRecord.id)) {
-        setSavedClientRecord(null);
-      }
-      const nextClient =
-        clientForm.type === 'PJ' ? demoData.step3ClientFormPJ : demoData.step3ClientFormPF;
-      const clientSuffix = Math.random().toString(36).slice(2, 7).toUpperCase();
-      const demoClient = {
-        ...nextClient,
-        name: `${DEMO_PREFIX} ${nextClient.type === 'PJ' ? 'Empresa Cliente' : 'Cliente Demonstrativo'} ${clientSuffix}`,
-        document: '',
-        email: `cliente.demo.${clientSuffix.toLowerCase()}@example.invalid`,
-        notes: `${DEMO_PREFIX} Dados fictícios para validação do sistema. Não utilizar como identificação real.`,
-      };
-      setClientForm({ ...EMPTY_CLIENT_FORM, ...demoClient });
-      markDemoStep(3);
-      setInfoMessage(
-        `Cliente ${nextClient.type} fictício preenchido (${DEMO_PREFIX}). Nada foi salvo ainda — revise e clique em "Salvar cliente e avançar".`,
-      );
-      return;
-    }
-    if (step === 4) {
       setPropertyMode('new');
       setSelectedPropertyId('');
       if (savedPropertyRecord && existingProperties.some((item) => item.id === savedPropertyRecord.id)) {
@@ -1228,7 +1139,7 @@ export function FirstAccessOnboarding({
       }
       return;
     }
-    if (step === 5) {
+    if (step === 3) {
       const nextJob =
         jobForm.family === 'vistoria'
           ? demoData.step5JobFormInspection
@@ -1247,7 +1158,7 @@ export function FirstAccessOnboarding({
       );
       return;
     }
-    if (step === 6) {
+    if (step === 3) {
       setDocScope(demoData.step6DocumentForm.scope);
       setDocCategory(demoData.step6DocumentForm.category);
       setDocLabel(demoData.step6DocumentForm.label);
@@ -1361,10 +1272,9 @@ export function FirstAccessOnboarding({
         membershipStatus: member?.status ?? 'ativo',
       };
     }
-    if (step === 3) return clientForm;
-    if (step === 4) return propertyForm;
-    if (step === 5) return jobForm;
-    if (step === 6) {
+    if (step === 3) return propertyForm;
+    if (step === 3) return jobForm;
+    if (step === 3) {
       return {
         docCount: String(attachedDocs.length),
         hasProperty: String(Boolean(activeProperty)),
@@ -1412,24 +1322,6 @@ export function FirstAccessOnboarding({
       return;
     }
     if (step === 3) {
-      setClientMode('new');
-      const { nextForm, appliedFields } = mergeConfirmedSuggestions(
-        clientForm as unknown as Record<string, string>,
-        suggestions,
-        selectedFields,
-        allowOverwrite,
-      );
-      setClientForm({
-        ...clientForm,
-        ...nextForm,
-        type: nextForm.type === 'PJ' ? 'PJ' : 'PF',
-      });
-      if (appliedFields.length > 0) {
-        setInfoMessage(`${appliedFields.length} sugestão(ões) aplicada(s) ao cadastro do cliente.`);
-      }
-      return;
-    }
-    if (step === 4) {
       setPropertyMode('new');
       const { nextForm, appliedFields } = mergeConfirmedSuggestions(
         propertyForm as unknown as Record<string, string>,
@@ -1447,7 +1339,7 @@ export function FirstAccessOnboarding({
       }
       return;
     }
-    if (step === 5) {
+    if (step === 3) {
       const { nextForm, appliedFields } = mergeConfirmedSuggestions(
         jobForm as unknown as Record<string, string>,
         suggestions,
@@ -1836,7 +1728,7 @@ export function FirstAccessOnboarding({
           )}
 
           {/* STEP 4 — Primeiro Imóvel */}
-          {step === 4 && (
+          {step === 3 && (
             <div className="space-y-5">
               {businessProjects.length > 0 && (
                 <Field label="Projeto empresarial" htmlFor="onb-project-select">
@@ -2079,7 +1971,7 @@ export function FirstAccessOnboarding({
           )}
 
           {/* STEP 5 — Primeira Operação */}
-          {step === 5 && (
+          {step === 3 && (
             <div className="space-y-5">
               <div className="grid sm:grid-cols-3 gap-3.5">
                 <button
@@ -2242,7 +2134,7 @@ export function FirstAccessOnboarding({
           )}
 
           {/* STEP 6 — Documentos iniciais */}
-          {step === 6 && (
+          {step === 3 && (
             <div className="space-y-5">
               {!activeProperty ? (
                 <AlertBanner tone="warning">
@@ -2421,7 +2313,7 @@ export function FirstAccessOnboarding({
           )}
 
           {/* STEP 7 — Revisão e Conclusão */}
-          {step === 7 && (
+          {step === 3 && (
             <div className="space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <Card subtle className="p-4 space-y-1.5">
@@ -2529,14 +2421,14 @@ export function FirstAccessOnboarding({
                   onClick={() => {
                     setError(null);
                     setInfoMessage(null);
-                    setStep((s) => (s === 4 ? 2 : Math.max(1, s - 1)) as OnboardingStepNumber);
+                    setStep((s) => (s === 3 ? 2 : Math.max(1, s - 1)) as OnboardingStepNumber);
                   }}
                 >
                   <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                   Voltar
                 </Button>
               )}
-              {org && onPauseToDashboard && step < 7 && (
+              {org && onPauseToDashboard && step < 6 && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -2549,15 +2441,15 @@ export function FirstAccessOnboarding({
             </div>
 
             <div className="flex items-center gap-2.5 ml-auto">
-              {step === 6 && (
+              {step === 3 && (
                 <Button
                   variant="secondary"
                   disabled={uploadingDoc}
                   onClick={async () => {
-                    if (org) await persistStepProgress(org.id, 7);
+                    if (org) await persistStepProgress(org.id, 3);
                     setError(null);
                     setInfoMessage(null);
-                    setStep(7);
+                    setStep(3);
                   }}
                 >
                   Pular esta etapa
@@ -2582,29 +2474,29 @@ export function FirstAccessOnboarding({
                 </Button>
               )}
 
-              {step === 4 && (
+              {step === 3 && (
                 <Button variant="primary" disabled={busy} onClick={() => void handleStep4Submit()}>
                   {busy ? 'Salvando imóvel...' : 'Salvar imóvel e avançar'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
 
-              {step === 5 && (
+              {step === 3 && (
                 <Button variant="primary" disabled={busy} onClick={() => void handleStep5Submit()}>
                   {busy ? 'Criando operação...' : 'Criar trabalho e avançar'}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
 
-              {step === 6 && (
+              {step === 3 && (
                 <Button
                   variant="primary"
                   disabled={uploadingDoc}
                   onClick={async () => {
-                    if (org) await persistStepProgress(org.id, 7);
+                    if (org) await persistStepProgress(org.id, 3);
                     setError(null);
                     setInfoMessage(null);
-                    setStep(7);
+                    setStep(3);
                   }}
                 >
                   Avançar para revisão
@@ -2612,7 +2504,7 @@ export function FirstAccessOnboarding({
                 </Button>
               )}
 
-              {step === 7 && (
+              {step === 3 && (
                 <Button
                   variant="primary"
                   size="lg"
@@ -2636,7 +2528,7 @@ export function FirstAccessOnboarding({
           onMessagesChange={setGuideMessages}
           defaultOpen={guideOpen}
           onOpenChange={setGuideOpen}
-          canApplySuggestions={step === 1 || step === 4 || step === 5}
+          canApplySuggestions={step === 1 || step === 3 || step === 3}
           onApplySuggestions={handleApplyGuideSuggestions}
         />
       </main>
