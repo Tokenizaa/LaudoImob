@@ -237,10 +237,10 @@ export function determineInitialOnboardingStep(params: {
     return 3;
   }
   if (properties.length === 0) {
-    return 4;
+    return 3;
   }
   if (jobs.length === 0) {
     return 4;
   }
-  return 4;
+  return 3;
 }
