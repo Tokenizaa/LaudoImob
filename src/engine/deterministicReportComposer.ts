@@ -97,9 +97,9 @@ export function buildDeterministicReportSections(params: {
   return params.templateSections.map((templateSection) => {
     const existing = current.get(templateSection.id);
     const content = existing?.content?.trim() ?? '';
-    const isAuthored = content.length > 0 && content !== templateSection.content.trim();
+    const isAuthored = content.length > 0 && content !== templateSection.content.trim() && existing?.generatedBy !== 'deterministic';
     if (!templateSection.autoSource || isAuthored) return { ...templateSection, ...(existing ?? {}) };
     const generated = composeContent(templateSection.autoSource, params);
-    return { ...templateSection, ...(existing ?? {}), content: generated || content };
+    return { ...templateSection, ...(existing ?? {}), content: generated || content, generatedBy: 'deterministic' };
   });
 }
