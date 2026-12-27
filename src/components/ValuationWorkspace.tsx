@@ -156,7 +156,8 @@ export function ValuationWorkspace({
     });
   }, [samples, compMode, subjectArea, subjectLoc, subjectAge]);
 
-  const hasSanitizationExclusions = Boolean(comparativeResult.sanitizationDiagnostics?.excludedItems?.length);
+  const sanitizationExcludedItems = comparativeResult.sanitizationDiagnostics?.excludedItems ?? [];
+  const hasSanitizationExclusions = sanitizationExcludedItems.length > 0;
   const sanitizationReviewed = !hasSanitizationExclusions || sanitizationAcknowledgedHash === comparativeResult.inputHash;
 
   useEffect(() => {
@@ -1012,7 +1013,7 @@ export function ValuationWorkspace({
             </div>
           </div>
 
-          {comparativeResult.sanitizationDiagnostics?.excludedItems?.length > 0 && (
+          {sanitizationExcludedItems.length > 0 && (
             <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 space-y-3">
               <div>
                 <h4 className="text-[14px] font-semibold text-[var(--text-primary)]">Amostras fora da faixa de saneamento</h4>
@@ -1021,7 +1022,7 @@ export function ValuationWorkspace({
                 </p>
               </div>
               <div className="space-y-1.5">
-                {comparativeResult.sanitizationDiagnostics.excludedItems.map((item) => (
+                {sanitizationExcludedItems.map((item) => (
                   <div key={item.code} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
                     <span className="text-[12px] font-medium text-[var(--text-primary)]">{item.code}</span>
                     <span className="text-[12px] tabular-nums text-[var(--text-secondary)]">{formatBRL(item.unitPrice)}/m²</span>
@@ -1029,9 +1030,9 @@ export function ValuationWorkspace({
                   </div>
                 ))}
               </div>
-              {comparativeResult.sanitizationDiagnostics.chauvenetFlaggedCodes.length > 0 && (
+              {Boolean(comparativeResult.sanitizationDiagnostics?.chauvenetFlaggedCodes?.length) && (
                 <p className="text-[12px] text-[var(--text-secondary)]">
-                  Diagnóstico complementar de Chauvenet também sinalizou: {comparativeResult.sanitizationDiagnostics.chauvenetFlaggedCodes.join(', ')}.
+                  Diagnóstico complementar de Chauvenet também sinalizou: {(comparativeResult.sanitizationDiagnostics?.chauvenetFlaggedCodes ?? []).join(', ')}.
                 </p>
               )}
               <label className="flex items-start gap-2 text-[12px] text-[var(--text-primary)]">
