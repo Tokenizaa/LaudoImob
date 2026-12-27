@@ -491,6 +491,7 @@ export interface MarketSample {
   locationIndex?: number;
   ageYears?: number;
   factorOffer?: number;
+  factorOfferJustification?: string;
   factorLocation?: number;
   factorConservation?: number;
   factorArea?: number;
