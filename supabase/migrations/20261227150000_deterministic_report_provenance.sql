@@ -7,6 +7,11 @@ ALTER TABLE public.report_versions
   ADD COLUMN IF NOT EXISTS generated_at timestamptz;
 
 ALTER TABLE public.report_files
+  ADD COLUMN IF NOT EXISTS engine_version text,
+  ADD COLUMN IF NOT EXISTS input_sha256 text,
+  ADD COLUMN IF NOT EXISTS generation_metadata jsonb NOT NULL DEFAULT '{}'::jsonb;
+
+ALTER TABLE public.report_files
   ADD CONSTRAINT report_files_sha256_format
   CHECK (sha256 IS NULL OR sha256 ~ '^[0-9a-f]{64}$');
 
