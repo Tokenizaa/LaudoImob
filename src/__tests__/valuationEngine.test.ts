@@ -13,11 +13,11 @@ import {
 import type { MarketSample } from '../types/domain';
 
 const sampleSet: MarketSample[] = [
-  { id: '1', code: 'A1', source: 'S1', transactionType: 'oferta', totalPrice: 1000000, area: 100, locationIndex: 1.0, ageYears: 10, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-  { id: '2', code: 'A2', source: 'S2', transactionType: 'oferta', totalPrice: 1188000, area: 120, locationIndex: 1.05, ageYears: 8, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-  { id: '3', code: 'A3', source: 'S3', transactionType: 'oferta', totalPrice: 891000, area: 90, locationIndex: 0.98, ageYears: 12, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-  { id: '4', code: 'A4', source: 'S4', transactionType: 'oferta', totalPrice: 1320000, area: 130, locationIndex: 1.06, ageYears: 6, factorOffer: 0.92, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-  { id: '5', code: 'A5', source: 'S5', transactionType: 'oferta', totalPrice: 1080000, area: 108, locationIndex: 1.01, ageYears: 9, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '1', code: 'A1', source: 'S1', transactionType: 'oferta', totalPrice: 1000000, area: 100, locationIndex: 1.0, ageYears: 10, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '2', code: 'A2', source: 'S2', transactionType: 'oferta', totalPrice: 1188000, area: 120, locationIndex: 1.05, ageYears: 8, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '3', code: 'A3', source: 'S3', transactionType: 'oferta', totalPrice: 891000, area: 90, locationIndex: 0.98, ageYears: 12, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '4', code: 'A4', source: 'S4', transactionType: 'oferta', totalPrice: 1320000, area: 130, locationIndex: 1.06, ageYears: 6, factorOffer: 0.92, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+  { id: '5', code: 'A5', source: 'S5', transactionType: 'oferta', totalPrice: 1080000, area: 108, locationIndex: 1.01, ageYears: 9, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '6', code: 'A6', source: 'S6', transactionType: 'transacao', totalPrice: 1250000, area: 125, locationIndex: 1.04, ageYears: 7, factorOffer: 1.0, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
 ];
 
@@ -205,9 +205,9 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
 
   it('forces offer factor to 1.00 for completed transactions and flags inconsistent inputs', () => {
     const transactions: MarketSample[] = [
-      { id: 't1', code: 'T1', source: 'Registro público', transactionType: 'transacao', totalPrice: 100000, area: 100, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-      { id: 't2', code: 'T2', source: 'Registro público', transactionType: 'transacao', totalPrice: 110000, area: 100, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-      { id: 't3', code: 'T3', source: 'Registro público', transactionType: 'transacao', totalPrice: 120000, area: 100, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+      { id: 't1', code: 'T1', source: 'Registro público', transactionType: 'transacao', totalPrice: 100000, area: 100, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+      { id: 't2', code: 'T2', source: 'Registro público', transactionType: 'transacao', totalPrice: 110000, area: 100, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+      { id: 't3', code: 'T3', source: 'Registro público', transactionType: 'transacao', totalPrice: 120000, area: 100, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
     ];
     const res = runFactorHomogenization(transactions, 100);
     expect(res.homogenizedSamples.every((sample) => sample.totalFactor === 1)).toBe(true);
