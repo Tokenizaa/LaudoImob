@@ -120,6 +120,8 @@ describe('portalCollectors — utilitários de extração pura', () => {
         transactionFilter: 'todos',
       },
     );
+    expect(listing).not.toBeNull();
+    if (!listing) throw new Error('Anúncio estruturado não foi extraído do fixture.');
     expect(listing).toMatchObject({
       providerId: 'quintoandar',
       sourceName: 'QuintoAndar',
