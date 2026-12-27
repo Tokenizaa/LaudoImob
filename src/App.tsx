@@ -144,6 +144,8 @@ type NavKey =
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
   { key: 'clients', label: 'Clientes e projetos', icon: Users },
+  { key: 'properties', label: 'Imóveis', icon: Building2 },
+  { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
   { key: 'documents', label: 'Central de documentos', icon: FileText },
   { key: 'intelligence', label: 'Inteligência', icon: BrainCircuit },
   { key: 'team', label: 'Equipe e acessos', icon: ShieldCheck },
@@ -1031,7 +1033,9 @@ export default function App() {
                 const Icon = item.icon;
                 const isActive =
                   (nav === item.key && !selectedJob && !selectedProperty) ||
-                  (item.key === 'clients' && ['clients', 'properties', 'jobs'].includes(nav));
+                  (item.key === 'properties' && Boolean(selectedProperty)) ||
+                  (item.key === 'clients' && Boolean(selectedJob) && nav === 'clients') ||
+                  (item.key === 'jobs' && Boolean(selectedJob) && nav === 'jobs');
                 const groupLabel = 'group' in item && typeof item.group === 'string' ? item.group : '';
                 const previousGroup = 'group' in (visibleSidebarNav[index - 1] ?? {}) && typeof (visibleSidebarNav[index - 1] as any).group === 'string' ? (visibleSidebarNav[index - 1] as any).group : '';
                 const groupHeading = isSuperadmin && groupLabel && groupLabel !== previousGroup
@@ -1039,16 +1043,31 @@ export default function App() {
                   : null;
                 if (item.key === 'clients') {
                   return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => navigateTo('clients')}
+                      className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                        isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="flex-1 text-left">Clientes e projetos</span>
+                    </button>
+                  );
+                }
+                if (item.key === 'properties') {
+                  return (
                     <div key={item.key} className="space-y-0.5">
                       <button
                         type="button"
-                        onClick={() => navigateTo('clients')}
+                        onClick={() => navigateTo('properties')}
                         className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
                           isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
                         }`}
                       >
                         <Icon className="h-4 w-4 shrink-0" />
-                        <span className="flex-1 text-left">Clientes e projetos</span>
+                        <span className="flex-1 text-left">Imóveis</span>
                       </button>
                       {selectedProperty && (
                         <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
