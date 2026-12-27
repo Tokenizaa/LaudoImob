@@ -332,8 +332,8 @@ export function ClientsView({
       {!selectedClient && !selectedProject && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-lg bg-[var(--bg-surface-subtle)] p-1">
-            <button type="button" onClick={() => { setArea('clients'); setSearch(''); }} className={\`rounded-md px-4 py-2 text-sm font-medium \${area === 'clients' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)]'}\`}>Clientes</button>
-            <button type="button" onClick={() => { setArea('projects'); setSearch(''); }} className={\`rounded-md px-4 py-2 text-sm font-medium \${area === 'projects' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)]'}\`}>Projetos</button>
+            <button type="button" onClick={() => { setArea('clients'); setSearch(''); }} className={`rounded-md px-4 py-2 text-sm font-medium ${area === 'clients' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)]'}`}>Clientes</button>
+            <button type="button" onClick={() => { setArea('projects'); setSearch(''); }} className={`rounded-md px-4 py-2 text-sm font-medium ${area === 'projects' ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)]'}`}>Projetos</button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[220px]">
@@ -342,7 +342,7 @@ export function ClientsView({
             </div>
             {area === 'clients' && (
               <div className="inline-flex rounded-lg bg-[var(--bg-surface-subtle)] p-1">
-                {(['all', 'PF', 'PJ'] as const).map((type) => <button key={type} type="button" onClick={() => setTypeFilter(type)} className={\`rounded-md px-3 py-1.5 text-sm \${typeFilter === type ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)]'}\`}>{type === 'all' ? 'Todos' : type}</button>)}
+                {(['all', 'PF', 'PJ'] as const).map((type) => <button key={type} type="button" onClick={() => setTypeFilter(type)} className={`rounded-md px-3 py-1.5 text-sm ${typeFilter === type ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm' : 'text-[var(--text-muted)]'}`}>{type === 'all' ? 'Todos' : type}</button>)}
               </div>
             )}
           </div>
@@ -353,7 +353,7 @@ export function ClientsView({
         <section className="space-y-5">
           <button type="button" onClick={() => setSelectedClientId(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-fg)] hover:underline"><ArrowLeft className="h-4 w-4" /> Voltar para clientes</button>
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Cliente / contratante</p><h2 className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">{selectedClient.name}</h2><p className="mt-1 text-sm text-[var(--text-muted)]">{selectedClient.type === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física'}{selectedClient.document ? \` · \${selectedClient.document}\` : ''}</p></div>
+            <div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Cliente / contratante</p><h2 className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">{selectedClient.name}</h2><p className="mt-1 text-sm text-[var(--text-muted)]">{selectedClient.type === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física'}{selectedClient.document ? ` · ${selectedClient.document}` : ''}</p></div>
             {canManageProjects && <button type="button" onClick={() => openNewProject(selectedClient.id)} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white"><Plus className="h-4 w-4" /> Novo projeto para este cliente</button>}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
