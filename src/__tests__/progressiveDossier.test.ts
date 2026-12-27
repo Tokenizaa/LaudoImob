@@ -168,6 +168,49 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     expect(ready.blockers).toHaveLength(0);
   });
 
+  it('blocks offers without a technical factor justification and calculations with unresolved warnings', () => {
+    const property = { ...baseProperty, privateArea: 100 };
+    const offers = [
+      { id: 'o1', code: 'O1', source: 'Portal A', transactionType: 'oferta' as const, totalPrice: 500000, area: 100, factorOffer: 0.9, createdBy: 'u1' },
+      { id: 'o2', code: 'O2', source: 'Portal B', transactionType: 'oferta' as const, totalPrice: 510000, area: 100, factorOffer: 0.9, createdBy: 'u1' },
+      { id: 'o3', code: 'O3', source: 'Portal C', transactionType: 'oferta' as const, totalPrice: 520000, area: 100, factorOffer: 0.9, createdBy: 'u1' },
+    ];
+    const common = {
+      property,
+      samples: offers,
+      hasSavedCalculation: true,
+      valuationMethod: 'comparativo_direto',
+      referenceDate: '2026-12-27',
+      clientName: 'Cliente A',
+      objective: 'Estimar o valor de mercado',
+      purpose: 'Garantia bancária',
+      responsibleName: 'Engenheiro Responsável',
+      responsibleCouncil: 'CREA 12345',
+      artRrtNumber: 'ART-12345',
+    };
+    const missingJustification = validateReportReadinessForEmission(common);
+    expect(missingJustification.ready).toBe(false);
+    expect(missingJustification.blockers.some((blocker) => blocker.includes('justificativa técnica'))).toBe(true);
+
+    const unresolvedCalculation = validateReportReadinessForEmission({
+      ...common,
+      samples: offers.map((sample) => ({
+        ...sample,
+        factorOfferJustification: 'Ajuste sustentado por pesquisa local registrada.',
+      })),
+      calculations: [{
+        id: 'calc-1',
+        method: 'comparativo_direto',
+        estimatedValue: 500000,
+        estimatedUnitValue: 5000,
+        versionNumber: 1,
+        warnings: ['Amostra sem justificativa técnica.'],
+      }],
+    });
+    expect(unresolvedCalculation.ready).toBe(false);
+    expect(unresolvedCalculation.blockers.some((blocker) => blocker.includes('alerta(s) não resolvido(s)'))).toBe(true);
+  });
+
   it('blocks issuance when the property itself is demonstrative, even with real market samples and a saved calculation', () => {
     const result = validateReportReadinessForEmission({
       property: { ...baseProperty, privateArea: 100, isDemo: true },
