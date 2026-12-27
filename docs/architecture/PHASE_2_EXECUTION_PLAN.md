@@ -48,7 +48,7 @@ Requisitos obrigatórios para a implementação posterior:
 - Não permitir que o contexto de suporte sobreviva a logout ou seja reutilizado em outra empresa.
 - Acesso global e sessão de suporte devem ser testados contra isolamento entre tenants e políticas RLS.
 
-A Fase 2 preserva e prepara os limites de autorização necessários. A implementação funcional do fluxo de suporte será feita junto à fundação de autorização e navegação da Fase 3, salvo se a auditoria demonstrar que há uma implementação segura e isolada que possa ser concluída sem antecipar a arquitetura.
+A implementação funcional do fluxo de suporte é requisito da própria Fase 2 e será executada depois da auditoria das políticas existentes. Ela deve permitir que o Super Admin abra o dashboard empresarial real sem trocar de identidade, preservando o tenant selecionado, o acesso global controlado pelo banco e o registro das ações. Não será adiada para a Fase 3. A navegação por URL pode ser concluída na Fase 3, mas o fluxo de entrada/saída do suporte, a identificação visual e a auditoria mínima precisam existir ao final da Fase 2.
 
 ## 3. Escopo da Fase 2
 
@@ -133,7 +133,7 @@ A Fase 2 só será considerada concluída quando:
 4. Remoção de serviços e endpoints exclusivos do legado.
 5. Limpeza de testes e dependências.
 6. Validação completa e correção de regressões.
-7. Relatório final com commits, checks e itens explicitamente adiados para a Fase 3.
+7. O fluxo de suporte do Super Admin deve estar funcional, visível, auditável e testado em cenário real de empresa, sem impersonação de usuário.\n8. Relatório final com commits, checks e itens explicitamente adiados para a Fase 3.
 
 ## 7. Limite entre Fase 2 e Fase 3
 
