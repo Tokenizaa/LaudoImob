@@ -1492,7 +1492,7 @@ export default function App() {
                 evidence={allEvidence}
                 onOpenDossier={openPropertyDossier}
                 openCreateRequest={propertyCreateRequest}
-                onRequestCreate={handleCreateJob}
+                onRequestCreate={startPropertyCreation}
                 onCreateRequestHandled={() => setPropertyCreateRequest(0)}
                 onPropertyCreated={async (created, options) => {
                   openPropertyDossier(created);
