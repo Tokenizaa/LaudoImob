@@ -88,32 +88,34 @@ test.describe('Super Admin — Empresas', () => {
   });
 });
 
-test.describe('Super Admin — Projetos', () => {
+test.describe('Super Admin — suporte às empresas', () => {
   test.beforeEach(async ({ page }) => {
     await loginViaUI(page, TEST_USERS.superadmin.email, TEST_USERS.superadmin.password);
-    const btn = page.getByRole('button', { name: /Projetos/ }).first();
-    if (await btn.isVisible()) {
-      await btn.click();
-    }
-    if (await page.getByRole('heading', { name: /Organização não vinculada/ }).isVisible()) {
-      test.skip();
-    }
-    await expect(page.getByRole('heading', { name: /Projetos/ })).toBeVisible({ timeout: 5000 });
+    const btn = page.getByRole('button', { name: /^Empresas$/ }).first();
+    if (await btn.isVisible()) await btn.click();
+    if (await page.getByRole('heading', { name: /Organização não vinculada/ }).isVisible()) test.skip();
+    await expect(page.getByRole('heading', { name: /Empresas/ })).toBeVisible({ timeout: 5000 });
   });
 
   test.afterEach(async ({ page }) => {
-    await captureEvidence(page, 'superadmin-projetos');
+    await captureEvidence(page, 'superadmin-company-support');
   });
 
-  test('exibe lista de projetos empresariais', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: /Projetos/ })).toBeVisible();
+  test('oferece entrada no dashboard empresarial a partir da empresa contratante', async ({ page }) => {
+    const access = page.getByRole('button', { name: /Acessar painel da empresa/ }).first();
+    if (await access.count() === 0) test.skip();
+    await access.click();
+    await expect(page.getByText('Acesso de suporte à empresa')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: /Voltar à gestão da plataforma/ })).toBeVisible();
   });
 
-  test('tabela de projetos exibe nome, empresa, status, data', async ({ page }) => {
-    const rows = page.locator('tr, article.rounded-xl.border');
-    if ((await rows.count()) > 0) {
-      await expect(rows.first()).toBeVisible();
-    }
+  test('permite encerrar o suporte e retornar à gestão global', async ({ page }) => {
+    const access = page.getByRole('button', { name: /Acessar painel da empresa/ }).first();
+    if (await access.count() === 0) test.skip();
+    await access.click();
+    await expect(page.getByText('Acesso de suporte à empresa')).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: /Voltar à gestão da plataforma/ }).click();
+    await expect(page.getByRole('heading', { name: /Visão geral/ })).toBeVisible({ timeout: 10000 });
   });
 });
 
