@@ -342,6 +342,7 @@ export function ValuationWorkspace({
           factors: samples.map((sample) => ({
             id: sample.id,
             factorOffer: sample.factorOffer,
+            factorOfferJustification: sample.factorOfferJustification,
             factorLocation: sample.factorLocation,
             factorConservation: sample.factorConservation,
             factorArea: sample.factorArea,
