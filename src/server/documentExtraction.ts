@@ -145,14 +145,15 @@ function normalizeEvidenceText(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
-function safeFields(value: unknown, sourceText: string): Array<Record<string, unknown>> {
+function safeFields(value: unknown, sourceText: string, pageCount: number | null): Array<Record<string, unknown>> {
   if (!Array.isArray(value)) return [];
   const normalizedSource = normalizeEvidenceText(sourceText);
   return value.slice(0, 250).filter((item) => item && typeof item === 'object').map((item) => {
     const field = item as Record<string, unknown>;
     const quote = typeof field.quote === 'string' ? field.quote.slice(0, 1200) : '';
     const page = Number(field.page);
-    const evidenceVerified = Boolean(quote) && normalizedSource.includes(normalizeEvidenceText(quote));
+    const pageValid = pageCount === null || (Number.isInteger(page) && page > 0 && page <= pageCount);
+    const evidenceVerified = Boolean(quote) && pageValid && normalizedSource.includes(normalizeEvidenceText(quote));
     return {
       key: typeof field.key === 'string' ? field.key.slice(0, 100) : 'campo',
       label: typeof field.label === 'string' ? field.label.slice(0, 160) : 'Campo extraído',
@@ -243,7 +244,7 @@ export async function extractPropertyDocument(params: {
   const parsed = model.parsedJson;
   const transcription = typeof parsed.transcription === 'string' ? normalizeText(parsed.transcription) : '';
   const extractedText = (payload.text || transcription).slice(0, MAX_TEXT_CHARS);
-  const fields = safeFields(parsed.fields, payload.text);
+  const fields = safeFields(parsed.fields, payload.text, payload.pageCount);
   const unverifiableCount = fields.filter((field) => field.evidenceVerified !== true).length;
   if (fields.length === 0) warnings.push('Nenhum campo estruturado com evidência foi retornado. Revise o texto extraído e os dados do documento manualmente.');
   if (unverifiableCount > 0) warnings.push(unverifiableCount + ' campo(s) não possuem citação literal verificável no texto extraído; confira o original antes de validar.');
