@@ -437,6 +437,7 @@ async function collectProvider(
 
 export async function collectNationalPortalListings(
   criteria: MarketSearchCriteria,
+  _options?: { transacao?: string },
 ): Promise<{ listings: RawMarketListing[]; providers: MarketProviderExecutionResult[] }> {
   const results = await Promise.allSettled(PROVIDERS.map((provider) => collectProvider(provider, criteria)));
   const listings: RawMarketListing[] = [];
