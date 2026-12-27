@@ -336,7 +336,7 @@ async function scrapeWithFirecrawl(url: string): Promise<{ html: string; usedFir
       },
       body: JSON.stringify({
         url,
-        formats: ['html'],
+        formats: ['html', 'rawHtml'],
         onlyMainContent: false,
         maxAge: 0,
         proxy: 'auto',
@@ -347,7 +347,7 @@ async function scrapeWithFirecrawl(url: string): Promise<{ html: string; usedFir
     });
     if (!response.ok) throw new Error(`Firecrawl HTTP ${response.status}`);
     const payload = await response.json() as { success?: boolean; data?: { html?: string; rawHtml?: string } };
-    const html = payload.data?.html || payload.data?.rawHtml || '';
+    const html = payload.data?.rawHtml || payload.data?.html || '';
     if (!payload.success || !html) throw new Error('Firecrawl não retornou HTML estruturado.');
     if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) throw new Error('Página excede o limite de extração.');
     return { html, usedFirecrawl: true };
