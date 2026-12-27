@@ -189,7 +189,7 @@ export function ValuationWorkspace({
         area,
         locationIndex: num(smp.locationIndex, 1),
         ageYears: num(smp.ageYears, 0),
-        factorOffer: num(smp.factorOffer, 1),
+        factorOffer: smp.transactionType === 'transacao' ? 1 : num(smp.factorOffer, 1),
         factorLocation: num(smp.factorLocation, 1),
         factorConservation: num(smp.factorConservation, 1),
         factorArea: num(smp.factorArea, 1),
@@ -540,9 +540,10 @@ export function ValuationWorkspace({
                 <div>
                   <label className="block text-[13px] text-[var(--text-muted)] mb-1">F. oferta</label>
                   <input
-                    value={smp.factorOffer}
+                    value={smp.transactionType === 'transacao' ? '1.00' : smp.factorOffer}
+                    disabled={smp.transactionType === 'transacao'}
                     onChange={(e) => setSmp({ ...smp, factorOffer: e.target.value })}
-                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono disabled:opacity-60"
                   />
                 </div>
                 <div>
