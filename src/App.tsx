@@ -83,7 +83,8 @@ import {
   listAllOrgDocuments,
   listAllOrgEvidence,
   listAuditLogs,
-  logPlatformSupportEvent,
+  startPlatformSupportSession,
+  endPlatformSupportSession,
   setPlatformSupportAuditContext,
   listClients,
   listJobs,
@@ -660,9 +661,8 @@ export default function App() {
       const organization = await fetchOrganization(String(organizationRow.id));
       if (!organization) throw new Error('Não foi possível carregar a empresa selecionada.');
       const previousOrg = activeOrg;
-      const sessionId = crypto.randomUUID();
+      const sessionId = await startPlatformSupportSession(organization.id, 'Atendimento técnico iniciado pelo painel Super Admin.');
       const startedAt = new Date().toISOString();
-      await logPlatformSupportEvent(organization.id, 'platform_support_started', sessionId, `Super Admin iniciou suporte em ${organization.name} às ${startedAt}.`);
       setPlatformSupportAuditContext(sessionId);
       setSupportSession({ organization, previousOrg, startedAt, sessionId });
       setActiveOrg(organization);
@@ -681,7 +681,7 @@ export default function App() {
     if (!supportSession) return;
     setSupportError('');
     try {
-      await logPlatformSupportEvent(supportSession.organization.id, 'platform_support_ended', supportSession.sessionId, `Super Admin encerrou suporte em ${supportSession.organization.name} às ${new Date().toISOString()}.`);
+      await endPlatformSupportSession(supportSession.sessionId);
       setPlatformSupportAuditContext(null);
       setActiveOrg(supportSession.previousOrg);
       setSupportSession(null);

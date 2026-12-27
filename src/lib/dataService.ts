@@ -175,24 +175,21 @@ export async function logAudit(
   }
 }
 
-export async function logPlatformSupportEvent(
-  orgId: string,
-  action: 'platform_support_started' | 'platform_support_ended',
-  sessionId: string,
-  summary: string,
-): Promise<void> {
-  const user = await requireUser();
-  const { error } = await getSupabaseClient().from('audit_logs').insert({
-    id: makeId('log'),
-    organization_id: orgId,
-    actor_uid: user.id,
-    actor_email: user.email.slice(0, 180),
-    action,
-    entity_type: 'organization',
-    entity_id: orgId.slice(0, 128),
-    summary: `support_session=${sessionId}; ${summary}`.slice(0, 500),
+export async function startPlatformSupportSession(orgId: string, reason: string): Promise<string> {
+  const { data, error } = await getSupabaseClient().rpc('start_platform_support_session', {
+    p_org_id: orgId,
+    p_reason: reason,
   });
-  if (error) throw new Error(`Não foi possível registrar a auditoria da sessão de suporte: ${error.message}`);
+  if (error) throw new Error(`Não foi possível iniciar a sessão autorizada de suporte: ${error.message}`);
+  if (typeof data !== 'string' || !data) throw new Error('O servidor não retornou o identificador da sessão de suporte.');
+  return data;
+}
+
+export async function endPlatformSupportSession(sessionId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('end_platform_support_session', {
+    p_session_id: sessionId,
+  });
+  if (error) throw new Error(`Não foi possível encerrar a sessão de suporte no servidor: ${error.message}`);
 }
 
 export async function listAuditLogs(orgId: string): Promise<AuditLog[]> {
