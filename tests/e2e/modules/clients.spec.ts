@@ -30,7 +30,6 @@ test.describe('Clientes — Cadastro de clientes (Empresa)', () => {
   test('aba Projetos exibe projetos empresariais reais, sem chamar trabalhos técnicos de projetos', async ({ page }) => {
     await page.getByRole('button', { name: /^Projetos$/ }).click();
     await expect(page.getByRole('button', { name: /Novo projeto/ })).toBeVisible();
-    await expect(page.getByText(/Nenhum projeto cadastrado|Carregando projetos/).or(page.locator('h3').filter({ hasText: /Nenhum projeto cadastrado/ })).first()).toBeVisible({ timeout: 10000 }).catch(() => {});
   });
 
   test('botão "Novo cliente" está visível e habilitado', async ({ page }) => {
