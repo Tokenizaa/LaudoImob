@@ -85,6 +85,7 @@ import {
   listAuditLogs,
   startPlatformSupportSession,
   endPlatformSupportSession,
+  getActivePlatformSupportSession,
   setPlatformSupportAuditContext,
   listClients,
   listJobs,
@@ -263,7 +264,29 @@ export default function App() {
       const profile = await getOrCreateUserProfile();
       const superadmin = Boolean(profile?.isSuperadmin);
       setIsSuperadmin(superadmin);
-      if (superadmin) setNav('platformOverview');
+      if (superadmin) {
+        setNav('platformOverview');
+        const persistedSupport = await getActivePlatformSupportSession();
+        if (persistedSupport) {
+          const supportOrganization = await fetchOrganization(persistedSupport.organization_id);
+          if (supportOrganization) {
+            setPlatformSupportAuditContext(persistedSupport.id);
+            setSupportSession({
+              organization: supportOrganization,
+              previousOrg: null,
+              startedAt: persistedSupport.started_at,
+              sessionId: persistedSupport.id,
+            });
+            setActiveOrg(supportOrganization);
+            setRole('admin');
+            setMembershipStatus('ativo');
+            setNav('dashboard');
+          }
+        } else {
+          setSupportSession(null);
+          setPlatformSupportAuditContext(null);
+        }
+      }
       const orgIds = Array.from(new Set([
         ...(profile?.orgIds ?? []),
         ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),

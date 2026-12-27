@@ -192,6 +192,19 @@ export async function endPlatformSupportSession(sessionId: string): Promise<void
   if (error) throw new Error(`Não foi possível encerrar a sessão de suporte no servidor: ${error.message}`);
 }
 
+export async function getActivePlatformSupportSession(): Promise<{
+  id: string;
+  organization_id: string;
+  started_at: string;
+  expires_at: string;
+} | null> {
+  const { data, error } = await getSupabaseClient()
+    .rpc('get_active_platform_support_session')
+    .maybeSingle();
+  if (error) throw new Error(`Não foi possível recuperar a sessão de suporte: ${error.message}`);
+  return data ?? null;
+}
+
 export async function listAuditLogs(orgId: string): Promise<AuditLog[]> {
   try {
     const client = getSupabaseClient();
