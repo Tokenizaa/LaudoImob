@@ -318,6 +318,9 @@ function countSampleProvenance(active: MarketSample[]): {
       }
     } else {
       offerCount++;
+      if (!s.factorOfferJustification?.trim()) {
+        warnings.push(`Amostra ${s.code}: registre a justificativa técnica do fator de oferta antes de salvar a memória de cálculo.`);
+      }
     }
     if (s.isDemo || s.source.trim().toUpperCase().startsWith('[DEMO]')) {
       demoSamplesCount++;
