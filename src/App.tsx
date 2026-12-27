@@ -17,7 +17,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
-import { CreationFlow } from './components/CreationFlow';
 import { DashboardView } from './components/DashboardView';
 import { OperationFoundationView } from './domains/operacao/OperationFoundationView';
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
@@ -223,10 +222,6 @@ export default function App() {
   const [membershipStatus, setMembershipStatus] = useState<'unknown' | 'ativo' | 'ausente' | 'suspenso'>('unknown');
   const [onboardingStepOverride, setOnboardingStepOverride] = useState<OnboardingStepNumber | null>(null);
   const [onboardingPausedForSession, setOnboardingPausedForSession] = useState(false);
-  const [showCreationFlow, setShowCreationFlow] = useState(false);
-  const [clientCreateRequest, setClientCreateRequest] = useState(0);
-  const [propertyCreateRequest, setPropertyCreateRequest] = useState(0);
-  const [propertyInitialProjectId, setPropertyInitialProjectId] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [showJobOnboarding, setShowJobOnboarding] = useState(false);
   const [onboardingInitialModality, setOnboardingInitialModality] = useState<JobModality | null>(null);
@@ -528,87 +523,7 @@ export default function App() {
     setOnboardingInitialPropertyId(null);
     setOnboardingInitialProjectId(null);
     setOnboardingInitialModality(modality ?? null);
-    setShowCreationFlow(true);
-  };
-
-  const startWorkCreation = (modality: JobModality | null, propertyId?: string | null) => {
-    if (!hasPermission(role, 'jobs.create')) return;
-    setShowCreationFlow(false);
-    setOnboardingInitialModality(modality);
-    setOnboardingInitialPropertyId(propertyId ?? null);
-    setOnboardingInitialProjectId(null);
     setShowJobOnboarding(true);
-  };
-
-  const startWorkCreationForProject = (projectId: string) => {
-    if (!hasPermission(role, 'jobs.create')) return;
-    setShowCreationFlow(false);
-    setOnboardingInitialModality(null);
-    setOnboardingInitialPropertyId(null);
-    setOnboardingInitialProjectId(projectId);
-    setShowJobOnboarding(true);
-  };
-
-  const startPropertyCreationForProject = (projectId: string) => {
-    if (!hasPermission(role, 'properties.write')) return;
-    setShowCreationFlow(false);
-    setOnboardingInitialModality(null);
-    setOnboardingInitialPropertyId(null);
-    setOnboardingInitialProjectId(null);
-    setPropertyInitialProjectId(projectId);
-    setSelectedJob(null);
-    setSelectedProperty(null);
-    setNav('clients');
-    setPropertyCreateRequest((value) => value + 1);
-  };
-
-  const startClientCreation = () => {
-    if (!hasPermission(role, 'clients.write')) return;
-    setShowCreationFlow(false);
-    setOnboardingInitialModality(null);
-    setOnboardingInitialPropertyId(null);
-    setOnboardingInitialProjectId(null);
-    setSelectedJob(null);
-    setSelectedProperty(null);
-
-    setNav('clients');
-    setClientCreateRequest((value) => value + 1);
-  };
-
-  const startPropertyCreation = () => {
-    if (!hasPermission(role, 'properties.write')) return;
-    setShowCreationFlow(false);
-    setOnboardingInitialModality(null);
-    setOnboardingInitialPropertyId(null);
-    setOnboardingInitialProjectId(null);
-    setPropertyInitialProjectId(null);
-    setSelectedJob(null);
-    setSelectedProperty(null);
-
-    setNav('clients');
-    setPropertyCreateRequest((value) => value + 1);
-  };
-
-  const startDocumentCreation = (propertyId: string) => {
-    if (!hasPermission(role, 'documents.write')) return;
-    const property = properties.find((item) => item.id === propertyId);
-    if (!property) return;
-    setShowCreationFlow(false);
-    setOnboardingInitialModality(null);
-    setOnboardingInitialPropertyId(null);
-    setOnboardingInitialProjectId(null);
-    setSelectedJob(null);
-    setSelectedProperty(property);
-
-    setNav('clients');
-  };
-
-  const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
-    if (!hasPermission(role, 'jobs.create')) return;
-    setOnboardingInitialPropertyId(propertyId);
-    setOnboardingInitialProjectId(null);
-    setOnboardingInitialModality(modality);
-    setShowCreationFlow(true);
   };
 
   const handleJobCreated = async (
@@ -1551,23 +1466,6 @@ export default function App() {
               />
             )}}
           </main>
-
-          {showCreationFlow && (
-            <CreationFlow
-              properties={properties}
-              initialModality={onboardingInitialModality}
-              initialPropertyId={onboardingInitialPropertyId}
-              onClose={() => {
-                setShowCreationFlow(false);
-                setOnboardingInitialModality(null);
-                setOnboardingInitialPropertyId(null);
-              }}
-              onCreateClient={startClientCreation}
-              onCreateProperty={startPropertyCreation}
-              onCreateWork={startWorkCreation}
-              onAddDocument={startDocumentCreation}
-            />
-          )}
 
           {showJobOnboarding && (
             <JobCreationOnboarding
