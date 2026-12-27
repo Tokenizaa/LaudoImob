@@ -270,7 +270,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
           head: [['Cód.', 'Fonte', 'Tipo', 'Área (m²)', 'Preço Total', 'Unit. (R$/m²)', 'Situação']],
           body: samples.map((sample) => [
             sample.code,
-            sample.source.slice(0, 26),
+            sample.source.slice(0, 22) + (sample.snapshotSha256 ? '\nSHA-256: ' + sample.snapshotSha256.slice(0, 12) : ''),
             sample.transactionType === 'transacao' ? 'Trans.' : 'Oferta',
             formatNumber(sample.area),
             formatBRL(sample.totalPrice),
