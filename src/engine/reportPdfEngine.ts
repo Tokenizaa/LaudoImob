@@ -92,7 +92,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
       ['Referência Normativa', report.normativeEdition || job.normativeEdition || 'Verificar edição vigente'],
       ['Responsável Técnico', `${report.responsibleName || 'A definir'} ${report.responsibleCouncil ? `· ${report.responsibleCouncil}` : ''}`],
       ['ART / RRT', report.artRrtNumber || job.artRrtNumber || 'Não informado'],
-      ['Data de Referência', job.referenceDate || new Date().toISOString().slice(0, 10)],
+      ['Data de Referência', job.referenceDate || 'Não informada — emissão bloqueada'],
     ],
   });
 
