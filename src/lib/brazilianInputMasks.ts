@@ -5,19 +5,25 @@ export function onlyDigits(value: string): string {
 }
 
 export function formatCpfCnpj(value: string, type: BrazilianDocumentType): string {
-  const max = type === 'CNPJ' ? 14 : 11;
-  const digits = onlyDigits(value).slice(0, max);
+  const digits = onlyDigits(value).slice(0, type === 'CNPJ' ? 14 : 11);
   if (type === 'CPF') {
-    return digits
-      .replace(/^(\d{3})(\d)/, '$1.$2')
-      .replace(/^(\d{3})\.(\d{3})(\d)/, '$1.$2.$3')
-      .replace(/\.(\d{3})(\d{1,2})$/, '.$1-$2');
+    const first = digits.slice(0, 3);
+    const second = digits.slice(3, 6);
+    const third = digits.slice(6, 9);
+    const check = digits.slice(9, 11);
+    return [first, second, third].filter((part) => part.length > 0).join('.')
+      + (check ? `-${check}` : '');
   }
-  return digits
-    .replace(/^(\d{2})(\d)/, '$1.$2')
-    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
-    .replace(/\.(\d{3})(\d)/, '.$1/$2')
-    .replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+  const first = digits.slice(0, 2);
+  const second = digits.slice(2, 5);
+  const third = digits.slice(5, 8);
+  const fourth = digits.slice(8, 12);
+  const check = digits.slice(12, 14);
+  return first
+    + (second ? `.${second}` : '')
+    + (third ? `.${third}` : '')
+    + (fourth ? `/${fourth}` : '')
+    + (check ? `-${check}` : '');
 }
 
 export function formatBrazilianPhone(value: string): string {
