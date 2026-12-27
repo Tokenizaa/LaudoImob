@@ -4,7 +4,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, auth
-AS $
+AS $body$
 DECLARE
   v_file public.report_files;
 BEGIN
@@ -31,7 +31,7 @@ BEGIN
   NEW.generated_at := now();
   RETURN NEW;
 END;
-$$;
+$body$;
 
 REVOKE ALL ON FUNCTION public.require_report_pdf_before_issue() FROM PUBLIC, anon, authenticated;
 DROP TRIGGER IF EXISTS report_version_requires_pdf ON public.report_versions;
