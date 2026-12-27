@@ -1464,7 +1464,7 @@ export async function storeIssuedReportPdf(
   }
   try {
     const inputSnapshot = {
-      engineVersion: 'laudoimob-report-engine/2.0.0',
+      engineVersion: 'laudoimob-report-engine/2.1.0',
       reportId, versionNumber, jobId, propertyId: propertyId || null,
       ...generationMetadata,
     };
@@ -1481,7 +1481,7 @@ export async function storeIssuedReportPdf(
       file_size_bytes: stored.fileSizeBytes,
       sha256: stored.sha256,
       created_by: user.id,
-      engine_version: 'laudoimob-report-engine/2.0.0',
+      engine_version: 'laudoimob-report-engine/2.1.0',
       input_sha256: inputSha256 || null,
       generation_metadata: { ...inputSnapshot, outputSha256: stored.sha256 },
     });
