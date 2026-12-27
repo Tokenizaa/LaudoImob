@@ -319,7 +319,8 @@ describe('marketResearch server provider orchestration (free national open data)
 
     const statuses = listMarketProviderStatuses('São Paulo', 'SP');
     const ids = statuses.map((s) => s.providerId);
-    expect(ids).toEqual(['ibge_localidades', 'dados_gov_br_ckan']);
+    expect(ids).toEqual(['ibge_localidades', 'dados_gov_br_ckan', 'quintoandar', 'chavesnamao', 'imovelweb']);
+    expect(statuses.filter((s) => s.kind === 'portais_imobiliarios').map((s) => s.providerId)).toEqual(['quintoandar', 'chavesnamao', 'imovelweb']);
     expect(statuses.every((s) => s.requiresContract === false)).toBe(true);
     expect(statuses.every((s) => s.configured)).toBe(true);
 
