@@ -202,6 +202,7 @@ async function persistCompletedAutoResearch(
     {
       status: body.status,
       triggerReason,
+      propertyFingerprint: fingerprint,
       startedAtIso: body.startedAtIso,
       finishedAtIso: body.finishedAtIso || new Date().toISOString(),
       criteria: result?.criteriaUsed ?? {
