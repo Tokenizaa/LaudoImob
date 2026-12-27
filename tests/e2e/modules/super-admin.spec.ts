@@ -117,6 +117,17 @@ test.describe('Super Admin — suporte às empresas', () => {
     await page.getByRole('button', { name: /Voltar à gestão da plataforma/ }).click();
     await expect(page.getByRole('heading', { name: /Visão geral/ })).toBeVisible({ timeout: 10000 });
   });
+
+  test('restaura a sessão de suporte persistida após atualizar a página', async ({ page }) => {
+    const access = page.getByRole('button', { name: /Acessar painel da empresa/ }).first();
+    if (await access.count() === 0) test.skip();
+    await access.click();
+    await expect(page.getByText('Acesso de suporte à empresa')).toBeVisible({ timeout: 10000 });
+    await page.reload();
+    await expect(page.getByText('Acesso de suporte à empresa')).toBeVisible({ timeout: 15000 });
+    await page.getByRole('button', { name: /Voltar à gestão da plataforma/ }).click();
+    await expect(page.getByRole('heading', { name: /Visão geral/ })).toBeVisible({ timeout: 10000 });
+  });
 });
 
 test.describe('Super Admin — Usuários e equipes', () => {
