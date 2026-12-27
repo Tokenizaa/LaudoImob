@@ -58,8 +58,8 @@ describe('Arquitetura de navegação BaseTécnica', () => {
       'central de documentos',
     );
     expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('clients');
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('properties');
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('jobs');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('properties');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('jobs');
   });
 
   it('preserva exatamente 5 destinos principais no menu inferior mobile', () => {
