@@ -117,7 +117,7 @@ function composeContent(source: string, p: {
     }
     case 'samples_and_calc':
       return samples.length
-        ? `Foram incorporadas ${samples.length} amostras válidas à pesquisa. ${samples.map((s) => `${s.code}: ${s.source}; natureza: ${s.transactionType === 'transacao' ? 'transação' : 'oferta'}; preço: ${formatBRL(s.totalPrice)}; área: ${formatNumber(s.area)} m²; preço unitário: ${formatBRL(s.unitPrice || s.totalPrice / s.area)}/m²; fator de oferta: ${s.transactionType === 'oferta' ? textValue(s.factorOffer) : 'não aplicável a transação'}; justificativa do fator: ${s.transactionType === 'oferta' ? textValue(s.factorOfferJustification) : 'não aplicável'}; hash da captura: ${textValue(s.snapshotSha256)}; coleta: ${dateValue(s.collectionDate || s.collectedAt)}; referência: ${s.listingUrl || s.externalId || 'não informada'}`).join(' | ')}. Conferir seleção e tratamento na memória de cálculo.`
+        ? `Foram incorporadas ${samples.length} amostras válidas à pesquisa. ${samples.map((s) => `${s.code}: ${s.source}; natureza: ${s.transactionType === 'transacao' ? 'transação' : 'oferta'}; preço: ${formatBRL(s.totalPrice)}; área: ${formatNumber(s.area)} m²; preço unitário: ${formatBRL(s.unitPrice || s.totalPrice / s.area)}/m²; fator de oferta: ${s.transactionType === 'oferta' ? textValue(s.factorOffer) : 'não aplicável a transação'}; justificativa do fator: ${s.transactionType === 'oferta' ? textValue(s.factorOfferJustification) : 'não aplicável'}; imagens de referência: ${s.images?.length ?? 0}; candidato de origem: ${textValue(s.sourceCandidateId)}; hash da captura: ${textValue(s.snapshotSha256)}; coleta: ${dateValue(s.collectionDate || s.collectedAt)}; referência: ${s.listingUrl || s.externalId || 'não informada'}`).join(' | ')}. Conferir seleção e tratamento na memória de cálculo.`
         : 'Não há amostras de mercado válidas incorporadas. A pesquisa e a memória de cálculo permanecem pendentes.';
     case 'framing':
       return calc
@@ -132,9 +132,10 @@ function composeContent(source: string, p: {
       const actualPhotos = p.photos.filter((photo) => Boolean(photo.storagePath) && photo.storageBackend !== 'metadata_only');
       const actualDocuments = p.documents.filter((doc) => Boolean(doc.storagePath));
       const activeSamples = p.samples.filter((sample) => !sample.excluded && !sample.isDemo);
+      const sampleImageCount = activeSamples.reduce((sum, sample) => sum + (sample.images?.length ?? 0), 0);
       return [
         `Anexo I — memória de cálculo: ${calc ? `versão v${calc.versionNumber}, método ${METHOD_LABELS[calc.method]}` : 'pendente'}.`,
-        `Anexo II — pesquisa de mercado: ${activeSamples.length} referência(s) ativa(s) não demonstrativa(s).`,
+        `Anexo II — pesquisa de mercado: ${activeSamples.length} referência(s) ativa(s) não demonstrativa(s), com ${sampleImageCount} URL(s) de imagem de origem preservada(s) no dossiê.`,
         `Anexo III — documentação: ${actualDocuments.length} arquivo(s) binário(s) anexado(s) de ${p.documents.length} documento(s) cadastrado(s).`,
         `Anexo IV — registro fotográfico: ${actualPhotos.length} arquivo(s) original(is) armazenado(s).`,
         `Anexo V — localização: ${p.property?.latitude != null && p.property?.longitude != null ? 'coordenadas cadastradas' : 'coordenadas não cadastradas'}.`,
@@ -216,7 +217,7 @@ export function buildReportProvenanceLedger(params: {
           type: 'market_sample',
           id: sample.id,
           sha256: sample.snapshotSha256,
-          origin: `${sample.listingUrl || (sample.externalId ? `${sample.providerId || sample.source}:${sample.externalId}` : sample.source)} | fator de oferta: ${sample.transactionType === 'oferta' ? textValue(sample.factorOffer) : 'não aplicável'} | justificativa: ${sample.transactionType === 'oferta' ? textValue(sample.factorOfferJustification) : 'não aplicável'}`,
+          origin: `${sample.listingUrl || (sample.externalId ? `${sample.providerId || sample.source}:${sample.externalId}` : sample.source)} | candidato: ${sample.sourceCandidateId || 'não vinculado'} | imagens: ${sample.images?.length ?? 0} | fator de oferta: ${sample.transactionType === 'oferta' ? textValue(sample.factorOffer) : 'não aplicável'} | justificativa: ${sample.transactionType === 'oferta' ? textValue(sample.factorOfferJustification) : 'não aplicável'}`,
         })));
         refs.push(...params.calculations.map((calculation) => ({ type: 'calculation', id: calculation.id })));
         refs.push(...params.photos.map((photo) => ({ type: 'job_photo', id: photo.id, sha256: photo.sha256 })));
