@@ -336,8 +336,7 @@ export function ClientsView({
         .eq('organization_id', orgId)
         .eq('property_id', propertyId)
         .is('project_id', null);
-      await logAudit(orgId, 'link_to_project', 'property', propertyId, `Imóvel vinculado ao projeto ${selectedProject.id}.`);
-      if (!jobsError) await logAudit(orgId, 'link_to_project', 'job', propertyId, `Trabalhos sem projeto do imóvel foram vinculados ao projeto ${selectedProject.id}.`);
+      await logAudit(orgId, 'link_to_project', 'property', propertyId, `Imóvel e ${jobsError ? 'nenhum trabalho relacionado foi alterado' : 'trabalhos sem projeto relacionados'} vinculados ao projeto ${selectedProject.id}.`);
       await onRefresh();
       if (jobsError) {
         setProjectActionMessage('Imóvel vinculado. Alguns trabalhos relacionados precisam ser vinculados separadamente.');
