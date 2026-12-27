@@ -814,6 +814,7 @@ export interface ReportSectionContent {
   title: string;
   content: string;
   autoSource?: string;
+  generatedBy?: 'deterministic' | 'manual';
   required?: boolean;
 }
 
