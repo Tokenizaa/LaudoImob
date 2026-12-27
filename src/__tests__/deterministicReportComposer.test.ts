@@ -31,7 +31,7 @@ describe('deterministic report composer', () => {
       documents: [],
       samples: [
         { id: 'm1', code: 'M1', source: 'Portal A', transactionType: 'oferta' as const, totalPrice: 500000, area: 100, unitPrice: 5000, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
-        { id: 'm2', code: 'M2', source: 'Portal B', transactionType: 'oferta', totalPrice: 520000, area: 100, unitPrice: 5200, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
+        { id: 'm2', code: 'M2', source: 'Portal B', transactionType: 'oferta' as const, totalPrice: 520000, area: 100, unitPrice: 5200, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
         { id: 'm3', code: 'M3', source: 'Registro C', transactionType: 'transacao' as const, totalPrice: 510000, area: 100, unitPrice: 5100, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
       ],
       calculations: [],
