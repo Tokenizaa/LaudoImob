@@ -11,8 +11,9 @@ export const NATIVE_TEMPLATES: ReportTemplate[] = [
     normativeCodes: ['ABNT NBR 14653-1', 'ABNT NBR 14653-2'],
     description:
       'Modelo nativo para avaliações urbanas. Estrutura adaptada de referência pública da SEPLAG/MG; exemplos históricos, fatores e valores do documento de referência não são tratados como critérios vigentes nem copiados para laudos.',
-    sourceReference: 'https://www.mg.gov.br/sites/default/files/planejamento/documentos/modelo_laudo_de_avaliacao_imovel_0.pdf',
+    sourceReference: 'https://www.mg.gov.br/system/files/media/planejamento/documento_detalhado/2022/logistica-e-patrimonio/imoveis/modelo_de_laudo_completo.docx',
     sourceInstitution: 'Governo de Minas Gerais — SEPLAG',
+    sourceSha256: 'f1673ae5ef17e0a2fb3909c077322e0a8bdc6c94b6bb566be47e81bc1be58fe0',
     sourceType: 'nativo',
     isActive: true,
     sections: [
