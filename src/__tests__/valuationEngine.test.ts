@@ -203,6 +203,15 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(res.sensitivity.length).toBe(5);
   });
 
+  it('requires a technical justification for each offer adjustment', () => {
+    const offersWithoutJustification = sampleSet.map((sample) => ({
+      ...sample,
+      factorOfferJustification: undefined,
+    }));
+    const res = runFactorHomogenization(offersWithoutJustification, 110);
+    expect(res.warnings.some((warning) => warning.includes('justificativa técnica do fator de oferta'))).toBe(true);
+  });
+
   it('forces offer factor to 1.00 for completed transactions and flags inconsistent inputs', () => {
     const transactions: MarketSample[] = [
       { id: 't1', code: 'T1', source: 'Registro público', transactionType: 'transacao', totalPrice: 100000, area: 100, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
