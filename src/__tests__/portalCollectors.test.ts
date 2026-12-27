@@ -154,7 +154,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
       const url = String(input);
       if (url.includes('html.duckduckgo.com/html/')) {
         const query = new URL(url).searchParams.get('q') || '';
-        const host = query.match(/site:([^\\s]+)/)?.[1] || 'www.quintoandar.com.br';
+        const host = query.match(/site:([^\s]+)/)?.[1] || 'www.quintoandar.com.br';
         const listingPath = host.includes('imovelweb')
           ? '/propriedades/apartamento-894399000.html'
           : '/imovel/894399000/comprar/apartamento-2-quartos-sao-paulo';
