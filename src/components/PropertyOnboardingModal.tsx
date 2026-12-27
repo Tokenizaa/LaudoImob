@@ -60,6 +60,7 @@ interface QueuedAttachment {
 interface PropertyOnboardingModalProps {
   orgId: string;
   clients: Client[];
+  initialProjectId?: string | null;
   onClose: () => void;
   onCreated: (
     property: Property,
@@ -76,6 +77,7 @@ const toNum = (v: string): number | undefined => {
 export function PropertyOnboardingModal({
   orgId,
   clients,
+  initialProjectId,
   onClose,
   onCreated,
 }: PropertyOnboardingModalProps) {
@@ -90,7 +92,7 @@ export function PropertyOnboardingModal({
   const [purpose, setPurpose] = useState<string>('');
   const [defaultModality, setDefaultModality] = useState<JobModality | ''>('');
   const [clientId, setClientId] = useState('');
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(initialProjectId ?? '');
   const [businessProjects, setBusinessProjects] = useState<Array<{id:string;name:string;status:string}>>([]);
 
   // Selecting a project recovers its linked client(s). Auto-select only when
