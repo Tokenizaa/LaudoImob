@@ -485,7 +485,7 @@ export async function createApp(options: CreateAppOptions = {}) {
 
   const documentExtractionAuth = createAiAuthMiddleware({
     allowedRoles: ['owner', 'admin', 'gestor', 'revisor', 'profissional', 'avaliador', 'perito'],
-    limiter: createSlidingWindowRateLimiter({ maxRequests: 6, windowMs: 60_000 }),
+    limiter: createSlidingWindowRateLimiter({ maxRequests: 10, windowMs: 60_000 }),
     verifyToken: options.verifyToken,
     lookupMember: options.lookupMember,
   });
