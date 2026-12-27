@@ -1518,6 +1518,7 @@ export default function App() {
                 jobs={jobs}
                 properties={properties}
                 onOpenJob={openJobDetail}
+                onOpenPropertyDossier={openPropertyDossier}
                 openCreateRequest={clientCreateRequest}
                 onRequestCreate={startClientCreation}
                 onCreateRequestHandled={() => setClientCreateRequest(0)}
