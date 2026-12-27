@@ -101,6 +101,72 @@ function composeContent(source: string, p: {
   }
 }
 
+export interface ReportSectionProvenance {
+  sectionId: string;
+  sourceType: string;
+  generatedBy: 'deterministic' | 'manual' | 'template';
+  sourceReferences: Array<{ type: string; id: string; sha256?: string; origin?: string }>;
+  requiresHumanReview: boolean;
+}
+
+export function buildReportProvenanceLedger(params: {
+  sections: ReportSectionContent[];
+  job: TechnicalJob;
+  client?: Client;
+  property?: Property;
+  documents: PropertyDocument[];
+  samples: MarketSample[];
+  calculations: CalculationRecord[];
+  findings: InspectionFinding[];
+  photos: JobPhoto[];
+}): ReportSectionProvenance[] {
+  return params.sections.map((section) => {
+    const refs: ReportSectionProvenance['sourceReferences'] = [];
+    switch (section.autoSource) {
+      case 'job_client':
+      case 'inspection_meta':
+        refs.push({ type: 'technical_job', id: params.job.id });
+        if (params.client) refs.push({ type: 'client', id: params.client.id });
+        if (params.property) refs.push({ type: 'property', id: params.property.id });
+        break;
+      case 'property_docs':
+        refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
+        break;
+      case 'property_details':
+        if (params.property) refs.push({ type: 'property', id: params.property.id });
+        break;
+      case 'market_diagnosis':
+      case 'samples_and_calc':
+        refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({
+          type: 'market_sample',
+          id: sample.id,
+          origin: sample.listingUrl || (sample.externalId ? `${sample.providerId || sample.source}:${sample.externalId}` : sample.source),
+        })));
+        break;
+      case 'calculation_summary':
+      case 'framing':
+      case 'conclusion':
+        refs.push(...params.calculations.map((calculation) => ({ type: 'calculation', id: calculation.id })));
+        break;
+      case 'findings':
+        refs.push(...params.findings.map((finding) => ({ type: 'inspection_finding', id: finding.id })));
+        break;
+      case 'photos':
+        refs.push(...params.photos.map((photo) => ({ type: 'job_photo', id: photo.id, sha256: photo.sha256 })));
+        break;
+      default:
+        break;
+    }
+    return {
+      sectionId: section.id,
+      sourceType: section.autoSource || 'manual_content',
+      generatedBy: section.generatedBy || (section.autoSource ? 'template' : 'manual'),
+      sourceReferences: refs,
+      requiresHumanReview: !section.autoSource || section.generatedBy === 'manual',
+    };
+  });
+}
+
 export function buildDeterministicReportSections(params: {
   templateSections: ReportSectionContent[]; currentSections: ReportSectionContent[];
   job: TechnicalJob; client?: Client; property?: Property; documents: PropertyDocument[];
