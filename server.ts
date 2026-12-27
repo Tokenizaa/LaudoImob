@@ -1340,7 +1340,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         p_page_count: extraction.pageCount,
         p_extractor_version: extraction.extractorVersion,
         p_model_name: extraction.modelName || null,
-        p_created_by: authCtx.userId,
+        p_created_by: authCtx.uid,
       });
       if (saveError || !extractionId) throw saveError || new Error('Não foi possível salvar a extração documental.');
 
