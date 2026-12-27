@@ -3,6 +3,8 @@ import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 export type DesktopNavKey =
   | 'dashboard'
   | 'clients'
+  | 'properties'
+  | 'jobs'
   | 'documents'
   | 'intelligence'
   | 'team'
@@ -46,6 +48,8 @@ export const DOSSIER_SECTIONS: ReadonlyArray<{ key: DossierSectionKey; label: st
 export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string }> = [
   { key: 'dashboard', label: 'Visão geral' },
   { key: 'clients', label: 'Clientes e projetos' },
+  { key: 'properties', label: 'Imóveis' },
+  { key: 'jobs', label: 'Trabalhos técnicos' },
   { key: 'documents', label: 'Central de documentos' },
   { key: 'intelligence', label: 'Central de Inteligência' },
   { key: 'team', label: 'Equipe e acessos' },
