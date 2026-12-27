@@ -257,7 +257,7 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
         { id: 's2', title: 'Conclusão', content: 'O resultado decorre do método comparativo e das amostras registradas na memória de cálculo.' },
       ],
       templateSections,
-      referenceDate: '2026-12-27', responsibleName: 'Engenheiro Responsável', responsibleCouncil: 'CREA 12345', artRrtNumber: 'ART-12345',
+      referenceDate: '2026-12-27', clientName: 'Cliente A', objective: 'Estimar o valor de mercado', purpose: 'Garantia bancária', responsibleName: 'Engenheiro Responsável', responsibleCouncil: 'CREA 12345', artRrtNumber: 'ART-12345',
     });
     expect(authored.ready).toBe(true);
     expect(authored.blockers).toHaveLength(0);
