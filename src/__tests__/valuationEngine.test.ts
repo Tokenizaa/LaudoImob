@@ -163,6 +163,7 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
   it('computes Involutivo residual value and warns on unfeasible scenarios', () => {
     const feasible = runInvolutivo({
       vgvTotal: 5000000,
+      landArea: 1000,
       builtArea: 1000,
       constructionCostPerSqm: 2500,
       bdiPct: 15,
@@ -175,6 +176,7 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
 
     const unfeasible = runInvolutivo({
       vgvTotal: 1000000,
+      landArea: 1000,
       builtArea: 1000,
       constructionCostPerSqm: 3000,
       bdiPct: 15,
@@ -199,5 +201,75 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(res.monthlyNetOperatingIncome).toBeCloseTo(16200, 2);
     expect(res.directCapitalizationValue).toBeCloseTo(2700000, 2);
     expect(res.sensitivity.length).toBe(5);
+  });
+
+  it('does not produce a comparative estimate without a valid subject area', () => {
+    const res = runFactorHomogenization(sampleSet, 0);
+    expect(res.canReportCentralEstimate).toBe(false);
+    expect(res.estimatedTotalValue).toBe(0);
+    expect(res.warnings.some((warning) => warning.includes('área técnica válida'))).toBe(true);
+  });
+
+  it('does not reuse unsanitized samples to produce a central estimate when fewer than three remain', () => {
+    const outlierSet: MarketSample[] = [
+      { id: 's1', code: 'S1', source: 'Fonte A', totalPrice: 100000, area: 100, factorOffer: 1, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+      { id: 's2', code: 'S2', source: 'Fonte B', totalPrice: 100000, area: 100, factorOffer: 1, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+      { id: 's3', code: 'S3', source: 'Fonte C', totalPrice: 200000, area: 100, factorOffer: 1, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+    ];
+    const res = runFactorHomogenization(outlierSet, 100);
+    expect(res.canReportCentralEstimate).toBe(false);
+    expect(res.validSamplesCount).toBeLessThan(3);
+    expect(res.estimatedTotalValue).toBe(0);
+  });
+
+  it('blocks OLS when a required subject variable is missing', () => {
+    const res = runMultipleLinearRegression(sampleSet, {
+      area: 120,
+      locationIndex: 1,
+      ageYears: Number.NaN,
+    });
+    expect(res.canReportCentralEstimate).toBe(false);
+    expect(res.estimatedTotalValue).toBe(0);
+    expect(res.warnings.some((warning) => warning.includes('idade aparente do avaliando'))).toBe(true);
+  });
+
+  it('blocks alternative valuation methods when required assumptions are incomplete', () => {
+    const evol = runEvolutivo({
+      landValue: 0,
+      builtArea: 0,
+      unitConstructionCost: 0,
+      apparentAge: Number.NaN,
+      usefulLife: 0,
+      heideckeCode: '' as never,
+      commercializationFactor: 0,
+    });
+    expect(evol.estimatedTotalValue).toBe(0);
+    expect(evol.warnings.some((warning) => warning.includes('Cálculo não executado'))).toBe(true);
+
+    const invol = runInvolutivo({
+      vgvTotal: 0,
+      landArea: 0,
+      builtArea: 0,
+      constructionCostPerSqm: 0,
+      bdiPct: Number.NaN,
+      taxesAndSalesPct: Number.NaN,
+      developerMarginPct: Number.NaN,
+      projectMonths: 0,
+      monthlyDiscountRatePct: Number.NaN,
+    });
+    expect(invol.presentResidualLand).toBe(0);
+    expect(invol.warnings.some((warning) => warning.includes('Cálculo não executado'))).toBe(true);
+
+    const income = runCapitalizacaoRenda({
+      monthlyGrossRent: 0,
+      vacancyRatePct: Number.NaN,
+      operatingExpensesPct: Number.NaN,
+      monthlyCapRatePct: 0,
+      projectionMonths: 0,
+      discountRateMonthlyPct: Number.NaN,
+      residualSaleValue: Number.NaN,
+    });
+    expect(income.dcfPresentValue).toBe(0);
+    expect(income.warnings.some((warning) => warning.includes('Cálculo não executado'))).toBe(true);
   });
 });
