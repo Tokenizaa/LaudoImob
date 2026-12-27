@@ -15,7 +15,7 @@ import {
 export const PLATFORM_NAV_ITEMS = [
   { key: 'platformOverview', label: 'Visão geral', shortLabel: 'Visão geral', icon: LayoutDashboard, group: 'PLATAFORMA' },
   { key: 'platformCompanies', label: 'Empresas', shortLabel: 'Empresas', icon: Building2, group: 'PLATAFORMA' },
-  { key: 'platformProjects', label: 'Projetos', shortLabel: 'Projetos', icon: FolderKanban, group: 'OPERAÇÃO' },
+  { key: 'platformProjects', label: 'Projetos das empresas', shortLabel: 'Projetos', icon: FolderKanban, group: 'OPERAÇÃO' },
   { key: 'platformClients', label: 'Clientes', shortLabel: 'Clientes', icon: Users, group: 'OPERAÇÃO' },
   { key: 'platformJobs', label: 'Trabalhos técnicos', shortLabel: 'Trabalhos', icon: BriefcaseBusiness, group: 'OPERAÇÃO' },
   { key: 'platformChat', label: 'Chat / Central de Inteligência', shortLabel: 'Chat', icon: MessageSquare, group: 'INTELIGÊNCIA ARTIFICIAL' },
