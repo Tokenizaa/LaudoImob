@@ -224,7 +224,7 @@ export function buildReportProvenanceLedger(params: {
         break;
       case 'market_diagnosis':
       case 'samples_and_calc':
-        refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({
+        refs.push(...params.samples.filter((sample) => !sample.excluded && !sample.isDemo).map((sample) => ({
           type: 'market_sample',
           id: sample.id,
           sha256: sample.snapshotSha256,
