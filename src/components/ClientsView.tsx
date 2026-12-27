@@ -84,6 +84,7 @@ export function ClientsView({
   const [projectForm, setProjectForm] = useState<ProjectForm>(emptyProjectForm);
   const [projectSaving, setProjectSaving] = useState(false);
   const [projectError, setProjectError] = useState<string | null>(null);
+  const [projectActionMessage, setProjectActionMessage] = useState<string | null>(null);
 
   const canWriteClients = hasPermission(role, 'clients.write');
   const canDeleteClients = hasPermission(role, 'org.manage');
@@ -298,6 +299,50 @@ export function ClientsView({
     setSelectedProjectId(project.id);
   };
 
+  const assignPropertyToProject = async (propertyId: string) => {
+    if (!selectedProject || !propertyId) return;
+    setProjectActionMessage(null);
+    try {
+      const supabase = getSupabaseClient();
+      const { error } = await supabase.from('properties')
+        .update({ project_id: selectedProject.id })
+        .eq('id', propertyId)
+        .eq('organization_id', orgId);
+      if (error) throw error;
+      const { error: jobsError } = await supabase.from('jobs')
+        .update({ project_id: selectedProject.id })
+        .eq('organization_id', orgId)
+        .eq('property_id', propertyId)
+        .is('project_id', null);
+      await onRefresh();
+      if (jobsError) {
+        setProjectActionMessage('Imóvel vinculado. Alguns trabalhos relacionados precisam ser vinculados separadamente.');
+      } else {
+        setProjectActionMessage('Imóvel e trabalhos relacionados vinculados ao projeto.');
+      }
+    } catch (error) {
+      console.error(error);
+      setProjectActionMessage('Não foi possível vincular o imóvel. Verifique suas permissões.');
+    }
+  };
+
+  const assignJobToProject = async (jobId: string) => {
+    if (!selectedProject || !jobId) return;
+    setProjectActionMessage(null);
+    try {
+      const { error } = await getSupabaseClient().from('jobs')
+        .update({ project_id: selectedProject.id })
+        .eq('id', jobId)
+        .eq('organization_id', orgId);
+      if (error) throw error;
+      await onRefresh();
+      setProjectActionMessage('Trabalho técnico vinculado ao projeto.');
+    } catch (error) {
+      console.error(error);
+      setProjectActionMessage('Não foi possível vincular o trabalho. Verifique suas permissões.');
+    }
+  };
+
   const projectSummary = (project: BusinessProject) => {
     const projectProperties = properties.filter((property) => property.projectId === project.id);
     const projectJobs = jobs.filter((job) => job.projectId === project.id || (!job.projectId && projectProperties.some((property) => property.id === job.propertyId)));
@@ -390,6 +435,29 @@ export function ClientsView({
           <div><h3 className="mb-3 text-lg font-semibold">Clientes / contratantes</h3>{selectedProjectClients.length ? <div className="flex flex-wrap gap-2">{selectedProjectClients.map((client) => <button key={client.id} type="button" onClick={() => { setSelectedProjectId(null); setSelectedClientId(client.id); setArea('clients'); }} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--accent-primary-fg)]">{client.name}</button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum cliente vinculado.</p>}</div>
           <div><h3 className="mb-3 text-lg font-semibold">Imóveis do projeto</h3>{selectedProjectProperties.length ? <div className="grid gap-3 md:grid-cols-2">{selectedProjectProperties.map((property) => <button key={property.id} type="button" disabled={!onOpenPropertyDossier} onClick={() => onOpenPropertyDossier?.(property)} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left disabled:opacity-60"><span className="font-semibold">{property.title}</span><span className="mt-1 block text-sm text-[var(--text-muted)]">{property.city}/{property.state}</span><span className="mt-2 block text-xs text-[var(--accent-primary-fg)]">Abrir dossiê do imóvel</span></button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum imóvel vinculado a este projeto.</p>}</div>
           <div><h3 className="mb-3 text-lg font-semibold">Trabalhos técnicos</h3>{selectedProjectJobs.length ? <div className="space-y-2">{selectedProjectJobs.map((job) => <button key={job.id} type="button" onClick={() => onOpenJob(job)} className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left"><span><strong className="block text-sm">{job.title}</strong><span className="text-xs text-[var(--text-muted)]">{job.code || job.id.slice(0, 8)} · Trabalho técnico</span></span><ArrowRight className="h-4 w-4 text-[var(--text-muted)]" /></button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum trabalho técnico vinculado a este projeto.</p>}</div>
+          {canManageProjects && (properties.some((property) => !property.projectId) || jobs.some((job) => !job.projectId && !selectedProjectProperties.some((property) => property.id === job.propertyId))) && (
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4">
+              <h3 className="font-semibold text-[var(--text-primary)]">Organizar registros existentes</h3>
+              <p className="mt-1 text-sm text-[var(--text-muted)]">Associe imóveis e trabalhos que já foram cadastrados antes da criação deste projeto. Os dados originais serão preservados.</p>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">Vincular imóvel</label>
+                  <select defaultValue="" onChange={(event) => { const id = event.target.value; if (id) void assignPropertyToProject(id); event.target.value = ''; }} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm">
+                    <option value="">Selecionar imóvel sem projeto...</option>
+                    {properties.filter((property) => !property.projectId).map((property) => <option key={property.id} value={property.id}>{property.title} · {property.city}/{property.state}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">Vincular trabalho técnico</label>
+                  <select defaultValue="" onChange={(event) => { const id = event.target.value; if (id) void assignJobToProject(id); event.target.value = ''; }} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm">
+                    <option value="">Selecionar trabalho sem projeto...</option>
+                    {jobs.filter((job) => !job.projectId && !selectedProjectProperties.some((property) => property.id === job.propertyId)).map((job) => <option key={job.id} value={job.id}>{job.title}</option>)}
+                  </select>
+                </div>
+              </div>
+              {projectActionMessage && <p role="status" className="mt-3 text-sm text-[var(--text-secondary)]">{projectActionMessage}</p>}
+            </div>
+          )}
         </section>
       )}
 
