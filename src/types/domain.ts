@@ -426,6 +426,12 @@ export interface DossierSnapshot {
   selectedEvidenceIds: string[];
   selectedJobIds: string[];
   itemCount: number;
+  storageBucket?: string;
+  storagePath?: string;
+  fileName?: string;
+  mimeType?: string;
+  fileSizeBytes?: number;
+  sha256?: string;
   createdBy: string;
   createdByName?: string;
   createdAt?: unknown;
