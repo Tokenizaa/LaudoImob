@@ -370,13 +370,11 @@ export function DocumentCenterView({
               </button>
             )}
             <h1 className="font-display text-[30px] font-semibold text-[var(--text-primary)]">
-              {properties.length === 1 ? 'Gestão documental' : 'Central de documentos'}
+              Central de documentos
             </h1>
           </div>
           <p className="text-[15px] text-[var(--text-muted)] mt-1">
-            {properties.length === 1
-              ? `Documentos e evidências de ${properties[0].title}, com filtros e exportação em lote.`
-              : 'Gerencie, filtre e exporte em lote documentos e evidências preservados nos seus formatos originais.'}
+            Consulte e organize documentos e evidências de todos os imóveis, com filtros e exportação em lote.
           </p>
         </div>
         <div className="text-[14px] text-[var(--text-muted)] tabular-nums">
