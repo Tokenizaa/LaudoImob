@@ -871,6 +871,11 @@ export function PropertyDossierView({
         includeIdentificationSummary: true,
         onProgress: (label) => setBusyAction(label),
       });
+      if (res.skippedItems.length > 0) {
+        const details = res.skippedItems.slice(0, 5).map((item) => item.name).join(', ');
+        const remaining = res.skippedItems.length > 5 ? ` e mais ${res.skippedItems.length - 5}` : '';
+        throw new Error(`O dossiê não foi arquivado porque ${res.skippedItems.length} arquivo(s) original(is) não puderam ser incluídos ou verificados: ${details}${remaining}. Corrija os anexos e gere uma nova versão.`);
+      }
       const snap = await persistDossierExport({
         blob: res.blob,
         fileName: res.fileName,
@@ -881,14 +886,7 @@ export function PropertyDossierView({
       });
       triggerBrowserDownload(res.blob, res.fileName);
       await loadDossier();
-      if (res.skippedItems.length > 0) {
-        setBanner({
-          type: 'warn',
-          text: `ZIP v${snap.versionNumber} gerado com ${res.packedCount} arquivo(s). ${res.skippedItems.length} item(ns) não possuíam binário acessível (listados em INDICE_DOSSIE.txt).`,
-        });
-      } else {
-        setBanner({ type: 'ok', text: `Pacote ZIP v${snap.versionNumber} gerado com ${res.packedCount} arquivo(s) originais.` });
-      }
+      setBanner({ type: 'ok', text: `Pacote ZIP v${snap.versionNumber} arquivado na plataforma com ${res.packedCount} arquivo(s) originais verificados.` });
     } catch (err) {
       setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Erro ao gerar pacote ZIP.' });
     } finally {
