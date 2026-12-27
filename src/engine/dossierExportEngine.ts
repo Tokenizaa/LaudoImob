@@ -100,7 +100,11 @@ export async function buildDossierZip(params: {
   const root = zip.folder('DOSSIE_IMOVEL');
   if (!root) throw new Error('Falha ao inicializar estrutura do arquivo ZIP.');
 
-  const total = documents.length + evidence.length + (includeIdentificationSummary && property ? 1 : 0) + technicalArtifacts.reduce((sum, item) => sum + 1 + item.photos.length + (item.issuedReportFiles?.length ?? 0), 0);
+  const extractionArtifactCount = documents.reduce((sum, document) => {
+    if (!document.extraction || document.extraction.sourceSha256 !== document.sha256) return sum;
+    return sum + 1 + (document.extraction.extractedText ? 1 : 0);
+  }, 0);
+  const total = documents.length + extractionArtifactCount + evidence.length + (includeIdentificationSummary && property ? 1 : 0) + technicalArtifacts.reduce((sum, item) => sum + 1 + item.photos.length + (item.issuedReportFiles?.length ?? 0), 0);
   let done = 0;
   let packedCount = 0;
   const foldersUsed = new Set<string>();
@@ -197,6 +201,46 @@ export async function buildDossierZip(params: {
       const reason = err instanceof Error ? err.message : 'Falha ao recuperar arquivo original.';
       skippedItems.push({ name: doc.name, reason });
       manifestLines.push(`[FALHA] ${doc.name} — ${reason}`);
+    }
+  }
+
+  const extractionFolder = root.folder('10_EXTRACOES_DOCUMENTAIS');
+  for (const doc of documents) {
+    const extraction = doc.extraction;
+    if (!extraction || extraction.sourceSha256 !== doc.sha256) continue;
+    done += 1;
+    onProgress?.(`Empacotando leitura documental: ${doc.name}`, done, total);
+    const extractionRecord = {
+      documentId: doc.id,
+      documentName: doc.name,
+      originalFileName: doc.originalFileName,
+      originalSha256: doc.sha256,
+      extractionId: extraction.id,
+      extractionSourceSha256: extraction.sourceSha256,
+      status: extraction.status,
+      reviewStatus: extraction.reviewStatus,
+      extractorVersion: extraction.extractorVersion,
+      modelName: extraction.modelName,
+      pageCount: extraction.pageCount,
+      structuredData: extraction.structuredData,
+      fieldEvidence: extraction.fieldEvidence,
+      warnings: extraction.warnings,
+      createdAt: extraction.createdAt,
+      reviewedAt: extraction.reviewedAt,
+    };
+    const jsonName = uniqueName('10_EXTRACOES_DOCUMENTAIS', `${doc.name}_EXTRACAO.json`);
+    extractionFolder?.file(jsonName, JSON.stringify(extractionRecord, null, 2));
+    foldersUsed.add('10_EXTRACOES_DOCUMENTAIS');
+    packedCount += 1;
+    manifestLines.push(`[10_EXTRACOES_DOCUMENTAIS] ${jsonName} | Revisão: ${extraction.reviewStatus} | Status: ${extraction.status} | SHA-256 original: ${extraction.sourceSha256}`);
+
+    if (extraction.extractedText) {
+      done += 1;
+      onProgress?.(`Empacotando texto extraído: ${doc.name}`, done, total);
+      const textName = uniqueName('10_EXTRACOES_DOCUMENTAIS', `${doc.name}_TEXTO_EXTRAIDO.txt`);
+      extractionFolder?.file(textName, extraction.extractedText);
+      packedCount += 1;
+      manifestLines.push(`[10_EXTRACOES_DOCUMENTAIS] ${textName} | Texto auxiliar extraído do original SHA-256 ${extraction.sourceSha256}`);
     }
   }
 
