@@ -84,6 +84,7 @@ import {
   listAllOrgEvidence,
   listAuditLogs,
   logPlatformSupportEvent,
+  setPlatformSupportAuditContext,
   listClients,
   listJobs,
   listMembers,
@@ -343,6 +344,7 @@ export default function App() {
         setAcceptedOrganizationInvitation(false);
         setIsSuperadmin(false);
         setSupportSession(null);
+        setPlatformSupportAuditContext(null);
         setEmailVerifiedOverride(false);
         setMembershipStatus('unknown');
         setOnboardingStepOverride(null);
@@ -661,6 +663,7 @@ export default function App() {
       const sessionId = crypto.randomUUID();
       const startedAt = new Date().toISOString();
       await logPlatformSupportEvent(organization.id, 'platform_support_started', sessionId, `Super Admin iniciou suporte em ${organization.name} às ${startedAt}.`);
+      setPlatformSupportAuditContext(sessionId);
       setSupportSession({ organization, previousOrg, startedAt, sessionId });
       setActiveOrg(organization);
       setRole('admin');
@@ -679,6 +682,7 @@ export default function App() {
     setSupportError('');
     try {
       await logPlatformSupportEvent(supportSession.organization.id, 'platform_support_ended', supportSession.sessionId, `Super Admin encerrou suporte em ${supportSession.organization.name} às ${new Date().toISOString()}.`);
+      setPlatformSupportAuditContext(null);
       setActiveOrg(supportSession.previousOrg);
       setSupportSession(null);
       setSelectedJob(null);
