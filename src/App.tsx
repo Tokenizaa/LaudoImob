@@ -1,14 +1,11 @@
 import {
   BookOpen,
   BrainCircuit,
-  Briefcase,
-  Building2,
   Camera,
   ChevronDown,
   CreditCard,
   Mail,
   FolderKanban,
-  FileText,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -136,9 +133,6 @@ type NavKey =
 const NAV_ICONS: Record<DesktopNavKey, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
   clients: Users,
-  properties: Building2,
-  jobs: Briefcase,
-  documents: FileText,
   intelligence: BrainCircuit,
   team: ShieldCheck,
   tutorials: GraduationCap,
@@ -564,7 +558,7 @@ export default function App() {
     setPropertyInitialProjectId(projectId);
     setSelectedJob(null);
     setSelectedProperty(null);
-    setNav('properties');
+    setNav('clients');
     setPropertyCreateRequest((value) => value + 1);
   };
 
@@ -1137,9 +1131,7 @@ export default function App() {
                 const Icon = item.icon;
                 const isActive =
                   (nav === item.key && !selectedJob && !selectedProperty) ||
-                  (item.key === 'properties' && Boolean(selectedProperty)) ||
-                  (item.key === 'clients' && Boolean(selectedJob) && nav === 'clients') ||
-                  (item.key === 'jobs' && Boolean(selectedJob) && nav === 'jobs');
+                  (item.key === 'clients' && Boolean(selectedJob));
                 const groupLabel = 'group' in item && typeof item.group === 'string' ? item.group : '';
                 const previousGroup = 'group' in (visibleSidebarNav[index - 1] ?? {}) && typeof (visibleSidebarNav[index - 1] as any).group === 'string' ? (visibleSidebarNav[index - 1] as any).group : '';
                 const groupHeading = isPlatformAdminView && groupLabel && groupLabel !== previousGroup
@@ -1496,7 +1488,7 @@ export default function App() {
               <PlatformChatWorkspace currentUserName={user.displayName || user.email || 'Super Admin'} />
             ) : isPlatformAdminView ? (
               <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} onEnterSupport={enterCompanySupport} currentUserName={user.displayName || user.email || 'Super Admin'} />
-            ) : selectedJob || selectedProperty || nav === 'clients' || nav === 'properties' || nav === 'jobs' || nav === 'documents' || nav === 'field' ? (
+            ) : selectedJob || selectedProperty || nav === 'clients' ? (
               <OperationFoundationView />
             ) : nav === 'dashboard' ? (
               <DashboardView
@@ -1659,7 +1651,7 @@ export default function App() {
             const Icon = item.icon;
             const active =
               (nav === item.key && !selectedJob && !selectedProperty) ||
-              (item.key === 'properties' && Boolean(selectedProperty));
+              false;
             return (
               <button
                 key={item.key}
