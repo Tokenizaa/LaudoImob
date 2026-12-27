@@ -75,6 +75,21 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(res.inputHash.startsWith('BT-')).toBe(true);
   });
 
+  it('changes the calculation fingerprint when the reviewed sample set changes, including excluded samples', () => {
+    const baseline = runFactorHomogenization(sampleSet, 110);
+    const withExcludedRecord = runFactorHomogenization([
+      ...sampleSet,
+      {
+        ...sampleSet[0],
+        id: 'excluded_7',
+        code: 'A7',
+        excluded: true,
+        exclusionReason: 'Referência sem comparabilidade suficiente.',
+      },
+    ], 110);
+    expect(withExcludedRecord.inputHash).not.toBe(baseline.inputHash);
+  });
+
   it('applies offer factors to OLS dependent values and permits justified mixed offer/transaction bases', () => {
     const res = runMultipleLinearRegression(sampleSet, { area: 110, locationIndex: 1.02, ageYears: 9 });
     const offer = res.homogenizedSamples.find((sample) => sample.code === 'A1');
