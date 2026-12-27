@@ -47,7 +47,7 @@ interface JobDetailViewProps {
   onQueueChanged: () => Promise<void>;
 }
 
-type JobTab = 'avaliacao' | 'vistoria' | 'laudo' | 'assistente';
+type JobTab = 'resumo' | 'avaliacao' | 'vistoria' | 'laudo' | 'assistente';
 
 export function JobDetailView({
   org,
@@ -63,7 +63,7 @@ export function JobDetailView({
   onQueueChanged,
 }: JobDetailViewProps) {
   const isValuation = job.modality === 'avaliacao_urbana' || job.modality === 'avaliacao_rural';
-  const [tab, setTab] = useState<JobTab>(isValuation ? 'avaliacao' : 'vistoria');
+  const [tab, setTab] = useState<JobTab>('resumo');
   const [samples, setSamples] = useState<MarketSample[]>([]);
   const [calculations, setCalculations] = useState<CalculationRecord[]>([]);
   const [inspections, setInspections] = useState<InspectionRecord[]>([]);
@@ -111,6 +111,18 @@ export function JobDetailView({
     await updateJobPatch(org.id, job.id, { status });
     await onJobUpdated();
   };
+
+  const tabs: Array<[JobTab, string]> = [['resumo', 'Visão geral']];
+  if (isValuation) tabs.push(['avaliacao', 'Pesquisa e avaliação']);
+  tabs.push(['vistoria', 'Vistoria e perícia'], ['laudo', 'Laudo'], ['assistente', 'Assistente']);
+
+  const nextStep = isValuation && samples.length === 0
+    ? 'Comece pesquisando imóveis comparáveis ao bem avaliado.'
+    : isValuation && calculations.length === 0
+      ? 'Revise os comparáveis e registre a memória de cálculo.'
+      : reports.length === 0
+        ? 'Organize as evidências e prepare o laudo técnico.'
+        : 'Revise o laudo e mantenha o dossiê técnico atualizado.';
 
   return (
     <div className="space-y-5">
@@ -166,12 +178,7 @@ export function JobDetailView({
       <div className="pt-1">
         <p className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Etapas do trabalho</p>
         <div className="flex overflow-x-auto gap-1 border-b border-[var(--border-subtle)]">
-        {([
-          ['avaliacao', 'Pesquisa e avaliação'],
-          ['vistoria', 'Vistoria e perícia'],
-          ['laudo', 'Laudo'],
-          ['assistente', 'Assistente'],
-        ] as Array<[JobTab, string]>).map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -191,6 +198,47 @@ export function JobDetailView({
       {loading ? (
         <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-10 text-center text-[15px] text-[var(--text-muted)]">
           Carregando registros do trabalho...
+        </div>
+      ) : tab === 'resumo' ? (
+        <div className="space-y-5">
+          <section className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-[19px] font-semibold text-[var(--text-primary)]">Visão geral do trabalho</h2>
+                <p className="mt-1 max-w-2xl text-[14px] text-[var(--text-secondary)]">{nextStep}</p>
+              </div>
+              <span className="rounded-full bg-[var(--bg-surface-subtle)] px-3 py-1 text-[13px] font-medium text-[var(--text-secondary)]">{STATUS_LABELS[job.status]}</span>
+            </div>
+          </section>
+
+          <div className="grid gap-3 md:grid-cols-2">
+            {isValuation && (
+              <button type="button" onClick={() => setTab('avaliacao')} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)]">
+                <p className="text-[13px] font-medium text-[var(--text-muted)]">ETAPA 1</p>
+                <h3 className="mt-1 text-[16px] font-semibold text-[var(--text-primary)]">Pesquisa e avaliação</h3>
+                <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{samples.length > 0 ? `${samples.length} comparável(is) cadastrado(s)` : 'Pesquisar e revisar imóveis comparáveis'}</p>
+                <span className="mt-3 inline-block text-[13px] font-semibold text-[var(--accent-primary-fg)]">Abrir etapa →</span>
+              </button>
+            )}
+            <button type="button" onClick={() => setTab('vistoria')} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)]">
+              <p className="text-[13px] font-medium text-[var(--text-muted)]">ETAPA {isValuation ? '2' : '1'}</p>
+              <h3 className="mt-1 text-[16px] font-semibold text-[var(--text-primary)]">Vistoria e perícia</h3>
+              <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{findings.length + photos.length > 0 ? `${findings.length} constatação(ões) e ${photos.length} foto(s) registradas` : 'Registrar constatações, fotografias e evidências'}</p>
+              <span className="mt-3 inline-block text-[13px] font-semibold text-[var(--accent-primary-fg)]">Abrir etapa →</span>
+            </button>
+            <button type="button" onClick={() => setTab('laudo')} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)]">
+              <p className="text-[13px] font-medium text-[var(--text-muted)]">ETAPA {isValuation ? '3' : '2'}</p>
+              <h3 className="mt-1 text-[16px] font-semibold text-[var(--text-primary)]">Laudo técnico</h3>
+              <p className="mt-1 text-[14px] text-[var(--text-secondary)]">{reports.length > 0 ? `${reports.length} documento(s) em elaboração ou emitido(s)` : 'Preparar, revisar e emitir o documento técnico'}</p>
+              <span className="mt-3 inline-block text-[13px] font-semibold text-[var(--accent-primary-fg)]">Abrir etapa →</span>
+            </button>
+            <button type="button" onClick={() => setTab('assistente')} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left transition-colors hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)]">
+              <p className="text-[13px] font-medium text-[var(--text-muted)]">APOIO TÉCNICO</p>
+              <h3 className="mt-1 text-[16px] font-semibold text-[var(--text-primary)]">Assistente técnico</h3>
+              <p className="mt-1 text-[14px] text-[var(--text-secondary)]">Consultar informações e apoiar as atividades deste trabalho.</p>
+              <span className="mt-3 inline-block text-[13px] font-semibold text-[var(--accent-primary-fg)]">Abrir assistente →</span>
+            </button>
+          </div>
         </div>
       ) : tab === 'avaliacao' ? (
         <ValuationWorkspace
