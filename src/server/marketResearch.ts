@@ -342,16 +342,6 @@ export async function executeMarketSearch(
   );
   let counts = summarizeCandidatesCounts(normalized);
 
-  // Registro de expansão progressiva controlada (quando faltam comparáveis individuais)
-  if (startingCriteria.allowControlledRelaxation && counts.valid < startingCriteria.minSamples) {
-    const steps = buildRelaxationSteps(startingCriteria);
-    if (steps.length > 0) {
-      adjustmentsApplied.push(
-        `Plano progressivo (${radiusPlan.rationale}): ${steps[0].adjustmentLabel}`,
-      );
-    }
-  }
-
   // 4. Coleta efetiva de anúncios e transações públicas. Estes conectores já eram
   // exibidos como configurados na interface, mas não estavam ligados ao motor principal.
   try {
@@ -369,6 +359,16 @@ export async function executeMarketSearch(
     rawCollected.map((r) => normalizeAndScoreCandidate(r, startingCriteria, searchId, executedAtIso)),
   );
   counts = summarizeCandidatesCounts(normalized);
+
+  // A ampliação é apenas sugerida aqui; não é apresentada como executada sem uma nova coleta.
+  if (startingCriteria.allowControlledRelaxation && counts.valid < startingCriteria.minSamples) {
+    const steps = buildRelaxationSteps(startingCriteria);
+    if (steps.length > 0) {
+      adjustmentsApplied.push(
+        `Próxima ampliação sugerida (${radiusPlan.rationale}): ${steps[0].adjustmentLabel}`,
+      );
+    }
+  }
 
   const errorCount = providersQueried.filter((p) => p.status === 'erro').length;
   const successDataCount = providersQueried.filter(
