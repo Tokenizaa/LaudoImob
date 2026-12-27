@@ -1,0 +1,116 @@
+# Fase 2 — Inventário de dependências e contraprova
+
+**Data:** 27/12/2026  
+**Branch:** `main`  
+**Commit de referência deste inventário:** `f0636af6e987d6572959c764bbfa76c8e730a5d4`
+
+## 1. Contagem atual do repositório
+
+Árvore Git consultada diretamente no commit de referência:
+
+| Área | Quantidade |
+|---|---:|
+| Arquivos/caminhos versionados | 716 |
+| Arquivos sob `src/` | 259 |
+| Componentes React | 47 |
+| Motores em `src/engine/` | 6 |
+| Módulos em `src/server/` | 26 |
+| Testes unitários em `src/__tests__/` | 39 |
+| Specs E2E em `tests/e2e/` | 16 |
+| Migrations Supabase | 71 |
+
+A Fase 1 registrou 802 caminhos em um commit anterior. Antes das alterações de código desta execução, a árvore consultada em `main` já tinha 717 caminhos. Portanto, a diferença de contagem antecede a limpeza atual e precisa ser reconciliada com o histórico entre os dois baselines; não será atribuída artificialmente à Fase 2.
+
+## 2. Aplicação e navegação
+
+- `src/App.tsx` continua sendo o ponto central de autenticação, carregamento do tenant, seleção de telas e composição do dashboard.
+- A navegação empresarial continua baseada em estado React (`nav`, `selectedJob`, `selectedProperty` e contexto do cliente/projeto), dentro da rota privada `/app`.
+- `src/lib/navigation.ts` define os destinos do dashboard empresarial.
+- `src/lib/platformNavigation.ts` define agora somente destinos de administração SaaS.
+- `src/components/SuperAdminWorkspace.tsx` mantém a gestão global de empresas, usuários, convites, financeiro, agentes, execuções e auditoria.
+- Os componentes `PlatformProjectsView.tsx` e `PlatformClientsView.tsx` foram removidos, assim como seus destinos de navegação e links internos.
+- Métricas agregadas de projetos, clientes, imóveis e trabalhos podem continuar na visão geral global; não são CRUDs paralelos.
+
+### 2.1. Operação empresarial preservada nesta fase
+
+O dashboard empresarial atual permanece como a única superfície operacional até que a Fase 3 entregue a substituição por domínios. Permanecem ativos e conectados ao dashboard:
+- `ClientsView`, `PropertiesView`, `JobsListView`, `JobDetailView`.
+- `PropertyDossierView`, `DocumentCenterView`.
+- `InspectionWorkspace`, `ValuationWorkspace`, `ReportWorkspace`.
+- Fluxos de criação/onboarding, pesquisa de mercado, evidências, documentos e dossiê.
+
+Não se deve remover esses componentes isoladamente enquanto `App.tsx` e os serviços empresariais ainda dependem deles. A substituição ocorrerá de forma coordenada na Fase 3.
+
+## 3. Serviços e servidor
+
+### 3.1. Serviços compartilhados e operacionais
+
+- `src/lib/dataService.ts` centraliza leitura/escrita de clientes, imóveis, trabalhos, documentos, evidências, modelos, auditoria, demonstração e partes do fluxo empresarial. É um ponto de acoplamento importante; não deve ser apagado como se fosse exclusivamente legado.
+- `src/lib/dbMappers.ts` contém conversões genéricas entre nomes de colunas SQL e propriedades TypeScript.
+- `src/lib/rbac.ts`, `src/lib/supabase.ts`, `src/lib/fileStorage.ts`, `src/lib/governance.ts` e `src/lib/offlineSync.ts` são infraestrutura compartilhada ou transversal.
+- `src/lib/platformNavigation.ts` e `SuperAdminWorkspace.tsx` pertencem à administração global e devem permanecer.
+
+### 3.2. Rotas Express identificadas
+
+O servidor `server.ts` contém rotas para:
+- Saúde e configuração.
+- Chat da plataforma.
+- Assistência de IA, provedores e recuperação RAG.
+- Pesquisa de mercado, geocodificação e dados demonstrativos.
+- Extração de documentos.
+- Catálogo, execução, chat e documentos de agentes.
+- Biblioteca técnica e biblioteca jurídica.
+
+Essas rotas estão concentradas em um único arquivo, mas os handlers e serviços estão parcialmente separados em `src/server/`. A limpeza deve preservar integralmente os endpoints de conhecimento, jurídico, agentes, autenticação e saúde. Endpoints de pesquisa/extração só poderão ser removidos depois de identificar se continuam sendo usados pelo dashboard empresarial preservado.
+
+## 4. Motores técnicos a documentar antes da substituição
+
+Há seis arquivos em `src/engine/`:
+
+| Arquivo | Responsabilidade observada | Testes de referência |
+|---|---|---|
+| `valuationEngine.ts` | Homogeneização por fatores, regressão, métodos evolutivo, involutivo e capitalização, hash de entrada e formatação | `valuationEngine.test.ts` |
+| `marketResearchEngine.ts` | Normalização, classificação de tipologia, critérios de busca, distância, deduplicação, pontuação e reconciliação de amostras | `marketResearch.test.ts`, `marketResearchOrchestration.test.ts`, `marketResearchPersistence.test.ts` |
+| `dossierIntelligence.ts` | Campos adaptativos, plano de raio, suficiência de localização, fingerprint, completude e prontidão para emissão | `progressiveDossier.test.ts`, `onboardingGuideAndOperations.test.ts` |
+| `deterministicReportComposer.ts` | Composição determinística das seções e ledger de proveniência do laudo | `deterministicReportComposer.test.ts` |
+| `reportPdfEngine.ts` | Renderização do laudo técnico em PDF | `dossierAndExports.test.ts`, testes E2E de relatório |
+| `dossierExportEngine.ts` | Organização de documentos, ZIP do dossiê e PDF consolidado | `dossierAndExports.test.ts` |
+
+Esses motores ainda são usados pelo produto atual. Não serão apagados na Fase 2 enquanto forem necessários para a operação empresarial preservada. Seus contratos, fórmulas, validações, entradas, saídas e fixtures serão registrados antes da substituição na Fase 3. Não há autorização para transportar código automaticamente para a nova arquitetura.
+
+## 5. Super Admin e segurança do tenant
+
+### 5.1. Comportamento RLS existente
+
+A migration inicial `20261223060642_20261222000002_rls_and_rbac.sql` define `public.is_superadmin()`. Os helpers `is_active_org_member`, `has_org_role` e `has_org_permission` retornam verdadeiro para Super Admin antes de verificar a associação empresarial.
+
+Isso confirma que o Super Admin possui privilégio global no banco. O contexto de suporte seleciona a empresa que será atendida na interface, mas não reduz o privilégio global concedido à identidade Super Admin pelas políticas atuais. Portanto:
+- As consultas do dashboard devem continuar filtradas pelo `organization_id` selecionado.
+- O modo de suporte não deve ser apresentado como isolamento de segurança entre tenants.
+- O isolamento entre empresas continua obrigatório para usuários empresariais comuns.
+- A auditoria deve registrar o ator Super Admin e a empresa-alvo.
+
+### 5.2. Implementação de suporte registrada
+
+- A ficha de cada empresa oferece **Acessar painel da empresa**.
+- O acesso carrega a organização pelo serviço existente e mantém a identidade do Super Admin.
+- A interface empresarial é aberta com papel de UI `admin`, sem criar vínculo em `organization_members`.
+- A faixa de suporte identifica a empresa e permite retornar à visão global.
+- O início e o fim exigem inserção de eventos em `audit_logs`; se a inserção falhar, a transição não ocorre.
+- O identificador da sessão é associado ao contexto de auditoria do `dataService`, prefixando com `[SUPORTE <id>]` os eventos emitidos por chamadas a `logAudit`.
+- O contexto é limpo ao sair da sessão ou ao encerrar a autenticação.
+
+**Limite conhecido:** `logAudit` é best-effort para operações normais e captura falhas sem interromper a mutação. A correlação por sessão melhora a rastreabilidade das mutações que já chamam essa função, mas não prova que toda escrita direta feita por qualquer componente esteja auditada. A próxima auditoria deve localizar escritas diretas ao Supabase no dashboard e cobrir as que não usam `logAudit`.
+
+## 6. Preservação do banco e arquivos
+
+Não foi executada alteração de schema, exclusão de tabela, limpeza de bucket ou remoção de dados. As 71 migrations históricas permanecem. As bibliotecas técnica/jurídica, documentos originais, chunks, fontes, arquivos de agentes e demais objetos de Storage permanecem fora do escopo de exclusão desta etapa.
+
+## 7. Próximas ações verificáveis
+
+1. Mapear todas as escritas diretas do dashboard empresarial e a cobertura real de auditoria.
+2. Registrar os contratos de cálculo, pesquisa, inspeção, PDF e dossiê com fixtures e resultados de referência.
+3. Revisar a gestão global de empresas, usuários, convites, financeiro, agentes e auditoria sem reintroduzir CRUD operacional paralelo.
+4. Executar E2E real do Super Admin: entrar em empresa, abrir dashboard, consultar registros, executar uma manutenção controlada, conferir auditoria e retornar.
+5. Continuar a limpeza de dependências órfãs e endpoints sem consumidores comprovados.
+6. Manter build, lint e testes verdes a cada lote.
