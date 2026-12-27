@@ -1,5 +1,3 @@
-import { CanvasFactory } from 'pdf-parse/worker';
-import { PDFParse } from 'pdf-parse';
 import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import { callNvidiaAgentModel } from './agentNvidiaClient.ts';
@@ -36,6 +34,17 @@ function toDataUrl(buffer: Buffer, mimeType: string): string {
 }
 
 async function extractPdf(buffer: Buffer): Promise<ExtractedDocumentPayload> {
+  // PDF.js avalia DOMMatrix durante o import. Carregue o runtime nativo e
+  // instale os globais antes de importar pdf-parse para evitar falha no bootstrap Vercel.
+  const { DOMMatrix, ImageData, Path2D, Image } = await import('@napi-rs/canvas');
+  const pdfGlobals = globalThis as unknown as Record<string, unknown>;
+  pdfGlobals.DOMMatrix ??= DOMMatrix;
+  pdfGlobals.ImageData ??= ImageData;
+  pdfGlobals.Path2D ??= Path2D;
+  pdfGlobals.Image ??= Image;
+
+  const { CanvasFactory } = await import('pdf-parse/worker');
+  const { PDFParse } = await import('pdf-parse');
   const parser = new PDFParse({ data: new Uint8Array(buffer), CanvasFactory });
   try {
     const result = await parser.getText() as {
