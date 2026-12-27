@@ -1,5 +1,5 @@
 import { ExternalLink, Plus, Save, Trash2, Upload } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -23,9 +23,9 @@ import {
   runMultipleLinearRegression,
   type EvolutivoInput,
 } from '../engine/valuationEngine';
-import { deleteSample, isDemoSample, saveCalculation, saveSample } from '../lib/dataService';
+import { deleteSample, isDemoSample, listPropertyResearchCandidates, listPropertyResearchRuns, saveCalculation, saveSample } from '../lib/dataService';
 import type { CalculationRecord, MarketSample, Property, TechnicalJob } from '../types/domain';
-import { MarketResearchPanel } from './MarketResearchPanel';
+import { PropertyMarketResearchSection } from './PropertyMarketResearchSection';
 
 interface ValuationWorkspaceProps {
   orgId: string;
@@ -75,6 +75,33 @@ export function ValuationWorkspace({
   const [showCsv, setShowCsv] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [propertyResearchRuns, setPropertyResearchRuns] = useState<import('../types/domain').PropertyResearchRun[]>([]);
+  const [propertyResearchCandidates, setPropertyResearchCandidates] = useState<import('../types/domain').MarketListingCandidate[]>([]);
+
+  const loadPropertyResearch = useCallback(async () => {
+    if (!property) {
+      setPropertyResearchRuns([]);
+      setPropertyResearchCandidates([]);
+      return;
+    }
+    const [runs, candidates] = await Promise.all([
+      listPropertyResearchRuns(orgId, property.id),
+      listPropertyResearchCandidates(orgId, property.id),
+    ]);
+    setPropertyResearchRuns(runs);
+    setPropertyResearchCandidates(candidates);
+  }, [orgId, property?.id]);
+
+  useEffect(() => {
+    void loadPropertyResearch().catch((error) => {
+      console.error('Falha ao carregar a pesquisa do imóvel:', error);
+    });
+  }, [loadPropertyResearch]);
+
+  const refreshPropertyResearch = async () => {
+    await loadPropertyResearch();
+    await onRefresh();
+  };
 
   // Alternative methods state
   const [evol, setEvol] = useState({
@@ -405,14 +432,22 @@ export function ValuationWorkspace({
             </div>
           )}
 
-          <MarketResearchPanel
-            orgId={orgId}
-            job={job}
-            property={property}
-            existingSamples={samples}
-            canWrite={canWrite}
-            onSamplesChanged={onRefresh}
-          />
+          {property ? (
+            <PropertyMarketResearchSection
+              orgId={orgId}
+              property={property}
+              valuationJobs={[job]}
+              runs={propertyResearchRuns}
+              candidates={propertyResearchCandidates}
+              canWrite={canWrite}
+              onReload={refreshPropertyResearch}
+              onCreateValuationJob={() => undefined}
+            />
+          ) : (
+            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-[14px] text-[var(--text-muted)]">
+              Vincule um imóvel a este trabalho para pesquisar, revisar e incorporar referências de mercado.
+            </div>
+          )}
 
           {canWrite && (
             <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
