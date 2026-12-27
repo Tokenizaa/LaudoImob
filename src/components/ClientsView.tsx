@@ -62,7 +62,6 @@ export function ClientsView({
   onOpenJob,
   onOpenPropertyDossier,
   openCreateRequest = 0,
-  onRequestCreate,
   onCreateRequestHandled,
   onRefresh,
 }: ClientsViewProps) {
