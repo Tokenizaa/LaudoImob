@@ -3,7 +3,11 @@ import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 export type DesktopNavKey =
   | 'dashboard'
   | 'clients'
+  | 'documents'
+  | 'field'
+  | 'jobs'
   | 'intelligence'
+  | 'properties'
   | 'team'
   | 'tutorials'
   | 'settings';
@@ -11,7 +15,11 @@ export type DesktopNavKey =
 export type MobileNavKey =
   | 'dashboard'
   | 'clients'
+  | 'documents'
+  | 'field'
+  | 'jobs'
   | 'intelligence'
+  | 'properties'
   | 'team'
   | 'settings';
 

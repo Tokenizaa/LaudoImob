@@ -1,11 +1,13 @@
 import {
   BookOpen,
+  Building2,
+  Folder,
+  FolderKanban,
   BrainCircuit,
   Camera,
   ChevronDown,
   CreditCard,
   Mail,
-  FolderKanban,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -130,7 +132,11 @@ type NavKey =
 const NAV_ICONS: Record<DesktopNavKey, typeof LayoutDashboard> = {
   dashboard: LayoutDashboard,
   clients: Users,
+  documents: FolderKanban,
+  field: Folder,
+  jobs: FolderKanban,
   intelligence: BrainCircuit,
+  properties: FolderKanban,
   team: ShieldCheck,
   tutorials: GraduationCap,
   settings: Settings,
@@ -558,7 +564,7 @@ export default function App() {
   const openJobDetail = (job: TechnicalJob) => {
     setSelectedProperty(null);
     setSelectedJob(job);
-    if (context) setNav('clients');
+    setNav('clients');
   };
 
   const navigateTo = (key: NavKey) => {
