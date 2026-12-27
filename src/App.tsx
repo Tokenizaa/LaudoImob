@@ -646,7 +646,7 @@ export default function App() {
   };
 
   const navigateTo = (key: NavKey) => {
-    if (!isSuperadmin && !canAccessNavigation(role, key)) return;
+    if (!(isSuperadmin && !supportSession) && !canAccessNavigation(role, key)) return;
     setSelectedJob(null);
     setSelectedProperty(null);
     setClientWorkspaceContext(null);
@@ -701,7 +701,7 @@ export default function App() {
   const visibleMobileNav = isPlatformAdminView ? SUPERADMIN_MOBILE_NAV : MOBILE_NAV.filter((item) => canAccessNavigation(role, item.key));
 
   useEffect(() => {
-    if (!isSuperadmin && !canAccessNavigation(role, nav)) {
+    if (!(isSuperadmin && !supportSession) && !canAccessNavigation(role, nav)) {
       setSelectedJob(null);
       setSelectedProperty(null);
       setNav('dashboard');
@@ -1413,7 +1413,7 @@ export default function App() {
               >
                 <BrainCircuit className="h-4 w-4" aria-hidden="true" />
               </button>}
-              {!isSuperadmin && <button
+              {!isPlatformAdminView && <button
                 type="button"
                 onClick={() => {
                   setSelectedJob(null);
