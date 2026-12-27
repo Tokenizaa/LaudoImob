@@ -488,7 +488,7 @@ export function validateReportReadinessForEmission(params: {
   property?: Property;
   samples: MarketSample[];
   hasSavedCalculation: boolean;
-  calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number }>;
+  calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number; warnings?: string[] }>;
   valuationMethod?: string;
   modality?: JobModality;
   findingsCount?: number;
@@ -578,6 +578,20 @@ export function validateReportReadinessForEmission(params: {
   if (params.valuationMethod === 'comparativo_direto' && uniqueSampleKeys.size < 3) {
     blockers.push('Método comparativo direto exige ao menos 3 comparáveis independentes, com origem ou identificação distinta.');
   }
+  if (params.valuationMethod === 'comparativo_direto') {
+    const offersWithoutJustification = activeSamples.filter((sample) =>
+      sample.transactionType !== 'transacao' && !sample.factorOfferJustification?.trim(),
+    );
+    if (offersWithoutJustification.length > 0) {
+      blockers.push(`${offersWithoutJustification.length} oferta(s) ativa(s) não possuem justificativa técnica para o fator de oferta.`);
+    }
+    const transactionsWithOfferFactor = activeSamples.filter((sample) =>
+      sample.transactionType === 'transacao' && sample.factorOffer !== undefined && Math.abs(sample.factorOffer - 1) > 1e-9,
+    );
+    if (transactionsWithOfferFactor.length > 0) {
+      blockers.push('Transações realizadas não podem receber fator de oferta diferente de 1,00.');
+    }
+  }
   if (!params.hasSavedCalculation) {
     blockers.push('Nenhuma memória de cálculo salva para fundamentar a conclusão.');
   }
@@ -586,6 +600,9 @@ export function validateReportReadinessForEmission(params: {
     if (!latestCalculation) {
       blockers.push('Nenhum registro de cálculo versionado foi fornecido para a emissão.');
     } else {
+      if (latestCalculation.warnings?.length) {
+        blockers.push(`A memória de cálculo mais recente contém ${latestCalculation.warnings.length} alerta(s) não resolvido(s). Revise os dados e gere uma nova memória antes da emissão.`);
+      }
       if (params.valuationMethod && latestCalculation.method !== params.valuationMethod) {
         blockers.push('O método da memória de cálculo mais recente não corresponde ao método definido no trabalho técnico.');
       }
