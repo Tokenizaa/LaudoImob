@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
-import { ClientsView } from './components/ClientsView';
+import { ClientsView, type ClientWorkspaceContext } from './components/ClientsView';
 import { CreationFlow } from './components/CreationFlow';
 import { DashboardView } from './components/DashboardView';
 import { DocumentCenterView } from './components/DocumentCenterView';
@@ -206,6 +206,7 @@ export default function App() {
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [clientWorkspaceContext, setClientWorkspaceContext] = useState<ClientWorkspaceContext | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(false);
@@ -579,6 +580,11 @@ export default function App() {
     setOnboardingInitialPropertyId(null);
     await refreshOrgData();
     setSelectedProperty(null);
+    setClientWorkspaceContext(job.projectId ? {
+      area: 'projects',
+      clientId: job.clientId,
+      projectId: job.projectId,
+    } : null);
     setSelectedJob(job);
   };
 
@@ -593,15 +599,16 @@ export default function App() {
         })
       : null;
 
-  const openPropertyDossier = (property: Property) => {
+  const openPropertyDossier = (property: Property, context?: ClientWorkspaceContext | null) => {
+    setClientWorkspaceContext(context ?? null);
     setSelectedJob(null);
     setSelectedProperty(property);
     setDossierTab('visao_geral');
-
     setNav('properties');
   };
 
-  const openJobDetail = (job: TechnicalJob) => {
+  const openJobDetail = (job: TechnicalJob, context?: ClientWorkspaceContext | null) => {
+    setClientWorkspaceContext(context ?? null);
     setSelectedProperty(null);
     setSelectedJob(job);
   };
@@ -610,6 +617,7 @@ export default function App() {
     if (!isSuperadmin && !canAccessNavigation(role, key)) return;
     setSelectedJob(null);
     setSelectedProperty(null);
+    setClientWorkspaceContext(null);
     setNav(key);
   };
 
@@ -1407,7 +1415,7 @@ export default function App() {
                 professionals={professionals}
                 templates={templates}
                 onBack={() => setSelectedJob(null)}
-                onOpenPropertyDossier={openPropertyDossier}
+                onOpenPropertyDossier={(property) => openPropertyDossier(property, clientWorkspaceContext)}
                 onJobUpdated={refreshOrgData}
                 onQueueChanged={refreshQueue}
               />
@@ -1418,9 +1426,12 @@ export default function App() {
                 property={selectedProperty}
                 clients={clients}
                 jobs={jobs}
-                onBack={() => setSelectedProperty(null)}
+                onBack={() => {
+                  setSelectedProperty(null);
+                  if (clientWorkspaceContext) setNav('clients');
+                }}
                 onPropertyUpdated={refreshOrgData}
-                onOpenJob={openJobDetail}
+                onOpenJob={(job) => openJobDetail(job, clientWorkspaceContext)}
                 onCreateJobForProperty={(propId, mod) => {
                   setSelectedProperty(null);
                   handleCreateJobForProperty(propId, mod);
@@ -1505,6 +1516,7 @@ export default function App() {
                 properties={properties}
                 onOpenJob={openJobDetail}
                 onOpenPropertyDossier={openPropertyDossier}
+                initialContext={clientWorkspaceContext}
                 openCreateRequest={clientCreateRequest}
                 onRequestCreate={startClientCreation}
                 onCreateRequestHandled={() => setClientCreateRequest(0)}
