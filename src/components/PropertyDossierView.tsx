@@ -30,6 +30,7 @@ import {
   listIssuedReportFiles,
   createPropertyDocument,
   createPropertyEvidence,
+  reviewPropertyDocumentExtraction,
   deletePropertyDocument,
   deletePropertyEvidence,
   listDossierSnapshots,
@@ -81,6 +82,7 @@ import {
   type Organization,
   type Property,
   type PropertyDocument,
+  type PropertyDocumentExtraction,
   type PropertyDocumentCategory,
   type PropertyEvidence,
   type PropertyHistoryEvent,
@@ -89,6 +91,7 @@ import {
   type TechnicalJob,
 } from '../types/domain';
 import { hasPermission } from '../lib/rbac';
+import { getSupabaseClient } from '../lib/supabase';
 import { PropertyMarketResearchSection } from './PropertyMarketResearchSection';
 
 export type DossierTab =
