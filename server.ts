@@ -1,4 +1,5 @@
 import dotenv from 'dotenv';
+import { createHash } from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -70,6 +71,7 @@ import {
   listNationalMarketProviderStatuses as listMarketProviderStatuses,
 } from './src/server/nationalMarketResearch.ts';
 import { collectPublicDemoPropertyListings } from './src/server/nationalMarketCollectors.ts';
+import { extractPropertyDocument } from './src/server/documentExtraction.ts';
 import {
   deduplicateCandidates,
   normalizeAndScoreCandidate,
@@ -477,6 +479,13 @@ export async function createApp(options: CreateAppOptions = {}) {
   const agentApiAuth = createAiAuthMiddleware({
     allowedRoles: ['owner', 'admin', 'gestor', 'revisor', 'profissional', 'avaliador', 'perito'],
     limiter: createSlidingWindowRateLimiter({ maxRequests: 40, windowMs: 60_000 }),
+    verifyToken: options.verifyToken,
+    lookupMember: options.lookupMember,
+  });
+
+  const documentExtractionAuth = createAiAuthMiddleware({
+    allowedRoles: ['owner', 'admin', 'gestor', 'revisor', 'profissional', 'avaliador', 'perito'],
+    limiter: createSlidingWindowRateLimiter({ maxRequests: 6, windowMs: 60_000 }),
     verifyToken: options.verifyToken,
     lookupMember: options.lookupMember,
   });
@@ -1226,6 +1235,118 @@ export async function createApp(options: CreateAppOptions = {}) {
   });
 
   // Bounded synchronous market research: Vercel Functions cannot rely on in-memory background jobs.
+  app.post('/api/documents/extract', documentExtractionAuth, async (req: Request, res: Response) => {
+    const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
+    const documentId = typeof req.body?.documentId === 'string' ? req.body.documentId.trim() : '';
+    const orgId = typeof req.body?.orgId === 'string' ? req.body.orgId.trim() : '';
+    const force = req.body?.force === true;
+
+    if (!authCtx || !documentId || !orgId || orgId !== authCtx.organizationId) {
+      return res.status(400).json({ success: false, error: 'Documento ou organização inválidos.' });
+    }
+
+    const accessToken = extractBearerToken(req.headers.authorization);
+    if (!accessToken) return res.status(401).json({ success: false, error: 'Sessão não autenticada.' });
+
+    try {
+      const supabase = createSupabaseUserClient(accessToken);
+      const { data: document, error: documentError } = await supabase
+        .from('documents')
+        .select('id, organization_id, property_id, storage_backend, storage_bucket, storage_path, sha256, mime_type, original_file_name, file_size_bytes')
+        .eq('id', documentId)
+        .eq('organization_id', orgId)
+        .is('deleted_at', null)
+        .maybeSingle();
+
+      if (documentError || !document) {
+        return res.status(404).json({ success: false, error: 'Documento não encontrado nesta organização.' });
+      }
+      if (document.storage_backend !== 'supabase_storage' || !document.storage_bucket || !document.storage_path) {
+        return res.status(409).json({ success: false, error: 'O original ainda não está armazenado na nuvem. Envie novamente o arquivo para permitir a extração.' });
+      }
+      if (!document.sha256 || !/^[a-f0-9]{64}$/.test(document.sha256)) {
+        return res.status(409).json({ success: false, error: 'O documento não possui hash de integridade válido. Reenvie o original.' });
+      }
+      if (Number(document.file_size_bytes || 0) > 50 * 1024 * 1024) {
+        return res.status(413).json({ success: false, error: 'O arquivo excede o limite de 50 MB para processamento documental.' });
+      }
+
+      if (!force) {
+        const { data: existing } = await supabase
+          .from('property_document_extractions')
+          .select('*')
+          .eq('organization_id', orgId)
+          .eq('document_id', documentId)
+          .eq('source_sha256', document.sha256)
+          .maybeSingle();
+        if (existing && ['concluido', 'revisao_necessaria', 'nao_suportado'].includes(existing.status)) {
+          return res.json({ success: true, existing: true, extraction: existing });
+        }
+      }
+
+      const { data: fileBlob, error: downloadError } = await supabase.storage
+        .from(document.storage_bucket)
+        .download(document.storage_path);
+      if (downloadError || !fileBlob) {
+        return res.status(404).json({ success: false, error: 'Não foi possível recuperar o arquivo original no armazenamento privado.' });
+      }
+
+      const buffer = Buffer.from(await fileBlob.arrayBuffer());
+      const actualHash = createHash('sha256').update(buffer).digest('hex');
+      if (actualHash !== document.sha256) {
+        return res.status(409).json({ success: false, error: 'O arquivo armazenado não corresponde ao SHA-256 registrado. A extração foi interrompida.' });
+      }
+
+      let extraction;
+      try {
+        extraction = await extractPropertyDocument({
+          buffer,
+          mimeType: document.mime_type || 'application/octet-stream',
+          fileName: document.original_file_name || document.name || 'documento',
+        });
+      } catch (error) {
+        extraction = {
+          status: 'falha' as const,
+          extractedText: '',
+          structuredData: {},
+          fieldEvidence: [],
+          warnings: [error instanceof Error ? error.message.slice(0, 300) : 'Falha inesperada ao ler o documento.'],
+          pageCount: null,
+          extractorVersion: '1.0.0',
+        };
+      }
+
+      const { data: extractionId, error: saveError } = await supabase.rpc('upsert_property_document_extraction', {
+        p_org_id: orgId,
+        p_document_id: documentId,
+        p_property_id: document.property_id,
+        p_source_sha256: document.sha256,
+        p_status: extraction.status,
+        p_extracted_text: extraction.extractedText,
+        p_structured_data: extraction.structuredData,
+        p_field_evidence: extraction.fieldEvidence,
+        p_warnings: extraction.warnings,
+        p_page_count: extraction.pageCount,
+        p_extractor_version: extraction.extractorVersion,
+        p_model_name: extraction.modelName || null,
+      });
+      if (saveError || !extractionId) throw saveError || new Error('Não foi possível salvar a extração documental.');
+
+      const { data: savedExtraction, error: readError } = await supabase
+        .from('property_document_extractions')
+        .select('*')
+        .eq('id', extractionId)
+        .eq('organization_id', orgId)
+        .single();
+      if (readError || !savedExtraction) throw readError || new Error('Extração salva, mas não pôde ser recuperada.');
+
+      return res.json({ success: true, existing: false, extraction: savedExtraction });
+    } catch (error) {
+      console.error('[documents/extract] Falha no processamento documental:', error instanceof Error ? error.message : 'unknown');
+      return res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Falha ao processar documento.' });
+    }
+  });
+
   app.post('/api/market/auto-search', marketSearchAuth, async (req: Request, res: Response) => {
     try {
       const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
