@@ -28,6 +28,8 @@ import {
   type ReportVersion,
   type TechnicalReport,
   type TechnicalJob,
+  type MarketSample,
+  type MarketListingCandidate,
 } from '../types/domain.ts';
 import { formatBRL, formatNumber } from './valuationEngine.ts';
 import { computeSha256Hex } from '../lib/fileStorage.ts';
@@ -36,6 +38,15 @@ const DEMO_DOCUMENT_BANNER = 'DOCUMENTO DE DEMONSTRAÇÃO — DADOS FICTÍCIOS �
 
 function isDemoMarked(item: { isDemo?: boolean }): boolean {
   return Boolean(item?.isDemo);
+}
+
+function csvEscape(value: unknown): string {
+  const text = Array.isArray(value) ? value.join(' | ') : value === null || value === undefined ? '' : String(value);
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function sampleSnapshotForRecords(samples: MarketSample[]): Array<Omit<MarketSample, 'createdBy' | 'createdAt' | 'updatedAt'>> {
+  return samples.map(({ createdBy: _createdBy, createdAt: _createdAt, updatedAt: _updatedAt, ...sample }) => sample);
 }
 
 export function mapDocumentCategoryToFolder(category: PropertyDocumentCategory): string {
@@ -85,6 +96,7 @@ export interface DossierTechnicalArtifact {
   reports: TechnicalReport[];
   reportVersions: ReportVersion[];
   issuedReportFiles?: Array<{ id: string; reportId: string; versionNumber: number; fileName: string; storageBucket: string; storagePath: string; sha256?: string }>;
+  samples?: MarketSample[];
 }
 
 export async function buildDossierZip(params: {
@@ -92,10 +104,11 @@ export async function buildDossierZip(params: {
   documents: PropertyDocument[];
   evidence: PropertyEvidence[];
   technicalArtifacts?: DossierTechnicalArtifact[];
+  marketCandidates?: MarketListingCandidate[];
   includeIdentificationSummary?: boolean;
   onProgress?: (label: string, current: number, total: number) => void;
 }): Promise<DossierZipResult> {
-  const { property, documents, evidence, technicalArtifacts = [], includeIdentificationSummary = false, onProgress } = params;
+  const { property, documents, evidence, technicalArtifacts = [], marketCandidates = [], includeIdentificationSummary = false, onProgress } = params;
   const zip = new JSZip();
   const root = zip.folder('DOSSIE_IMOVEL');
   if (!root) throw new Error('Falha ao inicializar estrutura do arquivo ZIP.');
@@ -104,7 +117,7 @@ export async function buildDossierZip(params: {
     if (!document.extraction || document.extraction.sourceSha256 !== document.sha256) return sum;
     return sum + 1 + (document.extraction.extractedText ? 1 : 0);
   }, 0);
-  const total = documents.length + extractionArtifactCount + evidence.length + (includeIdentificationSummary && property ? 1 : 0) + technicalArtifacts.reduce((sum, item) => sum + 1 + item.photos.length + (item.issuedReportFiles?.length ?? 0), 0);
+  const total = documents.length + extractionArtifactCount + evidence.length + (includeIdentificationSummary && property ? 1 : 0) + (marketCandidates.length > 0 ? 2 : 0) + technicalArtifacts.reduce((sum, item) => sum + 1 + item.photos.length + (item.issuedReportFiles?.length ?? 0) + ((item.samples?.length ?? 0) > 0 ? 2 : 0), 0);
   let done = 0;
   let packedCount = 0;
   const foldersUsed = new Set<string>();
@@ -113,7 +126,8 @@ export async function buildDossierZip(params: {
     Boolean(property && isDemoMarked(property)) ||
     documents.some((d) => isDemoMarked(d)) ||
     evidence.some((e) => isDemoMarked(e)) ||
-    technicalArtifacts.some((item) => Boolean(item.job.isDemo));
+    technicalArtifacts.some((item) => Boolean(item.job.isDemo) || (item.samples ?? []).some((sample) => isDemoMarked(sample))) ||
+    marketCandidates.some((candidate) => isDemoMarked(candidate));
   const manifestLines: string[] = [
     ...(isDemoBundle ? [DEMO_DOCUMENT_BANNER, ''] : []),
     'ÍNDICE DO PACOTE DE DOSSIÊ TÉCNICO — BASETÉCNICA',
@@ -276,6 +290,33 @@ export async function buildDossierZip(params: {
     }
   }
 
+  if (marketCandidates.length > 0) {
+    const folderName = '11_PESQUISA_DE_MERCADO';
+    const folder = root.folder(folderName);
+    const candidatesSnapshot = marketCandidates.map(({ createdBy: _createdBy, createdAt: _createdAt, updatedAt: _updatedAt, ...candidate }) => candidate);
+    folder?.file('CANDIDATOS_COLETADOS.json', JSON.stringify({
+      propertyId: property?.id,
+      capturedAt: new Date().toISOString(),
+      total: candidatesSnapshot.length,
+      candidates: candidatesSnapshot,
+      note: 'Ofertas públicas não equivalem a transações concluídas. Consulte reviewStatus, confidenceLevel, limitations, source URL e snapshotSha256 antes de usar qualquer referência.',
+    }, null, 2));
+    folder?.file('LEIA-ME_PESQUISA.txt', [
+      'PESQUISA DE MERCADO — RASTREABILIDADE',
+      '',
+      'Este conjunto preserva os candidatos coletados, sua origem, situação de revisão, limitações, hash do snapshot e referências de imagens.',
+      'Anúncios são preços ofertados, não valores efetivamente transacionados.',
+      'As imagens de anúncios são preservadas como URLs de origem; não são copiadas para o pacote nem substituem fotografias técnicas do imóvel.',
+      'Candidatos descartados, duplicados ou incompletos permanecem no histórico para permitir auditoria da seleção.',
+    ].join('\n'));
+    foldersUsed.add(folderName);
+    packedCount += 2;
+    done += 2;
+    onProgress?.('Incluindo candidatos e proveniência da pesquisa de mercado...', done, total);
+    manifestLines.push('[' + folderName + '] CANDIDATOS_COLETADOS.json | ' + candidatesSnapshot.length + ' candidato(s), incluindo status de revisão, fonte e imagens de referência.');
+    manifestLines.push('[' + folderName + '] LEIA-ME_PESQUISA.txt | Regras de interpretação e rastreabilidade.');
+  }
+
   for (const artifact of technicalArtifacts) {
     const issuedVersions = artifact.reportVersions.filter((version) => version.status === 'emitido' || version.status === 'retificado');
     const issuedReports = artifact.reports.filter((report) => report.status === 'emitido' || report.status === 'retificado');
@@ -299,6 +340,51 @@ export async function buildDossierZip(params: {
     }
     const job = artifact.job;
     const jobName = sanitizeFileName(job.code || job.title || job.id);
+    const samples = artifact.samples ?? [];
+    if (samples.length > 0) {
+      const folderName = '11_PESQUISA_DE_MERCADO';
+      const folder = root.folder(folderName);
+      const sampleSnapshot = sampleSnapshotForRecords(samples);
+      const jsonName = jobName + '_AMOSTRAS_DE_MERCADO.json';
+      folder?.file(jsonName, JSON.stringify({
+        jobId: job.id,
+        propertyId: job.propertyId,
+        capturedAt: new Date().toISOString(),
+        total: sampleSnapshot.length,
+        samples: sampleSnapshot,
+      }, null, 2));
+      const csvRows = [
+        ['Código', 'Fonte', 'Natureza', 'Tipo de dado', 'Preço total', 'Área m²', 'Preço unitário', 'Fator de oferta', 'Justificativa do fator', 'Endereço', 'Bairro', 'Município', 'UF', 'URL da origem', 'ID do candidato', 'SHA-256 do snapshot', 'URLs de imagens'],
+        ...sampleSnapshot.map((sample) => [
+          sample.code,
+          sample.source,
+          (sample.sourceSnapshot as Record<string, unknown> | undefined)?.dataNature || '',
+          sample.transactionType || '',
+          sample.totalPrice,
+          sample.area,
+          sample.unitPrice ?? (sample.area > 0 ? sample.totalPrice / sample.area : ''),
+          sample.factorOffer ?? '',
+          sample.factorOfferJustification || '',
+          sample.address || '',
+          sample.neighborhood || '',
+          sample.city || '',
+          sample.state || '',
+          sample.listingUrl || '',
+          sample.sourceCandidateId || '',
+          sample.snapshotSha256 || '',
+          (sample.images ?? []).map((image) => image.url).join(' | '),
+        ]),
+      ];
+      const csv = '\uFEFF' + csvRows.map((row) => row.map(csvEscape).join(';')).join('\r\n');
+      const csvName = jobName + '_AMOSTRAS_DE_MERCADO.csv';
+      folder?.file(csvName, csv);
+      foldersUsed.add(folderName);
+      packedCount += 2;
+      done += 2;
+      onProgress?.('Incluindo ' + samples.length + ' amostra(s) e seus dados de origem...', done, total);
+      manifestLines.push('[' + folderName + '] ' + jsonName + ' | ' + samples.length + ' amostra(s) com proveniência e referências de imagens.');
+      manifestLines.push('[' + folderName + '] ' + csvName + ' | Dados tabulares para conferência e reprocessamento.');
+    }
     const recordsFolderName = '10_TRABALHOS_TECNICOS';
     const recordsFolder = root.folder(recordsFolderName);
     const snapshot = {
@@ -310,6 +396,7 @@ export async function buildDossierZip(params: {
       reportVersions: artifact.reportVersions,
       issuedReportFiles: artifact.issuedReportFiles ?? [],
       photos: artifact.photos.map(({ dataUrl: _dataUrl, ...photo }) => photo),
+      samples: sampleSnapshotForRecords(artifact.samples ?? []),
     };
     recordsFolder?.file(`${jobName}_REGISTROS_TECNICOS.json`, JSON.stringify(snapshot, null, 2));
     foldersUsed.add(recordsFolderName);
