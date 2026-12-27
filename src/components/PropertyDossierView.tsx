@@ -1715,9 +1715,12 @@ export function PropertyDossierView({
                               <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
                                 <p className="text-[12px] text-[var(--text-muted)]">Valide somente depois de comparar os campos e as citações com o documento original. A validação permite usar os dados no laudo, mas não altera automaticamente o cadastro do imóvel.</p>
                                 <div className="flex flex-wrap gap-2">
-                                  <button type="button" onClick={() => handleReviewDocumentExtraction(d.extraction!, 'validado')} className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-[12px] font-medium text-white">Validar dados conferidos</button>
+                                  {d.extraction.fieldEvidence.length > 0 && (
+                                    <button type="button" onClick={() => handleReviewDocumentExtraction(d.extraction!, 'validado')} className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-[12px] font-medium text-white">Validar dados conferidos</button>
+                                  )}
                                   <button type="button" onClick={() => handleReviewDocumentExtraction(d.extraction!, 'rejeitado')} className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-[12px] text-[var(--text-secondary)]">Rejeitar extração</button>
                                 </div>
+                                {d.extraction.fieldEvidence.length === 0 && <p className="text-[12px] text-[var(--text-muted)]">Não há campos estruturados para validar. Preencha os dados manualmente ou reenvie o documento.</p>}
                               </div>
                             )}
                           </div>
