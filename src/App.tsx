@@ -23,6 +23,7 @@ import { AuthGate } from './components/AuthGate';
 import { ClientsView } from './components/ClientsView';
 import { CreationFlow } from './components/CreationFlow';
 import { DashboardView } from './components/DashboardView';
+import { DocumentCenterView } from './components/DocumentCenterView';
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
@@ -120,6 +121,7 @@ type NavKey =
   | 'properties'
   | 'clients'
   | 'jobs'
+  | 'documents'
   | 'field'
   | 'intelligence'
   | 'tutorials'
@@ -142,6 +144,7 @@ type NavKey =
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
   { key: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
   { key: 'clients', label: 'Clientes e projetos', icon: Users },
+  { key: 'documents', label: 'Central de documentos', icon: FileText },
   { key: 'intelligence', label: 'Inteligência', icon: BrainCircuit },
   { key: 'team', label: 'Equipe e acessos', icon: ShieldCheck },
   { key: 'tutorials', label: 'Academia', icon: GraduationCap },
@@ -1472,6 +1475,16 @@ export default function App() {
                   }
                   await refreshOrgData();
                 }}
+                onRefresh={refreshOrgData}
+              />
+            ) : nav === 'documents' ? (
+              <DocumentCenterView
+                org={activeOrgRequired}
+                properties={properties}
+                jobs={jobs}
+                documents={allDocuments}
+                evidence={allEvidence}
+                onOpenPropertyDossier={openPropertyDossier}
                 onRefresh={refreshOrgData}
               />
             ) : nav === 'field' ? (
