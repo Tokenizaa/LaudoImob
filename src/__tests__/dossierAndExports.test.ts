@@ -23,6 +23,8 @@ import type {
   TechnicalJob,
   TechnicalReport,
   ReportVersion,
+  MarketSample,
+  MarketListingCandidate,
 } from '../types/domain';
 
 const sampleOrg: Organization = {
@@ -217,6 +219,83 @@ describe('buildDossierZip', () => {
     expect(extractionJson.originalSha256).toBe(sourceHash);
     expect(extractionJson.reviewStatus).toBe('pendente');
     expect(await loaded.file(extractedTextPath!)!.async('string')).toContain('Área privativa');
+  });
+
+  it('includes captured candidates, incorporated samples, source snapshots and image URLs in the dossier ZIP', async () => {
+    const image = {
+      url: 'https://cdn.exemplo.com/fachada.jpg',
+      position: 0,
+      isMain: true,
+      portal: 'Portal de teste',
+      listingUrl: 'https://exemplo.com.br/imovel/42',
+      collectedAtIso: '2026-12-27T12:00:00.000Z',
+    };
+    const candidate: MarketListingCandidate = {
+      id: 'candidate_42',
+      searchId: 'run_42',
+      providerId: 'portal_teste',
+      sourceName: 'Portal de teste',
+      listingUrl: 'https://exemplo.com.br/imovel/42',
+      title: 'Apartamento anunciado',
+      transactionType: 'oferta',
+      dataNature: 'anuncio',
+      totalPrice: 500000,
+      area: 100,
+      city: 'São Paulo',
+      state: 'SP',
+      images: [image],
+      reviewStatus: 'incorporado',
+      incorporatedSampleId: 'sample_42',
+    };
+    const sample: MarketSample = {
+      id: 'sample_42',
+      code: 'AM-01',
+      source: 'Portal de teste',
+      transactionType: 'oferta',
+      totalPrice: 475000,
+      area: 100,
+      unitPrice: 4750,
+      factorOffer: 0.95,
+      factorOfferJustification: 'Ajuste de 5% fundamentado em evidência documentada.',
+      sourceCandidateId: 'candidate_42',
+      sourceSnapshot: { candidateId: 'candidate_42', dataNature: 'anuncio' },
+      images: [image],
+      listingUrl: 'https://exemplo.com.br/imovel/42',
+      snapshotSha256: 'a'.repeat(64),
+      createdBy: 'uid_owner',
+    };
+
+    const result = await buildDossierZip({
+      property: sampleProperty,
+      documents: [],
+      evidence: [],
+      marketCandidates: [candidate],
+      technicalArtifacts: [{
+        job: sampleJobs[0],
+        inspections: [],
+        findings: [],
+        photos: [],
+        calculations: [],
+        reports: [],
+        reportVersions: [],
+        samples: [sample],
+      }],
+      includeIdentificationSummary: true,
+    });
+
+    const loaded = await JSZip.loadAsync(await result.blob.arrayBuffer());
+    const files = Object.keys(loaded.files);
+    expect(files).toContain('DOSSIE_IMOVEL/11_PESQUISA_DE_MERCADO/CANDIDATOS_COLETADOS.json');
+    expect(files).toContain('DOSSIE_IMOVEL/11_PESQUISA_DE_MERCADO/AV-01_AMOSTRAS_DE_MERCADO.json');
+    expect(files).toContain('DOSSIE_IMOVEL/11_PESQUISA_DE_MERCADO/AV-01_AMOSTRAS_DE_MERCADO.csv');
+    const candidatesJson = JSON.parse(await loaded.file('DOSSIE_IMOVEL/11_PESQUISA_DE_MERCADO/CANDIDATOS_COLETADOS.json')!.async('string'));
+    expect(candidatesJson.candidates[0].images[0].url).toBe(image.url);
+    const samplesJson = JSON.parse(await loaded.file('DOSSIE_IMOVEL/11_PESQUISA_DE_MERCADO/AV-01_AMOSTRAS_DE_MERCADO.json')!.async('string'));
+    expect(samplesJson.samples[0].sourceSnapshot.dataNature).toBe('anuncio');
+    expect(samplesJson.samples[0].images[0].url).toBe(image.url);
+    const samplesCsv = await loaded.file('DOSSIE_IMOVEL/11_PESQUISA_DE_MERCADO/AV-01_AMOSTRAS_DE_MERCADO.csv')!.async('string');
+    expect(samplesCsv).toContain('candidate_42');
+    expect(samplesCsv).toContain('fachada.jpg');
   });
 
   it('refuses to label a dossier complete when an issued report has no catalogued original PDF', async () => {
