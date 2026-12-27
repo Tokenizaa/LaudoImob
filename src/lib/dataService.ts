@@ -899,6 +899,9 @@ export async function saveSample(
   if (!Number.isFinite(data.totalPrice) || data.totalPrice <= 0 || !Number.isFinite(data.area) || data.area <= 0) {
     throw new Error('Informe preço total e área válidos antes de salvar a amostra.');
   }
+  if (data.transactionType !== 'oferta' && data.transactionType !== 'transacao') {
+    throw new Error('Classifique a amostra como oferta anunciada ou transação efetivamente realizada.');
+  }
   if (data.transactionType === 'oferta' && (
     !Number.isFinite(data.factorOffer) || (data.factorOffer ?? 0) <= 0 || !data.factorOfferJustification?.trim()
   )) {
@@ -979,8 +982,13 @@ export async function saveSamplesBatch(
     if (!Number.isFinite(sample.totalPrice) || sample.totalPrice <= 0 || !Number.isFinite(sample.area) || sample.area <= 0) {
       throw new Error('O lote contém preço ou área inválidos; nenhuma amostra foi gravada.');
     }
-    if (sample.transactionType === 'oferta' && !sample.factorOfferJustification?.trim()) {
-      throw new Error(`A oferta ${sample.code} não possui justificativa técnica para o fator de oferta.`);
+    if (sample.transactionType !== 'oferta' && sample.transactionType !== 'transacao') {
+      throw new Error(`A amostra ${sample.code} precisa ser classificada como oferta ou transação.`);
+    }
+    if (sample.transactionType === 'oferta' && (
+      !Number.isFinite(sample.factorOffer) || (sample.factorOffer ?? 0) <= 0 || !sample.factorOfferJustification?.trim()
+    )) {
+      throw new Error(`A oferta ${sample.code} precisa de fator positivo e justificativa técnica.`);
     }
     if (sample.transactionType === 'transacao' && sample.factorOffer !== undefined && Math.abs(sample.factorOffer - 1) > 1e-9) {
       throw new Error(`A transação ${sample.code} não pode receber fator de oferta diferente de 1,00.`);
