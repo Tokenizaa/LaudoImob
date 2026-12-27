@@ -8,15 +8,17 @@ describe('Super Admin navigation contract', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
-  it('exposes the platform chat and dedicated clients module', () => {
+  it('keeps platform management focused on SaaS administration', () => {
     expect(keys).toContain('platformChat');
-    expect(keys).toContain('platformClients');
+    expect(keys).toContain('platformCompanies');
+    expect(keys).not.toContain('platformClients');
+    expect(keys).not.toContain('platformProjects');
+    expect(keys).not.toContain('platformJobs');
+    expect(keys).not.toContain('platformRecords');
   });
 
-  it('keeps agent executions separate from business projects', () => {
-    expect(keys).toContain('platformProjects');
+  it('keeps agent executions in the intelligence administration domain', () => {
     expect(keys).toContain('platformExecutions');
-    expect(PLATFORM_NAV_ITEMS.find((item) => item.key === 'platformProjects')?.group).toBe('OPERAÇÃO');
     expect(PLATFORM_NAV_ITEMS.find((item) => item.key === 'platformExecutions')?.group).toBe('INTELIGÊNCIA ARTIFICIAL');
   });
 
