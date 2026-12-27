@@ -240,8 +240,9 @@ export async function extractPropertyDocument(params: {
   const parsed = model.parsedJson;
   const transcription = typeof parsed.transcription === 'string' ? normalizeText(parsed.transcription) : '';
   const extractedText = (payload.text || transcription).slice(0, MAX_TEXT_CHARS);
-  const fields = safeFields(parsed.fields, extractedText);
+  const fields = safeFields(parsed.fields, payload.text);
   const unverifiableCount = fields.filter((field) => field.evidenceVerified !== true).length;
+  if (fields.length === 0) warnings.push('Nenhum campo estruturado com evidência foi retornado. Revise o texto extraído e os dados do documento manualmente.');
   if (unverifiableCount > 0) warnings.push(unverifiableCount + ' campo(s) não possuem citação literal verificável no texto extraído; confira o original antes de validar.');
 
   const structuredData: Record<string, unknown> = {
