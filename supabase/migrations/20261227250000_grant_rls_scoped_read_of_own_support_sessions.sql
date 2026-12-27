@@ -1,0 +1,1 @@
+grant select on public.platform_support_sessions to authenticated;
