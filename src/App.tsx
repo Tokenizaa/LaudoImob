@@ -83,6 +83,7 @@ import {
   listAllOrgDocuments,
   listAllOrgEvidence,
   listAuditLogs,
+  logAudit,
   listClients,
   listJobs,
   listMembers,
@@ -173,6 +174,7 @@ export default function App() {
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
   const [isSuperadmin, setIsSuperadmin] = useState(false);
+  const [supportSession, setSupportSession] = useState<{ organization: Organization; previousOrg: Organization | null; startedAt: string } | null>(null);
   const [hasPendingPlatformInvitation, setHasPendingPlatformInvitation] = useState(false);
   const [platformInvitationToken, setPlatformInvitationToken] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -339,6 +341,7 @@ export default function App() {
         setAvailableOrgs([]);
         setAcceptedOrganizationInvitation(false);
         setIsSuperadmin(false);
+        setSupportSession(null);
         setEmailVerifiedOverride(false);
         setMembershipStatus('unknown');
         setOnboardingStepOverride(null);
@@ -403,21 +406,21 @@ export default function App() {
       setAllEvidence(evs);
 
       const me = mems.find((m) => m.uid === user.uid);
-      if (!me) {
+      if (!me && !isSuperadmin) {
         setMembershipStatus('ausente');
         setAuditLogs([]);
         return;
       }
-      if (me.status !== 'ativo') {
+      if (me && me.status !== 'ativo' && !isSuperadmin) {
         setMembershipStatus('suspenso');
         setAuditLogs([]);
         return;
       }
       setMembershipStatus('ativo');
-      const myRole = me.role;
+      const myRole = me?.role ?? 'admin';
       setRole(myRole);
 
-      if (hasPermission(myRole, 'audit.view')) {
+      if (isSuperadmin || hasPermission(myRole, 'audit.view')) {
         try {
           const logs = await listAuditLogs(activeOrg.id);
           setAuditLogs(logs);
@@ -437,14 +440,14 @@ export default function App() {
         if (updatedProp) setSelectedProperty(updatedProp);
       }
 
-      await refreshQueue();
+      if (!isSuperadmin) await refreshQueue();
     } catch (err) {
       console.error('Erro ao atualizar dados da organização:', err);
     } finally {
       setLoadingOrgData(false);
       setHasLoadedOrgData(true);
     }
-  }, [activeOrg, user, selectedJob?.id, selectedProperty?.id, refreshQueue]);
+  }, [activeOrg, user, isSuperadmin, selectedJob?.id, selectedProperty?.id, refreshQueue]);
 
   useEffect(() => {
     if (activeOrg) {
@@ -647,9 +650,38 @@ export default function App() {
     setNav(key);
   };
 
+  const enterCompanySupport = async (organizationRow: Record<string, any>) => {
+    if (!isSuperadmin || !user || !organizationRow?.id) return;
+    const organization = await fetchOrganization(String(organizationRow.id));
+    if (!organization) throw new Error('Não foi possível carregar a empresa selecionada.');
+    const previousOrg = activeOrg;
+    await logAudit(organization.id, 'platform_support_started', 'organization', organization.id, `Super Admin iniciou sessão de suporte na empresa ${organization.name}.`);
+    setSupportSession({ organization, previousOrg, startedAt: new Date().toISOString() });
+    setActiveOrg(organization);
+    setRole('admin');
+    setMembershipStatus('ativo');
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setClientWorkspaceContext(null);
+    setNav('dashboard');
+  };
+
+  const exitCompanySupport = async () => {
+    if (!supportSession) return;
+    await logAudit(supportSession.organization.id, 'platform_support_ended', 'organization', supportSession.organization.id, `Super Admin encerrou sessão de suporte na empresa ${supportSession.organization.name}.`);
+    setActiveOrg(supportSession.previousOrg);
+    setSupportSession(null);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setClientWorkspaceContext(null);
+    setHasLoadedOrgData(false);
+    setNav('platformOverview');
+  };
+
   const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
-  const visibleSidebarNav = isSuperadmin ? SUPERADMIN_NAV : SIDEBAR_NAV.filter((item) => canAccessNavigation(role, item.key));
-  const visibleMobileNav = isSuperadmin ? SUPERADMIN_MOBILE_NAV : MOBILE_NAV.filter((item) => canAccessNavigation(role, item.key));
+  const isPlatformAdminView = isSuperadmin && !supportSession;
+  const visibleSidebarNav = isPlatformAdminView ? SUPERADMIN_NAV : SIDEBAR_NAV.filter((item) => canAccessNavigation(role, item.key));
+  const visibleMobileNav = isPlatformAdminView ? SUPERADMIN_MOBILE_NAV : MOBILE_NAV.filter((item) => canAccessNavigation(role, item.key));
 
   useEffect(() => {
     if (!isSuperadmin && !canAccessNavigation(role, nav)) {
@@ -1438,10 +1470,16 @@ export default function App() {
                 : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
             }
           >
-            {isSuperadmin && nav === 'platformChat' ? (
+            {supportSession && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
+                <div className="min-w-0"><p className="font-semibold">Acesso de suporte à empresa</p><p className="truncate text-xs opacity-90">{supportSession.organization.name} · Sua identidade de Super Admin permanece ativa.</p></div>
+                <button type="button" onClick={() => void exitCompanySupport()} className="shrink-0 rounded-lg border border-current/30 px-3 py-2 text-xs font-semibold hover:bg-black/5 dark:hover:bg-white/5">Voltar à gestão da plataforma</button>
+              </div>
+            )}
+            {isPlatformAdminView && nav === 'platformChat' ? (
               <PlatformChatWorkspace currentUserName={user.displayName || user.email || 'Super Admin'} />
-            ) : isSuperadmin ? (
-              <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} currentUserName={user.displayName || user.email || 'Super Admin'} />
+            ) : isPlatformAdminView ? (
+              <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} onEnterSupport={enterCompanySupport} currentUserName={user.displayName || user.email || 'Super Admin'} />
             ) : loadingOrgData &&
             jobs.length === 0 &&
             clients.length === 0 &&
