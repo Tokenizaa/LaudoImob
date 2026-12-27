@@ -113,7 +113,7 @@ export function JobDetailView({
   };
 
   const tabs: Array<[JobTab, string]> = [['resumo', 'Visão geral']];
-  if (isValuation) tabs.push(['avaliacao', 'Pesquisa e avaliação']);
+  if (isValuation) tabs.push(['avaliacao', 'Avaliação']);
   tabs.push(['vistoria', 'Vistoria e perícia'], ['laudo', 'Laudo'], ['assistente', 'Assistente']);
 
   const nextStep = isValuation && samples.length === 0
