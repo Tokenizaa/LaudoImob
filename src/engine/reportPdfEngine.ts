@@ -284,7 +284,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
     }
 
     // Auto-insert the saved valuation calculation in its own section.
-    if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'calculations' || sec.autoSource === 'calculation_summary' || sec.autoSource === 'framing') {
+    if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'calculations') {
       const latestCalc = calculations[0];
       if (latestCalc) {
         ensureSpace(32);
@@ -293,18 +293,151 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
           margin: { left: margin, right: margin },
           styles: { fontSize: 8.5, cellPadding: 2.5 },
           headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
-          head: [['Parâmetro / Memória de Cálculo', `Versão v${latestCalc.versionNumber} — ${latestCalc.modelName}`]],
+          head: [['Parâmetro / Memória de Cálculo', 'Versão v' + latestCalc.versionNumber + ' — ' + latestCalc.modelName]],
           body: [
             ['Valor Total Estimado', formatBRL(latestCalc.estimatedValue)],
-            ['Valor Unitário Estimado', latestCalc.estimatedUnitValue ? `${formatBRL(latestCalc.estimatedUnitValue)}/m²` : '—'],
-            ['Intervalo de Confiança 80%', latestCalc.minInterval80 && latestCalc.maxInterval80 ? `${formatBRL(latestCalc.minInterval80)} a ${formatBRL(latestCalc.maxInterval80)}` : '—'],
-            ['R² / R² Ajustado', latestCalc.rSquared !== undefined ? `${latestCalc.rSquared.toFixed(4)} / ${(latestCalc.adjustedRSquared ?? 0).toFixed(4)}` : 'Não aplicável'],
+            ['Valor Unitário Estimado', latestCalc.estimatedUnitValue ? formatBRL(latestCalc.estimatedUnitValue) + '/m²' : '—'],
+            ['Intervalo de Confiança 80%', latestCalc.minInterval80 && latestCalc.maxInterval80 ? formatBRL(latestCalc.minInterval80) + ' a ' + formatBRL(latestCalc.maxInterval80) : '—'],
+            ['R² / R² Ajustado', latestCalc.rSquared !== undefined ? latestCalc.rSquared.toFixed(4) + ' / ' + (latestCalc.adjustedRSquared ?? 0).toFixed(4) : 'Não aplicável'],
+            ['Estatística F', latestCalc.fStatistic !== undefined ? formatNumber(latestCalc.fStatistic, 4) : 'Não aplicável'],
+            ['Erro padrão', latestCalc.stdError !== undefined ? formatBRL(latestCalc.stdError) : 'Não aplicável'],
             ['Enquadramento Indicativo', latestCalc.framingGrade || 'Sujeito à validação técnica'],
             ['Precisão', latestCalc.precisionGrade || '—'],
+            ['Hash da entrada', String(latestCalc.parameters?.inputHash || latestCalc.parameters?.hash || 'Não registrado')],
           ],
         });
         // @ts-expect-error jspdf-autotable attaches lastAutoTable
         y = doc.lastAutoTable.finalY + 8;
+
+        const resultData = latestCalc.results ?? {};
+        const parameterData = latestCalc.parameters ?? {};
+        const formulaTrace = Array.isArray(resultData.formulaTrace)
+          ? resultData.formulaTrace.filter((item): item is string => typeof item === 'string')
+          : [];
+        const scalarParameters = Object.entries(parameterData).filter(([key, value]) =>
+          !['hash', 'inputHash', 'sampleSnapshot', 'factors'].includes(key) &&
+          (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'),
+        );
+        if (scalarParameters.length > 0) {
+          ensureSpace(24);
+          autoTable(doc, {
+            startY: y,
+            margin: { left: margin, right: margin },
+            styles: { fontSize: 8, cellPadding: 2.2 },
+            headStyles: { fillColor: [51, 65, 85], textColor: [255, 255, 255] },
+            head: [['Premissa de entrada', 'Valor registrado']],
+            body: scalarParameters.map(([key, value]) => [key, String(value)]),
+          });
+          // @ts-expect-error jspdf-autotable attaches lastAutoTable
+          y = doc.lastAutoTable.finalY + 7;
+        }
+
+        const factorRows = Array.isArray(parameterData.factors)
+          ? parameterData.factors.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+          : [];
+        if (factorRows.length > 0) {
+          const sampleCodes = new Map(samples.map((sample) => [sample.id, sample.code]));
+          ensureSpace(24);
+          autoTable(doc, {
+            startY: y,
+            margin: { left: margin, right: margin },
+            styles: { fontSize: 7.5, cellPadding: 2 },
+            headStyles: { fillColor: [51, 65, 85], textColor: [255, 255, 255] },
+            head: [['Amostra', 'Fator de oferta', 'Fator localização', 'Fator conservação', 'Fator área']],
+            body: factorRows.map((factor) => [
+              sampleCodes.get(String(factor.id)) || String(factor.id || '—'),
+              formatNumber(Number(factor.factorOffer ?? 1)),
+              formatNumber(Number(factor.factorLocation ?? 1)),
+              formatNumber(Number(factor.factorConservation ?? 1)),
+              formatNumber(Number(factor.factorArea ?? 1)),
+            ]),
+          });
+          // @ts-expect-error jspdf-autotable attaches lastAutoTable
+          y = doc.lastAutoTable.finalY + 7;
+        }
+
+        const coefficients = Array.isArray(resultData.coefficients)
+          ? resultData.coefficients.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+          : [];
+        if (coefficients.length > 0) {
+          ensureSpace(24);
+          autoTable(doc, {
+            startY: y,
+            margin: { left: margin, right: margin },
+            styles: { fontSize: 7.8, cellPadding: 2 },
+            headStyles: { fillColor: [51, 65, 85], textColor: [255, 255, 255] },
+            head: [['Variável', 'Coeficiente', 'Erro padrão', 'Estatística t', 'Significativo a 90%']],
+            body: coefficients.map((coefficient) => [
+              String(coefficient.name ?? '—'),
+              formatNumber(Number(coefficient.estimate ?? 0), 5),
+              formatNumber(Number(coefficient.stdError ?? 0), 5),
+              formatNumber(Number(coefficient.tStatistic ?? 0), 4),
+              coefficient.significantAt90 === true ? 'Sim' : 'Não',
+            ]),
+          });
+          // @ts-expect-error jspdf-autotable attaches lastAutoTable
+          y = doc.lastAutoTable.finalY + 7;
+        }
+
+        const residuals = Array.isArray(resultData.residuals)
+          ? resultData.residuals.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+          : [];
+        if (residuals.length > 0) {
+          ensureSpace(24);
+          autoTable(doc, {
+            startY: y,
+            margin: { left: margin, right: margin },
+            styles: { fontSize: 7.2, cellPadding: 1.8 },
+            headStyles: { fillColor: [51, 65, 85], textColor: [255, 255, 255] },
+            head: [['Amostra', 'Observado (R$/m²)', 'Previsto (R$/m²)', 'Resíduo', 'Resíduo padronizado', 'Atípico']],
+            body: residuals.map((residual) => [
+              String(residual.code ?? '—'),
+              formatBRL(Number(residual.observed ?? 0)),
+              formatBRL(Number(residual.predicted ?? 0)),
+              formatBRL(Number(residual.residual ?? 0)),
+              formatNumber(Number(residual.standardizedResidual ?? 0), 4),
+              residual.isOutlier === true ? 'Sim' : 'Não',
+            ]),
+          });
+          // @ts-expect-error jspdf-autotable attaches lastAutoTable
+          y = doc.lastAutoTable.finalY + 7;
+        }
+
+        if (formulaTrace.length > 0) {
+          ensureSpace(18);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(15, 23, 42);
+          doc.text('Rastreabilidade das fórmulas e etapas', margin, y);
+          y += 5;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          doc.setTextColor(51, 65, 85);
+          for (const line of formulaTrace) {
+            const wrapped = doc.splitTextToSize('• ' + line, usableWidth);
+            ensureSpace(wrapped.length * 4 + 2);
+            doc.text(wrapped, margin, y);
+            y += wrapped.length * 4 + 2;
+          }
+        }
+
+        if (latestCalc.warnings?.length) {
+          ensureSpace(16);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(153, 27, 27);
+          doc.text('Alertas técnicos registrados', margin, y + 4);
+          y += 8;
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(7.8);
+          for (const warning of latestCalc.warnings) {
+            const wrapped = doc.splitTextToSize('• ' + warning, usableWidth);
+            ensureSpace(wrapped.length * 4 + 2);
+            doc.text(wrapped, margin, y);
+            y += wrapped.length * 4 + 2;
+          }
+        }
+        y += 4;
       }
     }
 
