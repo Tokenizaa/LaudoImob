@@ -494,6 +494,11 @@ export function validateReportReadinessForEmission(params: {
   photoCount?: number;
 }): { ready: boolean; blockers: string[] } {
   const blockers: string[] = [];
+  // Demonstration properties may contain real listing photos but fictitious or estimated
+  // cadastral fields. They are useful for exercising the workflow, never for issuing a report.
+  if (params.property?.isDemo) {
+    blockers.push('O imóvel está marcado como demonstrativo. Substitua-o por um cadastro real e verificado antes da emissão.');
+  }
   if (params.modality && !params.modality.startsWith('avaliacao')) {
     if (!params.property) blockers.push('Imóvel não vinculado ao trabalho técnico.');
     if ((params.findingsCount ?? 0) < 1) blockers.push('Registre ao menos uma constatação técnica antes da emissão.');
