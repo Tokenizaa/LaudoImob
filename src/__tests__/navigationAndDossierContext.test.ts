@@ -48,14 +48,13 @@ describe('Arquitetura de navegação BaseTécnica', () => {
       'Avaliações',
       'Perícias',
       'Histórico',
-      'Gestão documental',
     ]);
-    expect(DOSSIER_SECTIONS.map((s) => s.key)).toContain('gestao_documental');
+    expect(DOSSIER_SECTIONS.map((s) => s.key)).not.toContain('gestao_documental');
   });
 
   it('organiza a navegação empresarial pela entidade Cliente, com projetos como contexto interno', () => {
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('documents');
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.label.toLowerCase())).not.toContain(
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('documents');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.label.toLowerCase())).toContain(
       'central de documentos',
     );
     expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('clients');
