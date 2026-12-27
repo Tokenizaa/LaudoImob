@@ -1,7 +1,42 @@
 import { describe, expect, it } from 'vitest';
+import { jsPDF } from 'jspdf';
 import { extractPropertyDocument } from '../server/documentExtraction';
 
 describe('property document extraction', () => {
+  it('parses a generated PDF in the Node runtime before structured extraction', async () => {
+    const pdf = new jsPDF();
+    pdf.text('Area privativa: 82,50 m2', 12, 20);
+    const buffer = Buffer.from(pdf.output('arraybuffer'));
+    const result = await extractPropertyDocument({
+      buffer,
+      mimeType: 'application/pdf',
+      fileName: 'matricula.pdf',
+      modelExecutor: async () => ({
+        status: 'success',
+        text: '{}',
+        parsedJson: {
+          documentType: 'matricula',
+          fields: [{
+            key: 'area_privativa',
+            label: 'Área privativa',
+            value: '82,50 m2',
+            page: 1,
+            quote: 'Area privativa: 82,50 m2',
+            confidence: 0.99,
+          }],
+          warnings: [],
+        },
+        model: 'test-model',
+        usedFastFallback: false,
+        elapsedMs: 1,
+      }),
+    });
+
+    expect(result.pageCount).toBe(1);
+    expect(result.extractedText).toContain('Area privativa: 82,50 m2');
+    expect(result.fieldEvidence[0].evidenceVerified).toBe(true);
+  });
+
   it('extracts deterministic text and validates quoted fields against the source text', async () => {
     const sourceText = 'MATRÍCULA Nº 12345. Área privativa: 82,50 m². Município: Porto Alegre.';
     const result = await extractPropertyDocument({
