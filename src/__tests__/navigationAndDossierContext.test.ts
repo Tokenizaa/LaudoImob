@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   DESKTOP_SIDEBAR_ITEMS,
-  DOSSIER_SECTIONS,
   MOBILE_BOTTOM_ITEMS,
   scopeDocumentCenterData,
   scopeRecordsToProperty,
 } from '../lib/navigation';
 import type { PropertyDocument, PropertyEvidence } from '../types/domain';
+import { DOSSIER_TABS } from '../components/PropertyDossierView';
 
 const makeDoc = (id: string, propertyId: string): PropertyDocument =>
   ({
@@ -37,7 +37,7 @@ const makeEvidence = (id: string, propertyId: string): PropertyEvidence =>
 
 describe('Arquitetura de navegação BaseTécnica', () => {
   it('define exatamente as 11 seções obrigatórias do dossiê na ordem esperada', () => {
-    expect(DOSSIER_SECTIONS.map((s) => s.label)).toEqual([
+    expect(DOSSIER_TABS.map((s) => s.label)).toEqual([
       'Visão geral',
       'Identificação',
       'Caracterização',
@@ -49,7 +49,7 @@ describe('Arquitetura de navegação BaseTécnica', () => {
       'Perícias',
       'Histórico',
     ]);
-    expect(DOSSIER_SECTIONS.map((s) => s.key)).not.toContain('gestao_documental');
+    expect(DOSSIER_TABS.map((s) => s.key)).not.toContain('gestao_documental');
   });
 
   it('organiza a navegação empresarial pela entidade Cliente, com projetos como contexto interno', () => {
