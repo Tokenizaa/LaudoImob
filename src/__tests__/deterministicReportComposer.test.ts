@@ -42,5 +42,21 @@ describe('deterministic report composer', () => {
     expect(first[0].content).toContain('27/12/2026');
     expect(first[1].content).toContain('Nenhum documento técnico');
     expect(first[2].content).toBe('O mercado local apresenta oferta observável no período de referência.');
+    const refreshed = buildDeterministicReportSections({
+      ...params,
+      currentSections: first,
+      job: { ...job, objective: 'Estimar o valor de liquidação forçada' },
+    });
+    expect(refreshed[0].content).toContain('liquidação forçada');
+    expect(refreshed[2].content).toBe('O mercado local apresenta oferta observável no período de referência.');
+    const manuallyEdited = buildDeterministicReportSections({
+      ...params,
+      currentSections: [
+        { ...first[0], content: 'Texto manual revisado pelo responsável técnico.', generatedBy: 'manual' },
+        ...first.slice(1),
+      ],
+      job: { ...job, objective: 'Objetivo atualizado' },
+    });
+    expect(manuallyEdited[0].content).toBe('Texto manual revisado pelo responsável técnico.');
   });
 });
