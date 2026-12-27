@@ -140,6 +140,12 @@ function mapReportVersionRow(row: Record<string, unknown>): ReportVersion {
 // AUDIT LOGS
 // ============================================================================
 
+let activePlatformSupportSessionId: string | null = null;
+
+export function setPlatformSupportAuditContext(sessionId: string | null): void {
+  activePlatformSupportSessionId = sessionId;
+}
+
 export async function logAudit(
   orgId: string,
   action: string,
@@ -159,7 +165,7 @@ export async function logAudit(
       action: action.slice(0, 80),
       entity_type: entityType.slice(0, 60),
       entity_id: entityId.slice(0, 128),
-      summary: summary.slice(0, 500),
+      summary: `${activePlatformSupportSessionId ? `[SUPORTE ${activePlatformSupportSessionId}] ` : ''}${summary}`.slice(0, 500),
     });
     if (error) {
       console.warn('Audit log write skipped:', error.message);
