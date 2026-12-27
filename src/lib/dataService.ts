@@ -1,4 +1,5 @@
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
+import { reconcilePersistedResearchCandidate } from '../engine/marketResearchEngine.ts';
 import type { OnboardingDraft } from './onboarding.ts';
 import {
   buildDemoScenario,
@@ -2865,7 +2866,31 @@ export async function savePropertyResearchCandidatesBatch(
   const user = await requireUser();
   try {
     const client = getSupabaseClient();
-    const rows = candidates.map((c) => {
+    // Candidate IDs are run-scoped. Reconcile by canonical URL so a repeated
+    // search updates the same property candidate instead of creating duplicates,
+    // while preserving the evaluator's incorporated/discarded decision.
+    const canonicalUrls = Array.from(new Set(candidates.map((candidate) => candidate.canonicalUrl).filter((url): url is string => Boolean(url))));
+    const existingRows: Array<{ id: string; canonical_url: string; review_status: MarketListingCandidate['reviewStatus']; exclusion_reason: string | null; incorporated_sample_id: string | null }> = [];
+    for (let offset = 0; offset < canonicalUrls.length; offset += 100) {
+      const chunk = canonicalUrls.slice(offset, offset + 100);
+      const { data, error } = await client
+        .from('property_research_candidates')
+        .select('id, canonical_url, review_status, exclusion_reason, incorporated_sample_id')
+        .eq('organization_id', orgId)
+        .eq('property_id', propertyId)
+        .in('canonical_url', chunk);
+      if (error) throw error;
+      existingRows.push(...((data ?? []) as typeof existingRows));
+    }
+    const existingByCanonicalUrl = new Map(existingRows.map((row) => [row.canonical_url, row]));
+    const rows = candidates.map((incoming) => {
+      const existing = incoming.canonicalUrl ? existingByCanonicalUrl.get(incoming.canonicalUrl) : undefined;
+      const c = reconcilePersistedResearchCandidate(incoming, existing ? {
+        id: existing.id,
+        reviewStatus: existing.review_status,
+        exclusionReason: existing.exclusion_reason || undefined,
+        incorporatedSampleId: existing.incorporated_sample_id || undefined,
+      } : undefined);
       const base = camelToRow(c as Record<string, unknown>);
       return {
         ...base,
