@@ -297,7 +297,7 @@ async function searchProviderUrls(
       redirect: 'error',
       signal: timeout.signal,
     });
-    if (!response.ok) return [];
+    if (!response.ok) throw new Error('Busca de anúncios indisponível (HTTP ' + response.status + ').');
     const html = (await response.text()).slice(0, MAX_HTML_BYTES);
     const links = [...html.matchAll(/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>/gi)]
       .map((match) => decodeHtml(match[1]))
@@ -318,8 +318,6 @@ async function searchProviderUrls(
       if (unique.size >= MAX_SEARCH_RESULTS) break;
     }
     return [...unique];
-  } catch {
-    return [];
   } finally {
     timeout.clear();
   }
@@ -341,6 +339,8 @@ async function scrapeWithFirecrawl(url: string): Promise<{ html: string; usedFir
         formats: ['html'],
         onlyMainContent: false,
         maxAge: 0,
+        proxy: 'auto',
+        location: { country: 'BR', languages: ['pt-BR'] },
         removeBase64Images: true,
       }),
       signal: timeout.signal,
@@ -378,11 +378,33 @@ async function collectProvider(
   criteria: MarketSearchCriteria,
 ): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
   const started = Date.now();
-  const urls = await searchProviderUrls(provider, criteria);
+  let urls: string[];
+  try {
+    urls = await searchProviderUrls(provider, criteria);
+  } catch (error) {
+    return {
+      listings: [],
+      result: {
+        providerId: provider.id,
+        name: provider.name,
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: 'erro',
+        returnedCount: 0,
+        elapsedMs: Date.now() - started,
+        message: error instanceof Error ? error.message : 'Falha ao pesquisar anúncios neste portal.',
+      },
+    };
+  }
   const candidates = urls.slice(0, MAX_LISTINGS_PER_PROVIDER);
   let usedFirecrawlCount = 0;
+  let fallbackCount = 0;
+  let blockedCount = 0;
   const results = await Promise.allSettled(candidates.map(async (url) => {
-    if (!await robotsAllows(new URL(url))) return null;
+    if (!await robotsAllows(new URL(url))) {
+      blockedCount++;
+      return null;
+    }
     let html: string;
     try {
       const scraped = await scrapeWithFirecrawl(url);
@@ -390,6 +412,7 @@ async function collectProvider(
       if (scraped.usedFirecrawl) usedFirecrawlCount++;
     } catch {
       // Fallback HTTP simples: continua compatível com Vercel e não inicia browser.
+      fallbackCount++;
       html = await scrapeDirectFallback(url);
     }
     return extractListingFromHtml(html, url, provider.id, provider.name, criteria);
@@ -404,10 +427,10 @@ async function collectProvider(
     name: provider.name,
     kind: 'portais_imobiliarios',
     dataNature: 'anuncio',
-    status: listings.length ? 'sucesso' : failures ? 'erro' : 'vazio',
+    status: listings.length ? 'sucesso' : failures || blockedCount ? 'erro' : 'vazio',
     returnedCount: listings.length,
     elapsedMs: Date.now() - started,
-    message: `${urls.length} página(s) localizada(s), ${listings.length} anúncio(s) com preço e área estruturados. Leitura Firecrawl: ${usedFirecrawlCount}; fallback HTTP: ${Math.max(0, results.length - usedFirecrawlCount)}. ${failures ? `${failures} página(s) não puderam ser lidas.` : ''}`.slice(0, 700),
+    message: `${urls.length} página(s) localizada(s), ${listings.length} anúncio(s) com preço e área estruturados. Firecrawl: ${usedFirecrawlCount}; fallback HTTP: ${fallbackCount}; bloqueadas por robots.txt: ${blockedCount}; falhas de leitura: ${failures}.`.slice(0, 700),
   };
   return { listings, result };
 }
