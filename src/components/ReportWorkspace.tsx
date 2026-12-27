@@ -170,6 +170,8 @@ export function ReportWorkspace({
         modality: job.modality,
         findingsCount: findings.length,
         photoCount: photos.length,
+        sections,
+        templateSections: tpl.sections,
       };
       const readinessResult = validateReportReadinessForEmission(readiness);
       if (!readinessResult.ready) {
