@@ -16,7 +16,9 @@ interface ClientsViewProps {
   onOpenJob: (job: TechnicalJob, context?: ClientWorkspaceContext) => void;
   onOpenPropertyDossier?: (property: Property, context?: ClientWorkspaceContext) => void;
   onCreateJobForProject?: (projectId: string) => void;
+  onCreatePropertyForProject?: (projectId: string) => void;
   canCreateJobs?: boolean;
+  canCreateProperties?: boolean;
   initialContext?: ClientWorkspaceContext | null;
   openCreateRequest?: number;
   onRequestCreate?: () => void;
@@ -66,7 +68,9 @@ export function ClientsView({
   onOpenJob,
   onOpenPropertyDossier,
   onCreateJobForProject,
+  onCreatePropertyForProject,
   canCreateJobs = false,
+  canCreateProperties = false,
   initialContext,
   openCreateRequest = 0,
   onCreateRequestHandled,
@@ -440,6 +444,7 @@ export function ClientsView({
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Projeto</p><h2 className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">{selectedProject.name}</h2><p className="mt-1 text-sm text-[var(--text-muted)]">{selectedProject.code || 'Sem código'} · {PROJECT_STATUS[selectedProject.status]}</p></div>
             <div className="flex flex-wrap gap-2">
+              {canCreateProperties && onCreatePropertyForProject && <button type="button" onClick={() => onCreatePropertyForProject(selectedProject.id)} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-primary)]"><Plus className="h-4 w-4" /> Novo imóvel</button>}
               {canCreateJobs && onCreateJobForProject && <button type="button" onClick={() => onCreateJobForProject(selectedProject.id)} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white"><Plus className="h-4 w-4" /> Novo trabalho técnico</button>}
               {canManageProjects && <button type="button" onClick={() => openEditProject(selectedProject)} className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-primary)]">Editar projeto</button>}
             </div>
