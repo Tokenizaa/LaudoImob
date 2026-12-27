@@ -42,6 +42,7 @@ interface JobDetailViewProps {
   professionals: Professional[];
   templates: ReportTemplate[];
   onBack: () => void;
+  backLabel?: string;
   onOpenPropertyDossier?: (property: Property) => void;
   onJobUpdated: () => Promise<void>;
   onQueueChanged: () => Promise<void>;
@@ -58,6 +59,7 @@ export function JobDetailView({
   professionals,
   templates,
   onBack,
+  backLabel = 'Voltar aos trabalhos',
   onOpenPropertyDossier,
   onJobUpdated,
   onQueueChanged,
@@ -138,7 +140,7 @@ export function JobDetailView({
           className="inline-flex items-center gap-1.5 text-[14px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
-          Voltar aos trabalhos
+          {backLabel}
         </button>
 
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
