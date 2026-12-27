@@ -14,25 +14,77 @@ export type StorageBucketName =
   | 'avatars'
   | 'attachments';
 
-const ALLOWED_MIME_PREFIXES = [
-  'application/pdf',
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/heic',
-  'image/svg+xml',
-  'text/plain',
-  'text/csv',
-  'application/json',
-  'application/zip',
-  'application/x-zip-compressed',
-  'application/vnd.openxmlformats-officedocument.',
-  'application/vnd.ms-excel',
-  'application/msword',
-  'video/mp4',
-  'video/quicktime',
-  'video/webm',
-];
+export interface UploadFileDescriptor {
+  name: string;
+  type: string;
+  size: number;
+}
+
+export interface BucketUploadPolicy {
+  maxBytes: number;
+  allowedMimeTypes: readonly string[];
+}
+
+const BUCKET_UPLOAD_POLICIES: Record<StorageBucketName, BucketUploadPolicy> = {
+  documents: {
+    maxBytes: 50 * 1024 * 1024,
+    allowedMimeTypes: [
+      'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'text/plain', 'text/csv', 'application/zip',
+    ],
+  },
+  reports: {
+    maxBytes: 50 * 1024 * 1024,
+    allowedMimeTypes: [
+      'application/pdf', 'application/zip', 'application/json',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ],
+  },
+  'property-images': {
+    maxBytes: 15 * 1024 * 1024,
+    allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/svg+xml'],
+  },
+  avatars: {
+    maxBytes: 5 * 1024 * 1024,
+    allowedMimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+  },
+  attachments: {
+    maxBytes: 25 * 1024 * 1024,
+    allowedMimeTypes: [
+      'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+      'text/plain', 'text/csv',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ],
+  },
+};
+
+export function getBucketUploadPolicy(bucket: StorageBucketName): BucketUploadPolicy {
+  return BUCKET_UPLOAD_POLICIES[bucket];
+}
+
+export function validateFileForBucket(
+  file: UploadFileDescriptor,
+  bucket: StorageBucketName,
+): { mimeType: string; maxBytes: number } {
+  const policy = getBucketUploadPolicy(bucket);
+  const mimeType = file.type.trim().toLowerCase().split(';')[0];
+
+  if (!mimeType || mimeType === 'application/octet-stream' || !policy.allowedMimeTypes.includes(mimeType)) {
+    throw new Error(`O formato do arquivo não é aceito neste tipo de anexo (${mimeType || 'formato desconhecido'}).`);
+  }
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    throw new Error('O arquivo está vazio ou possui tamanho inválido.');
+  }
+  if (file.size > policy.maxBytes) {
+    const maxMb = Math.floor(policy.maxBytes / (1024 * 1024));
+    throw new Error(`O arquivo excede o limite de ${maxMb} MB para este tipo de anexo.`);
+  }
+
+  return { mimeType, maxBytes: policy.maxBytes };
+}
 
 export interface StoredFileMeta {
   storageBackend: StorageBackend;
@@ -86,12 +138,6 @@ export function inferBucketFromStoragePath(storagePath: string, explicit?: strin
   if (storagePath.includes('/avatars/')) return 'avatars';
   if (storagePath.includes('/attachments/')) return 'attachments';
   return 'documents';
-}
-
-function isAllowedMimeType(mimeType: string): boolean {
-  if (!mimeType || mimeType === 'application/octet-stream') return true;
-  const lower = mimeType.toLowerCase();
-  return ALLOWED_MIME_PREFIXES.some((prefix) => lower === prefix || lower.startsWith(prefix));
 }
 
 export async function computeSha256Hex(blob: Blob): Promise<string> {
@@ -163,52 +209,37 @@ export async function uploadOriginalFile(params: {
   itemId: string;
   file: File;
 }): Promise<StoredFileMeta> {
-  if (params.file.size > MAX_UPLOAD_SIZE_BYTES) {
-    throw new Error('O arquivo excede o limite de 50 MB por envio.');
-  }
-
-  const mimeType = params.file.type || 'application/octet-stream';
-  if (!isAllowedMimeType(mimeType)) {
-    throw new Error(`Tipo de arquivo não permitido (${mimeType}).`);
-  }
-
   const safeName = sanitizeFileName(params.file.name);
   const bucket = resolveBucketForKind(params.kind);
+  const { mimeType } = validateFileForBucket(params.file, bucket);
   // Path starts with organizations/{orgId}/... to match public.storage_org_id() RLS policy
   const storagePath = `organizations/${params.orgId}/properties/${params.propertyId}/${params.kind}/${params.itemId}_${safeName}`;
   const sha256 = await computeSha256Hex(params.file);
 
-  // Primary: Supabase Storage (private bucket, original untouched bytes)
+  // A cloud upload failure must never be disguised as a successful platform upload.
   if (isSupabaseConfigured()) {
-    try {
-      const client = getSupabaseClient();
-      const { error } = await client.storage.from(bucket).upload(storagePath, params.file, {
-        contentType: mimeType,
-        upsert: false,
-      });
-      if (error) throw error;
-      return {
-        storageBackend: 'supabase_storage',
-        storageBucket: bucket,
-        storagePath,
-        originalFileName: params.file.name,
-        mimeType,
-        fileSizeBytes: params.file.size,
-        sha256,
-      };
-    } catch (err) {
-      console.warn(
-        'Supabase Storage indisponível; preservando arquivo original no cofre local IndexedDB:',
-        err,
-      );
+    const client = getSupabaseClient();
+    const { error } = await client.storage.from(bucket).upload(storagePath, params.file, {
+      contentType: mimeType,
+      upsert: false,
+    });
+    if (error) {
+      throw new Error(`Não foi possível enviar o arquivo ao armazenamento seguro da plataforma: ${error.message}`);
     }
+    return {
+      storageBackend: 'supabase_storage',
+      storageBucket: bucket,
+      storagePath,
+      originalFileName: params.file.name,
+      mimeType,
+      fileSizeBytes: params.file.size,
+      sha256,
+    };
   }
 
-  // Fallback: IndexedDB local vault (never store binaries in PostgreSQL rows).
+  // Local-only mode is reserved for environments without Supabase configuration.
   if (typeof indexedDB === 'undefined') {
-    throw new Error(
-      'Supabase Storage indisponível e armazenamento local IndexedDB não suportado neste navegador.',
-    );
+    throw new Error('Armazenamento da plataforma não configurado e cofre local indisponível neste navegador.');
   }
   await putLocalBlob(storagePath, params.file);
   return {
