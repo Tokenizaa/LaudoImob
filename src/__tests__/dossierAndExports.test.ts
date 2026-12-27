@@ -281,6 +281,17 @@ describe('Supabase schema & RLS static checks for dossier tables', () => {
     expect(schemaText).toContain('CREATE TABLE IF NOT EXISTS public.dossier_snapshots');
   });
 
+  it('requires immutable report versions to have a stored PDF with input and output provenance', () => {
+    const migration = fs.readFileSync(
+      path.resolve(process.cwd(), 'supabase/migrations/20261227170000_require_pdf_before_report_issue.sql'),
+      'utf8',
+    );
+    expect(migration).toContain('report_files');
+    expect(migration).toContain('NEW.input_sha256 := v_file.input_sha256');
+    expect(migration).toContain('NEW.output_sha256 := v_file.sha256');
+    expect(migration).toContain('NEW.generated_at := now()');
+  });
+
   it('guards emitido/retificado statuses and enforces atomic snapshot creation', () => {
     expect(schemaText).toContain("'emitido'");
     expect(schemaText).toContain("'retificado'");
