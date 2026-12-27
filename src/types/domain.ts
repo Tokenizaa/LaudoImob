@@ -592,7 +592,7 @@ export interface MarketProviderStatus {
 export interface MarketProviderExecutionResult {
   providerId: string;
   name: string;
-  kind: 'dados_abertos_publicos' | 'catalogo_descoberta' | 'estatistica_oficial' | 'comercial_api';
+  kind: 'dados_abertos_publicos' | 'catalogo_descoberta' | 'estatistica_oficial' | 'comercial_api' | 'portais_imobiliarios';
   dataNature?: ReferenceDataNature;
   status: 'sucesso' | 'vazio' | 'nao_configurado' | 'erro';
   returnedCount: number;
