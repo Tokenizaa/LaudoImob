@@ -43,10 +43,30 @@ function composeContent(source: string, p: {
         `Responsável técnico: ${textValue(p.responsibleName)} — ${textValue(p.responsibleCouncil)}. ART/RRT: ${textValue(p.artRrtNumber || p.job.artRrtNumber)}.`,
         `Constatações registradas: ${p.findings.length}; fotografias com arquivo anexado: ${photos.length}.`,
       ].join(' ');
-    case 'property_docs':
-      return p.documents.length
-        ? `Documentos cadastrados para exame: ${p.documents.length}. ${p.documents.map((d) => `${d.name} (${DOCUMENT_CATEGORY_LABELS[d.category]}, conferência: ${d.conferenceStatus}, arquivo: ${d.storagePath ? 'anexado' : 'não anexado'})`).join('; ')}. A análise deve respeitar o conteúdo efetivamente disponível e as ressalvas registradas.`
-        : 'Nenhum documento técnico ou registral foi anexado para exame nesta versão. A ausência documental deve ser tratada como limitação e não autoriza presumir matrícula, titularidade ou regularidade urbanística/ambiental.';
+    case 'property_docs': {
+      if (!p.documents.length) return 'Nenhum documento técnico ou registral foi anexado para exame nesta versão. A ausência documental deve ser tratada como limitação e não autoriza presumir matrícula, titularidade ou regularidade urbanística/ambiental.';
+      const documentSummaries = p.documents.map((document) => {
+        const extraction = document.extraction;
+        const header = `${document.name} (${DOCUMENT_CATEGORY_LABELS[document.category]}, conferência documental: ${document.conferenceStatus}, arquivo original: ${document.storagePath ? 'anexado' : 'não anexado'})`;
+        if (!extraction || extraction.sourceSha256 !== document.sha256) {
+          return header + '. Extração estruturada ausente ou vinculada a outra versão do arquivo; conteúdo não utilizado como fato.';
+        }
+        if (extraction.reviewStatus !== 'validado') {
+          return header + `. Extração ${extraction.status}, revisão ${extraction.reviewStatus}; os campos extraídos não foram utilizados como fatos no laudo.`;
+        }
+        const verifiedFields = extraction.fieldEvidence
+          .filter((field) => field.value !== null && field.value !== undefined && String(field.value).trim())
+          .map((field) => {
+            const label = String(field.label || field.key || 'Campo');
+            const value = String(field.value);
+            const page = field.page ? `, página ${String(field.page)}` : '';
+            const quote = typeof field.quote === 'string' && field.quote ? `, trecho conferido: "${field.quote}"` : '';
+            return `${label}: ${value}${page}${quote}`;
+          });
+        return header + `. Extração validada por revisão humana, versão ${extraction.extractorVersion}, hash original ${extraction.sourceSha256}. Campos conferidos: ${verifiedFields.length ? verifiedFields.join('; ') : 'nenhum campo estruturado'}.`;
+      });
+      return `Documentos cadastrados para exame: ${p.documents.length}. ${documentSummaries.join(' ')}. A análise deve respeitar o conteúdo efetivamente disponível e as ressalvas registradas.`;
+    }
     case 'assumptions': {
       const registeredLimits = [p.job.restrictions, p.job.notes, p.property?.notes].filter((value) => Boolean(value?.trim()));
       const missingDocuments = p.documents.length === 0;
