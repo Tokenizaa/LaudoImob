@@ -526,7 +526,44 @@ export function JobCreationOnboarding({
       if (existingProperty?.projectId && projectId && existingProperty.projectId !== projectId) {
         throw new Error('O imóvel já pertence a outro projeto. Selecione o projeto correspondente ou mantenha o vínculo atual.');
       }
-      const resolvedProjectId = projectId || existingProperty?.projectId || undefined;
+      const supabase = getSupabaseClient();
+      let resolvedProjectId = projectId || existingProperty?.projectId || undefined;
+      if (!resolvedProjectId) {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError || !authData.user) throw new Error('Sua sessão expirou. Entre novamente para criar o projeto.');
+        const { data: projectData, error: projectError } = await supabase
+          .from('business_projects')
+          .insert({
+            organization_id: orgId,
+            name: jobTitle.trim(),
+            description: jobDescription.trim() || null,
+            status: 'active',
+            created_by: authData.user.id,
+          })
+          .select('id')
+          .single();
+        if (projectError || !projectData?.id) throw projectError || new Error('Não foi possível criar o projeto.');
+        resolvedProjectId = String(projectData.id);
+      }
+      if (resolvedClientId && resolvedProjectId) {
+        const { data: authData, error: authError } = await supabase.auth.getUser();
+        if (authError || !authData.user) throw new Error('Sua sessão expirou. Entre novamente para vincular o cliente.');
+        const { error } = await supabase.from('business_project_clients').upsert({
+          organization_id: orgId,
+          project_id: resolvedProjectId,
+          client_id: resolvedClientId,
+          relationship: 'cliente',
+          created_by: authData.user.id,
+        }, { onConflict: 'project_id,client_id', ignoreDuplicates: true });
+        if (error) throw error;
+      }
+      if (existingProperty && resolvedProjectId && existingProperty.projectId !== resolvedProjectId) {
+        const { error } = await supabase.from('properties')
+          .update({ project_id: resolvedProjectId })
+          .eq('id', existingProperty.id)
+          .eq('organization_id', orgId);
+        if (error) throw error;
+      }
 
       // 3. Imovel (novo, se nao selecionou existente).
       if (!resolvedPropertyId && newPropTitle.trim()) {
@@ -535,7 +572,7 @@ export function JobCreationOnboarding({
         const usefulAreaNum = Number(newPropUsefulArea.replace(',', '.')) || undefined;
         const id = await saveProperty(orgId, {
           title: newPropTitle.trim(),
-          projectId: projectId || undefined,
+          projectId: resolvedProjectId,
           category: newPropCategory,
           propertyType: newPropType.trim() || 'Apartamento',
           purpose,
@@ -564,7 +601,7 @@ export function JobCreationOnboarding({
           isDemo: demoDataUsed,
         });
         resolvedPropertyId = id;
-        createdProperty = { id, title: newPropTitle.trim(), projectId: projectId || undefined, category: newPropCategory, propertyType: newPropType.trim(), city: newPropCity.trim(), state: newPropState.trim(), createdBy: '' } as Property;
+        createdProperty = { id, title: newPropTitle.trim(), projectId: resolvedProjectId, category: newPropCategory, propertyType: newPropType.trim(), city: newPropCity.trim(), state: newPropState.trim(), createdBy: '' } as Property;
       }
 
       // 1. Trabalho tecnico.
@@ -614,7 +651,7 @@ export function JobCreationOnboarding({
       setSaving(false);
     }
   }, [
-    orgId, clientId, newClientType, newClientName, newClientDocument, newClientEmail,
+    orgId, jobTitle, projectId, clientId, newClientType, newClientName, newClientDocument, newClientEmail,
     newClientPhone, newClientAddress, newClientCity, newClientState, propertyId, newPropCategory, newPropType, newPropTitle, newPropAddress,
     newPropNeighborhood, newPropCity, newPropState, newPropZip, newPropPrivateArea,
     newPropBuiltArea, newPropUsefulArea, constructiveStandard, conservationState,
@@ -855,7 +892,7 @@ export function JobCreationOnboarding({
               <option value="">Sem projeto / vincular depois</option>
               {businessProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">O trabalho e o imóvel novo serão associados ao projeto selecionado.</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">O trabalho e o imóvel serão associados ao projeto. Se nenhum for selecionado, um novo projeto será criado com o título deste trabalho e vinculado ao cliente.</p>
           </div>
         )}
         <div className="grid sm:grid-cols-2 gap-4">
