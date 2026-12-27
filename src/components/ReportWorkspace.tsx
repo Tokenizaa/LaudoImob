@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
+import { buildDeterministicReportSections } from '../engine/deterministicReportComposer';
 import { discardPendingIssuedReportPdf, finalizeIssuedReportPdf, issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import {
@@ -73,6 +74,24 @@ export function ReportWorkspace({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const composeSections = (template: ReportTemplate, documents: import('../types/domain').PropertyDocument[]) =>
+    buildDeterministicReportSections({
+      templateSections: template.sections,
+      currentSections: sections,
+      job,
+      client,
+      property,
+      documents,
+      samples,
+      calculations,
+      findings,
+      photos,
+      responsibleName: responsible?.name || existing?.responsibleName,
+      responsibleCouncil: responsible ? `${responsible.councilType} ${responsible.registrationNumber}` : existing?.responsibleCouncil,
+      artRrtNumber: artRrt.trim() || existing?.artRrtNumber || job.artRrtNumber,
+      conclusions,
+    });
+
   const canEditDraft = hasPermission(role, 'reports.edit_draft') && !existing?.locked;
   const canIssue = hasPermission(role, 'reports.approve_issue');
 
@@ -100,6 +119,9 @@ export function ReportWorkspace({
     setSaving(true);
     setFeedback(null);
     try {
+      const documents = property ? await listPropertyDocuments(org.id, property.id) : [];
+      const composedSections = composeSections(tpl, documents);
+      setSections(composedSections);
       await saveReport(
         org.id,
         job.id,
@@ -111,7 +133,7 @@ export function ReportWorkspace({
           status: nextStatus ?? existing?.status ?? 'rascunho',
           activeVersion: existing?.activeVersion ?? 1,
           locked: existing?.locked ?? false,
-          sections,
+          sections: composedSections,
           responsibleName: responsible?.name || existing?.responsibleName || '',
           responsibleCouncil: responsible
             ? `${responsible.councilType} ${responsible.registrationNumber}`
@@ -140,6 +162,9 @@ export function ReportWorkspace({
     setFeedback(null);
     try {
       const tpl = templates.find((t) => t.id === selectedTemplateId) || defaultTemplate;
+      const documents = property ? await listPropertyDocuments(org.id, property.id) : [];
+      const composedSections = composeSections(tpl, documents);
+      setSections(composedSections);
       const reportId = await saveReport(
         org.id,
         job.id,
@@ -151,7 +176,7 @@ export function ReportWorkspace({
           status: existing.status,
           activeVersion: existing.activeVersion,
           locked: false,
-          sections,
+          sections: composedSections,
           responsibleName: responsible?.name || existing.responsibleName || '',
           responsibleCouncil: responsible
             ? `${responsible.councilType} ${responsible.registrationNumber}`
@@ -172,7 +197,7 @@ export function ReportWorkspace({
         modality: job.modality,
         findingsCount: findings.length,
         photoCount: photos.length,
-        sections,
+        sections: composedSections,
         templateSections: tpl.sections,
         referenceDate: job.referenceDate,
         responsibleName: responsible?.name || existing.responsibleName,
@@ -191,7 +216,6 @@ export function ReportWorkspace({
         activeVersion: versionNumber,
         locked: true,
       };
-      const documents = property ? await listPropertyDocuments(org.id, property.id) : [];
       const issuedPdf = await generateTechnicalReportPdf({
         organization: org,
         job,
@@ -242,7 +266,7 @@ export function ReportWorkspace({
 
   const handleExportPdf = async () => {
     const tpl = templates.find((t) => t.id === selectedTemplateId) || defaultTemplate;
-    const reportObj: TechnicalReport = existing ?? {
+    const reportObj: TechnicalReport = existing ? { ...existing, sections } : {
       id: 'preview',
       title,
       templateId: tpl.id,
@@ -259,6 +283,9 @@ export function ReportWorkspace({
       createdBy: '',
     };
     const documents = property ? await listPropertyDocuments(org.id, property.id) : [];
+    const composedSections = composeSections(tpl, documents);
+    reportObj.sections = composedSections;
+    setSections(composedSections);
     const pdf = await generateTechnicalReportPdf({
       organization: org,
       job,
