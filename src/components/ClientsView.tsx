@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, BriefcaseBusiness, FolderKanban, Plus, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { deleteClient, saveClient } from '../lib/dataService';
+import { deleteClient, logAudit, saveClient } from '../lib/dataService';
 import { getSupabaseClient } from '../lib/supabase';
 import { hasPermission } from '../lib/rbac';
 import type { BusinessProject, Client, MemberRole, Property, TechnicalJob } from '../types/domain';
@@ -298,6 +298,8 @@ export function ClientsView({
         });
         if (error) throw error;
       }
+      if (projectId) await logAudit(orgId, editingProjectId ? 'update' : 'create', 'business_project', projectId, `Projeto empresarial \"${projectForm.name.trim()}\" ${editingProjectId ? 'atualizado' : 'criado'}.`);
+      if (projectForm.clientId && projectId) await logAudit(orgId, 'link_client_to_project', 'business_project_client', projectId, `Cliente ${projectForm.clientId} vinculado ao projeto.`);
       setShowProjectModal(false);
       await loadProjects();
       if (selectedClientId) setArea('clients');
@@ -334,6 +336,8 @@ export function ClientsView({
         .eq('organization_id', orgId)
         .eq('property_id', propertyId)
         .is('project_id', null);
+      await logAudit(orgId, 'link_to_project', 'property', propertyId, `Imóvel vinculado ao projeto ${selectedProject.id}.`);
+      if (!jobsError) await logAudit(orgId, 'link_to_project', 'job', propertyId, `Trabalhos sem projeto do imóvel foram vinculados ao projeto ${selectedProject.id}.`);
       await onRefresh();
       if (jobsError) {
         setProjectActionMessage('Imóvel vinculado. Alguns trabalhos relacionados precisam ser vinculados separadamente.');
@@ -361,6 +365,7 @@ export function ClientsView({
         .eq('id', jobId)
         .eq('organization_id', orgId);
       if (error) throw error;
+      await logAudit(orgId, 'link_to_project', 'job', jobId, `Trabalho técnico vinculado ao projeto ${selectedProject.id}.`);
       await onRefresh();
       setProjectActionMessage('Trabalho técnico vinculado ao projeto.');
     } catch (error) {
