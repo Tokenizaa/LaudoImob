@@ -161,6 +161,64 @@ describe('buildDossierZip', () => {
     expect(manifest).toContain('[IGNORADO] Certidão sem anexo');
   });
 
+  it('includes the extraction record and text bound to the original document hash', async () => {
+    const sourceHash = 'a'.repeat(64);
+    const document: PropertyDocument = {
+      id: 'd_extracted',
+      propertyId: 'prop_01',
+      name: 'Matrícula 123',
+      category: 'matricula_registro',
+      conferenceStatus: 'conferido',
+      storageBackend: 'metadata_only',
+      sha256: sourceHash,
+      createdBy: 'uid_owner',
+      extraction: {
+        id: 'pdx_01',
+        organizationId: 'org_test',
+        propertyId: 'prop_01',
+        documentId: 'd_extracted',
+        sourceSha256: sourceHash,
+        status: 'concluido',
+        reviewStatus: 'pendente',
+        extractedText: 'Matrícula nº 12345. Área privativa: 82,50 m².',
+        structuredData: { documentType: 'matricula' },
+        fieldEvidence: [{
+          key: 'area_privativa',
+          label: 'Área privativa',
+          value: '82,50 m²',
+          page: 1,
+          quote: 'Área privativa: 82,50 m²',
+          confidence: 0.98,
+          evidenceVerified: true,
+        }],
+        warnings: [],
+        pageCount: 1,
+        extractorVersion: '1.0.0',
+        modelName: 'test-model',
+        createdAt: '2026-12-27T00:00:00.000Z',
+      },
+    };
+
+    const result = await buildDossierZip({
+      property: sampleProperty,
+      documents: [document],
+      evidence: [],
+    });
+    const loaded = await JSZip.loadAsync(await result.blob.arrayBuffer());
+    const files = Object.keys(loaded.files);
+    const extractionJsonPath = files.find((file) => file.includes('10_EXTRACOES_DOCUMENTAIS/') && file.endsWith('_EXTRACAO.json'));
+    const extractedTextPath = files.find((file) => file.includes('10_EXTRACOES_DOCUMENTAIS/') && file.endsWith('_TEXTO_EXTRAIDO.txt'));
+
+    expect(result.packedCount).toBe(2);
+    expect(result.skippedItems).toHaveLength(1);
+    expect(extractionJsonPath).toBeTruthy();
+    expect(extractedTextPath).toBeTruthy();
+    const extractionJson = JSON.parse(await loaded.file(extractionJsonPath!)!.async('string'));
+    expect(extractionJson.originalSha256).toBe(sourceHash);
+    expect(extractionJson.reviewStatus).toBe('pendente');
+    expect(await loaded.file(extractedTextPath!)!.async('string')).toContain('Área privativa');
+  });
+
   it('refuses to label a dossier complete when an issued report has no catalogued original PDF', async () => {
     const report = { id: 'rep_issued', status: 'emitido', activeVersion: 1 } as TechnicalReport;
     const version = {
