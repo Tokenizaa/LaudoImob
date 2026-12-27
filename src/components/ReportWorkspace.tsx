@@ -341,8 +341,11 @@ export function ReportWorkspace({
       const aiResponse = await fetch('/api/ai/assist', { method: 'POST', headers, body: JSON.stringify({
         task: 'livre',
         context: {
-          work: { id: job.id, title: job.title, modality: job.modality, objective: job.objective, purpose: job.purpose, referenceDate: job.referenceDate },
-          property: property ? { id: property.id, category: property.category, type: property.propertyType, city: property.city, state: property.state, landArea: property.landArea, ruralAreaHa: property.ruralAreaHa } : null,
+          trabalho: { id: job.id, titulo: job.title, modalidade: job.modality, objetivo: job.objective, finalidade: job.purpose, dataReferencia: job.referenceDate },
+          imovel: property ? { id: property.id, categoria: property.category, tipo: property.propertyType, municipio: property.city, uf: property.state, areaTerreno: property.landArea, areaRuralHa: property.ruralAreaHa } : null,
+          ultimoCalculo: calculations.length ? calculations.slice().sort((a, b) => b.versionNumber - a.versionNumber)[0] : null,
+          amostrasResumo: evidence.filter((item) => item.sourceType === 'market_sample').map((item) => ({ id: item.id, fonte: item.sourceName, titulo: item.title, conteudo: item.content, score: item.score })),
+          ocorrencias: findings.map((item) => ({ id: item.id, ambiente: item.room, elemento: item.element, descricao: item.description, tipo: item.statementType })),
           section: { id: section.id, title: section.title, existingText: section.content },
           retrievedEvidence: evidence.map((item) => ({ id: item.id, sourceType: item.sourceType, source: item.sourceName, title: item.title, content: item.content, score: item.score, url: item.listingUrl })),
           ragMode: rag.mode,
