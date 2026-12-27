@@ -117,17 +117,22 @@ export function ClientsView({
 
   const selectedClient = clients.find((client) => client.id === selectedClientId) ?? null;
   const selectedProject = projects.find((project) => project.id === selectedProjectId) ?? null;
-  const selectedClientProjectIds = useMemo(
-    () => new Set(projectLinks.filter((link) => link.client_id === selectedClientId).map((link) => link.project_id)),
-    [projectLinks, selectedClientId],
-  );
+  const projectIdsForClient = (clientId: string) => new Set([
+    ...projectLinks.filter((link) => link.client_id === clientId).map((link) => link.project_id),
+    ...jobs.filter((job) => job.clientId === clientId && job.projectId).map((job) => job.projectId as string),
+    ...properties.filter((property) => property.clientId === clientId && property.projectId).map((property) => property.projectId as string),
+  ]);
+  const clientIdsForProject = (projectId: string) => new Set([
+    ...projectLinks.filter((link) => link.project_id === projectId).map((link) => link.client_id),
+    ...jobs.filter((job) => job.projectId === projectId && job.clientId).map((job) => job.clientId as string),
+    ...properties.filter((property) => property.projectId === projectId && property.clientId).map((property) => property.clientId as string),
+  ]);
+  const selectedClientProjectIds = selectedClient ? projectIdsForClient(selectedClient.id) : new Set<string>();
   const selectedClientProjects = projects.filter((project) => selectedClientProjectIds.has(project.id));
   const selectedClientUnassignedJobs = selectedClient
-    ? jobs.filter((job) => job.clientId === selectedClient.id && !job.projectId)
+    ? jobs.filter((job) => job.clientId === selectedClient.id && !job.projectId && !properties.some((property) => property.id === job.propertyId && property.projectId))
     : [];
-  const selectedProjectClientIds = selectedProject
-    ? projectLinks.filter((link) => link.project_id === selectedProject.id).map((link) => link.client_id)
-    : [];
+  const selectedProjectClientIds = selectedProject ? Array.from(clientIdsForProject(selectedProject.id)) : [];
   const selectedProjectClients = clients.filter((client) => selectedProjectClientIds.includes(client.id));
   const selectedProjectProperties = selectedProject
     ? properties.filter((property) => property.projectId === selectedProject.id)
@@ -147,9 +152,8 @@ export function ClientsView({
   });
   const filteredProjects = projects.filter((project) => {
     const query = search.trim().toLowerCase();
-    const linkedNames = projectLinks
-      .filter((link) => link.project_id === project.id)
-      .map((link) => clients.find((client) => client.id === link.client_id)?.name ?? '')
+    const linkedNames = Array.from(clientIdsForProject(project.id))
+      .map((clientId) => clients.find((client) => client.id === clientId)?.name ?? '')
       .join(' ');
     return !query || project.name.toLowerCase().includes(query) || (project.code ?? '').toLowerCase().includes(query) || linkedNames.toLowerCase().includes(query);
   });
@@ -346,7 +350,7 @@ export function ClientsView({
   const projectSummary = (project: BusinessProject) => {
     const projectProperties = properties.filter((property) => property.projectId === project.id);
     const projectJobs = jobs.filter((job) => job.projectId === project.id || (!job.projectId && projectProperties.some((property) => property.id === job.propertyId)));
-    const linkedClients = projectLinks.filter((link) => link.project_id === project.id).length;
+    const linkedClients = clientIdsForProject(project.id).size;
     return { projectProperties, projectJobs, linkedClients };
   };
 
@@ -465,14 +469,14 @@ export function ClientsView({
         <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] text-[var(--text-muted)]"><tr><th className="px-4 py-3 font-medium">Cliente / contratante</th><th className="px-4 py-3 font-medium">Documento</th><th className="px-4 py-3 font-medium">Contato</th><th className="px-4 py-3 font-medium">Projetos</th><th className="px-4 py-3 text-right font-medium">Ações</th></tr></thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">{filteredClients.length ? filteredClients.map((client) => <tr key={client.id} className="cursor-pointer hover:bg-[var(--bg-surface-hover)]" onClick={() => setSelectedClientId(client.id)}><td className="px-4 py-3"><strong className="text-[var(--accent-primary-fg)]">{client.name}</strong><span className="mt-0.5 block text-xs text-[var(--text-muted)]">{client.type === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física'}{client.isDemo ? ' · Demonstrativo' : ''}</span></td><td className="px-4 py-3 text-[var(--text-secondary)]">{client.document || '—'}</td><td className="px-4 py-3 text-[var(--text-secondary)]">{client.email || client.phone || '—'}</td><td className="px-4 py-3 tabular-nums">{projectLinks.filter((link) => link.client_id === client.id).length}</td><td className="px-4 py-3 text-right"><div className="inline-flex items-center gap-3">{canWriteClients && <button type="button" onClick={(event) => { event.stopPropagation(); openEditClient(client); }} className="font-medium text-[var(--accent-primary-fg)] hover:underline">Editar</button>}{canDeleteClients && <button type="button" onClick={(event) => { event.stopPropagation(); void removeClient(client.id); }} aria-label="Excluir cliente" className="text-[var(--text-muted)] hover:text-[var(--status-error-fg)]"><Trash2 className="h-4 w-4" /></button>}</div></td></tr>) : <tr><td colSpan={5} className="px-4 py-10 text-center text-[var(--text-muted)]">Nenhum cliente encontrado.</td></tr>}</tbody>
+            <tbody className="divide-y divide-[var(--border-subtle)]">{filteredClients.length ? filteredClients.map((client) => <tr key={client.id} className="cursor-pointer hover:bg-[var(--bg-surface-hover)]" onClick={() => setSelectedClientId(client.id)}><td className="px-4 py-3"><strong className="text-[var(--accent-primary-fg)]">{client.name}</strong><span className="mt-0.5 block text-xs text-[var(--text-muted)]">{client.type === 'PJ' ? 'Pessoa jurídica' : 'Pessoa física'}{client.isDemo ? ' · Demonstrativo' : ''}</span></td><td className="px-4 py-3 text-[var(--text-secondary)]">{client.document || '—'}</td><td className="px-4 py-3 text-[var(--text-secondary)]">{client.email || client.phone || '—'}</td><td className="px-4 py-3 tabular-nums">{projectIdsForClient(client.id).size}</td><td className="px-4 py-3 text-right"><div className="inline-flex items-center gap-3">{canWriteClients && <button type="button" onClick={(event) => { event.stopPropagation(); openEditClient(client); }} className="font-medium text-[var(--accent-primary-fg)] hover:underline">Editar</button>}{canDeleteClients && <button type="button" onClick={(event) => { event.stopPropagation(); void removeClient(client.id); }} aria-label="Excluir cliente" className="text-[var(--text-muted)] hover:text-[var(--status-error-fg)]"><Trash2 className="h-4 w-4" /></button>}</div></td></tr>) : <tr><td colSpan={5} className="px-4 py-10 text-center text-[var(--text-muted)]">Nenhum cliente encontrado.</td></tr>}</tbody>
           </table>
         </div>
       )}
 
       {!selectedClient && !selectedProject && area === 'projects' && (
         <div className="space-y-3">
-          {loadingProjects ? <p className="py-10 text-center text-sm text-[var(--text-muted)]">Carregando projetos...</p> : projectLoadError ? <p role="alert" className="rounded-lg border border-[var(--status-error-border)] p-4 text-sm text-[var(--status-error-fg)]">{projectLoadError}</p> : filteredProjects.length ? <div className="grid gap-3 xl:grid-cols-2">{filteredProjects.map((project) => { const summary = projectSummary(project); const names = projectLinks.filter((link) => link.project_id === project.id).map((link) => clients.find((client) => client.id === link.client_id)?.name).filter(Boolean); return <button key={project.id} type="button" onClick={() => openProject(project)} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left hover:border-[var(--accent-primary)]"><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--bg-surface-subtle)] text-[var(--accent-primary-fg)]"><FolderKanban className="h-5 w-5" /></span><div><h3 className="font-semibold text-[var(--text-primary)]">{project.name}</h3><p className="mt-0.5 text-xs text-[var(--text-muted)]">{project.code || 'Sem código'} · {PROJECT_STATUS[project.status]}</p></div></div><ArrowRight className="h-4 w-4 text-[var(--text-muted)]" /></div><p className="mt-3 text-sm text-[var(--text-secondary)]">{names.length ? names.join(', ') : 'Sem cliente vinculado'}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{summary.projectProperties.length} imóveis · {summary.projectJobs.length} trabalhos técnicos</p></button>; })}</div> : <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-10 text-center"><BriefcaseBusiness className="mx-auto h-8 w-8 text-[var(--text-muted)]" /><h3 className="mt-3 font-semibold text-[var(--text-primary)]">Nenhum projeto cadastrado</h3><p className="mt-1 text-sm text-[var(--text-muted)]">Crie um projeto e vincule o cliente que contratou o serviço.</p></div>}
+          {loadingProjects ? <p className="py-10 text-center text-sm text-[var(--text-muted)]">Carregando projetos...</p> : projectLoadError ? <p role="alert" className="rounded-lg border border-[var(--status-error-border)] p-4 text-sm text-[var(--status-error-fg)]">{projectLoadError}</p> : filteredProjects.length ? <div className="grid gap-3 xl:grid-cols-2">{filteredProjects.map((project) => { const summary = projectSummary(project); const names = Array.from(clientIdsForProject(project.id)).map((clientId) => clients.find((client) => client.id === clientId)?.name).filter(Boolean); return <button key={project.id} type="button" onClick={() => openProject(project)} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 text-left hover:border-[var(--accent-primary)]"><div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--bg-surface-subtle)] text-[var(--accent-primary-fg)]"><FolderKanban className="h-5 w-5" /></span><div><h3 className="font-semibold text-[var(--text-primary)]">{project.name}</h3><p className="mt-0.5 text-xs text-[var(--text-muted)]">{project.code || 'Sem código'} · {PROJECT_STATUS[project.status]}</p></div></div><ArrowRight className="h-4 w-4 text-[var(--text-muted)]" /></div><p className="mt-3 text-sm text-[var(--text-secondary)]">{names.length ? names.join(', ') : 'Sem cliente vinculado'}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{summary.projectProperties.length} imóveis · {summary.projectJobs.length} trabalhos técnicos</p></button>; })}</div> : <div className="rounded-xl border border-dashed border-[var(--border-subtle)] p-10 text-center"><BriefcaseBusiness className="mx-auto h-8 w-8 text-[var(--text-muted)]" /><h3 className="mt-3 font-semibold text-[var(--text-primary)]">Nenhum projeto cadastrado</h3><p className="mt-1 text-sm text-[var(--text-muted)]">Crie um projeto e vincule o cliente que contratou o serviço.</p></div>}
         </div>
       )}
 
