@@ -67,7 +67,7 @@ import {
 import { toUserFriendlyError } from '../lib/userMessages';
 import { EMPTY_CLIENT_FORM, validateClientForm, type ClientFormValues } from '../forms/client';
 import { ClientFormFields } from './forms/ClientFormFields';
-import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from '../lib/demoPropertyClient';
+import { buildRealDemoPropertyProvenance, buildRealDemoPropertyTestAreas, fetchRandomRealDemoProperty } from '../lib/demoPropertyClient';
 import {
   MODALITY_LABELS,
   ROLE_LABELS,
@@ -1107,9 +1107,11 @@ export function FirstAccessOnboarding({
           propertyType: propertyForm.propertyType || 'Apartamento',
           category: propertyForm.category,
         });
+        const testAreas = buildRealDemoPropertyTestAreas(listing);
         const imageNote = listing.images[0]?.url
           ? ` Imagem pública de capa: ${listing.images[0].url}.`
           : '';
+        const testDataNote = ' CARACTERIZAÇÃO COMPLEMENTAR FICTÍCIA PARA TESTES: área do terreno e área construída são estimativas calculadas a partir da área anunciada; matrícula DEMO é identificador fictício, não corresponde a registro em cartório. Não usar como dado técnico ou documental real.';
         setPropertyForm((current) => ({
           ...current,
           title: `[DEMO] ${listing.title}`,
@@ -1119,12 +1121,12 @@ export function FirstAccessOnboarding({
           city: listing.city,
           state: listing.state,
           zipCode: listing.zipCode || '',
-          landArea: '',
-          builtArea: '',
-          usefulArea: String(listing.area),
+          landArea: String(testAreas.landArea),
+          builtArea: String(testAreas.builtArea),
+          usefulArea: String(testAreas.usefulArea),
           ownerName: '',
-          matricula: '',
-          notes: `${buildRealDemoPropertyProvenance(listing)}${imageNote}`,
+          matricula: testAreas.matricula,
+          notes: `${buildRealDemoPropertyProvenance(listing)}${testDataNote}${imageNote}`,
         }));
         markDemoStep(3);
         setInfoMessage(
