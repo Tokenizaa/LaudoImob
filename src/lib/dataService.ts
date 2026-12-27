@@ -1503,6 +1503,10 @@ export async function issueReportVersion(
     photoCount?: number;
     sections?: Array<{ id: string; content: string; title?: string }>;
     templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
+    referenceDate?: string;
+    responsibleName?: string;
+    responsibleCouncil?: string;
+    artRrtNumber?: string;
   },
 ): Promise<number> {
   const readinessResult = validateReportReadinessForEmission(readiness);
