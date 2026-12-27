@@ -18,7 +18,7 @@ test.describe('Clientes — Cadastro de clientes (Empresa)', () => {
 
   test('campo de busca filtra clientes', async ({ page }) => {
     await page.locator('input[placeholder*="Buscar cliente"]').fill('teste');
-    await expect(page.locator('input[placeholder*="Buscar por nome, CPF/CNPJ ou cidade"]')).toHaveValue('teste');
+    await expect(page.locator('input[placeholder*="Buscar cliente"]')).toHaveValue('teste');
   });
 
   test('filtros PF/PJ funcionam', async ({ page }) => {
@@ -38,7 +38,7 @@ test.describe('Clientes — Cadastro de clientes (Empresa)', () => {
   });
 
   test('card de cliente exibe informações básicas quando há dados', async ({ page }) => {
-    const cards = page.locator('[class*="group rounded-xl border"]');
+    const cards = page.getByRole('row').filter({ has: page.locator('td') });
     if ((await cards.count()) > 0) {
       await expect(cards.first()).toBeVisible();
     }
