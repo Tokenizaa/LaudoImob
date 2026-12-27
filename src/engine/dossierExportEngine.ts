@@ -229,7 +229,7 @@ export async function buildDossierZip(params: {
   for (const artifact of technicalArtifacts) {
     const issuedVersions = artifact.reportVersions.filter((version) => version.status === 'emitido' || version.status === 'retificado');
     for (const version of issuedVersions) {
-      if (!(artifact.issuedReportFiles ?? []).some((file) => file.reportId === artifact.reports.find((report) => report.id === version.id.split('_v')[0])?.id && file.versionNumber === version.versionNumber)) {
+      if (!(artifact.issuedReportFiles ?? []).some((file) => artifact.reports.some((report) => version.id === `${report.id}_v${version.versionNumber}` && file.reportId === report.id && file.versionNumber === version.versionNumber))) {
         throw new Error(`O laudo ${version.id} não possui PDF original catalogado. O dossiê não pode ser considerado completo.`);
       }
     }
