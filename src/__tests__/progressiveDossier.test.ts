@@ -180,6 +180,37 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     expect(result.blockers.some((blocker) => blocker.includes('demonstrativo'))).toBe(true);
   });
 
+  it('blocks template guidance from being issued as if it were technical report content', () => {
+    const property = { ...baseProperty, privateArea: 100 };
+    const samples: MarketSample[] = [
+      { id: 'r1', code: 'R1', source: 'Fonte A', externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+      { id: 'r2', code: 'R2', source: 'Fonte A', externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+      { id: 'r3', code: 'R3', source: 'Fonte A', externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+    ];
+    const templateSections = [
+      { id: 's1', title: 'Identificação', content: 'Identificação do solicitante, objetivo e finalidade.', required: true },
+      { id: 's2', title: 'Conclusão', content: 'Apresentar a conclusão técnica fundamentada.', required: true },
+    ];
+    const templateOnly = validateReportReadinessForEmission({
+      property, samples, hasSavedCalculation: true, valuationMethod: 'comparativo_direto',
+      sections: templateSections.map(({ id, title, content }) => ({ id, title, content })),
+      templateSections,
+    });
+    expect(templateOnly.ready).toBe(false);
+    expect(templateOnly.blockers.filter((blocker) => blocker.includes('orientação do modelo'))).toHaveLength(2);
+
+    const authored = validateReportReadinessForEmission({
+      property, samples, hasSavedCalculation: true, valuationMethod: 'comparativo_direto',
+      sections: [
+        { id: 's1', title: 'Identificação', content: 'Solicitante: Cliente A. Objetivo: estimar o valor de mercado em 27/12/2026.' },
+        { id: 's2', title: 'Conclusão', content: 'O resultado decorre do método comparativo e das amostras registradas na memória de cálculo.' },
+      ],
+      templateSections,
+    });
+    expect(authored.ready).toBe(true);
+    expect(authored.blockers).toHaveLength(0);
+  });
+
   it('keeps Supabase SQL schema synchronized with Property fields and research tables', () => {
     const schema = readFileSync(
       resolve(process.cwd(), 'supabase/migrations/20261223060635_20261222000001_initial_schema.sql'),
