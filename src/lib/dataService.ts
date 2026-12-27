@@ -169,6 +169,26 @@ export async function logAudit(
   }
 }
 
+export async function logPlatformSupportEvent(
+  orgId: string,
+  action: 'platform_support_started' | 'platform_support_ended',
+  sessionId: string,
+  summary: string,
+): Promise<void> {
+  const user = await requireUser();
+  const { error } = await getSupabaseClient().from('audit_logs').insert({
+    id: makeId('log'),
+    organization_id: orgId,
+    actor_uid: user.id,
+    actor_email: user.email.slice(0, 180),
+    action,
+    entity_type: 'organization',
+    entity_id: orgId.slice(0, 128),
+    summary: `support_session=${sessionId}; ${summary}`.slice(0, 500),
+  });
+  if (error) throw new Error(`Não foi possível registrar a auditoria da sessão de suporte: ${error.message}`);
+}
+
 export async function listAuditLogs(orgId: string): Promise<AuditLog[]> {
   try {
     const client = getSupabaseClient();
