@@ -160,7 +160,7 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
       ],
       hasSavedCalculation: true,
       valuationMethod: 'comparativo_direto',
-      referenceDate: '2026-12-27', responsibleName: 'Engenheiro Responsável', responsibleCouncil: 'CREA 12345', artRrtNumber: 'ART-12345',
+      referenceDate: '2026-12-27', clientName: 'Cliente A', objective: 'Estimar o valor de mercado', purpose: 'Garantia bancária', responsibleName: 'Engenheiro Responsável', responsibleCouncil: 'CREA 12345', artRrtNumber: 'ART-12345',
     });
     expect(ready.ready).toBe(true);
     expect(ready.blockers).toHaveLength(0);
@@ -192,6 +192,9 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
       hasSavedCalculation: true,
       valuationMethod: 'comparativo_direto',
       referenceDate: '2026-12-27',
+      clientName: 'Cliente A',
+      objective: 'Estimar o valor de mercado',
+      purpose: 'Garantia bancária',
       responsibleName: 'Engenheiro Responsável',
       responsibleCouncil: 'CREA 12345',
       artRrtNumber: 'ART-12345',
