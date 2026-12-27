@@ -416,14 +416,20 @@ describe('deterministic technical report PDF', () => {
         status: 'emitido',
         activeVersion: 1,
         locked: true,
-        sections: [{ id: 's1', number: '1', title: 'Identificação', content: 'Solicitante e objetivo registrados.' }],
+        sections: [
+          { id: 's1', number: '1', title: 'Identificação', content: 'Solicitante e objetivo registrados.' },
+          { id: 's2', number: '2', title: 'Amostras', content: '', autoSource: 'samples' },
+        ],
         responsibleName: 'Engenheiro Responsável',
         responsibleCouncil: 'CREA 12345',
         artRrtNumber: 'ART-12345',
         createdBy: 'uid_owner',
       } as TechnicalReport,
       property: sampleProperty,
-      samples: [],
+      samples: [
+        { id: 'real-sample', code: 'AM-01', source: 'Fonte pública real', transactionType: 'oferta', totalPrice: 500000, area: 100, unitPrice: 5000, createdBy: 'uid_owner' },
+        { id: 'demo-sample', code: 'DEMO-01', source: 'Registro demonstrativo', transactionType: 'oferta', totalPrice: 990000, area: 100, unitPrice: 9900, isDemo: true, createdBy: 'uid_owner' },
+      ],
       calculations: [],
       findings: [],
       photos: [],
@@ -434,6 +440,9 @@ describe('deterministic technical report PDF', () => {
     const firstBytes = new Uint8Array(first.output('arraybuffer'));
     const secondBytes = new Uint8Array(second.output('arraybuffer'));
     expect(firstBytes).toEqual(secondBytes);
+    const pdfPageContent = JSON.stringify((first as unknown as { internal: { pages: unknown[] } }).internal.pages);
+    expect(pdfPageContent).toContain('Fonte pública real');
+    expect(pdfPageContent).not.toContain('Registro demonstrativo');
   });
 });
 
