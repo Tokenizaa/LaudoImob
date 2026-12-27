@@ -15,6 +15,9 @@ import type {
   MarketSearchCriteria,
 } from '../types/domain.ts';
 import { findIbgeMunicipality } from './geocodeService.ts';
+import { collectNationalMarketEvidence } from './nationalMarketCollectors.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
+export { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 
 const DEFAULT_TIMEOUT_MS = 9_000;
 const USER_AGENT = 'BaseTecnica/1.0 (pesquisa-publica-gratuita)';
@@ -35,42 +38,6 @@ const PUBLIC_CKAN_CATALOGS = [
  * Bloqueia SSRF: exige HTTPS, rejeita IPs privados/loopback/metadata
  * e verifica allowlist de hosts quando informada.
  */
-export function validateSafeOutboundHttpsUrl(
-  rawUrl: string,
-  allowedHosts?: string[],
-): URL | null {
-  try {
-    const parsed = new URL(rawUrl.trim());
-    if (parsed.protocol !== 'https:') return null;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '0.0.0.0' ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      host.startsWith('127.') ||
-      host.startsWith('10.') ||
-      host.startsWith('192.168.') ||
-      host.startsWith('169.254.') ||
-      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
-      host === '[::1]' ||
-      host.startsWith('[fc') ||
-      host.startsWith('[fd') ||
-      host.startsWith('[fe80:')
-    ) {
-      return null;
-    }
-    if (allowedHosts && allowedHosts.length > 0) {
-      const allowed = allowedHosts.some(
-        (h) => host === h.toLowerCase() || host.endsWith(`.${h.toLowerCase()}`),
-      );
-      if (!allowed) return null;
-    }
-    return parsed;
-  } catch {
-    return null;
-  }
-}
 
 async function fetchJsonWithTimeout(
   url: URL,
@@ -384,6 +351,24 @@ export async function executeMarketSearch(
       );
     }
   }
+
+  // 4. Coleta efetiva de anúncios e transações públicas. Estes conectores já eram
+  // exibidos como configurados na interface, mas não estavam ligados ao motor principal.
+  try {
+    const publicEvidence = await collectNationalMarketEvidence(startingCriteria);
+    rawCollected.push(...publicEvidence.listings);
+    providersQueried.push(...publicEvidence.providers);
+    warnings.push(...publicEvidence.warnings);
+  } catch (err) {
+    warnings.push(err instanceof Error ? `Falha na coleta de portais/ITBI: ${err.message.slice(0, 240)}` : 'Falha temporária na coleta de portais/ITBI.');
+  }
+
+  // Re-normaliza o conjunto completo após a coleta nacional, preservando a deduplicação
+  // entre catálogo, ITBI, páginas públicas e portais imobiliários.
+  normalized = deduplicateCandidates(
+    rawCollected.map((r) => normalizeAndScoreCandidate(r, startingCriteria, searchId, executedAtIso)),
+  );
+  counts = summarizeCandidatesCounts(normalized);
 
   const errorCount = providersQueried.filter((p) => p.status === 'erro').length;
   const successDataCount = providersQueried.filter(
