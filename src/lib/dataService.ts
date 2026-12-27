@@ -74,6 +74,15 @@ function makeId(prefix = 'id'): string {
   return `${prefix}_${rand}`;
 }
 
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(record[key])}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
 function demoScopedId(orgId: string, baseId: string): string {
   return `${orgId}_${baseId}`;
 }
@@ -1430,6 +1439,7 @@ export async function storeIssuedReportPdf(
   reportId: string,
   versionNumber: number,
   blob: Blob,
+  generationMetadata: Record<string, unknown> = {},
 ): Promise<string> {
   const user = await requireUser();
   const client = getSupabaseClient();
@@ -1478,10 +1488,9 @@ export async function storeIssuedReportPdf(
     const inputSnapshot = {
       engineVersion: 'laudoimob-report-engine/2.0.0',
       reportId, versionNumber, jobId, propertyId: propertyId || null,
-      report: { title: reportId, version: versionNumber },
-      pdfSha256: stored.sha256,
+      ...generationMetadata,
     };
-    const inputSha256 = await computeSha256Hex(new Blob([JSON.stringify(inputSnapshot)], { type: 'application/json' }));
+    const inputSha256 = await computeSha256Hex(new Blob([canonicalJson(inputSnapshot)], { type: 'application/json' }));
     const { error: fileError } = await client.from('report_files').insert({
       organization_id: orgId,
       report_id: reportId,
@@ -1496,7 +1505,7 @@ export async function storeIssuedReportPdf(
       created_by: user.id,
       engine_version: 'laudoimob-report-engine/2.0.0',
       input_sha256: inputSha256 || null,
-      generation_metadata: inputSnapshot,
+      generation_metadata: { ...inputSnapshot, outputSha256: stored.sha256 },
     });
     if (fileError) {
       await client.from('documents').delete().eq('id', documentId).eq('organization_id', orgId);
