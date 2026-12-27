@@ -54,7 +54,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
     title: report.title || job.title,
     subject: `${MODALITY_LABELS[job.modality]} — ${job.code || job.id}`,
     author: report.responsibleName || organization.name,
-    creator: 'LaudoImob Deterministic Report Engine 2.0.0',
+    creator: 'LaudoImob Deterministic Report Engine 2.1.0',
   });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
