@@ -120,8 +120,8 @@ const HEADER_ALIASES: Record<string, string[]> = {
 
 function parseTransactionType(value: string): 'oferta' | 'transacao' | undefined {
   const normalized = normalizeHeader(value);
-  if (normalized.includes('transac') || normalized === 'venda_realizada') return 'transacao';
-  if (normalized.includes('oferta') || normalized.includes('anuncio')) return 'oferta';
+  if (normalized.includes('transac') || normalized === 'venda_realizada' || normalized === 'transaction' || normalized === 'sale') return 'transacao';
+  if (normalized.includes('oferta') || normalized.includes('anuncio') || normalized === 'offer') return 'oferta';
   return undefined;
 }
 
