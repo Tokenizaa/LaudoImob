@@ -451,7 +451,7 @@ export function ClientsView({
                   <label className="mb-1 block text-sm font-medium text-[var(--text-secondary)]">Vincular trabalho técnico</label>
                   <select defaultValue="" onChange={(event) => { const id = event.target.value; if (id) void assignJobToProject(id); event.target.value = ''; }} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm">
                     <option value="">Selecionar trabalho sem projeto...</option>
-                    {jobs.filter((job) => !job.projectId && !selectedProjectProperties.some((property) => property.id === job.propertyId)).map((job) => <option key={job.id} value={job.id}>{job.title}</option>)}
+                    {jobs.filter((job) => !job.projectId && !properties.some((property) => property.id === job.propertyId && property.projectId)).map((job) => <option key={job.id} value={job.id}>{job.title}</option>)}
                   </select>
                 </div>
               </div>
