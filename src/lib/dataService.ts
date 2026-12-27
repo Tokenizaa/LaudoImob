@@ -202,7 +202,12 @@ export async function getActivePlatformSupportSession(): Promise<{
     .rpc('get_active_platform_support_session')
     .maybeSingle();
   if (error) throw new Error(`Não foi possível recuperar a sessão de suporte: ${error.message}`);
-  return data ?? null;
+  return (data as unknown as {
+    id: string;
+    organization_id: string;
+    started_at: string;
+    expires_at: string;
+  } | null) ?? null;
 }
 
 export async function listAuditLogs(orgId: string): Promise<AuditLog[]> {
