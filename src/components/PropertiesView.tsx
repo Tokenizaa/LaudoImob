@@ -175,6 +175,13 @@ export function PropertiesView({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (editingId) {
+      const conflictingJobs = jobs.filter((job) => job.propertyId === editingId && job.projectId && job.projectId !== (form.projectId || undefined));
+      if (conflictingJobs.length > 0) {
+        setError('Este imóvel possui trabalhos vinculados a outro projeto. Reorganize os trabalhos antes de alterar o projeto do imóvel.');
+        return;
+      }
+    }
     if (!form.title.trim() || !form.city.trim()) {
       setError('Preencha identificação e cidade do imóvel.');
       return;
@@ -471,7 +478,7 @@ export function PropertiesView({
                   </div>
                   {businessProjects.length > 0 && (
                     <div>
-                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Projeto empresarial</label>
+                      <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Projeto</label>
                       <select
                         value={form.projectId}
                         onChange={(e) => setForm({ ...form, projectId: e.target.value })}
