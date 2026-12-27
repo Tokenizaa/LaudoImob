@@ -287,7 +287,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
 
     // Auto-insert the saved valuation calculation in its own section.
     if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'calculations') {
-      const latestCalc = calculations[0];
+      const latestCalc = [...calculations].sort((a, b) => b.versionNumber - a.versionNumber)[0];
       if (latestCalc) {
         const resultData = latestCalc.results ?? {};
         const predictionInterval = resultData.predictionInterval80 as { min?: number; max?: number } | undefined;
