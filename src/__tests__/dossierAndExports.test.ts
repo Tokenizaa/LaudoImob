@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
+import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import {
   buildDossierZip,
   generateConsolidatedDossierPdf,
@@ -229,6 +230,41 @@ describe('buildDossierZip', () => {
         includeIdentificationSummary: false,
       }),
     ).rejects.toThrow(/Nenhum arquivo binário/);
+  });
+});
+
+describe('deterministic technical report PDF', () => {
+  it('produces identical PDF bytes for the same report snapshot and reference date', async () => {
+    const payload = {
+      organization: sampleOrg,
+      job: sampleJobs[0],
+      report: {
+        id: 'rep_deterministic',
+        title: 'Laudo de Avaliação',
+        templateId: 'tpl-avaliacao-urbana',
+        templateVersion: '1.0.0',
+        normativeEdition: 'ABNT NBR 14653-1:2019',
+        status: 'emitido',
+        activeVersion: 1,
+        locked: true,
+        sections: [{ id: 's1', number: '1', title: 'Identificação', content: 'Solicitante e objetivo registrados.' }],
+        responsibleName: 'Engenheiro Responsável',
+        responsibleCouncil: 'CREA 12345',
+        artRrtNumber: 'ART-12345',
+        createdBy: 'uid_owner',
+      } as TechnicalReport,
+      property: sampleProperty,
+      samples: [],
+      calculations: [],
+      findings: [],
+      photos: [],
+      documents: [],
+    };
+    const first = await generateTechnicalReportPdf(payload);
+    const second = await generateTechnicalReportPdf(payload);
+    const firstBytes = new Uint8Array(first.output('arraybuffer'));
+    const secondBytes = new Uint8Array(second.output('arraybuffer'));
+    expect(firstBytes).toEqual(secondBytes);
   });
 });
 
