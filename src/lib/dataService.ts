@@ -1469,9 +1469,9 @@ export async function storeIssuedReportPdf(
       property_id: propertyId || null,
       job_id: jobId,
       report_id: reportId,
-      name: `Laudo emitido — versão v${versionNumber}`,
+      name: `Laudo em preparação — versão v${versionNumber}`,
       category: 'laudo_parecer',
-      conference_status: 'emitido',
+      conference_status: 'pendente',
       included_date: new Date().toISOString().slice(0, 10),
       original_file_name: stored.originalFileName,
       mime_type: stored.mimeType,
@@ -1524,6 +1524,21 @@ export async function storeIssuedReportPdf(
     });
     throw error;
   }
+}
+
+export async function finalizeIssuedReportPdf(orgId: string, documentId: string, reportId: string, versionNumber: number): Promise<void> {
+  const client = getSupabaseClient();
+  const { error } = await client
+    .from('documents')
+    .update({
+      name: `Laudo emitido — versão v${versionNumber}`,
+      conference_status: 'emitido',
+    })
+    .eq('id', documentId)
+    .eq('organization_id', orgId)
+    .eq('report_id', reportId)
+    .eq('version_number', versionNumber);
+  if (error) handleSupabaseError(error, OperationType.WRITE, `documents/${documentId}/finalize`);
 }
 
 export interface IssuedReportFileRef {
