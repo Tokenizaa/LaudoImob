@@ -57,7 +57,8 @@ describe('RBAC, multi-tenant isolation, and native templates', () => {
   it('persists native templates per organization and keeps immutable template history in the database', () => {
     const dataService = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/dataService.ts'), 'utf8');
     const migration = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261227160000_versioned_report_template_history.sql'), 'utf8');
-    expect(dataService).toContain('missingNative');
+    expect(dataService).toContain('templatesToSync');
+    expect(dataService).toContain('saved.version !== template.version');
     expect(dataService).toContain('organization_id: orgId');
     expect(migration).toContain('CREATE TABLE IF NOT EXISTS public.report_template_versions');
     expect(migration).toContain('report_template_version_history');
