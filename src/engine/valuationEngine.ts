@@ -604,12 +604,12 @@ export function runMultipleLinearRegression(
   const inputHash = computeInputHash({
     mode: 'ols',
     subject,
-    samples: active.map((sample) => ({
-      id: sample.id, code: sample.code, totalPrice: sample.totalPrice, area: sample.area,
+    samples: samples.map((sample) => ({
+      id: sample.id, code: sample.code, totalPrice: sample.totalPrice, area: sample.area, excluded: sample.excluded, exclusionReason: sample.exclusionReason,
       transactionType: sample.transactionType, factorOffer: sample.factorOffer,
       factorOfferJustification: sample.factorOfferJustification, locationIndex: sample.locationIndex,
       ageYears: sample.ageYears, source: sample.source, listingUrl: sample.listingUrl,
-      snapshotSha256: sample.snapshotSha256,
+      sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256,
     })),
   });
   const prov = countSampleProvenance(active);
