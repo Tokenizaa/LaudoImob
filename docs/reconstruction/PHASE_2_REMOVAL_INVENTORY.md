@@ -15,8 +15,10 @@ As seguintes telas foram removidas do código ativo e do caminho de execução d
 - `PropertyDossierView.tsx`: tela monolítica de dossiê.
 - `DocumentCenterView.tsx`: central global de documentos.
 - `PropertyOnboardingModal.tsx`: formulário/modal de imóvel acoplado à tela removida.
+- `CreationFlow.tsx`: modal genérico que duplicava entradas de cadastro e trabalho.
+- `FieldMobileMode.tsx`: modo de operação separado, removido do shell.
 
-O menu global deixou de expor Imóveis, Trabalhos técnicos e Central de documentos como destinos independentes. As chaves antigas foram retiradas do contrato de navegação.
+O menu global deixou de expor Imóveis, Trabalhos técnicos e Central de documentos como destinos independentes. As chaves antigas foram retiradas do contrato de navegação. O shell deixou de manter estado de seleção específico da antiga navegação por cliente.
 
 ## Fronteira temporária
 
@@ -58,7 +60,7 @@ Nenhuma tabela, política RLS, função, bucket, arquivo de biblioteca ou regist
 
 - A validação automatizada de TypeScript, testes e build precisa concluir após os commits finais.
 - A publicação Vercel está sujeita ao limite de deploy informado pelo provedor; o deploy não pode ser declarado validado.
-- Os fluxos de criação/onboarding ainda presentes no shell serão consolidados na Fase 3; não devem ser tratados como arquitetura final.
+- O fluxo genérico duplicado foi removido. O onboarding de primeiro acesso e o assistente único de criação de trabalho foram preservados como ativos de referência; serão consolidados e integrados ao fluxo de projeto na Fase 3.
 - A auditoria completa do schema/RLS e da persistência real precisa ser feita antes de qualquer migração de banco.
 
 ## Critério de encerramento
