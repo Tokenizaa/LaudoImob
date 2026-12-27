@@ -3,6 +3,9 @@ import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 export type DesktopNavKey =
   | 'dashboard'
   | 'clients'
+  | 'properties'
+  | 'jobs'
+  | 'documents'
   | 'intelligence'
   | 'team'
   | 'tutorials'
