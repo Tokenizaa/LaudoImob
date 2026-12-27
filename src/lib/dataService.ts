@@ -1603,6 +1603,7 @@ export async function issueReportVersion(
     property?: Property;
     samples: MarketSample[];
     hasSavedCalculation: boolean;
+    calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number }>;
     valuationMethod?: string;
     modality?: import('../types/domain.ts').JobModality;
     findingsCount?: number;
