@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDeterministicReportSections } from '../engine/deterministicReportComposer';
+import { buildDeterministicReportSections, buildReportProvenanceLedger } from '../engine/deterministicReportComposer';
 import type { ReportSectionContent, TechnicalJob } from '../types/domain';
 
 describe('deterministic report composer', () => {
@@ -67,6 +67,18 @@ describe('deterministic report composer', () => {
       job: { ...job, objective: 'Objetivo atualizado' },
     });
     expect(manuallyEdited[0].content).toBe('Texto manual revisado pelo responsável técnico.');
+    const ledger = buildReportProvenanceLedger({
+      sections: first,
+      job,
+      documents: [],
+      samples: params.samples,
+      calculations: [],
+      findings: [],
+      photos: [],
+    });
+    expect(ledger[0].sourceReferences.some((source) => source.type === 'technical_job' && source.id === job.id)).toBe(true);
+    expect(ledger[2].sourceReferences).toHaveLength(3);
+    expect(ledger.every((entry) => entry.requiresHumanReview)).toBe(true);
     expect(manuallyEdited[3].content).toBe('O mercado local apresenta oferta observável no período de referência.');
   });
 });
