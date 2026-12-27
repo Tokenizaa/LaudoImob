@@ -1,39 +1,61 @@
-import { chromium, type Browser } from 'playwright';
 import type {
   MarketImage,
   MarketProviderExecutionResult,
   MarketSearchCriteria,
 } from '../types/domain.ts';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
-/* ============================================================================
-   CONFIGURAÇÃO GERAL DOS COLETORES DE PORTAL
-   Cada conector é independente: seletores, regras de extração e tratamento de
-   erro isolados por portal. Nenhum depende de estrutura HTML comum.
-   ========================================================================== */
+/**
+ * Coleta de anúncios por HTTP/Firecrawl.
+ * Não inicia Chromium, Playwright, browser workers ou processos externos.
+ * A busca de URLs usa DuckDuckGo HTML; a leitura das páginas usa Firecrawl v2
+ * (sem chave para uso básico, com FIRECRAWL_API_KEY quando configurada).
+ */
+const SEARCH_TIMEOUT_MS = 7_000;
+const SCRAPE_TIMEOUT_MS = 22_000;
+const ROBOTS_TIMEOUT_MS = 2_500;
+const MAX_SEARCH_RESULTS = 5;
+const MAX_LISTINGS_PER_PROVIDER = 2;
+const MAX_HTML_BYTES = 2 * 1024 * 1024;
+const USER_AGENT = 'LaudoImob/2.0 (+pesquisa-publica; coleta de dados publicos)';
+const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
 
-const UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
-const NAV_TIMEOUT = 60_000;
-const SETTLE_MS = 2000;
-const MAX_LISTINGS_PER_PORTAL = 8;
-const MAX_IMAGES_PER_LISTING = 40;
+const PROVIDERS = [
+  { id: 'quintoandar', name: 'QuintoAndar', host: 'www.quintoandar.com.br', domains: ['quintoandar.com.br'] },
+  { id: 'chavesnamao', name: 'Chaves na Mão', host: 'www.chavesnamao.com.br', domains: ['chavesnamao.com.br'] },
+  { id: 'imovelweb', name: 'Imovelweb', host: 'www.imovelweb.com.br', domains: ['imovelweb.com.br'] },
+] as const;
 
-interface PortalCity {
-  city: string;
-  state: string;
+const stateCodes: Record<string, string> = {
+  'acre': 'AC', 'alagoas': 'AL', 'amapa': 'AP', 'amazonas': 'AM', 'bahia': 'BA',
+  'ceara': 'CE', 'distrito federal': 'DF', 'espirito santo': 'ES', 'goias': 'GO',
+  'maranhao': 'MA', 'mato grosso': 'MT', 'mato grosso do sul': 'MS', 'minas gerais': 'MG',
+  'para': 'PA', 'paraiba': 'PB', 'parana': 'PR', 'pernambuco': 'PE', 'piaui': 'PI',
+  'rio de janeiro': 'RJ', 'rio grande do norte': 'RN', 'rio grande do sul': 'RS',
+  'rondonia': 'RO', 'roraima': 'RR', 'santa catarina': 'SC', 'sao paulo': 'SP',
+  'sergipe': 'SE', 'tocantins': 'TO',
+};
+
+function timeoutSignal(ms: number): { signal: AbortSignal; clear: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  return { signal: controller.signal, clear: () => clearTimeout(timer) };
 }
 
-interface PortalCollectResult {
-  listings: RawMarketListing[];
-  result: MarketProviderExecutionResult;
+function clean(value: unknown, max = 500): string {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
-function nowIso(): string {
-  return new Date().toISOString();
+function decodeHtml(value: string): string {
+  return value
+    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
 }
 
-function parseBrNumber(value: unknown): number | undefined {
+/** Parse moeda/área brasileira sem confundir ponto de milhar com decimal. */
+export function parsePortalNumber(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return value > 0 ? value : undefined;
   if (typeof value !== 'string') return undefined;
   let s = value.replace(/[^\d,.-]/g, '').trim();
@@ -42,667 +64,356 @@ function parseBrNumber(value: unknown): number | undefined {
     s = s.lastIndexOf(',') > s.lastIndexOf('.') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '');
   } else if (s.includes(',')) {
     s = s.replace(',', '.');
+  } else if (/^\d{1,3}(?:\.\d{3})+$/.test(s)) {
+    s = s.replace(/\./g, '');
   }
-  const n = Number(s);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  const number = Number(s);
+  return Number.isFinite(number) && number > 0 ? number : undefined;
 }
 
-function clean(s: unknown): string {
-  return typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '';
-}
-
-function extractIdFromUrl(url: string): string | undefined {
-  const m = url.match(/(\d{5,})/);
-  return m ? m[1] : undefined;
-}
-
-function imagePositionRank(src: string): number {
-  const lower = src.toLowerCase();
-  if (/(primary|main|capa|lead|destaque|foto.?1|image0?1)/i.test(lower)) return 0;
-  return 1;
-}
-
-/* ============================================================================
-   NAVEGADOR COMPARTILHADO
-   ========================================================================== */
-
-async function launchBrowser(): Promise<Browser> {
-  return chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
-}
-
-async function newPage(browser: Browser) {
-  const context = await browser.newContext({
-    userAgent: UA,
-    viewport: { width: 1366, height: 768 },
-    locale: 'pt-BR',
-    timezoneId: 'America/Sao_Paulo',
-  });
-  const page = await context.newPage();
-  return { context, page };
-}
-
-async function gotoSafe(page: any, url: string): Promise<{ ok: boolean; status?: number; error?: string }> {
-  try {
-    const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-    await page.waitForTimeout(SETTLE_MS);
-    return { ok: true, status: res ? res.status() : undefined };
-  } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+function safeUrl(raw: string, allowedDomains?: readonly string[]): URL | null {
+  const url = validateSafeOutboundHttpsUrl(raw);
+  if (!url) return null;
+  if (allowedDomains?.length && !allowedDomains.some((domain) => url.hostname === domain || url.hostname.endsWith('.' + domain))) {
+    return null;
   }
+  url.hash = '';
+  return url;
 }
 
-/* ============================================================================
-   UTILITÁRIOS DE EXTRAÇÃO PURA (testáveis sem browser)
-   ========================================================================== */
-
-/** Extrai objetos JSON-LD de um HTML (string). */
-export function extractJsonLd(html: string): any[] {
-  const out: any[] = [];
-  const scripts = html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || [];
+function extractJsonLd(html: string): Record<string, any>[] {
+  const found: Record<string, any>[] = [];
+  const scripts = html.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || [];
+  const visit = (node: unknown) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    const item = node as Record<string, any>;
+    found.push(item);
+    for (const key of ['@graph', 'itemListElement', 'mainEntity', 'item', 'about', 'offers', 'itemOffered']) {
+      if (item[key]) visit(item[key]);
+    }
+  };
   for (const script of scripts) {
     const raw = script.replace(/^.*?>/s, '').replace(/<\/script>$/i, '').trim();
-    try {
-      const value = JSON.parse(raw);
-      const walk = (node: any) => {
-        if (!node || typeof node !== 'object') return;
-        if (Array.isArray(node)) { node.forEach(walk); return; }
-        out.push(node);
-        if (node['@graph']) walk(node['@graph']);
-        if (node.itemListElement) walk(node.itemListElement);
-        if (node.mainEntity) walk(node.mainEntity);
-        if (node.item) walk(node.item);
-        if (node.about) walk(node.about);
-        if (node.offers) walk(node.offers);
-      };
-      walk(value);
-    } catch { /* malformed structured metadata */ }
+    try { visit(JSON.parse(raw)); } catch { /* JSON-LD inválido não interrompe a coleta */ }
   }
-  return out;
+  return found;
 }
 
-/** Extrai meta tags Open Graph de um HTML. */
-export function extractOg(html: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  const matches = html.matchAll(/<meta[^>]+property=["'](og:[a-z:]+)["'][^>]+content=["']([^"']*)["']/gi);
-  for (const m of matches) out[m[1]] = m[2];
-  return out;
+function metaContent(html: string, key: string): string | undefined {
+  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const patterns = [
+    new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']+)["\\']', 'i'),
+    new RegExp('<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\']' + escaped + '["\\']', 'i'),
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern);
+    if (match?.[1]) return decodeHtml(match[1]);
+  }
+  return undefined;
 }
 
-/** Extrai URLs de imagem de um HTML (src, data-src, srcset, links). */
-export function extractImageUrls(html: string): string[] {
-  const urls: string[] = [];
+function flattenImages(value: unknown): string[] {
+  const values = Array.isArray(value) ? value : value ? [value] : [];
+  return values.map((item) => typeof item === 'string' ? item : item && typeof item === 'object'
+    ? String((item as Record<string, unknown>).url || (item as Record<string, unknown>).contentUrl || '')
+    : '').filter(Boolean);
+}
+
+function extractImageUrls(html: string, jsonLd: Record<string, any>[], listingUrl: string, portal: string): MarketImage[] {
+  const urls = [
+    ...jsonLd.flatMap((item) => flattenImages(item.image)),
+    metaContent(html, 'og:image') || '',
+    ...[...html.matchAll(/<img\b[^>]*(?:src|data-src|data-original)=["']([^"']+)["']/gi)].map((m) => decodeHtml(m[1])),
+    ...[...html.matchAll(/srcset=["']([^"']+)["']/gi)].flatMap((m) => m[1].split(',').map((part) => part.trim().split(/\s+/)[0])),
+  ];
   const seen = new Set<string>();
-  const add = (u?: string) => {
-    if (!u || !u.startsWith('http')) return;
-    if (seen.has(u)) return;
-    seen.add(u);
-    urls.push(u);
-  };
-  // src e data-src
-  for (const m of html.matchAll(/<img[^>]+(?:src|data-src|data-original)=["']([^"']+)["']/gi)) add(m[1]);
-  // srcset
-  for (const m of html.matchAll(/srcset=["']([^"']*)["']/gi)) {
-    for (const part of m[1].split(',')) {
-      const u = part.trim().split(/\s+/)[0];
-      add(u);
-    }
-  }
-  // links diretos para imagem
-  for (const m of html.matchAll(/<a[^>]+href=["']([^"']+\.(?:jpg|jpeg|png|webp))["']/gi)) add(m[1]);
-  return urls;
-}
-
-/* ============================================================================
-   COLETOR: QUINTOANDAR
-   ========================================================================== */
-
-function quintoAndarSearchUrl(city: string, uf: string, transacao: 'venda' | 'aluguel'): string {
-  const c = city.toLowerCase().replace(/ /g, '-');
-  const u = uf.toLowerCase();
-  const action = transacao === 'venda' ? 'comprar' : 'alugar';
-  return `https://www.quintoandar.com.br/${action}/imovel/${c}-${u}-brasil/apartamento`;
-}
-
-async function collectQuintoAndar(
-  browser: Browser,
-  cities: PortalCity[],
-  transacao: 'venda' | 'aluguel',
-): Promise<PortalCollectResult> {
-  const listings: RawMarketListing[] = [];
-  const started = Date.now();
-  let inspectedCities = 0;
-  let errors: string[] = [];
-
-  for (const city of cities) {
-    if (listings.length >= MAX_LISTINGS_PER_PORTAL) break;
-    inspectedCities++;
-    const { context, page } = await newPage(browser);
-    try {
-      const url = quintoAndarSearchUrl(city.city, city.state, transacao);
-      const g = await gotoSafe(page, url);
-      if (!g.ok) { errors.push(`${city.city}/${city.state}: ${g.error}`); continue; }
-      if (g.status && g.status >= 400) { errors.push(`${city.city}/${city.state}: HTTP ${g.status}`); continue; }
-
-      const individual = await page.evaluate(() => {
-        const links = Array.from(document.querySelectorAll('a[href]')) as HTMLAnchorElement[];
-        return links
-          .map((a) => ({ href: a.href, text: (a.innerText || '').replace(/\s+/g, ' ').trim() }))
-          .filter((l) =>
-            l.href.startsWith('http') &&
-            /\/((imovel|classificado)\/\d{5,})/.test(l.href) &&
-            !/(login|cadastro|anuncie|minha conta|privacidade|termos|simulador|precificador|blog)/i.test(l.href + l.text)
-          );
-      });
-      const seen = new Set<string>();
-      for (const l of individual) {
-        if (listings.length >= MAX_LISTINGS_PER_PORTAL) break;
-        if (seen.has(l.href)) continue;
-        seen.add(l.href);
-        try {
-          await page.goto(l.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-          await page.waitForTimeout(SETTLE_MS);
-          const listing = await extractQuintoAndarListing(page, l.href, city, transacao);
-          if (listing) listings.push(listing);
-        } catch (e) {
-          errors.push(`anúncio ${l.href}: ${e instanceof Error ? e.message : String(e)}`);
-        }
-      }
-    } catch (e) {
-      errors.push(`${city.city}/${city.state}: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      await context.close().catch(() => { });
-    }
-  }
-
-  const result: MarketProviderExecutionResult = {
-    providerId: 'quintoandar',
-    name: 'QuintoAndar',
-    kind: 'dados_abertos_publicos',
-    dataNature: 'anuncio',
-    status: listings.length ? 'sucesso' : errors.length ? 'erro' : 'vazio',
-    returnedCount: listings.length,
-    message: `${inspectedCities} cidade(s) consultada(s), ${listings.length} anúncio(s) individual(is) coletado(s). ${errors.length ? errors.join('; ') : ''}`.slice(0, 700),
-    elapsedMs: Date.now() - started,
-  };
-  return { listings, result };
-}
-
-async function extractQuintoAndarListing(page: any, url: string, city: PortalCity, transacao: 'venda' | 'aluguel'): Promise<RawMarketListing | null> {
-  const title = await page.title().catch(() => '');
-  const html = await page.content().catch(() => '');
-  const jsonLd = extractJsonLd(html);
-  const og = extractOg(html);
-
-  const realEstate = jsonLd.find((o: any) => o['@type'] === 'RealEstateListing') || {};
-  const about = realEstate.about || {};
-  const offers = realEstate.offers || {};
-
-  const price = parseBrNumber(offers.price ?? offers.lowPrice ?? og['og:price:amount']);
-  const area = parseBrNumber(about.floorSize?.value ?? about.floorSize);
-  const bedrooms = typeof about.numberOfRooms === 'number' ? about.numberOfRooms : parseBrNumber(about.numberOfRooms);
-  const bathrooms = typeof about.numberOfFullBathrooms === 'number' ? about.numberOfFullBathrooms : parseBrNumber(about.numberOfFullBathrooms);
-  const addressObj = about.address || {};
-  const street = clean(addressObj.streetAddress);
-  const locality = clean(addressObj.addressLocality) || city.city;
-  const region = clean(addressObj.addressRegion) || city.state;
-  const geo = about.geo || {};
-  const latitude = typeof geo.latitude === 'number' ? geo.latitude : parseBrNumber(geo.latitude);
-  const longitude = typeof geo.longitude === 'number' ? geo.longitude : parseBrNumber(geo.longitude);
-
-  if (!price || !area) return null;
-
-  const jsonLdImages: string[] = Array.isArray(realEstate.image) ? realEstate.image : realEstate.image ? [realEstate.image] : [];
-  const ogImage = og['og:image'] ? [og['og:image']] : [];
-  const domImages = extractImageUrls(html);
-  const allImages = [...jsonLdImages, ...ogImage, ...domImages];
+  const collectedAtIso = new Date().toISOString();
   const images: MarketImage[] = [];
-  const seenImg = new Set<string>();
-  let position = 0;
-  for (const src of allImages) {
-    if (images.length >= MAX_IMAGES_PER_LISTING) break;
-    if (seenImg.has(src)) continue;
-    seenImg.add(src);
+  for (const raw of urls) {
+    const url = safeUrl(raw);
+    if (!url || seen.has(url.toString()) || images.length >= 12) continue;
+    seen.add(url.toString());
     images.push({
-      url: src,
-      highResUrl: src,
-      position: position++,
-      isMain: position === 0,
-      portal: 'quintoandar',
-      listingUrl: url,
-      collectedAtIso: nowIso(),
-      width: undefined,
-      height: undefined,
-      alt: undefined,
-      caption: undefined,
+      url: url.toString(),
+      highResUrl: url.toString(),
+      position: images.length,
+      isMain: images.length === 0,
+      portal,
+      listingUrl,
+      collectedAtIso,
     });
   }
+  return images;
+}
+
+function firstObject(objects: Record<string, any>[]): Record<string, any> | undefined {
+  return objects.find((item) => {
+    const type = Array.isArray(item['@type']) ? item['@type'].join(' ') : String(item['@type'] || '');
+    return Boolean(item.offers || item.floorSize || item.price) &&
+      /realestatelisting|product|apartment|house|residence|singlefamily|accommodation|offer/i.test(type);
+  }) || objects.find((item) => Boolean(item.offers && (item.name || item.url)));
+}
+
+function listingType(candidate: Record<string, any>, title: string, fallback: string): string {
+  const rawType = Array.isArray(candidate['@type']) ? candidate['@type'].join(' ') : String(candidate['@type'] || '');
+  const text = normalizeText(rawType + ' ' + title);
+  if (/apartamento|apartment/.test(text)) return 'Apartamento';
+  if (/casa|house|single family/.test(text)) return 'Casa';
+  if (/terreno|land lot|vacant land/.test(text)) return 'Terreno';
+  if (/sala comercial|office|commercial/.test(text)) return 'Imóvel comercial';
+  if (/galpao|industrial/.test(text)) return 'Galpão industrial';
+  return fallback;
+}
+
+function extractListingFromHtml(
+  html: string,
+  listingUrl: string,
+  providerId: string,
+  sourceName: string,
+  criteria: MarketSearchCriteria,
+): RawMarketListing | null {
+  const objects = extractJsonLd(html);
+  const candidate = firstObject(objects);
+  if (!candidate) return null;
+  const offerValue = Array.isArray(candidate.offers) ? candidate.offers[0] : candidate.offers;
+  const offer = offerValue && typeof offerValue === 'object' ? offerValue as Record<string, any> : {};
+  const offeredItem = candidate.itemOffered && typeof candidate.itemOffered === 'object' ? candidate.itemOffered : {};
+  const about = candidate.about && typeof candidate.about === 'object' ? candidate.about : {};
+  const price = parsePortalNumber(offer.price ?? offer.lowPrice ?? candidate.price ?? offeredItem.price);
+  const currency = clean(offer.priceCurrency ?? candidate.priceCurrency, 8).toUpperCase();
+  const areaValue = candidate.floorSize ?? offeredItem.floorSize ?? about.floorSize;
+  const area = parsePortalNumber(typeof areaValue === 'object' ? areaValue?.value : areaValue) ??
+    parsePortalNumber((candidate.additionalProperty || []).find?.((item: any) => /area|metragem/i.test(String(item?.name || '')))?.value);
+  if (!price || !area || (currency && currency !== 'BRL')) return null;
+
+  const addressValue = candidate.address ?? offeredItem.address ?? about.address ?? {};
+  const address = typeof addressValue === 'string' ? addressValue : clean(addressValue.streetAddress || addressValue.name, 240);
+  const city = clean(typeof addressValue === 'object' ? addressValue.addressLocality || addressValue.city : '', 100);
+  const stateRaw = clean(typeof addressValue === 'object' ? addressValue.addressRegion || addressValue.state : '', 80);
+  const state = stateCodes[normalizeText(stateRaw)] || stateRaw.toUpperCase();
+  const neighborhood = clean(typeof addressValue === 'object'
+    ? addressValue.addressNeighborhood || addressValue.sublocality || addressValue.addressSuburb
+    : '', 120);
+  const title = clean(candidate.name || offeredItem.name || metaContent(html, 'og:title'), 220);
+  const description = clean(candidate.description || offeredItem.description || metaContent(html, 'og:description'), 900);
+  const propertyType = listingType(candidate, title, criteria.propertyType);
+  const geo = candidate.geo || addressValue.geo || {};
+  const latitude = parsePortalNumber(geo.latitude);
+  const longitude = parsePortalNumber(geo.longitude);
+  const images = extractImageUrls(html, objects, listingUrl, sourceName);
+  const externalId = listingUrl.match(/(?:imovel|propriedades|anuncio|imovel-)[/\-]?(\d{5,})/i)?.[1];
 
   return {
-    providerId: 'quintoandar',
-    sourceName: 'QuintoAndar',
-    externalId: extractIdFromUrl(url),
-    listingUrl: url,
-    title: clean(title) || clean(realEstate.name) || `Imóvel à ${transacao} — ${locality}/${region}`,
-    description: clean(realEstate.description ?? og['og:description']),
-    propertyCategory: 'urbano',
-    propertyType: 'Apartamento',
+    providerId,
+    sourceName,
+    externalId,
+    listingUrl,
+    title: title || `${propertyType} anunciado em ${city || criteria.city}`,
+    description: description || undefined,
+    propertyCategory: criteria.propertyCategory,
+    propertyType,
     transactionType: 'oferta',
     dataNature: 'anuncio',
-    usageTerms: 'Dados públicos exibidos na página do anúncio (QuintoAndar); consultar termos e atribuir a fonte.',
-    confidenceLevel: 'media',
-    limitations: 'Preço anunciado, não preço efetivamente negociado. Extraído de metadados estruturados (JSON-LD) da página.',
+    usageTerms: 'Anúncio público consultado na página de origem; atribuir a fonte e respeitar seus termos de uso.',
+    confidenceLevel: city && state && address && title ? 'alta' : 'media',
+    limitations: 'Preço anunciado, não preço efetivamente negociado. Campos extraídos de metadados estruturados publicados pela página; confirme a atualidade e a comparabilidade antes da incorporação.',
     totalPrice: price,
     area,
-    address: street || undefined,
-    neighborhood: undefined,
-    city: locality,
-    state: region,
+    address: address || undefined,
+    neighborhood: neighborhood || undefined,
+    city: city || undefined,
+    state: state || undefined,
     latitude,
     longitude,
-    bedrooms,
-    bathrooms,
-    parkingSpaces: undefined,
-    standard: undefined,
-    conservation: undefined,
-    publishedAt: undefined,
-    images,
+    bedrooms: parsePortalNumber(candidate.numberOfBedrooms ?? candidate.numberOfRooms ?? offeredItem.numberOfBedrooms),
+    bathrooms: parsePortalNumber(candidate.numberOfBathroomsTotal ?? candidate.numberOfFullBathrooms ?? offeredItem.numberOfBathroomsTotal),
+    parkingSpaces: parsePortalNumber(candidate.numberOfParkingSpaces ?? offeredItem.numberOfParkingSpaces),
+    publishedAt: clean(candidate.datePosted || candidate.datePublished || candidate.dateCreated, 40) || undefined,
+    images: images.length ? images : undefined,
   };
 }
 
-/* ============================================================================
-   COLETOR: CHAVES NA MÃO
-   ========================================================================== */
-
-function chavesSearchUrl(city: string, uf: string, transacao: 'venda' | 'aluguel'): string {
-  const c = city.toLowerCase().replace(/ /g, '-');
-  const u = uf.toLowerCase();
-  const action = transacao === 'venda' ? 'a-venda' : 'para-alugar';
-  return `https://www.chavesnamao.com.br/apartamentos-${action}/${u}-${c}/`;
+async function robotsAllows(url: URL): Promise<boolean> {
+  const robotsUrl = new URL('/robots.txt', url.origin);
+  const timeout = timeoutSignal(ROBOTS_TIMEOUT_MS);
+  try {
+    const response = await fetch(robotsUrl, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'text/plain' },
+      redirect: 'error',
+      signal: timeout.signal,
+    });
+    if (response.status === 404 || response.status === 410) return true;
+    if (!response.ok) return false;
+    const text = (await response.text()).slice(0, 256 * 1024);
+    let applies = false;
+    const blocked: string[] = [];
+    for (const line of text.split(/\r?\n/)) {
+      const [rawKey, ...rest] = line.split(':');
+      const key = (rawKey || '').trim().toLowerCase();
+      const value = rest.join(':').trim();
+      if (key === 'user-agent') applies = value === '*' || /laudoimob/i.test(value);
+      else if (applies && key === 'disallow' && value) blocked.push(value);
+    }
+    return !blocked.some((path) => url.pathname.startsWith(path));
+  } catch {
+    return false;
+  } finally {
+    timeout.clear();
+  }
 }
 
-async function collectChavesNaMao(
-  browser: Browser,
-  cities: PortalCity[],
-  transacao: 'venda' | 'aluguel',
-): Promise<PortalCollectResult> {
-  const listings: RawMarketListing[] = [];
-  const started = Date.now();
-  let inspectedCities = 0;
-  let errors: string[] = [];
-
-  for (const city of cities) {
-    if (listings.length >= MAX_LISTINGS_PER_PORTAL) break;
-    inspectedCities++;
-    const { context, page } = await newPage(browser);
-    try {
-      const url = chavesSearchUrl(city.city, city.state, transacao);
-      const g = await gotoSafe(page, url);
-      if (!g.ok) { errors.push(`${city.city}/${city.state}: ${g.error}`); continue; }
-      if (g.status && g.status >= 400) { errors.push(`${city.city}/${city.state}: HTTP ${g.status}`); continue; }
-
-      const individual = await page.evaluate(() => {
-        const links = Array.from(document.querySelectorAll('a[href]')) as HTMLAnchorElement[];
-        return links
-          .map((a) => ({ href: a.href, text: (a.innerText || '').replace(/\s+/g, ' ').trim() }))
-          .filter((l) =>
-            l.href.startsWith('http') &&
-            /\/id-\d+\//.test(l.href) &&
-            !/(login|cadastro|anuncie|minha conta|privacidade|termos|simulador|precificador|blog|app-store|google-play|play.google|itunes.apple)/i.test(l.href + l.text)
-          );
-      });
-      const seen = new Set<string>();
-      for (const l of individual) {
-        if (listings.length >= MAX_LISTINGS_PER_PORTAL) break;
-        if (seen.has(l.href)) continue;
-        seen.add(l.href);
+async function searchProviderUrls(
+  provider: typeof PROVIDERS[number],
+  criteria: MarketSearchCriteria,
+): Promise<string[]> {
+  const query = `site:${provider.host} ${criteria.propertyType} à venda ${criteria.neighborhood || ''} ${criteria.city} ${criteria.state}`.trim();
+  const searchUrl = new URL('https://html.duckduckgo.com/html/');
+  searchUrl.searchParams.set('q', query);
+  const timeout = timeoutSignal(SEARCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(searchUrl, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
+      redirect: 'error',
+      signal: timeout.signal,
+    });
+    if (!response.ok) return [];
+    const html = (await response.text()).slice(0, MAX_HTML_BYTES);
+    const links = [...html.matchAll(/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>/gi)]
+      .map((match) => decodeHtml(match[1]))
+      .map((raw) => {
         try {
-          await page.goto(l.href, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT });
-          await page.waitForTimeout(SETTLE_MS);
-          const listing = await extractChavesListing(page, l.href, city, transacao);
-          if (listing) listings.push(listing);
-        } catch (e) {
-          errors.push(`anúncio ${l.href}: ${e instanceof Error ? e.message : String(e)}`);
-        }
-      }
-    } catch (e) {
-      errors.push(`${city.city}/${city.state}: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      await context.close().catch(() => { });
+          const parsed = new URL(raw, 'https://html.duckduckgo.com');
+          return parsed.searchParams.get('uddg') || parsed.toString();
+        } catch { return ''; }
+      });
+    const unique = new Set<string>();
+    for (const raw of links) {
+      const url = safeUrl(raw, provider.domains);
+      if (!url) continue;
+      if (provider.id === 'quintoandar' && !/\/imovel\/\d{5,}/i.test(url.pathname)) continue;
+      if (provider.id === 'imovelweb' && !/\/propriedades\//i.test(url.pathname)) continue;
+      if (unique.has(url.toString())) continue;
+      unique.add(url.toString());
+      if (unique.size >= MAX_SEARCH_RESULTS) break;
     }
+    return [...unique];
+  } catch {
+    return [];
+  } finally {
+    timeout.clear();
   }
-
-  const result: MarketProviderExecutionResult = {
-    providerId: 'chavesnamao',
-    name: 'Chaves na Mão',
-    kind: 'dados_abertos_publicos',
-    dataNature: 'anuncio',
-    status: listings.length ? 'sucesso' : errors.length ? 'erro' : 'vazio',
-    returnedCount: listings.length,
-    message: `${inspectedCities} cidade(s) consultada(s), ${listings.length} anúncio(s) individual(is) coletado(s). ${errors.length ? errors.join('; ') : ''}`.slice(0, 700),
-    elapsedMs: Date.now() - started,
-  };
-  return { listings, result };
 }
 
-async function extractChavesListing(page: any, url: string, city: PortalCity, transacao: 'venda' | 'aluguel'): Promise<RawMarketListing | null> {
-  const title = await page.title().catch(() => '');
-  const html = await page.content().catch(() => '');
-  const jsonLd = extractJsonLd(html);
-  const og = extractOg(html);
-
-  const webPage = jsonLd.find((o: any) => o['@type'] === 'WebPage') || {};
-  const datePublished = webPage.datePublished || webPage.dateModified;
-  const price = parseBrNumber(og['og:description']) ?? extractPriceFromBody(html);
-  const area = extractAreaFromBody(html);
-
-  const bodyText = await page.locator('body').innerText().catch(() => '').then(clean);
-  const externalId = extractIdFromUrl(url);
-
-  if (!price || !area) return null;
-
-  const ogImage = og['og:image'] ? [og['og:image']] : [];
-  const domImages = extractImageUrls(html).filter((u) => /imn\/|imoveis\//.test(u) || u.includes('chavesnamao'));
-  const allImages = [...ogImage, ...domImages];
-  const images: MarketImage[] = [];
-  const seenImg = new Set<string>();
-  let position = 0;
-  for (const src of allImages) {
-    if (images.length >= MAX_IMAGES_PER_LISTING) break;
-    if (seenImg.has(src)) continue;
-    seenImg.add(src);
-    images.push({
-      url: src,
-      highResUrl: src.replace(/\/\d{3,4}x\d{3,4}\//, '/1200x0630/'),
-      thumbnailUrl: src,
-      position: position++,
-      isMain: position === 0,
-      portal: 'chavesnamao',
-      listingUrl: url,
-      collectedAtIso: nowIso(),
-      alt: undefined,
-      caption: undefined,
+async function scrapeWithFirecrawl(url: string): Promise<{ html: string; usedFirecrawl: boolean }> {
+  const timeout = timeoutSignal(SCRAPE_TIMEOUT_MS);
+  try {
+    const apiKey = process.env.FIRECRAWL_API_KEY;
+    const response = await fetch(FIRECRAWL_SCRAPE_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        url,
+        formats: ['html'],
+        onlyMainContent: false,
+        maxAge: 0,
+        removeBase64Images: true,
+      }),
+      signal: timeout.signal,
     });
+    if (!response.ok) throw new Error(`Firecrawl HTTP ${response.status}`);
+    const payload = await response.json() as { success?: boolean; data?: { html?: string; rawHtml?: string } };
+    const html = payload.data?.html || payload.data?.rawHtml || '';
+    if (!payload.success || !html) throw new Error('Firecrawl não retornou HTML estruturado.');
+    if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) throw new Error('Página excede o limite de extração.');
+    return { html, usedFirecrawl: true };
+  } finally {
+    timeout.clear();
   }
-
-  return {
-    providerId: 'chavesnamao',
-    sourceName: 'Chaves na Mão',
-    externalId,
-    listingUrl: url,
-    title: clean(title) || clean(webPage.name) || `Imóvel à ${transacao} — ${city.city}/${city.state}`,
-    description: clean(webPage.description ?? og['og:description']),
-    propertyCategory: 'urbano',
-    propertyType: 'Apartamento',
-    transactionType: 'oferta',
-    dataNature: 'anuncio',
-    usageTerms: 'Dados públicos exibidos na página do anúncio (Chaves na Mão); consultar termos e atribuir a fonte.',
-    confidenceLevel: 'media',
-    limitations: 'Preço anunciado, não preço efetivamente negociado. Endereço pode ser aproximado ("Localização aproximada").',
-    totalPrice: price,
-    area,
-    address: extractAddressFromBody(bodyText),
-    neighborhood: extractNeighborhoodFromBody(bodyText),
-    city: city.city,
-    state: city.state,
-    latitude: undefined,
-    longitude: undefined,
-    bedrooms: extractBedroomsFromBody(bodyText),
-    bathrooms: extractBathroomsFromBody(bodyText),
-    parkingSpaces: extractParkingFromBody(bodyText),
-    standard: undefined,
-    conservation: undefined,
-    publishedAt: datePublished,
-    images,
-  };
 }
 
-/* ============================================================================
-   COLETOR: IMOVELWEB
-   (busca acessível; páginas individuais bloqueadas por Cloudflare)
-   ========================================================================== */
-
-function imovelwebSearchUrl(city: string, uf: string, transacao: 'venda' | 'aluguel'): string {
-  const c = city.toLowerCase().replace(/ /g, '-');
-  const u = uf.toLowerCase();
-  const action = transacao === 'venda' ? 'venda' : 'aluguel';
-  return `https://www.imovelweb.com.br/apartamentos-${action}-${c}-${u}.html`;
+async function scrapeDirectFallback(url: string): Promise<string> {
+  const timeout = timeoutSignal(SCRAPE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml' },
+      redirect: 'error',
+      signal: timeout.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const html = await response.text();
+    if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) throw new Error('Página excede o limite de extração.');
+    return html;
+  } finally {
+    timeout.clear();
+  }
 }
 
-async function collectImovelweb(
-  browser: Browser,
-  cities: PortalCity[],
-  transacao: 'venda' | 'aluguel',
-): Promise<PortalCollectResult> {
-  const listings: RawMarketListing[] = [];
+async function collectProvider(
+  provider: typeof PROVIDERS[number],
+  criteria: MarketSearchCriteria,
+): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
   const started = Date.now();
-  let inspectedCities = 0;
-  let errors: string[] = [];
-  let cloudflare = false;
-
-  for (const city of cities) {
-    if (listings.length >= MAX_LISTINGS_PER_PORTAL) break;
-    inspectedCities++;
-    const { context, page } = await newPage(browser);
+  const urls = await searchProviderUrls(provider, criteria);
+  const candidates = urls.slice(0, MAX_LISTINGS_PER_PROVIDER);
+  let usedFirecrawlCount = 0;
+  const results = await Promise.allSettled(candidates.map(async (url) => {
+    if (!await robotsAllows(new URL(url))) return null;
+    let html: string;
     try {
-      const url = imovelwebSearchUrl(city.city, city.state, transacao);
-      const g = await gotoSafe(page, url);
-      if (!g.ok) { errors.push(`${city.city}/${city.state}: ${g.error}`); continue; }
-      if (g.status && g.status >= 400) {
-        if (/cloudflare|segurança|verificação/i.test(await page.title().catch(() => ''))) cloudflare = true;
-        errors.push(`${city.city}/${city.state}: HTTP ${g.status}`);
-        continue;
-      }
-      const pageListings = await extractImovelwebFromSearch(page, url, city, transacao);
-      listings.push(...pageListings);
-    } catch (e) {
-      errors.push(`${city.city}/${city.state}: ${e instanceof Error ? e.message : String(e)}`);
-    } finally {
-      await context.close().catch(() => { });
+      const scraped = await scrapeWithFirecrawl(url);
+      html = scraped.html;
+      if (scraped.usedFirecrawl) usedFirecrawlCount++;
+    } catch {
+      // Fallback HTTP simples: continua compatível com Vercel e não inicia browser.
+      html = await scrapeDirectFallback(url);
     }
-  }
-
+    return extractListingFromHtml(html, url, provider.id, provider.name, criteria);
+  }));
+  const listings = results
+    .filter((item): item is PromiseFulfilledResult<RawMarketListing | null> => item.status === 'fulfilled')
+    .map((item) => item.value)
+    .filter((item): item is RawMarketListing => Boolean(item));
+  const failures = results.filter((item) => item.status === 'rejected').length;
   const result: MarketProviderExecutionResult = {
-    providerId: 'imovelweb',
-    name: 'Imovelweb',
+    providerId: provider.id,
+    name: provider.name,
     kind: 'dados_abertos_publicos',
     dataNature: 'anuncio',
-    status: listings.length ? 'sucesso' : errors.length ? 'erro' : 'vazio',
+    status: listings.length ? 'sucesso' : failures ? 'erro' : 'vazio',
     returnedCount: listings.length,
-    message: `${inspectedCities} cidade(s) consultada(s), ${listings.length} anúncio(s) coletado(s) na página de busca. Páginas individuais bloqueadas por Cloudflare. ${errors.length ? errors.join('; ') : ''}`.slice(0, 700),
     elapsedMs: Date.now() - started,
+    message: `${urls.length} página(s) localizada(s), ${listings.length} anúncio(s) com preço e área estruturados. Leitura Firecrawl: ${usedFirecrawlCount}; fallback HTTP: ${Math.max(0, results.length - usedFirecrawlCount)}. ${failures ? `${failures} página(s) não puderam ser lidas.` : ''}`.slice(0, 700),
   };
-  if (cloudflare) (result as any).limitations = 'Anúncios individuais bloqueados por Cloudflare (verificação de bot). Apenas a listagem de busca está acessível.';
   return { listings, result };
 }
-
-async function extractImovelwebFromSearch(page: any, url: string, city: PortalCity, transacao: 'venda' | 'aluguel'): Promise<RawMarketListing[]> {
-  const listings: RawMarketListing[] = [];
-  const cards = await page.evaluate(() => {
-    const items = Array.from(document.querySelectorAll('a[href]')) as HTMLAnchorElement[];
-      return items
-      .map((a) => ({ href: a.href, text: (a.innerText || '').replace(/\s+/g, ' ').trim() }))
-      .filter((l) =>
-        l.href.startsWith('http') && /\/propriedades\/.+-\d{7,}\.html/.test(l.href)
-      );
-  });
-  const seen = new Set<string>();
-  for (const c of cards) {
-    if (listings.length >= MAX_LISTINGS_PER_PORTAL) break;
-    if (seen.has(c.href)) continue;
-    seen.add(c.href);
-    const text = c.text;
-    const priceNum = parseBrNumber(text);
-    const areaM = text.match(/(\d{2,4})\s*m²?/i);
-    const bedsM = text.match(/(\d)\s*(quarto|dormit[oó]rio)/i);
-    const bathsM = text.match(/(\d)\s*banheiro/i);
-    const parksM = text.match(/(\d)\s*vaga/i);
-    const areaNum = areaM ? parseBrNumber(areaM[1]) : undefined;
-    if (!priceNum || !areaNum) continue;
-    listings.push({
-      providerId: 'imovelweb',
-      sourceName: 'Imovelweb',
-      externalId: extractIdFromUrl(c.href),
-      listingUrl: c.href,
-      title: clean(text).slice(0, 220) || `Apartamento à ${transacao} — ${city.city}/${city.state}`,
-      description: undefined,
-      propertyCategory: 'urbano',
-      propertyType: 'Apartamento',
-      transactionType: 'oferta',
-      dataNature: 'anuncio',
-      usageTerms: 'Dados da listagem de busca pública (Imovelweb); consultar termos da fonte.',
-      confidenceLevel: 'baixa',
-      limitations: 'Campos extraídos da listagem de busca (não da página individual). Página individual bloqueada por Cloudflare.',
-      totalPrice: priceNum,
-      area: areaNum,
-      address: undefined,
-      neighborhood: undefined,
-      city: city.city,
-      state: city.state,
-      latitude: undefined,
-      longitude: undefined,
-      bedrooms: bedsM ? Number(bedsM[1]) : undefined,
-      bathrooms: bathsM ? Number(bathsM[1]) : undefined,
-      parkingSpaces: parksM ? Number(parksM[1]) : undefined,
-      standard: undefined,
-      conservation: undefined,
-      publishedAt: undefined,
-      images: [],
-    });
-  }
-  return listings;
-}
-
-/* ============================================================================
-   COLETORES COM BLOQUEIO CONFIRMADO (ZAP e Viva Real) — registram limitação
-   ========================================================================== */
-
-async function collectBlockedPortal(
-  providerId: string,
-  name: string,
-  cities: PortalCity[],
-  transacao: 'venda' | 'aluguel',
-  blockNote: string,
-): Promise<PortalCollectResult> {
-  const started = Date.now();
-  const result: MarketProviderExecutionResult = {
-    providerId,
-    name,
-    kind: 'dados_abertos_publicos',
-    dataNature: 'anuncio',
-    status: 'erro',
-    returnedCount: 0,
-    message: `${cities.length} cidade(s) planejada(s), 0 anúncio(s) coletado(s). ${blockNote}`,
-    elapsedMs: Date.now() - started,
-  };
-  return { listings: [], result };
-}
-
-/* ============================================================================
-   PONTO DE ENTRADA NACIONAL DOS PORTAIS
-   ========================================================================== */
 
 export async function collectNationalPortalListings(
   criteria: MarketSearchCriteria,
-  options: { cities?: PortalCity[]; transacao?: 'venda' | 'aluguel' } = {},
-): Promise<{
-  listings: RawMarketListing[];
-  providers: MarketProviderExecutionResult[];
-}> {
-  const transacao = options.transacao ?? 'venda';
-  const cities = options.cities ?? [{ city: criteria.city, state: criteria.state }];
+): Promise<{ listings: RawMarketListing[]; providers: MarketProviderExecutionResult[] }> {
+  const results = await Promise.allSettled(PROVIDERS.map((provider) => collectProvider(provider, criteria)));
   const listings: RawMarketListing[] = [];
   const providers: MarketProviderExecutionResult[] = [];
-
-  const browser = await launchBrowser();
-  try {
-    try {
-      const r = await collectQuintoAndar(browser, cities, transacao);
-      listings.push(...r.listings);
-      providers.push(r.result);
-    } catch (e) {
-      providers.push(portalError('quintoandar', 'QuintoAndar', e));
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      listings.push(...result.value.listings);
+      providers.push(result.value.result);
+    } else {
+      providers.push({
+        providerId: PROVIDERS[index].id,
+        name: PROVIDERS[index].name,
+        kind: 'dados_abertos_publicos',
+        dataNature: 'anuncio',
+        status: 'erro',
+        returnedCount: 0,
+        message: 'Falha ao consultar esta fonte pública.',
+        elapsedMs: 0,
+      });
     }
-    try {
-      const r = await collectChavesNaMao(browser, cities, transacao);
-      listings.push(...r.listings);
-      providers.push(r.result);
-    } catch (e) {
-      providers.push(portalError('chavesnamao', 'Chaves na Mão', e));
-    }
-    try {
-      const r = await collectImovelweb(browser, cities, transacao);
-      listings.push(...r.listings);
-      providers.push(r.result);
-    } catch (e) {
-      providers.push(portalError('imovelweb', 'Imovelweb', e));
-    }
-    try {
-      const r = await collectBlockedPortal('zapimoveis', 'ZAP Imóveis', cities, transacao,
-        'Acesso bloqueado por Cloudflare (403 Attention Required) nas páginas de busca e anúncio. Sem autorização não há coleta.');
-      providers.push(r.result);
-    } catch (e) {
-      providers.push(portalError('zapimoveis', 'ZAP Imóveis', e));
-    }
-    try {
-      const r = await collectBlockedPortal('vivareal', 'Viva Real', cities, transacao,
-        'Acesso bloqueado por Cloudflare (403/404) nas páginas de busca e anúncio. Sem autorização não há coleta.');
-      providers.push(r.result);
-    } catch (e) {
-      providers.push(portalError('vivareal', 'Viva Real', e));
-    }
-  } finally {
-    await browser.close().catch(() => { });
-  }
-
+  });
   return { listings, providers };
-}
-
-function portalError(providerId: string, name: string, e: unknown): MarketProviderExecutionResult {
-  return {
-    providerId,
-    name,
-    kind: 'dados_abertos_publicos',
-    dataNature: 'anuncio',
-    status: 'erro',
-    returnedCount: 0,
-    message: `Falha na coleta: ${e instanceof Error ? e.message : String(e)}`,
-    elapsedMs: 0,
-  };
-}
-
-/* ============================================================================
-   EXTRATORES DE CORPO (Chaves na Mão — texto da página)
-   ========================================================================== */
-
-function extractPriceFromBody(html: string): number | undefined {
-  const m = html.match(/R\$\s*([\d.]+(?:[\d]{3})*(?:[\d]{1,2})?)/);
-  return m ? parseBrNumber(m[1]) : undefined;
-}
-
-function extractAreaFromBody(html: string): number | undefined {
-  const m = html.match(/(\d{2,4})\s*m²\s*(úteis|totais|privativos)?/i);
-  return m ? parseBrNumber(m[1]) : undefined;
-}
-
-function extractAddressFromBody(text: string): string | undefined {
-  const m = text.match(/(?:Rua|Avenida|Av\.|Alameda|Travessa|Estrada|Rodovia)\s+[^,]+/i);
-  return m ? clean(m[0]) : undefined;
-}
-
-function extractNeighborhoodFromBody(text: string): string | undefined {
-  const m = text.match(/bairro\s+([^,.]+)/i);
-  return m ? clean(m[1]) : undefined;
-}
-
-function extractBedroomsFromBody(text: string): number | undefined {
-  const m = text.match(/(\d)\s*(quarto|dormit[oó]rio)/i);
-  return m ? Number(m[1]) : undefined;
-}
-function extractBathroomsFromBody(text: string): number | undefined {
-  const m = text.match(/(\d)\s*banheiro/i);
-  return m ? Number(m[1]) : undefined;
-}
-function extractParkingFromBody(text: string): number | undefined {
-  const m = text.match(/(\d)\s*vaga/i);
-  return m ? Number(m[1]) : undefined;
 }
