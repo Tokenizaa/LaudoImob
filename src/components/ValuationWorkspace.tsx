@@ -78,6 +78,7 @@ export function ValuationWorkspace({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [editingSampleId, setEditingSampleId] = useState<string | null>(null);
+  const [sanitizationAcknowledgedHash, setSanitizationAcknowledgedHash] = useState<string | null>(null);
   const [propertyResearchRuns, setPropertyResearchRuns] = useState<import('../types/domain').PropertyResearchRun[]>([]);
   const [propertyResearchCandidates, setPropertyResearchCandidates] = useState<import('../types/domain').MarketListingCandidate[]>([]);
 
@@ -154,6 +155,15 @@ export function ValuationWorkspace({
       ageYears: num(subjectAge, Number.NaN),
     });
   }, [samples, compMode, subjectArea, subjectLoc, subjectAge]);
+
+  const hasSanitizationExclusions = Boolean(comparativeResult.sanitizationDiagnostics?.excludedItems?.length);
+  const sanitizationReviewed = !hasSanitizationExclusions || sanitizationAcknowledgedHash === comparativeResult.inputHash;
+
+  useEffect(() => {
+    if (sanitizationAcknowledgedHash && sanitizationAcknowledgedHash !== comparativeResult.inputHash) {
+      setSanitizationAcknowledgedHash(null);
+    }
+  }, [comparativeResult.inputHash, sanitizationAcknowledgedHash]);
 
   const evolResult = useMemo(
     () =>
@@ -340,6 +350,7 @@ export function ValuationWorkspace({
       const nextVer = (calculations[0]?.versionNumber ?? 0) + 1;
       if (comparativeResult.warnings.length > 0) throw new Error(`Resolva os alertas técnicos antes de registrar: ${comparativeResult.warnings.join(' ')}`);
       if (!comparativeResult.canReportCentralEstimate) throw new Error('A análise ainda não possui evidência suficiente para registrar um valor central.');
+      if (hasSanitizationExclusions && !sanitizationReviewed) throw new Error('Revise as amostras fora da faixa de saneamento e confirme a decisão antes de registrar a memória de cálculo.');
       await saveCalculation(orgId, job.id, {
         versionNumber: nextVer,
         method: 'comparativo_direto',
@@ -395,6 +406,9 @@ export function ValuationWorkspace({
           predictionSe: comparativeResult.predictionSe,
           sanitizationRange: comparativeResult.sanitizationRange,
           sanitizationDiagnostics: comparativeResult.sanitizationDiagnostics,
+          sanitizationReviewAcknowledged: hasSanitizationExclusions ? sanitizationReviewed : null,
+          sanitizationReviewHash: hasSanitizationExclusions && sanitizationReviewed ? comparativeResult.inputHash : null,
+          sanitizationReviewedAt: hasSanitizationExclusions && sanitizationReviewed ? new Date().toISOString() : null,
           coefficients: comparativeResult.coefficients,
           residuals: comparativeResult.residuals,
           extrapolatedVariables: comparativeResult.extrapolatedVariables,
@@ -997,6 +1011,40 @@ export function ValuationWorkspace({
               )}
             </div>
           </div>
+
+          {comparativeResult.sanitizationDiagnostics?.excludedItems?.length > 0 && (
+            <div className="rounded-xl border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 space-y-3">
+              <div>
+                <h4 className="text-[14px] font-semibold text-[var(--text-primary)]">Amostras fora da faixa de saneamento</h4>
+                <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
+                  O método por fatores sinalizou estas referências por estarem fora da faixa fixa de ±30% da média homogeneizada. Elas não entram na estimativa central. Confira os dados e os fatores antes de registrar o cálculo.
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                {comparativeResult.sanitizationDiagnostics.excludedItems.map((item) => (
+                  <div key={item.code} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2">
+                    <span className="text-[12px] font-medium text-[var(--text-primary)]">{item.code}</span>
+                    <span className="text-[12px] tabular-nums text-[var(--text-secondary)]">{formatBRL(item.unitPrice)}/m²</span>
+                    <span className="text-[11px] text-[var(--text-muted)]">{item.reason}</span>
+                  </div>
+                ))}
+              </div>
+              {comparativeResult.sanitizationDiagnostics.chauvenetFlaggedCodes.length > 0 && (
+                <p className="text-[12px] text-[var(--text-secondary)]">
+                  Diagnóstico complementar de Chauvenet também sinalizou: {comparativeResult.sanitizationDiagnostics.chauvenetFlaggedCodes.join(', ')}.
+                </p>
+              )}
+              <label className="flex items-start gap-2 text-[12px] text-[var(--text-primary)]">
+                <input
+                  type="checkbox"
+                  checked={sanitizationAcknowledgedHash === comparativeResult.inputHash}
+                  onChange={(event) => setSanitizationAcknowledgedHash(event.target.checked ? comparativeResult.inputHash : null)}
+                  className="mt-0.5"
+                />
+                <span>Revisei as referências listadas e confirmo a aplicação do critério de saneamento ±30% nesta memória de cálculo.</span>
+              </label>
+            </div>
+          )}
 
           {/* OLS Charts & Coefficients */}
           {compMode === 'regressao_linear' && comparativeResult.residuals && comparativeResult.residuals.length > 0 && (
