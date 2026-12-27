@@ -202,7 +202,19 @@ export function ReportWorkspace({
         photos,
         documents,
       });
-      await storeIssuedReportPdf(org.id, job.id, property?.id, reportId, versionNumber, issuedPdf.output('blob'));
+      await storeIssuedReportPdf(org.id, job.id, property?.id, reportId, versionNumber, issuedPdf.output('blob'), {
+        report: issuedReport,
+        template: tpl,
+        job,
+        property,
+        client,
+        samples,
+        calculations,
+        findings,
+        photos: photos.map(({ dataUrl: _dataUrl, ...photo }) => photo),
+        documents: documents.map(({ storagePath: _storagePath, ...document }) => document),
+        referenceDate: job.referenceDate,
+      });
       setShowRectify(false);
       setRectifyReason('');
       setFeedback(
