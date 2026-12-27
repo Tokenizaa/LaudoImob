@@ -365,13 +365,18 @@ export function ValuationWorkspace({
   return (
     <div className="space-y-5">
       {/* Sub-navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface-subtle)]">
+      <div className="space-y-3">
+        <div>
+          <h2 className="text-[18px] font-semibold text-[var(--text-primary)]">Avaliação do imóvel</h2>
+          <p className="mt-1 text-[14px] text-[var(--text-muted)]">Organize os dados de mercado, escolha o método e registre a memória de cálculo.</p>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-[var(--bg-surface-subtle)]">
           {([
-            ['amostras', `Pesquisa de mercado (${samples.length})`],
+            ['amostras', 'Pesquisa de mercado'],
             ['comparativo', 'Comparativo Direto'],
-            ['metodos', 'Evolutivo / Involutivo / Renda'],
-            ['memoria', `Memória (${calculations.length})`],
+            ['metodos', 'Outros métodos'],
+            ['memoria', 'Memória de cálculo'],
           ] as Array<[SubTab, string]>).map(([id, label]) => (
             <button
               key={id}
@@ -386,6 +391,7 @@ export function ValuationWorkspace({
           ))}
         </div>
         {feedback && <p className="text-[14px] font-medium text-[var(--accent-primary-fg)]">{feedback}</p>}
+        </div>
       </div>
 
       {/* TAB 1: MARKET SAMPLES */}
