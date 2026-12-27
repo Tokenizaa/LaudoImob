@@ -210,6 +210,7 @@ export default function App() {
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [clientWorkspaceContext, setClientWorkspaceContext] = useState<ClientWorkspaceContext | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
+  const [onboardingInitialProjectId, setOnboardingInitialProjectId] = useState<string | null>(null);
   const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(false);
   const [tutorialsMenuOpen, setTutorialsMenuOpen] = useState(false);
@@ -515,6 +516,7 @@ export default function App() {
   const handleCreateJob = (modality?: JobModality | null) => {
     if (!hasPermission(role, 'jobs.create')) return;
     setOnboardingInitialPropertyId(null);
+    setOnboardingInitialProjectId(null);
     setOnboardingInitialModality(modality ?? null);
     setShowCreationFlow(true);
   };
@@ -524,6 +526,16 @@ export default function App() {
     setShowCreationFlow(false);
     setOnboardingInitialModality(modality);
     setOnboardingInitialPropertyId(propertyId ?? null);
+    setOnboardingInitialProjectId(null);
+    setShowJobOnboarding(true);
+  };
+
+  const startWorkCreationForProject = (projectId: string) => {
+    if (!hasPermission(role, 'jobs.create')) return;
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setOnboardingInitialProjectId(projectId);
     setShowJobOnboarding(true);
   };
 
@@ -532,6 +544,7 @@ export default function App() {
     setShowCreationFlow(false);
     setOnboardingInitialModality(null);
     setOnboardingInitialPropertyId(null);
+    setOnboardingInitialProjectId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
 
@@ -544,6 +557,7 @@ export default function App() {
     setShowCreationFlow(false);
     setOnboardingInitialModality(null);
     setOnboardingInitialPropertyId(null);
+    setOnboardingInitialProjectId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
 
@@ -568,6 +582,7 @@ export default function App() {
   const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
     if (!hasPermission(role, 'jobs.create')) return;
     setOnboardingInitialPropertyId(propertyId);
+    setOnboardingInitialProjectId(null);
     setOnboardingInitialModality(modality);
     setShowCreationFlow(true);
   };
@@ -580,6 +595,7 @@ export default function App() {
     setShowJobOnboarding(false);
     setOnboardingInitialModality(null);
     setOnboardingInitialPropertyId(null);
+    setOnboardingInitialProjectId(null);
     await refreshOrgData();
     setSelectedProperty(null);
     setClientWorkspaceContext(job.projectId ? {
@@ -1538,6 +1554,8 @@ export default function App() {
                 onOpenJob={openJobDetail}
                 onOpenPropertyDossier={openPropertyDossier}
                 initialContext={clientWorkspaceContext}
+                onCreateJobForProject={startWorkCreationForProject}
+                canCreateJobs={hasPermission(role, 'jobs.create')}
                 openCreateRequest={clientCreateRequest}
                 onRequestCreate={startClientCreation}
                 onCreateRequestHandled={() => setClientCreateRequest(0)}
