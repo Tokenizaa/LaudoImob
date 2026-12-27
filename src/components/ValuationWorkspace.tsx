@@ -238,13 +238,18 @@ export function ValuationWorkspace({
       }, editingSampleId ?? undefined);
       setEditingSampleId(null);
       setSmp({
-        ...smp,
         code: `AM-${String(samples.length + 2).padStart(2, '0')}`,
         source: '',
+        transactionType: 'oferta',
         totalPrice: '',
         area: '',
+        locationIndex: '',
+        ageYears: '',
         factorOffer: '',
         factorOfferJustification: '',
+        factorLocation: '1.0',
+        factorConservation: '1.0',
+        factorArea: '1.0',
         notes: '',
       });
       setFeedback(editingSampleId ? 'Amostra atualizada com sucesso.' : 'Amostra registrada com sucesso.');
@@ -666,6 +671,14 @@ export function ValuationWorkspace({
                     className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
                   />
                 </div>
+                <div>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">F. área</label>
+                  <input
+                    value={smp.factorArea}
+                    onChange={(e) => setSmp({ ...smp, factorArea: e.target.value })}
+                    className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono"
+                  />
+                </div>
                 <div className="flex items-end">
                   <button
                     type="submit"
@@ -677,7 +690,28 @@ export function ValuationWorkspace({
                   </button>
                 </div>
                 {editingSampleId && (
-                  <button type="button" onClick={() => setEditingSampleId(null)} className="col-span-2 sm:col-span-4 lg:col-span-6 text-[13px] text-[var(--text-muted)] hover:underline">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingSampleId(null);
+                      setSmp({
+                        code: `AM-${String(samples.length + 1).padStart(2, '0')}`,
+                        source: '',
+                        transactionType: 'oferta',
+                        totalPrice: '',
+                        area: '',
+                        locationIndex: '',
+                        ageYears: '',
+                        factorOffer: '',
+                        factorOfferJustification: '',
+                        factorLocation: '1.0',
+                        factorConservation: '1.0',
+                        factorArea: '1.0',
+                        notes: '',
+                      });
+                    }}
+                    className="col-span-2 sm:col-span-4 lg:col-span-6 text-[13px] text-[var(--text-muted)] hover:underline"
+                  >
                     Cancelar edição
                   </button>
                 )}
