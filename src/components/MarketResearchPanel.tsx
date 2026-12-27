@@ -25,6 +25,8 @@ import { getAccessToken } from '../lib/supabase';
 import {
   DATA_NATURE_LABELS,
   type MarketListingCandidate,
+  type MarketProviderExecutionResult,
+  type MarketSearchQueryRecord,
   type MarketSample,
   type MarketSearchCriteria,
   type Property,
