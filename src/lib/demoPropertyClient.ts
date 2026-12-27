@@ -181,3 +181,29 @@ export function buildDemoCatalogPropertyProvenance(property: DemoCatalogProperty
     'Endereço, características, valores e imagens são dados fictícios preparados para testar o preenchimento e a interface. Não usar como amostra de mercado, evidência, dado de pesquisa, cálculo ou laudo profissional.',
   ].join(' ');
 }
+
+
+export interface RealDemoPropertyTestAreas {
+  landArea: number;
+  builtArea: number;
+  usefulArea: number;
+  matricula: string;
+}
+
+/** Gera caracterização complementar exclusivamente para testes; nunca é dado registral ou medição. */
+export function buildRealDemoPropertyTestAreas(property: Pick<RealDemoProperty, 'area' | 'propertyType' | 'category' | 'source'>): RealDemoPropertyTestAreas {
+  const usefulArea = Math.round(property.area * 100) / 100;
+  const normalizedType = property.propertyType.toLocaleLowerCase('pt-BR');
+  const isApartment = /apart|studio|kitnet|flat/.test(normalizedType);
+  const isLandOnly = /terreno|lote/.test(normalizedType);
+  const landFactor = property.category === 'rural' ? 5 : isApartment ? 1.8 : 2.5;
+  const builtFactor = isLandOnly ? 0 : isApartment ? 1.12 : 0.85;
+  const stableSeed = property.source.url.replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase().padStart(8, '0');
+
+  return {
+    landArea: Math.round(usefulArea * landFactor * 100) / 100,
+    builtArea: Math.round(usefulArea * builtFactor * 100) / 100,
+    usefulArea,
+    matricula: `DEMO-MAT-${stableSeed}`,
+  };
+}
