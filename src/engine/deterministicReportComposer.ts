@@ -16,7 +16,12 @@ import { formatBRL, formatNumber } from './valuationEngine.ts';
 const textValue = (value: string | number | undefined | null) =>
   value === undefined || value === null || value === '' ? 'Não informado' : String(value);
 
-const dateValue = (value?: string) => value ? value.split('-').reverse().join('/') : 'Não informada';
+const dateValue = (value?: string) => {
+  if (!value) return 'Não informada';
+  const dateOnly = value.slice(0, 10);
+  const parts = dateOnly.split('-');
+  return parts.length === 3 ? parts.reverse().join('/') : value;
+};
 
 function composeContent(source: string, p: {
   job: TechnicalJob; client?: Client; property?: Property; documents: PropertyDocument[];
