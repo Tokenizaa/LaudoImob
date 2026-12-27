@@ -147,6 +147,7 @@ interface PropertyDossierViewProps {
   clients: Client[];
   jobs: TechnicalJob[];
   onBack: () => void;
+  backLabel?: string;
   onPropertyUpdated: () => Promise<void>;
   onOpenJob: (job: TechnicalJob) => void;
   onCreateJobForProperty: (propertyId: string, modality: JobModality) => void;
@@ -161,6 +162,7 @@ export function PropertyDossierView({
   clients,
   jobs,
   onBack,
+  backLabel = 'Voltar para imóveis',
   onPropertyUpdated,
   onOpenJob,
   onCreateJobForProperty,
@@ -833,7 +835,7 @@ export function PropertyDossierView({
             className="inline-flex items-center gap-1.5 text-[15px] font-medium text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="h-4 w-4" />
-            Voltar para imóveis
+            {backLabel}
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
