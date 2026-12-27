@@ -605,13 +605,21 @@ export function runMultipleLinearRegression(
 
   // Active independent variables only if they vary across the sample (prevents constant collinearity)
   const areas = active.map((s) => s.area);
-  const locs = active.map((s) => s.locationIndex ?? 1);
-  const ages = active.map((s) => s.ageYears ?? 0);
+  const hasCompleteLocs = active.every((s) => Number.isFinite(s.locationIndex) && (s.locationIndex ?? 0) > 0);
+  const hasCompleteAges = active.every((s) => Number.isFinite(s.ageYears) && (s.ageYears ?? -1) >= 0);
+  const locs = active.map((s) => s.locationIndex ?? Number.NaN);
+  const ages = active.map((s) => s.ageYears ?? Number.NaN);
   const hasVariance = (arr: number[]) => arr.length > 1 && Math.max(...arr) - Math.min(...arr) > 1e-9;
 
   const useArea = hasVariance(areas);
-  const useLoc = hasVariance(locs);
-  const useAge = hasVariance(ages);
+  const useLoc = hasCompleteLocs && hasVariance(locs);
+  const useAge = hasCompleteAges && hasVariance(ages);
+  if (!hasCompleteLocs && active.some((s) => s.locationIndex !== undefined)) {
+    warnings.push('Índice de localização preenchido apenas em parte das amostras; complete os dados ou remova a variável para evitar pressupostos implícitos.');
+  }
+  if (!hasCompleteAges && active.some((s) => s.ageYears !== undefined)) {
+    warnings.push('Idade aparente preenchida apenas em parte das amostras; complete os dados ou remova a variável para evitar pressupostos implícitos.');
+  }
   const invalidSubjectFields: string[] = [];
   if (!Number.isFinite(subject.area) || subject.area <= 0) invalidSubjectFields.push('área do avaliando');
   if (useLoc && (!Number.isFinite(subject.locationIndex) || subject.locationIndex <= 0)) invalidSubjectFields.push('índice de localização do avaliando');
