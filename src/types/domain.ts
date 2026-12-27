@@ -347,6 +347,25 @@ export interface Property {
   updatedAt?: unknown;
 }
 
+export interface PropertyDocumentExtraction {
+  id: string;
+  organizationId: string;
+  propertyId: string;
+  documentId: string;
+  sourceSha256: string;
+  status: 'concluido' | 'revisao_necessaria' | 'falha' | 'nao_suportado';
+  reviewStatus: 'pendente' | 'validado' | 'rejeitado';
+  extractedText?: string;
+  structuredData: Record<string, unknown>;
+  fieldEvidence: Array<Record<string, unknown>>;
+  warnings: string[];
+  pageCount?: number;
+  extractorVersion: string;
+  modelName?: string;
+  createdAt: string;
+  reviewedAt?: string;
+}
+
 export interface PropertyDocument {
   id: string;
   projectId?: string;
@@ -374,6 +393,7 @@ export interface PropertyDocument {
   createdByName?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
+  extraction?: PropertyDocumentExtraction | null;
 }
 
 export interface PropertyEvidence {
