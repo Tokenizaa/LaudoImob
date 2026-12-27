@@ -23,9 +23,10 @@ import {
   runMultipleLinearRegression,
   type EvolutivoInput,
 } from '../engine/valuationEngine';
-import { deleteSample, isDemoSample, listPropertyResearchCandidates, listPropertyResearchRuns, saveCalculation, saveSample } from '../lib/dataService';
+import { deleteSample, isDemoSample, listPropertyResearchCandidates, listPropertyResearchRuns, saveCalculation, saveSample, saveSamplesBatch } from '../lib/dataService';
 import type { CalculationRecord, MarketSample, Property, TechnicalJob } from '../types/domain';
 import { PropertyMarketResearchSection } from './PropertyMarketResearchSection';
+import { parseMarketSampleCsv } from '../lib/marketSampleCsv';
 
 interface ValuationWorkspaceProps {
   orgId: string;
@@ -257,46 +258,71 @@ export function ValuationWorkspace({
   };
 
   const handleImportCsv = async () => {
-    const lines = csvText
-      .split(/\r?\n/)
-      .map((l) => l.trim())
-      .filter(Boolean);
-    if (lines.length === 0) return;
+    const parsed = parseMarketSampleCsv(csvText);
+    if (parsed.errors.length > 0) {
+      setFeedback(`Importação cancelada: ${parsed.errors.slice(0, 5).join(' ')}${parsed.errors.length > 5 ? ` E mais ${parsed.errors.length - 5} erro(s).` : ''}`);
+      return;
+    }
+    if (parsed.rows.length === 0) {
+      setFeedback('Nenhuma amostra válida foi encontrada na planilha.');
+      return;
+    }
+
+    const existingCodes = new Set(samples.map((sample) => sample.code.trim().toLowerCase()));
+    const existingExternalIds = new Set(samples.map((sample) => sample.externalId).filter((value): value is string => Boolean(value)));
+    const existingUrls = new Set(samples.map((sample) => canonicalizeUrl(sample.listingUrl)).filter((value): value is string => Boolean(value)));
+    const incomingCodes = new Set<string>();
+    const incomingExternalIds = new Set<string>();
+    const incomingUrls = new Set<string>();
+    const duplicates: number[] = [];
+
+    for (const row of parsed.rows) {
+      const code = row.code?.trim().toLowerCase();
+      const url = canonicalizeUrl(row.listingUrl);
+      const duplicate =
+        (code && (existingCodes.has(code) || incomingCodes.has(code))) ||
+        (row.externalId && (existingExternalIds.has(row.externalId) || incomingExternalIds.has(row.externalId))) ||
+        (url && (existingUrls.has(url) || incomingUrls.has(url)));
+      if (duplicate) duplicates.push(row.lineNumber);
+      if (code) incomingCodes.add(code);
+      if (row.externalId) incomingExternalIds.add(row.externalId);
+      if (url) incomingUrls.add(url);
+    }
+    if (duplicates.length > 0) {
+      setFeedback(`Importação cancelada para evitar duplicações. Revise as linhas ${duplicates.join(', ')}.`);
+      return;
+    }
+
     setSaving(true);
-    let imported = 0;
+    setFeedback(null);
     try {
-      for (const line of lines) {
-        const cols = line.split(/[;\t,]/).map((c) => c.trim());
-        if (cols.length < 4) continue;
-        const totalPrice = Number(cols[2].replace(/\./g, '').replace(',', '.'));
-        const area = Number(cols[3].replace(',', '.'));
-        if (!Number.isFinite(totalPrice) || !Number.isFinite(area) || totalPrice <= 0 || area <= 0) {
-          continue;
-        }
-        await saveSample(orgId, job.id, {
-          code: cols[0] || `IMP-${imported + 1}`,
-          source: cols[1] || 'Planilha importada',
-          collectionDate: new Date().toISOString().slice(0, 10),
-          transactionType: cols[4]?.toLowerCase().includes('trans') ? 'transacao' : 'oferta',
-          totalPrice,
-          area,
-          locationIndex: cols[5] ? Number(cols[5].replace(',', '.')) || 1 : 1,
-          ageYears: cols[6] ? Number(cols[6].replace(',', '.')) || 0 : 0,
-          factorOffer: cols[4]?.toLowerCase().includes('trans') ? 1.0 : 0.9,
-          factorLocation: 1.0,
-          factorConservation: 1.0,
-          factorArea: 1.0,
-          excluded: false,
-        });
-        imported++;
-      }
+      const collectionDate = new Date().toISOString().slice(0, 10);
+      const batch = parsed.rows.map((row, index) => ({
+        code: row.code?.trim() || `IMP-${String(samples.length + index + 1).padStart(2, '0')}`,
+        source: row.source,
+        collectionDate,
+        transactionType: row.transactionType,
+        totalPrice: row.totalPrice,
+        area: row.area,
+        locationIndex: row.locationIndex,
+        ageYears: row.ageYears,
+        factorOffer: row.factorOffer,
+        factorOfferJustification: row.factorOfferJustification,
+        factorLocation: row.factorLocation,
+        factorConservation: row.factorConservation,
+        factorArea: row.factorArea,
+        listingUrl: row.listingUrl,
+        externalId: row.externalId,
+        excluded: false,
+      }));
+      await saveSamplesBatch(orgId, job.id, batch);
       setCsvText('');
       setShowCsv(false);
-      setFeedback(`${imported} amostra(s) importada(s) da planilha.`);
+      setFeedback(`${batch.length} amostra(s) importada(s) em uma única gravação. Nenhuma linha foi ignorada.`);
       await onRefresh();
     } catch (err) {
       console.error(err);
-      setFeedback('Erro ao importar planilha.');
+      setFeedback(err instanceof Error ? err.message : 'Erro ao importar planilha. Nenhuma linha foi confirmada.');
     } finally {
       setSaving(false);
     }
@@ -499,13 +525,13 @@ export function ValuationWorkspace({
               {showCsv && (
                 <div className="mb-5 p-4 rounded-lg bg-[var(--bg-surface-subtle)] border border-[var(--border-subtle)] space-y-2.5">
                   <p className="text-[14px] text-[var(--text-muted)]">
-                    Cole linhas no formato: <code className="font-mono">codigo;fonte;preco_total;area_m2;oferta_ou_transacao;indice_localizacao;idade</code>
+                    Cole CSV/TSV com cabeçalho: <code className="font-mono">codigo;fonte;preco_total;area_m2;tipo;indice_localizacao;idade_anos;fator_oferta;justificativa_fator_oferta;fator_localizacao;fator_conservacao;fator_area;url;id_externo</code>. Para ofertas, fator e justificativa são obrigatórios; transações usam fator 1,00.
                   </p>
                   <textarea
                     rows={4}
                     value={csvText}
                     onChange={(e) => setCsvText(e.target.value)}
-                    placeholder="AM-10;Portal X;950000;95;oferta;1.02;12"
+                    placeholder={'codigo;fonte;preco_total;area_m2;tipo;indice_localizacao;idade_anos;fator_oferta;justificativa_fator_oferta\nAM-10;Portal X;950000;95;oferta;1,02;12;0,92;Ajuste sustentado por pesquisa local'}
                     className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[14px] font-mono text-[var(--text-primary)]"
                   />
                   <div className="flex justify-end gap-2">
