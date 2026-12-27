@@ -488,6 +488,7 @@ export function validateReportReadinessForEmission(params: {
   property?: Property;
   samples: MarketSample[];
   hasSavedCalculation: boolean;
+  calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number }>;
   valuationMethod?: string;
   modality?: JobModality;
   findingsCount?: number;
@@ -573,6 +574,22 @@ export function validateReportReadinessForEmission(params: {
   }
   if (!params.hasSavedCalculation) {
     blockers.push('Nenhuma memória de cálculo salva para fundamentar a conclusão.');
+  }
+  if (params.calculations) {
+    const latestCalculation = [...params.calculations].sort((a, b) => b.versionNumber - a.versionNumber)[0];
+    if (!latestCalculation) {
+      blockers.push('Nenhum registro de cálculo versionado foi fornecido para a emissão.');
+    } else {
+      if (params.valuationMethod && latestCalculation.method !== params.valuationMethod) {
+        blockers.push('O método da memória de cálculo mais recente não corresponde ao método definido no trabalho técnico.');
+      }
+      if (!Number.isFinite(latestCalculation.estimatedValue) || (latestCalculation.estimatedValue ?? 0) <= 0) {
+        blockers.push('A memória de cálculo mais recente não possui valor estimado numérico válido.');
+      }
+      if (params.valuationMethod === 'comparativo_direto' && (!Number.isFinite(latestCalculation.estimatedUnitValue) || (latestCalculation.estimatedUnitValue ?? 0) <= 0)) {
+        blockers.push('A memória do método comparativo não possui valor unitário calculado válido.');
+      }
+    }
   }
   const demoCount = activeSamples.filter(
     (s) => s.isDemo || s.source.trim().toUpperCase().startsWith('[DEMO]'),
