@@ -33,6 +33,7 @@ import type {
   Professional,
   Property,
   PropertyDocument,
+  PropertyDocumentExtraction,
   PropertyEvidence,
   PropertyHistoryEvent,
   PropertyHistoryEventType,
