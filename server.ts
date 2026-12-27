@@ -1250,6 +1250,13 @@ export async function createApp(options: CreateAppOptions = {}) {
 
     try {
       const supabase = createSupabaseUserClient(accessToken);
+      const { data: canWriteDocuments, error: permissionError } = await supabase.rpc('has_org_permission', {
+        p_org_id: orgId,
+        p_permission: 'documents.write',
+      });
+      if (permissionError || canWriteDocuments !== true) {
+        return res.status(403).json({ success: false, error: 'Sua conta não possui permissão para processar documentos.' });
+      }
       const { data: document, error: documentError } = await supabase
         .from('documents')
         .select('id, organization_id, property_id, storage_backend, storage_bucket, storage_path, sha256, mime_type, original_file_name, file_size_bytes')
@@ -1319,7 +1326,8 @@ export async function createApp(options: CreateAppOptions = {}) {
         };
       }
 
-      const { data: extractionId, error: saveError } = await supabase.rpc('upsert_property_document_extraction', {
+      const adminSupabase = getSupabaseAdminClient();
+      const { data: extractionId, error: saveError } = await adminSupabase.rpc('upsert_property_document_extraction_system', {
         p_org_id: orgId,
         p_document_id: documentId,
         p_property_id: document.property_id,
@@ -1332,6 +1340,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         p_page_count: extraction.pageCount,
         p_extractor_version: extraction.extractorVersion,
         p_model_name: extraction.modelName || null,
+        p_created_by: authCtx.userId,
       });
       if (saveError || !extractionId) throw saveError || new Error('Não foi possível salvar a extração documental.');
 
