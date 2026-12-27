@@ -168,6 +168,7 @@ export async function extractPropertyDocument(params: {
   buffer: Buffer;
   mimeType: string;
   fileName: string;
+  modelExecutor?: typeof callNvidiaAgentModel;
 }): Promise<DocumentExtractionResult> {
   const payload = await extractTextByMime(params.buffer, params.mimeType, params.fileName);
   if (!payload.supported) {
@@ -215,7 +216,8 @@ export async function extractPropertyDocument(params: {
     'Responda com o objeto JSON solicitado. Preserve unidades e a distinção entre áreas.',
   ].join('\n\n');
 
-  const model = await callNvidiaAgentModel({
+  const modelExecutor = params.modelExecutor ?? callNvidiaAgentModel;
+  const model = await modelExecutor({
     systemInstruction,
     userPrompt,
     expectJson: true,
