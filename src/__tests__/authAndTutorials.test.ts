@@ -204,7 +204,8 @@ describe('Delegação 2 — Central de Tutoriais e Aprendizagem (12 cenários)',
 
   it('1. Sidebar expõe a Academia com navegação hierárquica dos cursos', () => {
     const appCode = readProjectFile('src/App.tsx');
-    expect(appCode).toContain("{ key: 'tutorials', label: 'Academia', icon: GraduationCap }");
+    const navigationCode = readProjectFile('src/lib/navigation.ts');
+    expect(navigationCode).toContain("{ key: 'tutorials', label: 'Academia' }");
     expect(appCode).toContain('tutorialsMenuOpen');
     expect(appCode).toContain('TUTORIAL_CATEGORIES.map((course)');
     expect(appCode).toContain('<TutorialsView');
