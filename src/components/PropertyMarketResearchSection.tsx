@@ -253,9 +253,10 @@ export function PropertyMarketResearchSection({
       const existing = await listSamples(orgId, targetJobId);
       const existingByCandidateId = new Map(existing.filter((sample) => sample.sourceCandidateId).map((sample) => [sample.sourceCandidateId!, sample]));
       let count = 0;
+      let nextSampleNumber = existing.length + 1;
       for (const cand of chosen) {
         const previousSample = existingByCandidateId.get(cand.id);
-        const code = previousSample?.code || `AM-${String(existing.length + count + 1).padStart(2, '0')}`;
+        const code = previousSample?.code || `AM-${String(nextSampleNumber++).padStart(2, '0')}`;
         const review = offerAdjustments[cand.id];
         const offerAdjustment = cand.transactionType === 'oferta'
           ? { factorOffer: Number((review?.factor ?? '').replace(',', '.')), justification: (review?.justification ?? '').trim() }
