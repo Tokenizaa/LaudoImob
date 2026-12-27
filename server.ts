@@ -1261,6 +1261,9 @@ export async function createApp(options: CreateAppOptions = {}) {
       if (documentError || !document) {
         return res.status(404).json({ success: false, error: 'Documento não encontrado nesta organização.' });
       }
+      if (!document.property_id) {
+        return res.status(409).json({ success: false, error: 'O documento não está vinculado a um imóvel.' });
+      }
       if (document.storage_backend !== 'supabase_storage' || !document.storage_bucket || !document.storage_path) {
         return res.status(409).json({ success: false, error: 'O original ainda não está armazenado na nuvem. Envie novamente o arquivo para permitir a extração.' });
       }
@@ -1302,7 +1305,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         extraction = await extractPropertyDocument({
           buffer,
           mimeType: document.mime_type || 'application/octet-stream',
-          fileName: document.original_file_name || document.name || 'documento',
+          fileName: document.original_file_name || 'documento',
         });
       } catch (error) {
         extraction = {
