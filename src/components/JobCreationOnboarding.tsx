@@ -83,6 +83,8 @@ interface JobCreationOnboardingProps {
   initialModality?: JobModality | null;
   /** Imóvel pré-selecionado (ex.: ao abrir a partir do dossiê de um imóvel). */
   initialPropertyId?: string | null;
+  /** Projeto empresarial pré-selecionado. */
+  initialProjectId?: string | null;
   /** Tipo de cenário de demonstração pré-selecionado. */
   initialScenarioType?: DemoScenarioType | null;
   onClose: () => void;
@@ -96,6 +98,7 @@ export function JobCreationOnboarding({
   professionals,
   initialModality,
   initialPropertyId,
+  initialProjectId,
   initialScenarioType,
   onClose,
   onCreated,
@@ -113,7 +116,7 @@ export function JobCreationOnboarding({
   const [modality, setModality] = useState<JobModality>(initialModality ?? 'avaliacao_urbana');
   const [propertyId, setPropertyId] = useState(initialPropertyId ?? '');
   const [businessProjects, setBusinessProjects] = useState<Array<{id:string;name:string;status:string}>>([]);
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(initialProjectId ?? '');
   const [companyLocation, setCompanyLocation] = useState({ city: '', state: '' });
   const [loadingDemoProperty, setLoadingDemoProperty] = useState(false);
   const [realDemoProperty, setRealDemoProperty] = useState<RealDemoProperty | null>(null);
