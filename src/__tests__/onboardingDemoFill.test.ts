@@ -349,6 +349,17 @@ describe('Delegação — Preenchimento com dados fictícios realistas no onboar
     expect(migration).toContain("unique(provider_id, external_id)");
   });
 
+  it('21b. Anúncio real recebe áreas complementares e matrícula DEMO coerentes, claramente identificadas como estimativas', () => {
+    const client = readProjectFile('src/lib/demoPropertyClient.ts');
+    const onboarding = readProjectFile('src/components/FirstAccessOnboarding.tsx');
+    expect(client).toContain('buildRealDemoPropertyTestAreas');
+    expect(client).toContain('DEMO-MAT-');
+    expect(onboarding).toContain('landArea: String(testAreas.landArea)');
+    expect(onboarding).toContain('builtArea: String(testAreas.builtArea)');
+    expect(onboarding).toContain('matricula: testAreas.matricula');
+    expect(onboarding).toContain('CARACTERIZAÇÃO COMPLEMENTAR FICTÍCIA PARA TESTES');
+  });
+
   it('12. Botão global de carga demo (seedExplicitDemoData) continua compatível com a mesma fonte central', () => {
     const dataService = readProjectFile('src/lib/dataService.ts');
     expect(dataService).toContain('const scenarioTemplate = buildDemoScenario(orgId, user.id);');
