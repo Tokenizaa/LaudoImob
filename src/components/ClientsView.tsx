@@ -15,6 +15,8 @@ interface ClientsViewProps {
   properties: Property[];
   onOpenJob: (job: TechnicalJob, context?: ClientWorkspaceContext) => void;
   onOpenPropertyDossier?: (property: Property, context?: ClientWorkspaceContext) => void;
+  onCreateJobForProject?: (projectId: string) => void;
+  canCreateJobs?: boolean;
   initialContext?: ClientWorkspaceContext | null;
   openCreateRequest?: number;
   onRequestCreate?: () => void;
@@ -63,6 +65,8 @@ export function ClientsView({
   properties,
   onOpenJob,
   onOpenPropertyDossier,
+  onCreateJobForProject,
+  canCreateJobs = false,
   initialContext,
   openCreateRequest = 0,
   onCreateRequestHandled,
@@ -434,7 +438,10 @@ export function ClientsView({
           <button type="button" onClick={() => setSelectedProjectId(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-fg)] hover:underline"><ArrowLeft className="h-4 w-4" /> Voltar para projetos</button>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Projeto</p><h2 className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">{selectedProject.name}</h2><p className="mt-1 text-sm text-[var(--text-muted)]">{selectedProject.code || 'Sem código'} · {PROJECT_STATUS[selectedProject.status]}</p></div>
-            {canManageProjects && <button type="button" onClick={() => openEditProject(selectedProject)} className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-primary)]">Editar projeto</button>}
+            <div className="flex flex-wrap gap-2">
+              {canCreateJobs && onCreateJobForProject && <button type="button" onClick={() => onCreateJobForProject(selectedProject.id)} className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-4 py-2 text-sm font-medium text-white"><Plus className="h-4 w-4" /> Novo trabalho técnico</button>}
+              {canManageProjects && <button type="button" onClick={() => openEditProject(selectedProject)} className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-primary)]">Editar projeto</button>}
+            </div>
           </div>
           {selectedProject.description && <p className="max-w-3xl text-sm text-[var(--text-secondary)]">{selectedProject.description}</p>}
           <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><p className="text-sm text-[var(--text-muted)]">Clientes vinculados</p><p className="mt-1 text-2xl font-semibold">{selectedProjectClients.length}</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><p className="text-sm text-[var(--text-muted)]">Imóveis</p><p className="mt-1 text-2xl font-semibold">{selectedProjectProperties.length}</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><p className="text-sm text-[var(--text-muted)]">Trabalhos técnicos</p><p className="mt-1 text-2xl font-semibold">{selectedProjectJobs.length}</p></div></div>
