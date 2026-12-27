@@ -17,17 +17,23 @@ describe('deterministic report composer', () => {
     const templateSections: ReportSectionContent[] = [
       { id: 's1', number: '1', title: 'Identificação', content: 'Identificação do solicitante e objetivo.', autoSource: 'job_client', required: true },
       { id: 's2', number: '2', title: 'Documentação', content: 'Relação de documentos examinados.', autoSource: 'property_docs', required: true },
-      { id: 's3', number: '3', title: 'Diagnóstico de Mercado', content: 'Apresentar diagnóstico do mercado local.', required: true },
+      { id: 's3', number: '3', title: 'Diagnóstico de Mercado', content: 'Apresentar diagnóstico do mercado local.', autoSource: 'market_diagnosis', required: true },
+      { id: 's4', number: '4', title: 'Análise Técnica', content: 'Apresentar análise técnica manual.', required: true },
     ];
     const params = {
       templateSections,
       currentSections: [
         ...templateSections.slice(0, 2),
-        { ...templateSections[2], content: 'O mercado local apresenta oferta observável no período de referência.' },
+        templateSections[2],
+        { ...templateSections[3], content: 'O mercado local apresenta oferta observável no período de referência.' },
       ],
       job,
       documents: [],
-      samples: [],
+      samples: [
+        { id: 'm1', code: 'M1', source: 'Portal A', transactionType: 'oferta', totalPrice: 500000, area: 100, unitPrice: 5000, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
+        { id: 'm2', code: 'M2', source: 'Portal B', transactionType: 'oferta', totalPrice: 520000, area: 100, unitPrice: 5200, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
+        { id: 'm3', code: 'M3', source: 'Registro C', transactionType: 'transacao', totalPrice: 510000, area: 100, unitPrice: 5100, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
+      ],
       calculations: [],
       findings: [],
       photos: [],
@@ -41,14 +47,17 @@ describe('deterministic report composer', () => {
     expect(first[0].content).toContain('Não informado');
     expect(first[0].content).toContain('27/12/2026');
     expect(first[1].content).toContain('Nenhum documento técnico');
-    expect(first[2].content).toBe('O mercado local apresenta oferta observável no período de referência.');
+    expect(first[2].content).toContain('3 referências válidas');
+    expect(first[2].content).toContain('1 transação(ões)');
+    expect(first[3].content).toBe('O mercado local apresenta oferta observável no período de referência.');
     const refreshed = buildDeterministicReportSections({
       ...params,
       currentSections: first,
       job: { ...job, objective: 'Estimar o valor de liquidação forçada' },
     });
     expect(refreshed[0].content).toContain('liquidação forçada');
-    expect(refreshed[2].content).toBe('O mercado local apresenta oferta observável no período de referência.');
+    expect(refreshed[2].content).toBe(first[2].content);
+    expect(refreshed[3].content).toBe('O mercado local apresenta oferta observável no período de referência.');
     const manuallyEdited = buildDeterministicReportSections({
       ...params,
       currentSections: [
@@ -58,5 +67,6 @@ describe('deterministic report composer', () => {
       job: { ...job, objective: 'Objetivo atualizado' },
     });
     expect(manuallyEdited[0].content).toBe('Texto manual revisado pelo responsável técnico.');
+    expect(manuallyEdited[3].content).toBe('O mercado local apresenta oferta observável no período de referência.');
   });
 });
