@@ -176,7 +176,11 @@ export function buildReportProvenanceLedger(params: {
       case 'annexes':
         if (params.property) refs.push({ type: 'property', id: params.property.id });
         refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
-        refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({ type: 'market_sample', id: sample.id })));
+        refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({
+          type: 'market_sample',
+          id: sample.id,
+          origin: `${sample.listingUrl || (sample.externalId ? `${sample.providerId || sample.source}:${sample.externalId}` : sample.source)} | fator de oferta: ${sample.transactionType === 'oferta' ? textValue(sample.factorOffer) : 'não aplicável'} | justificativa: ${sample.transactionType === 'oferta' ? textValue(sample.factorOfferJustification) : 'não aplicável'}`,
+        })));
         refs.push(...params.calculations.map((calculation) => ({ type: 'calculation', id: calculation.id })));
         refs.push(...params.photos.map((photo) => ({ type: 'job_photo', id: photo.id, sha256: photo.sha256 })));
         break;
@@ -185,7 +189,7 @@ export function buildReportProvenanceLedger(params: {
         refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({
           type: 'market_sample',
           id: sample.id,
-          origin: sample.listingUrl || (sample.externalId ? `${sample.providerId || sample.source}:${sample.externalId}` : sample.source),
+          origin: `${sample.listingUrl || (sample.externalId ? `${sample.providerId || sample.source}:${sample.externalId}` : sample.source)} | fator de oferta: ${sample.transactionType === 'oferta' ? textValue(sample.factorOffer) : 'não aplicável'} | justificativa: ${sample.transactionType === 'oferta' ? textValue(sample.factorOfferJustification) : 'não aplicável'}`,
         })));
         break;
       case 'calculation_summary':
