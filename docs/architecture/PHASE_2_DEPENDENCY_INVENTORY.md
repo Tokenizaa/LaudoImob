@@ -123,3 +123,10 @@ A sessão de suporte do Super Admin agora é persistida e validada no banco. A a
 Testes transacionais confirmaram negação sem sessão, acesso apenas ao tenant selecionado, negação de outro tenant, recuperação da sessão, revogação no encerramento e registro de auditoria. A transação de teste foi revertida, sem deixar alteração nos dados operacionais.
 
 A área Super Admin mantém capacidades globais administrativas necessárias: organizações, perfis, gestão de membros, convites da plataforma, financeiro, catálogo global de agentes e auditoria. Essas permissões não concedem leitura ou escrita irrestrita aos dados operacionais das empresas.
+
+
+## Complemento de validação — 27/12/2026
+
+A verificação final do suporte foi repetida com `SET LOCAL ROLE authenticated`, e não apenas com uma simulação em contexto administrativo. O teste confirmou leitura real via RLS, escopo restrito à empresa da sessão, ausência de leitura na segunda empresa, restauração da sessão pelo RPC e revogação após encerramento. Uma mutação de teste foi auditada pelo trigger e revertida em transação.
+
+Os helpers internos de autorização agora residem no schema `private`, fora dos schemas expostos pelo PostgREST. As funções públicas de autorização são wrappers `SECURITY INVOKER`. Os helpers internos não podem ser chamados como RPC público.

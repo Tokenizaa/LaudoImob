@@ -178,6 +178,8 @@ As migrações correspondentes estão versionadas em:
 - `20261227233000_restore_platform_support_session_and_membership_admin_read.sql`
 - `20261227234500_allow_superadmin_to_read_own_support_sessions.sql`
 - `20261227240000_close_remaining_superadmin_tenant_rls_bypasses.sql`
+- `20261227243000_harden_private_authorization_helpers_and_search_paths.sql`
+- `20261227250000_grant_rls_scoped_read_of_own_support_sessions.sql`
 
 ### 8.3. Estado restante da Fase 2
 
