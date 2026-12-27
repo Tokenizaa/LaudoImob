@@ -550,6 +550,7 @@ export function summarizeCandidatesCounts(
 export function candidateToMarketSampleInput(
   candidate: MarketListingCandidate,
   sampleCode: string,
+  offerAdjustment?: { factorOffer: number; justification: string },
 ): Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'> {
   if (candidate.transactionType === 'referencia') {
     throw new Error('Referência de catálogo não representa oferta ou transação imobiliária individual.');
@@ -569,6 +570,12 @@ export function candidateToMarketSampleInput(
   const safeUrl = canonicalizeUrl(candidate.listingUrl);
   const collectedDate = (candidate.collectedAt || new Date().toISOString()).slice(0, 10);
   const transactionType: 'oferta' | 'transacao' = candidate.transactionType === 'transacao' ? 'transacao' : 'oferta';
+  if (transactionType === 'oferta' && (!offerAdjustment || !Number.isFinite(offerAdjustment.factorOffer) || offerAdjustment.factorOffer <= 0 || !offerAdjustment.justification.trim())) {
+    throw new Error('Informe um fator de oferta positivo e a justificativa técnica para cada anúncio antes de incorporá-lo.');
+  }
+  if (transactionType === 'transacao' && offerAdjustment && Math.abs(offerAdjustment.factorOffer - 1) > 1e-9) {
+    throw new Error('Transações realizadas não podem receber fator de oferta diferente de 1,00.');
+  }
 
   return {
     code: sampleCode.slice(0, 40),
@@ -585,8 +592,8 @@ export function candidateToMarketSampleInput(
     conservation: candidate.conservation,
     locationIndex: undefined,
     ageYears: candidate.ageYears,
-    factorOffer: 1.0,
-    factorOfferJustification: undefined,
+    factorOffer: transactionType === 'transacao' ? 1.0 : offerAdjustment!.factorOffer,
+    factorOfferJustification: transactionType === 'transacao' ? undefined : offerAdjustment!.justification.trim(),
     factorLocation: 1.0,
     factorConservation: 1.0,
     factorArea: 1.0,
@@ -598,6 +605,35 @@ export function candidateToMarketSampleInput(
     publishedAt: candidate.publishedAt?.slice(0, 40),
     collectedAt: candidate.collectedAt?.slice(0, 40),
     snapshotSha256: candidate.snapshotSha256,
+    sourceCandidateId: candidate.id,
+    images: candidate.images ?? [],
+    sourceSnapshot: {
+      candidateId: candidate.id,
+      searchId: candidate.searchId,
+      providerId: candidate.providerId,
+      sourceName: candidate.sourceName,
+      externalId: candidate.externalId,
+      listingUrl: candidate.listingUrl,
+      canonicalUrl: candidate.canonicalUrl,
+      title: candidate.title,
+      description: candidate.description,
+      dataNature: candidate.dataNature,
+      transactionType: candidate.transactionType,
+      confidenceLevel: candidate.confidenceLevel,
+      limitations: candidate.limitations,
+      usageTerms: candidate.usageTerms,
+      totalPrice: candidate.totalPrice,
+      area: candidate.area,
+      address: candidate.address,
+      neighborhood: candidate.neighborhood,
+      city: candidate.city,
+      state: candidate.state,
+      publishedAt: candidate.publishedAt,
+      collectedAt: candidate.collectedAt,
+      images: candidate.images ?? [],
+      validationIssues: candidate.validationIssues ?? [],
+      snapshotSha256: candidate.snapshotSha256,
+    },
     searchId: candidate.searchId,
     providerId: candidate.providerId,
     propertyCategory: candidate.propertyCategory,
