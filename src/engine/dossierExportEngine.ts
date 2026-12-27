@@ -239,8 +239,12 @@ export async function buildDossierZip(params: {
       }
     }
     for (const version of issuedVersions) {
-      if (!issuedReports.some((report) => version.id === `${report.id}_v${version.versionNumber}`)) {
+      const owningReport = issuedReports.find((report) => version.id === `${report.id}_v${version.versionNumber}`);
+      if (!owningReport) {
         throw new Error(`A versão emitida ${version.id} não está vinculada ao laudo ativo. O dossiê não pode ser considerado completo.`);
+      }
+      if (!(artifact.issuedReportFiles ?? []).some((file) => file.reportId === owningReport.id && file.versionNumber === version.versionNumber)) {
+        throw new Error(`A versão histórica ${version.id} não possui seu PDF original catalogado. O dossiê não pode ser considerado completo.`);
       }
     }
     const job = artifact.job;
