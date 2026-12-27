@@ -953,7 +953,7 @@ export function runInvolutivo(input: InvolutivoInput): InvolutivoResult {
   const warnings: string[] = [];
   const invalid: string[] = [];
   if (!Number.isFinite(input.vgvTotal) || input.vgvTotal <= 0) invalid.push('VGV maior que zero');
-  if (!Number.isFinite(input.landArea) || input.landArea <= 0) invalid.push('área do terreno maior que zero');
+  if (!Number.isFinite(input.landArea) || (input.landArea ?? 0) <= 0) invalid.push('área do terreno maior que zero');
   if (!Number.isFinite(input.builtArea) || input.builtArea <= 0) invalid.push('área construída maior que zero');
   if (!Number.isFinite(input.constructionCostPerSqm) || input.constructionCostPerSqm <= 0) invalid.push('custo de construção por m² maior que zero');
   if (!Number.isFinite(input.bdiPct) || input.bdiPct < 0 || input.bdiPct > 100) invalid.push('BDI entre 0% e 100%');
