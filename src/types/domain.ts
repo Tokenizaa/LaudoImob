@@ -867,6 +867,9 @@ export interface ReportTemplate {
   normativeEdition?: string;
   normativeCodes?: string[];
   description?: string;
+  sourceReference?: string;
+  sourceInstitution?: string;
+  sourceSha256?: string;
   sections: ReportSectionContent[];
   sourceType: 'nativo' | 'personalizado_upload';
   isActive?: boolean;
