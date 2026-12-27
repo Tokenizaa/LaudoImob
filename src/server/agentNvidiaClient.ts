@@ -51,6 +51,8 @@ export async function callNvidiaAgentModel(params: {
   userPrompt: string;
   expectJson?: boolean;
   timeoutMs?: number;
+  maxTokens?: number;
+  images?: Array<{ dataUrl: string; detail?: 'low' | 'high' }>;
   env?: NodeJS.ProcessEnv;
 }): Promise<NvidiaGatewayResult> {
   const env = params.env ?? process.env;
@@ -92,10 +94,21 @@ export async function callNvidiaAgentModel(params: {
         model,
         messages: [
           { role: 'system', content: params.systemInstruction },
-          { role: 'user', content: params.userPrompt },
+          {
+            role: 'user',
+            content: params.images?.length
+              ? [
+                  { type: 'text', text: params.userPrompt },
+                  ...params.images.map((image) => ({
+                    type: 'image_url',
+                    image_url: { url: image.dataUrl, ...(image.detail ? { detail: image.detail } : {}) },
+                  })),
+                ]
+              : params.userPrompt,
+          },
         ],
         temperature: 0.15,
-        max_tokens: 2048,
+        max_tokens: params.maxTokens ?? 2048,
         stream: false,
         chat_template_kwargs: { enable_thinking: false },
       };
