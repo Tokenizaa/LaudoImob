@@ -784,7 +784,8 @@ export function PropertyDossierView({
         const reportVersions = (await Promise.all(
           reports.map((report) => listReportVersions(org.id, job.id, report.id)),
         )).flat();
-        const issuedReportFiles = await listIssuedReportFiles(org.id, reports.map((report) => report.id));
+        const reportFiles = await listIssuedReportFiles(org.id, reports.map((report) => report.id));
+        const issuedReportFiles = reportFiles.filter((file) => reportVersions.some((version) => version.id === `${file.reportId}_v${file.versionNumber}`));
         return { job, inspections, findings, photos, calculations, reports, reportVersions, issuedReportFiles };
       }));
       const res = await buildDossierZip({
