@@ -132,9 +132,8 @@ export function parseMarketSampleCsv(text: string): MarketSampleCsvParseResult {
   if (!first) return { rows: [], errors: ['A planilha está vazia.'], delimiter, totalRows: 0 };
 
   const normalizedHeaders = first.values.map(normalizeHeader);
-  const hasHeader = normalizedHeaders.some((header) =>
-    ['codigo', 'code', 'preco_total', 'total_price', 'preco', 'area_m2', 'transaction_type'].includes(header),
-  );
+  const allHeaderAliases = Object.values(HEADER_ALIASES).flat();
+  const hasHeader = normalizedHeaders.some((header) => allHeaderAliases.includes(header));
   const headerIndex = new Map<string, number>();
   if (hasHeader) {
     for (const [field, aliases] of Object.entries(HEADER_ALIASES)) {
@@ -146,8 +145,10 @@ export function parseMarketSampleCsv(text: string): MarketSampleCsvParseResult {
   const dataRows = hasHeader ? parsedRows.slice(1) : parsedRows;
   const rows: ParsedMarketSampleCsvRow[] = [];
   const errors: string[] = [];
-  const get = (values: string[], field: string, legacyIndex: number): string =>
-    values[headerIndex.get(field) ?? legacyIndex] ?? '';
+  const get = (values: string[], field: string, legacyIndex: number): string => {
+    const index = hasHeader ? headerIndex.get(field) : legacyIndex;
+    return index === undefined ? '' : values[index] ?? '';
+  };
 
   for (const row of dataRows) {
     const values = row.values;
