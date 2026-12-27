@@ -510,7 +510,7 @@ export function validateReportReadinessForEmission(params: {
       const templateGuidance = templateSection.content?.trim() ?? '';
       if (!generatedText) {
         blockers.push(`A seção obrigatória "${templateSection.title}" está sem conteúdo técnico.`);
-      } else if (generatedText === templateGuidance || /^(conteúdo em elaboração|preencher|descrever|informar)\\b/i.test(generatedText)) {
+      } else if (generatedText === templateGuidance || /^(conteúdo em elaboração|preencher|descrever|informar)\b/i.test(generatedText)) {
         blockers.push(`A seção "${templateSection.title}" ainda contém apenas a orientação do modelo, não um conteúdo técnico elaborado.`);
       }
     }
