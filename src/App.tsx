@@ -586,6 +586,7 @@ export default function App() {
       projectId: job.projectId,
     } : null);
     setSelectedJob(job);
+    if (job.projectId) setNav('clients');
   };
 
   const recommendedOnboardingStep =
@@ -611,6 +612,7 @@ export default function App() {
     setClientWorkspaceContext(context ?? null);
     setSelectedProperty(null);
     setSelectedJob(job);
+    if (context) setNav('clients');
   };
 
   const navigateTo = (key: NavKey) => {
