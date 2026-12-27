@@ -115,6 +115,8 @@ import {
   type TechnicalJob,
 } from './types/domain';
 
+type ClientWorkspaceContext = { area: 'clients' | 'projects'; clientId?: string; projectId?: string };
+
 type NavKey =
   | WorkspaceNavKey
   | 'platformOverview'
@@ -198,6 +200,7 @@ export default function App() {
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
+  const [clientWorkspaceContext, setClientWorkspaceContext] = useState<ClientWorkspaceContext | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [onboardingInitialProjectId, setOnboardingInitialProjectId] = useState<string | null>(null);
   const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(false);
@@ -602,7 +605,6 @@ export default function App() {
     setOnboardingInitialProjectId(null);
     setSelectedJob(null);
     setSelectedProperty(property);
-    setDossierTab('documentacao');
 
     setNav('properties');
   };
@@ -650,7 +652,6 @@ export default function App() {
     setClientWorkspaceContext(context ?? null);
     setSelectedJob(null);
     setSelectedProperty(property);
-    setDossierTab('visao_geral');
     setNav('properties');
   };
 
@@ -1155,44 +1156,8 @@ export default function App() {
                       }`}
                     >
                       <Icon className="h-4 w-4 shrink-0" />
-                      <span className="flex-1 text-left">Clientes e projetos</span>
+                      <span className="flex-1 text-left">Operação</span>
                     </button>
-                  );
-                }
-                if (item.key === 'properties') {
-                  return (
-                    <div key={item.key} className="space-y-0.5">
-                      <button
-                        type="button"
-                        onClick={() => navigateTo('properties')}
-                        className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
-                          isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
-                        }`}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span className="flex-1 text-left">Imóveis</span>
-                      </button>
-                      {selectedProperty && (
-                        <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
-                          <p className="px-2.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">Dossiê do imóvel</p>
-                          <p className="px-2.5 pb-1 text-xs font-medium text-white truncate" title={selectedProperty.title}>{selectedProperty.title}</p>
-                          {DOSSIER_TABS.map((section) => (
-                            <button
-                              key={section.key}
-                              type="button"
-                              onClick={() => { setNav('properties'); setDossierTab(section.key); }}
-                              className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
-                                dossierTab === section.key
-                                  ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
-                                  : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
-                              }`}
-                            >
-                              {section.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
                   );
                 }
                 if (item.key === 'tutorials') {
