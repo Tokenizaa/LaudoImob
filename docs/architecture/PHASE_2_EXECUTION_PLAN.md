@@ -71,13 +71,15 @@ Preservar e revisar:
 - Academia e rotas públicas que continuem válidas.
 - Histórico de migrations e dados reais.
 
-### Frente C — Remoção da operação antiga da aplicação ativa
-Retirar a navegação e os componentes operacionais antigos que fragmentam o produto em listas independentes de clientes, imóveis, trabalhos e central de documentos, incluindo os fluxos antigos de onboarding e workspaces quando substituídos pela nova arquitetura.
+### Frente C — Eliminação da duplicidade operacional no Super Admin
+O dashboard empresarial atual permanece como o único ambiente operacional compartilhado nesta fase. Ele é a superfície real que o administrador da empresa utiliza e que o Super Admin acessará pelo modo de suporte. Não será desmontado antes de existir o novo ambiente que o substituirá.
 
-A lista final de exclusão será determinada pelo grafo real de dependências. Não remover um arquivo apenas pelo nome: verificar importadores, rotas, chamadas e testes. O destino do Super Admin será preservado; telas globais de projetos/clientes que duplicam CRUD operacional serão desativadas/removidas, não a gestão da plataforma.
+Remover do Super Admin os CRUDs paralelos de projetos, clientes e trabalhos, além do acervo operacional global que duplica consultas do tenant. O Super Admin consulta e mantém registros operacionais entrando no dashboard da empresa, com o contexto de suporte visível e auditado. Métricas agregadas na visão geral da plataforma podem permanecer.
 
-### Frente D — Remoção dos serviços operacionais legados
-Desacoplar e remover serviços, mappers, adaptadores, endpoints e modelos que só existem para sustentar o módulo operacional antigo. Separar rotas de servidor por domínio para não remover APIs de conhecimento, agentes, autenticação ou documentos institucionais junto com endpoints de operação.
+Não manter duas versões de operação: o dashboard empresarial atual continua sendo a única superfície operacional até ser substituído pela arquitetura de domínios na Fase 3. A remoção de componentes empresariais antigos ocorrerá na Fase 3, junto da entrega das páginas substitutas, e não antes.
+
+### Frente D — Isolamento dos serviços e endpoints
+Mapear serviços, mappers, adaptadores e endpoints por domínio. Nesta fase, remover somente código operacional comprovadamente órfão ou exclusivo de CRUDs globais duplicados. Serviços que sustentam o dashboard empresarial atual permanecem ativos até a substituição na Fase 3. Separar rotas de servidor por domínio sem remover APIs de conhecimento, agentes, autenticação ou documentos institucionais.
 
 ### Frente E — Registro dos contratos técnicos a reconstruir
 Antes da retirada dos núcleos antigos de pesquisa, avaliação, cálculos, inspeção, geração de laudo e dossiê, registrar:
@@ -92,10 +94,10 @@ Antes da retirada dos núcleos antigos de pesquisa, avaliação, cálculos, insp
 Esses registros serão especificações de reconstrução, não código legado ativo. Nenhum motor será transportado automaticamente para a nova arquitetura.
 
 ### Frente F — Testes, dependências e automação
-- Remover testes que só validam telas/fluxos descartados.
-- Preservar e adaptar testes de auth, RLS, RBAC, isolamento, conhecimento, agentes, chat, Super Admin, rotas públicas e armazenamento.
+- Remover testes que só validam CRUDs globais duplicados que foram aposentados.
+- Preservar testes do dashboard empresarial atual, auth, RLS, RBAC, isolamento, conhecimento, agentes, chat, Super Admin, rotas públicas e armazenamento.
 - Remover dependências somente após confirmar que não são usadas em domínios preservados.
-- Ajustar CI para validar a base limpa.
+- Ajustar CI para validar a base após a retirada das duplicidades.
 
 ### Frente G — Validação final da Fase 2
 Executar build, lint, testes unitários, verificações de segurança, análise de imports órfãos e testes E2E dos fluxos preservados. Confirmar deploy de preview/produção apenas depois de todos os checks exigidos passarem.
@@ -114,7 +116,7 @@ Dados operacionais antigos serão preservados para reconciliação e migração 
 ## 5. Critérios de conclusão
 
 A Fase 2 só será considerada concluída quando:
-1. A aplicação ativa não carregar o módulo operacional legado.
+1. O dashboard empresarial continuar funcional como única superfície operacional até a substituição na Fase 3.
 2. Não existirem CRUDs paralelos de operação no Super Admin.
 3. O Super Admin continuar capaz de administrar empresas, usuários, convites, licenças, financeiro, agentes e auditoria.
 4. Conhecimento, documentos institucionais e inteligência preservados continuarem acessíveis.
@@ -139,4 +141,4 @@ A Fase 2 só será considerada concluída quando:
 
 ## 7. Limite entre Fase 2 e Fase 3
 
-A Fase 2 entrega uma base limpa e preserva as fundações necessárias. A Fase 3 implementará a nova arquitetura operacional, roteamento por domínio, páginas contextuais, modelo de dados definitivo e refinamentos posteriores de navegação por URL. Não será criado um sistema operacional provisório na Fase 2.
+A Fase 2 entrega uma base administrativa sem duplicidades, com acesso de suporte funcional e preserva o dashboard empresarial atual como superfície operacional única. A Fase 3 substituirá esse dashboard pela nova arquitetura operacional, com roteamento por domínio, páginas contextuais e modelo de dados definitivo. Não haverá duas implementações operacionais concorrentes.
