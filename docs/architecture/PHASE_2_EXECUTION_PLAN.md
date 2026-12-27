@@ -3,7 +3,7 @@
 **Status:** em execução  
 **Repositório:** `Tokenizaa/LaudoImob`  
 **Branch de trabalho:** `main`  
-**Commit-base verificado em 27/12/2026:** `47e8f13e5d6f31c94b502af2a1e3c4a3ae1acbb8`
+**Commit-base reconciliado em 27/12/2026:** `ab7efe13ad1448c2570e621fd828db0de022efb2`
 
 ## 1. Objetivo
 
@@ -142,3 +142,41 @@ A Fase 2 só será considerada concluída quando:
 ## 7. Limite entre Fase 2 e Fase 3
 
 A Fase 2 entrega uma base administrativa sem duplicidades, com acesso de suporte funcional e preserva o dashboard empresarial atual como superfície operacional única. A Fase 3 substituirá esse dashboard pela nova arquitetura operacional, com roteamento por domínio, páginas contextuais e modelo de dados definitivo. Não haverá duas implementações operacionais concorrentes.
+
+
+## 8. Auditoria de reconciliação — 27/12/2026
+
+**Estado verificado:** `main` em `ab7efe13ad1448c2570e621fd828db0de022efb2`.
+
+### 8.1. Constatações
+
+- A aplicação empresarial legada continua ativa e é a única superfície operacional empresarial. Conforme a regra da Fase 2, deve permanecer até sua substituição na Fase 3.
+- A área Super Admin possui navegação própria e páginas globais para empresas, usuários, convites, agentes, financeiro e auditoria. Os CRUDs operacionais paralelos foram removidos do inventário de navegação; métricas agregadas podem permanecer.
+- O repositório ainda contém os componentes, serviços, motores e rotas que sustentam a operação empresarial atual. Sua remoção integral não pertence à Fase 2: o plano determina que essa superfície seja preservada até a entrega substituta na Fase 3.
+- O banco mantém 74 tabelas públicas, todas com RLS habilitado no inventário consultado. Nenhuma exclusão de dados ou alteração de schema foi realizada nesta auditoria.
+- Bibliotecas preservadas: 9 fontes técnicas, 17 documentos técnicos e 1.085 chunks; 7 fontes jurídicas, 17 documentos jurídicos e 33 chunks.
+- Há registros operacionais reais e históricos no banco. Documentos, conhecimento, arquivos e dados existentes permanecem fora do escopo de exclusão desta fase.
+- O CI do commit-base executou TypeScript, testes unitários e build de produção com resultado `success`.
+
+### 8.2. Bloqueio crítico: autorização do suporte Super Admin
+
+A implementação atual em `src/App.tsx` cria um UUID no navegador, registra eventos em `audit_logs`, troca o estado local da empresa e atribui `role='admin'`. Em `src/lib/dataService.ts`, o contexto de suporte é uma variável em memória usada para prefixar mensagens de auditoria.
+
+Isso **não é uma sessão de suporte autorizada pelo servidor**. A identidade autenticada continua sendo Super Admin. As políticas RLS consultadas nas tabelas operacionais concedem acesso global diretamente por `is_superadmin()`, sem exigir uma sessão ativa e limitada ao tenant. Portanto, o escopo de suporte não é imposto pelo banco e não existe contraprova de isolamento por sessão.
+
+A Fase 2 não pode ser encerrada enquanto esse desenho permanecer. É necessário implementar autorização de suporte persistida e validada no banco/servidor, limitar as operações ao tenant autorizado, registrar entrada, saída e mutações, e testar que um Super Admin sem sessão ativa não consegue operar dados empresariais fora do escopo autorizado. A implementação atual não deve ser descrita como suporte seguro concluído.
+
+### 8.3. Estado
+
+**Fase 2: EM EXECUÇÃO — NÃO CONCLUÍDA.**
+
+Pendências obrigatórias:
+1. Corrigir autorização da sessão de suporte e suas políticas RLS, incluindo tabelas relacionadas e Storage.
+2. Executar testes positivos e negativos de isolamento multi-tenant e expiração/encerramento da sessão.
+3. Confirmar a remoção das telas CRUD operacionais paralelas do Super Admin, preservando o dashboard empresarial como única operação.
+4. Auditar rotas de servidor, ferramentas dos agentes e mutações diretas para confirmar escopo e auditoria.
+5. Revisar dependências e testes órfãos sem remover funcionalidades compartilhadas.
+6. Executar E2E autenticado do Super Admin e do suporte.
+7. Confirmar publicação da versão aprovada; não há deployment de produção associado ao commit-base consultado.
+
+Nenhuma alteração de schema ou dado de produção foi feita durante esta auditoria.
