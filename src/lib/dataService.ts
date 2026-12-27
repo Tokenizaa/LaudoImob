@@ -928,6 +928,48 @@ export async function saveSample(
   }
 }
 
+export async function saveSamplesBatch(
+  orgId: string,
+  jobId: string,
+  samples: Array<Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>>,
+): Promise<string[]> {
+  if (samples.length === 0) return [];
+  if (samples.length > 500) throw new Error('Importe no máximo 500 amostras por lote.');
+  const user = await requireUser();
+  const rows = samples.map((sample) => {
+    if (!Number.isFinite(sample.totalPrice) || sample.totalPrice <= 0 || !Number.isFinite(sample.area) || sample.area <= 0) {
+      throw new Error('O lote contém preço ou área inválidos; nenhuma amostra foi gravada.');
+    }
+    if (sample.transactionType === 'oferta' && !sample.factorOfferJustification?.trim()) {
+      throw new Error(`A oferta ${sample.code} não possui justificativa técnica para o fator de oferta.`);
+    }
+    if (sample.transactionType === 'transacao' && sample.factorOffer !== undefined && Math.abs(sample.factorOffer - 1) > 1e-9) {
+      throw new Error(`A transação ${sample.code} não pode receber fator de oferta diferente de 1,00.`);
+    }
+    const id = makeId('smp');
+    const unitPrice = sample.totalPrice / sample.area;
+    return {
+      id,
+      organization_id: orgId,
+      job_id: jobId,
+      created_by: user.id,
+      ...camelToRow({ ...sample, unitPrice } as Record<string, unknown>, {
+        dateKeys: DATE_COLUMNS,
+        dropKeys: new Set(['id']),
+      }),
+    };
+  });
+
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client.from('market_samples').insert(rows).select('id');
+    if (error) throw error;
+    return (data ?? []).map((row: { id: string }) => row.id);
+  } catch (err) {
+    handleSupabaseError(err, OperationType.WRITE, 'market_samples/batch');
+  }
+}
+
 export async function deleteSample(orgId: string, jobId: string, sampleId: string): Promise<void> {
   try {
     const client = getSupabaseClient();
