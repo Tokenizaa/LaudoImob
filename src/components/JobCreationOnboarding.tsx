@@ -43,6 +43,7 @@ import {
   saveClient,
   saveJob,
   saveProperty,
+  logAudit,
 } from '../lib/dataService';
 import {
   MODALITY_LABELS,
@@ -554,6 +555,7 @@ export function JobCreationOnboarding({
           .single();
         if (projectError || !projectData?.id) throw projectError || new Error('Não foi possível criar o projeto.');
         resolvedProjectId = String(projectData.id);
+        await logAudit(orgId, 'create', 'business_project', resolvedProjectId, `Projeto empresarial \"${jobTitle.trim()}\" criado durante a criação do trabalho técnico.`);
         setProjectId(resolvedProjectId);
       }
       if (canManageProjects && resolvedClientId && resolvedProjectId) {
@@ -567,6 +569,7 @@ export function JobCreationOnboarding({
           created_by: authData.user.id,
         }, { onConflict: 'project_id,client_id', ignoreDuplicates: true });
         if (error) throw error;
+        await logAudit(orgId, 'link_client_to_project', 'business_project_client', resolvedProjectId, `Cliente ${resolvedClientId} vinculado ao projeto.`);
       }
       if (existingProperty && resolvedProjectId && existingProperty.projectId !== resolvedProjectId) {
         const { error } = await supabase.from('properties')
@@ -574,6 +577,7 @@ export function JobCreationOnboarding({
           .eq('id', existingProperty.id)
           .eq('organization_id', orgId);
         if (error) throw error;
+        await logAudit(orgId, 'link_to_project', 'property', existingProperty.id, `Imóvel vinculado ao projeto ${resolvedProjectId} durante a criação do trabalho.`);
       }
 
       // 3. Imovel (novo, se nao selecionou existente).
