@@ -25,6 +25,7 @@ interface PropertiesViewProps {
   evidence?: PropertyEvidence[];
   onOpenDossier?: (property: Property) => void;
   openCreateRequest?: number;
+  initialProjectId?: string | null;
   onRequestCreate?: () => void;
   onCreateRequestHandled?: () => void;
   onPropertyCreated?: (
@@ -75,6 +76,7 @@ export function PropertiesView({
   evidence = [],
   onOpenDossier,
   openCreateRequest = 0,
+  initialProjectId,
   onRequestCreate,
   onCreateRequestHandled,
   onPropertyCreated,
@@ -744,6 +746,7 @@ export function PropertiesView({
         <PropertyOnboardingModal
           orgId={orgId}
           clients={clients}
+          initialProjectId={initialProjectId}
           onClose={() => setShowOnboarding(false)}
           onCreated={async (created, options) => {
             setShowOnboarding(false);
