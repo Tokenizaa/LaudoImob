@@ -2208,7 +2208,33 @@ export async function listPropertyDocuments(
       .is('deleted_at', null)
       .order('created_at', { ascending: false });
     if (error) throw error;
-    return (data ?? []).map((row) => rowToCamel<PropertyDocument>(row as Record<string, unknown>));
+    const documents = (data ?? []).map((row) => rowToCamel<PropertyDocument>(row as Record<string, unknown>));
+    if (documents.length === 0) return documents;
+
+    const documentIds = documents.map((document) => document.id);
+    const { data: extractionRows, error: extractionError } = await client
+      .from('property_document_extractions')
+      .select('*')
+      .eq('organization_id', orgId)
+      .in('document_id', documentIds)
+      .order('created_at', { ascending: false });
+    if (extractionError) throw extractionError;
+
+    const latestExtractionByDocument = new Map<string, PropertyDocumentExtraction>();
+    for (const row of extractionRows ?? []) {
+      const extraction = rowToCamel<PropertyDocumentExtraction>(row as Record<string, unknown>);
+      if (!latestExtractionByDocument.has(extraction.documentId)) {
+        latestExtractionByDocument.set(extraction.documentId, extraction);
+      }
+    }
+
+    return documents.map((document) => {
+      const extraction = latestExtractionByDocument.get(document.id);
+      return {
+        ...document,
+        extraction: extraction && extraction.sourceSha256 === document.sha256 ? extraction : null,
+      };
+    });
   } catch (err) {
     handleSupabaseError(err, OperationType.LIST, `documents?property=${propertyId}`);
   }
