@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber } from '../server/portalCollectors';
+import { describe, expect, it, vi } from 'vitest';
+import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber } from '../server/portalCollectors';
 import type { RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
@@ -137,6 +137,53 @@ describe('portalCollectors — utilitários de extração pura', () => {
     });
     expect(listing?.images?.length).toBeGreaterThanOrEqual(2);
     expect(listing?.images?.[0].isMain).toBe(true);
+  });
+
+  it('collects public portal listings through Firecrawl HTTP without launching a browser', async () => {
+    const criteria = {
+      propertyCategory: 'urbano' as const,
+      propertyType: 'Apartamento',
+      city: 'São Paulo',
+      state: 'SP',
+      radiusKm: 5,
+      minSamples: 6,
+      transactionFilter: 'todos' as const,
+    };
+    const requests: Array<{ url: string; body?: Record<string, unknown> }> = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes('html.duckduckgo.com/html/')) {
+        const query = new URL(url).searchParams.get('q') || '';
+        const host = query.match(/site:([^\\s]+)/)?.[1] || 'www.quintoandar.com.br';
+        const listingPath = host.includes('imovelweb')
+          ? '/propriedades/apartamento-894399000.html'
+          : '/imovel/894399000/comprar/apartamento-2-quartos-sao-paulo';
+        return new Response('<a class="result__a" href="https://' + host + listingPath + '">Anúncio público</a>', { status: 200 });
+      }
+      if (url.endsWith('/robots.txt')) return new Response('', { status: 404 });
+      if (url === 'https://api.firecrawl.dev/v2/scrape') {
+        const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
+        requests.push({ url, body });
+        return new Response(JSON.stringify({ success: true, data: { rawHtml: htmlQuintoAndar } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      throw new Error('Unexpected request: ' + url);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const result = await collectNationalPortalListings(criteria);
+      expect(result.listings).toHaveLength(3);
+      expect(result.providers.map((provider) => provider.providerId)).toEqual(['quintoandar', 'chavesnamao', 'imovelweb']);
+      expect(result.providers.every((provider) => provider.status === 'sucesso')).toBe(true);
+      expect(requests).toHaveLength(3);
+      expect(requests.every((request) => request.body?.proxy === 'auto')).toBe(true);
+      expect(requests.every((request) => (request.body?.location as Record<string, unknown>)?.country === 'BR')).toBe(true);
+      expect(fetchMock.mock.calls.some(([input]) => String(input).includes('playwright'))).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('não inventa comparável quando preço, área ou moeda não são válidos', () => {
