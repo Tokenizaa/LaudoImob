@@ -597,6 +597,7 @@ export function candidateToMarketSampleInput(
     listingUrl: safeUrl?.slice(0, 600),
     publishedAt: candidate.publishedAt?.slice(0, 40),
     collectedAt: candidate.collectedAt?.slice(0, 40),
+    snapshotSha256: candidate.snapshotSha256,
     searchId: candidate.searchId,
     providerId: candidate.providerId,
     propertyCategory: candidate.propertyCategory,
