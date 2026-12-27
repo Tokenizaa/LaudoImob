@@ -20,31 +20,6 @@ export type MobileNavKey =
 
 export type NavKey = DesktopNavKey | MobileNavKey | 'field';
 
-export type DossierSectionKey =
-  | 'visao_geral'
-  | 'identificacao'
-  | 'caracterizacao'
-  | 'documentacao'
-  | 'evidencias'
-  | 'pesquisa'
-  | 'vistorias'
-  | 'avaliacoes'
-  | 'pericias'
-  | 'historico';
-
-export const DOSSIER_SECTIONS: ReadonlyArray<{ key: DossierSectionKey; label: string }> = [
-  { key: 'visao_geral', label: 'Visão geral' },
-  { key: 'identificacao', label: 'Identificação' },
-  { key: 'caracterizacao', label: 'Caracterização' },
-  { key: 'documentacao', label: 'Documentação' },
-  { key: 'evidencias', label: 'Evidências' },
-  { key: 'pesquisa', label: 'Pesquisa de mercado' },
-  { key: 'vistorias', label: 'Vistorias' },
-  { key: 'avaliacoes', label: 'Avaliações' },
-  { key: 'pericias', label: 'Perícias' },
-  { key: 'historico', label: 'Histórico' },
-];
-
 export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string }> = [
   { key: 'dashboard', label: 'Visão geral' },
   { key: 'clients', label: 'Clientes e projetos' },
