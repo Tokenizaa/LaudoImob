@@ -5,7 +5,6 @@ import {
   FileArchive,
   FilePlus2,
   FileText,
-  FolderOpen,
   Plus,
   Trash2,
   Upload,
@@ -153,7 +152,6 @@ interface PropertyDossierViewProps {
   onCreateJobForProperty: (propertyId: string, modality: JobModality) => void;
   activeTab: DossierTab;
   onTabChange: (tab: DossierTab) => void;
-  onOpenDocumentCenter: (propertyId: string) => void;
 }
 
 export function PropertyDossierView({
@@ -168,7 +166,6 @@ export function PropertyDossierView({
   onCreateJobForProperty,
   activeTab,
   onTabChange,
-  onOpenDocumentCenter,
 }: PropertyDossierViewProps) {
   const canWriteTech = hasPermission(role, 'properties.write');
   const isAdmin = hasPermission(role, 'org.manage');
@@ -840,14 +837,6 @@ export function PropertyDossierView({
           </button>
 
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenDocumentCenter(property.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-1.5 text-[14px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <FolderOpen className="h-3.5 w-3.5" />
-              Gestão documental
-            </button>
             <button
               type="button"
               disabled={Boolean(busyAction)}
