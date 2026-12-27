@@ -287,6 +287,8 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
     if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'calculations') {
       const latestCalc = calculations[0];
       if (latestCalc) {
+        const resultData = latestCalc.results ?? {};
+        const predictionInterval = resultData.predictionInterval80 as { min?: number; max?: number } | undefined;
         ensureSpace(32);
         autoTable(doc, {
           startY: y,
@@ -297,7 +299,9 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
           body: [
             ['Valor Total Estimado', formatBRL(latestCalc.estimatedValue)],
             ['Valor Unitário Estimado', latestCalc.estimatedUnitValue ? formatBRL(latestCalc.estimatedUnitValue) + '/m²' : '—'],
-            ['Intervalo de Confiança 80%', latestCalc.minInterval80 && latestCalc.maxInterval80 ? formatBRL(latestCalc.minInterval80) + ' a ' + formatBRL(latestCalc.maxInterval80) : '—'],
+            ['Intervalo de Confiança 80% da média', latestCalc.minInterval80 && latestCalc.maxInterval80 ? formatBRL(latestCalc.minInterval80) + ' a ' + formatBRL(latestCalc.maxInterval80) : '—'],
+            ['Intervalo de Predição Individual 80%', predictionInterval?.min !== undefined && predictionInterval?.max !== undefined ? formatBRL(predictionInterval.min) + ' a ' + formatBRL(predictionInterval.max) : '—'],
+            ['Amostras válidas / excluídas', resultData.validSamplesCount !== undefined ? String(resultData.validSamplesCount) + ' / ' + String(resultData.excludedSamplesCount ?? 0) : 'Não aplicável'],
             ['R² / R² Ajustado', latestCalc.rSquared !== undefined ? latestCalc.rSquared.toFixed(4) + ' / ' + (latestCalc.adjustedRSquared ?? 0).toFixed(4) : 'Não aplicável'],
             ['Estatística F', latestCalc.fStatistic !== undefined ? formatNumber(latestCalc.fStatistic, 4) : 'Não aplicável'],
             ['Erro padrão', latestCalc.stdError !== undefined ? formatBRL(latestCalc.stdError) : 'Não aplicável'],
@@ -309,7 +313,6 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
         // @ts-expect-error jspdf-autotable attaches lastAutoTable
         y = doc.lastAutoTable.finalY + 8;
 
-        const resultData = latestCalc.results ?? {};
         const parameterData = latestCalc.parameters ?? {};
         const formulaTrace = Array.isArray(resultData.formulaTrace)
           ? resultData.formulaTrace.filter((item): item is string => typeof item === 'string')
