@@ -106,7 +106,7 @@ function composeContent(source: string, p: {
       const offers = samples.filter((sample) => sample.transactionType === 'oferta').length;
       const transactions = samples.filter((sample) => sample.transactionType === 'transacao').length;
       const unclassified = samples.length - offers - transactions;
-      const demoCount = samples.filter((sample) => sample.isDemo).length;
+      const demoCount = p.samples.filter((sample) => sample.isDemo).length;
       const locations = [...new Set(samples.map((sample) => [sample.neighborhood, sample.city, sample.state].filter(Boolean).join('/')).filter(Boolean))];
       return `A pesquisa incorporada contém ${samples.length} referências válidas, sendo ${offers} oferta(s) declarada(s), ${transactions} transação(ões) identificada(s) e ${unclassified} referência(s) sem natureza classificada; ${demoCount} registro(s) demonstrativo(s). Os preços unitários observados variam de ${formatBRL(unitPrices[0] || 0)}/m² a ${formatBRL(unitPrices[unitPrices.length - 1] || 0)}/m², com mediana de ${formatBRL(median)}/m². Localidades representadas: ${locations.length ? locations.join('; ') : 'não individualizadas nos registros'}. A amostra descreve apenas os dados efetivamente coletados; anúncios de oferta não comprovam negócios concluídos e, isoladamente, não permitem afirmar liquidez, velocidade de absorção ou equilíbrio entre oferta e procura.`;
     }
