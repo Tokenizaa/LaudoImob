@@ -195,14 +195,28 @@ export function buildReportProvenanceLedger(params: {
       case 'assumptions':
         refs.push({ type: 'technical_job', id: params.job.id });
         if (params.property) refs.push({ type: 'property', id: params.property.id });
-        refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
+        refs.push(...params.documents.map((doc) => ({
+          type: 'property_document',
+          id: doc.id,
+          sha256: doc.sha256,
+          extractionId: doc.extraction?.id,
+          extractionSha256: doc.extraction?.sourceSha256,
+          extractionReviewStatus: doc.extraction?.reviewStatus || 'ausente',
+        })));
         break;
       case 'methodology':
         refs.push(...params.calculations.map((calculation) => ({ type: 'calculation', id: calculation.id })));
         break;
       case 'annexes':
         if (params.property) refs.push({ type: 'property', id: params.property.id });
-        refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
+        refs.push(...params.documents.map((doc) => ({
+          type: 'property_document',
+          id: doc.id,
+          sha256: doc.sha256,
+          extractionId: doc.extraction?.id,
+          extractionSha256: doc.extraction?.sourceSha256,
+          extractionReviewStatus: doc.extraction?.reviewStatus || 'ausente',
+        })));
         refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({
           type: 'market_sample',
           id: sample.id,
