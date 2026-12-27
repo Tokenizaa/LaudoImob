@@ -172,6 +172,10 @@ export function ReportWorkspace({
         photoCount: photos.length,
         sections,
         templateSections: tpl.sections,
+        referenceDate: job.referenceDate,
+        responsibleName: responsible?.name || existing.responsibleName,
+        responsibleCouncil: responsible ? `${responsible.councilType} ${responsible.registrationNumber}` : existing.responsibleCouncil,
+        artRrtNumber: artRrt.trim() || existing.artRrtNumber || job.artRrtNumber,
       };
       const readinessResult = validateReportReadinessForEmission(readiness);
       if (!readinessResult.ready) {
