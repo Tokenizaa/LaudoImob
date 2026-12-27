@@ -46,6 +46,8 @@ function stablePdfFileId(seed: string): string {
 
 export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Promise<jsPDF> {
   const { organization, job, report, client, property, samples, calculations, findings, photos, documents = [] } = payload;
+  // Demonstration records must never enter a real issued valuation report.
+  const reportSamples = samples.filter((sample) => !sample.isDemo);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const referenceDate = job.referenceDate || '2000-01-01';
   doc.setCreationDate(`D:${referenceDate.replace(/-/g, '')}120000+00'00'`);
@@ -260,7 +262,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
     // Auto-insert Market Samples. Native templates and demo drafts use
     // distinct sources so each section renders only its own data.
     if (sec.autoSource === 'samples_and_calc' || sec.autoSource === 'samples') {
-      if (samples.length > 0) {
+      if (reportSamples.length > 0) {
         ensureSpace(34);
         autoTable(doc, {
           startY: y,
@@ -268,7 +270,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
           styles: { fontSize: 8, cellPadding: 2.2 },
           headStyles: { fillColor: [29, 78, 216], textColor: [255, 255, 255] },
           head: [['Cód.', 'Fonte', 'Tipo', 'Área (m²)', 'Preço Total', 'Unit. (R$/m²)', 'Situação']],
-          body: samples.map((sample) => [
+          body: reportSamples.map((sample) => [
             sample.code,
             sample.source.slice(0, 22) + (sample.snapshotSha256 ? '\nSHA-256: ' + sample.snapshotSha256.slice(0, 12) : ''),
             sample.transactionType === 'transacao' ? 'Trans.' : 'Oferta',
@@ -339,7 +341,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
           ? parameterData.factors.filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
           : [];
         if (factorRows.length > 0) {
-          const sampleCodes = new Map(samples.map((sample) => [sample.id, sample.code]));
+          const sampleCodes = new Map(reportSamples.map((sample) => [sample.id, sample.code]));
           ensureSpace(24);
           autoTable(doc, {
             startY: y,
