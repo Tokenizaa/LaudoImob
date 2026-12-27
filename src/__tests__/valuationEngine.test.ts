@@ -203,6 +203,17 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(res.sensitivity.length).toBe(5);
   });
 
+  it('forces offer factor to 1.00 for completed transactions and flags inconsistent inputs', () => {
+    const transactions: MarketSample[] = [
+      { id: 't1', code: 'T1', source: 'Registro público', transactionType: 'transacao', totalPrice: 100000, area: 100, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+      { id: 't2', code: 'T2', source: 'Registro público', transactionType: 'transacao', totalPrice: 110000, area: 100, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+      { id: 't3', code: 'T3', source: 'Registro público', transactionType: 'transacao', totalPrice: 120000, area: 100, factorOffer: 0.9, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
+    ];
+    const res = runFactorHomogenization(transactions, 100);
+    expect(res.homogenizedSamples.every((sample) => sample.totalFactor === 1)).toBe(true);
+    expect(res.warnings.some((warning) => warning.includes('transação realizada não pode receber fator de oferta'))).toBe(true);
+  });
+
   it('does not produce a comparative estimate without a valid subject area', () => {
     const res = runFactorHomogenization(sampleSet, 0);
     expect(res.canReportCentralEstimate).toBe(false);
