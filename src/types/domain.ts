@@ -492,6 +492,7 @@ export interface MarketSample {
   ageYears?: number;
   factorOffer?: number;
   factorOfferJustification?: string;
+  snapshotSha256?: string;
   factorLocation?: number;
   factorConservation?: number;
   factorArea?: number;
@@ -611,6 +612,7 @@ export interface MarketListingCandidate {
   conservation?: string;
   publishedAt?: string;
   collectedAt?: string;
+  snapshotSha256?: string;
   images?: MarketImage[];
   comparabilityScore?: number;
   validationIssues?: string[];
