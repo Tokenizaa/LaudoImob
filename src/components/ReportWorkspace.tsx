@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
-import { finalizeIssuedReportPdf, issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
+import { discardPendingIssuedReportPdf, finalizeIssuedReportPdf, issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import {
   REPORT_STATUS_LABELS,
@@ -216,7 +216,12 @@ export function ReportWorkspace({
         documents: documents.map(({ storagePath: _storagePath, ...document }) => document),
         referenceDate: job.referenceDate,
       });
-      await issueReportVersion(org.id, job.id, persistedReport, nextStatus, reason, readiness);
+      try {
+        await issueReportVersion(org.id, job.id, persistedReport, nextStatus, reason, readiness);
+      } catch (issueError) {
+        await discardPendingIssuedReportPdf(org.id, issuedDocumentId, reportId, versionNumber);
+        throw issueError;
+      }
       await finalizeIssuedReportPdf(org.id, issuedDocumentId, reportId, versionNumber);
       setShowRectify(false);
       setRectifyReason('');
