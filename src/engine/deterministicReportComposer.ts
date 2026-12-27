@@ -36,7 +36,7 @@ function composeContent(source: string, p: {
     case 'job_client':
     case 'inspection_meta':
       return [
-        `Contratante: ${textValue(p.client?.name || p.job.requesterName)}.`,
+        `Contratante: ${textValue(p.client?.name)}.`,
         `CPF/CNPJ: ${textValue(p.client?.document)}.`,
         `Objeto: ${p.job.title}. Objetivo: ${textValue(p.job.objective)}. Finalidade: ${textValue(p.job.purpose)}.`,
         `Data de referência: ${dateValue(p.job.referenceDate)}.`,
