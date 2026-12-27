@@ -896,9 +896,20 @@ export async function saveSample(
   data: Omit<MarketSample, 'id' | 'createdBy' | 'createdAt' | 'updatedAt'>,
   existingId?: string,
 ): Promise<string> {
+  if (!Number.isFinite(data.totalPrice) || data.totalPrice <= 0 || !Number.isFinite(data.area) || data.area <= 0) {
+    throw new Error('Informe preço total e área válidos antes de salvar a amostra.');
+  }
+  if (data.transactionType === 'oferta' && (
+    !Number.isFinite(data.factorOffer) || (data.factorOffer ?? 0) <= 0 || !data.factorOfferJustification?.trim()
+  )) {
+    throw new Error('Toda oferta precisa de fator positivo e justificativa técnica antes de ser salva.');
+  }
+  if (data.transactionType === 'transacao' && data.factorOffer !== undefined && Math.abs(data.factorOffer - 1) > 1e-9) {
+    throw new Error('Transações realizadas não podem receber fator de oferta diferente de 1,00.');
+  }
   const user = await requireUser();
   const id = existingId || makeId('smp');
-  const unitPrice = data.area > 0 ? data.totalPrice / data.area : 0;
+  const unitPrice = data.totalPrice / data.area;
   try {
     const client = getSupabaseClient();
     const row = camelToRow({ ...data, unitPrice } as Record<string, unknown>, {
@@ -912,6 +923,33 @@ export async function saveSample(
         .eq('id', id)
         .eq('organization_id', orgId)
         .eq('job_id', jobId);
+      if (error) throw error;
+    } else if (data.sourceCandidateId) {
+      const { data: existing, error: lookupError } = await client
+        .from('market_samples')
+        .select('id')
+        .eq('organization_id', orgId)
+        .eq('job_id', jobId)
+        .eq('source_candidate_id', data.sourceCandidateId)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (existing?.id) {
+        const { error } = await client
+          .from('market_samples')
+          .update(row)
+          .eq('id', existing.id)
+          .eq('organization_id', orgId)
+          .eq('job_id', jobId);
+        if (error) throw error;
+        return existing.id;
+      }
+      const { error } = await client.from('market_samples').insert({
+        id,
+        organization_id: orgId,
+        job_id: jobId,
+        created_by: user.id,
+        ...row,
+      });
       if (error) throw error;
     } else {
       const { error } = await client.from('market_samples').insert({
