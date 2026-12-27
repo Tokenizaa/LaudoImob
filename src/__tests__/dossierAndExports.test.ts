@@ -427,8 +427,8 @@ describe('deterministic technical report PDF', () => {
       } as TechnicalReport,
       property: sampleProperty,
       samples: [
-        { id: 'real-sample', code: 'AM-01', source: 'Fonte pública real', transactionType: 'oferta', totalPrice: 500000, area: 100, unitPrice: 5000, createdBy: 'uid_owner' },
-        { id: 'demo-sample', code: 'DEMO-01', source: 'Registro demonstrativo', transactionType: 'oferta', totalPrice: 990000, area: 100, unitPrice: 9900, isDemo: true, createdBy: 'uid_owner' },
+        { id: 'real-sample', code: 'AM-01', source: 'Fonte pública real', transactionType: 'oferta' as const, totalPrice: 500000, area: 100, unitPrice: 5000, createdBy: 'uid_owner' },
+        { id: 'demo-sample', code: 'DEMO-01', source: 'Registro demonstrativo', transactionType: 'oferta' as const, totalPrice: 990000, area: 100, unitPrice: 9900, isDemo: true, createdBy: 'uid_owner' },
       ],
       calculations: [],
       findings: [],
