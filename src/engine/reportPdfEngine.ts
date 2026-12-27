@@ -33,9 +33,29 @@ export interface PdfBuildPayload {
   documents?: PropertyDocument[];
 }
 
+function stablePdfFileId(seed: string): string {
+  const hashes = [2166136261, 2246822519, 3266489917, 668265263];
+  for (let index = 0; index < seed.length; index += 1) {
+    const code = seed.charCodeAt(index);
+    for (let slot = 0; slot < hashes.length; slot += 1) {
+      hashes[slot] = Math.imul(hashes[slot] ^ (code + slot), 16777619 + slot * 2);
+    }
+  }
+  return hashes.map((hash) => (hash >>> 0).toString(16).padStart(8, '0')).join('').toUpperCase();
+}
+
 export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Promise<jsPDF> {
   const { organization, job, report, client, property, samples, calculations, findings, photos, documents = [] } = payload;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const referenceDate = job.referenceDate || '2000-01-01';
+  doc.setCreationDate(new Date(`${referenceDate}T12:00:00.000Z`));
+  doc.setFileId(stablePdfFileId(`${report.id}|${report.activeVersion}|${job.id}|${referenceDate}`));
+  doc.setProperties({
+    title: report.title || job.title,
+    subject: `${MODALITY_LABELS[job.modality]} — ${job.code || job.id}`,
+    author: report.responsibleName || organization.name,
+    creator: 'LaudoImob Deterministic Report Engine 2.0.0',
+  });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 18;
