@@ -20,13 +20,11 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
-import { ClientsView, type ClientWorkspaceContext } from './components/ClientsView';
 import { CreationFlow } from './components/CreationFlow';
 import { DashboardView } from './components/DashboardView';
-import { DocumentCenterView } from './components/DocumentCenterView';
+import { OperationFoundationView } from './domains/operacao/OperationFoundationView';
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { FieldMobileMode } from './components/FieldMobileMode';
 import { FirstAccessOnboarding } from './components/FirstAccessOnboarding';
 import { JobCreationOnboarding } from './components/JobCreationOnboarding';
 import {
@@ -34,8 +32,6 @@ import {
   type IntelligenceMetaCounts,
   type IntelligenceSection,
 } from './components/IntelligenceCenterView';
-import { JobDetailView } from './components/JobDetailView';
-import { JobsListView } from './components/JobsListView';
 import { LandingPageView } from './components/LandingPageView';
 import { OfflineConflictReview } from './components/OfflineConflictReview';
 import { OfflineBanner, PWAInstallButton } from './components/PWAInstallButton';
@@ -45,8 +41,6 @@ import {
   PublicDocsCenterView,
   PublicGuideDetailView,
 } from './components/PublicDocsCenterView';
-import { PropertiesView } from './components/PropertiesView';
-import { DOSSIER_TABS, PropertyDossierView, type DossierTab } from './components/PropertyDossierView';
 import { SettingsView } from './components/SettingsView';
 import { SuperAdminWorkspace } from './components/SuperAdminWorkspace';
 import { PlatformChatWorkspace } from './components/PlatformChatWorkspace';
@@ -204,10 +198,8 @@ export default function App() {
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
-  const [clientWorkspaceContext, setClientWorkspaceContext] = useState<ClientWorkspaceContext | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [onboardingInitialProjectId, setOnboardingInitialProjectId] = useState<string | null>(null);
-  const [dossierTab, setDossierTab] = useState<DossierTab>('visao_geral');
   const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(false);
   const [tutorialsMenuOpen, setTutorialsMenuOpen] = useState(false);
   const [tutorialCategory, setTutorialCategory] = useState<TutorialCategoryId | null>(null);
@@ -1539,49 +1531,8 @@ export default function App() {
               <PlatformChatWorkspace currentUserName={user.displayName || user.email || 'Super Admin'} />
             ) : isPlatformAdminView ? (
               <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} onEnterSupport={enterCompanySupport} currentUserName={user.displayName || user.email || 'Super Admin'} />
-            ) : loadingOrgData &&
-            jobs.length === 0 &&
-            clients.length === 0 &&
-            properties.length === 0 ? (
-              <div className="rounded-xl border border-line bg-surface p-10 text-center text-sm text-ink-muted">
-                Carregando registros da organização...
-              </div>
-            ) : selectedJob ? (
-              <JobDetailView
-                org={activeOrgRequired}
-                role={role}
-                job={selectedJob}
-                clients={clients}
-                properties={properties}
-                professionals={professionals}
-                templates={templates}
-                onBack={() => setSelectedJob(null)}
-                backLabel={clientWorkspaceContext?.projectId ? 'Voltar para o projeto' : clientWorkspaceContext?.clientId ? 'Voltar para o cliente' : 'Voltar aos trabalhos'}
-                onOpenPropertyDossier={(property) => openPropertyDossier(property, clientWorkspaceContext)}
-                onJobUpdated={refreshOrgData}
-                onQueueChanged={refreshQueue}
-              />
-            ) : selectedProperty ? (
-              <PropertyDossierView
-                org={activeOrgRequired}
-                role={role}
-                property={selectedProperty}
-                clients={clients}
-                jobs={jobs}
-                onBack={() => {
-                  setSelectedProperty(null);
-                  if (clientWorkspaceContext) setNav('clients');
-                }}
-                backLabel={clientWorkspaceContext?.projectId ? 'Voltar para o projeto' : clientWorkspaceContext?.clientId ? 'Voltar para o cliente' : 'Voltar para imóveis'}
-                onPropertyUpdated={refreshOrgData}
-                onOpenJob={(job) => openJobDetail(job, clientWorkspaceContext)}
-                onCreateJobForProperty={(propId, mod) => {
-                  setSelectedProperty(null);
-                  handleCreateJobForProperty(propId, mod);
-                }}
-                activeTab={dossierTab}
-                onTabChange={setDossierTab}
-              />
+            ) : selectedJob || selectedProperty || nav === 'clients' || nav === 'properties' || nav === 'jobs' || nav === 'documents' || nav === 'field' ? (
+              <OperationFoundationView />
             ) : nav === 'dashboard' ? (
               <DashboardView
                 properties={properties}
@@ -1602,86 +1553,6 @@ export default function App() {
                 onOpenJob={openJobDetail}
                 canManageMembers={hasPermission(role, 'members.manage')}
                 onNavigate={(target) => navigateTo(target)}
-              />
-            ) : nav === 'properties' ? (
-              <PropertiesView
-                orgId={activeOrgRequired.id}
-                role={role}
-                properties={properties}
-                clients={clients}
-                jobs={jobs}
-                documents={allDocuments}
-                evidence={allEvidence}
-                onOpenDossier={openPropertyDossier}
-                openCreateRequest={propertyCreateRequest}
-                initialProjectId={propertyInitialProjectId}
-                onRequestCreate={startPropertyCreation}
-                onCreateRequestHandled={() => setPropertyCreateRequest(0)}
-                onPropertyCreated={async (created, options) => {
-                  openPropertyDossier(created, created.projectId ? { area: 'projects', clientId: created.clientId, projectId: created.projectId } : null);
-                  if (options.startAutoResearch) {
-                    void triggerPropertyAutoResearch({
-                      orgId: activeOrgRequired.id,
-                      property: created,
-                      triggerReason: 'cadastro_inicial',
-                    })
-                      .then(() => refreshOrgData())
-                      .catch(() => {});
-                  }
-                  await refreshOrgData();
-                }}
-                onRefresh={refreshOrgData}
-              />
-            ) : nav === 'documents' ? (
-              <DocumentCenterView
-                org={activeOrgRequired}
-                properties={properties}
-                jobs={jobs}
-                documents={allDocuments}
-                evidence={allEvidence}
-                onOpenPropertyDossier={openPropertyDossier}
-                onRefresh={refreshOrgData}
-              />
-            ) : nav === 'field' ? (
-              <FieldMobileMode
-                orgId={activeOrgRequired.id}
-                jobs={jobs}
-                properties={properties}
-                queue={offlineQueue}
-                onRefreshQueue={refreshQueue}
-                onRefreshJobs={refreshOrgData}
-              />
-            ) : nav === 'clients' ? (
-              <ClientsView
-                orgId={activeOrgRequired.id}
-                role={role}
-                clients={clients}
-                jobs={jobs}
-                properties={properties}
-                onOpenJob={openJobDetail}
-                onOpenPropertyDossier={openPropertyDossier}
-                initialContext={clientWorkspaceContext}
-                onCreateJobForProject={startWorkCreationForProject}
-                onCreatePropertyForProject={startPropertyCreationForProject}
-                canCreateJobs={hasPermission(role, 'jobs.create')}
-                canCreateProperties={hasPermission(role, 'properties.write')}
-                openCreateRequest={clientCreateRequest}
-                onRequestCreate={startClientCreation}
-                onCreateRequestHandled={() => setClientCreateRequest(0)}
-                onRefresh={refreshOrgData}
-              />
-            ) : nav === 'jobs' ? (
-              <JobsListView
-                orgId={activeOrgRequired.id}
-                role={role}
-                jobs={jobs}
-                clients={clients}
-                properties={properties}
-                professionals={professionals}
-                onCreateJob={handleCreateJob}
-                onOpenJob={openJobDetail}
-                onOpenPropertyDossier={openPropertyDossier}
-                onRefresh={refreshOrgData}
               />
             ) : nav === 'intelligence' ? (
               <IntelligenceCenterView
@@ -1721,7 +1592,7 @@ export default function App() {
                 templates={templates}
                 onRefresh={refreshOrgData}
               />
-            )}
+            )}}
           </main>
 
           {showCreationFlow && (
