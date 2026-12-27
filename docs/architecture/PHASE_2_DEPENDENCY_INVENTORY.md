@@ -27,7 +27,7 @@ A Fase 1 registrou 802 caminhos em um commit anterior. Antes das alterações de
 - A navegação empresarial continua baseada em estado React (`nav`, `selectedJob`, `selectedProperty` e contexto do cliente/projeto), dentro da rota privada `/app`.
 - `src/lib/navigation.ts` define os destinos do dashboard empresarial.
 - `src/lib/platformNavigation.ts` define agora somente destinos de administração SaaS.
-- `src/components/SuperAdminWorkspace.tsx` mantém a gestão global de empresas, usuários, convites, financeiro, agentes, execuções e auditoria.
+- `src/components/SuperAdminWorkspace.tsx` mantém a gestão global de empresas, usuários, convites, financeiro, agentes, execuções e auditoria. As telas próprias de usuários, convites e agentes foram completadas; antes, seus destinos apareciam na navegação, mas caíam na visão geral sem conteúdo específico.
 - Os componentes `PlatformProjectsView.tsx` e `PlatformClientsView.tsx` foram removidos, assim como seus destinos de navegação e links internos.
 - Métricas agregadas de projetos, clientes, imóveis e trabalhos podem continuar na visão geral global; não são CRUDs paralelos.
 
@@ -100,7 +100,7 @@ Isso confirma que o Super Admin possui privilégio global no banco. O contexto d
 - O identificador da sessão é associado ao contexto de auditoria do `dataService`, prefixando com `[SUPORTE <id>]` os eventos emitidos por chamadas a `logAudit`.
 - O contexto é limpo ao sair da sessão ou ao encerrar a autenticação.
 
-**Primeira contraprova das escritas diretas:** no dashboard empresarial, foram localizadas escritas diretas em `ClientsView.tsx` (projetos, vínculos de cliente, vínculos de imóvel e trabalho) e `JobCreationOnboarding.tsx` (criação de projeto, vínculo do cliente e vínculo do imóvel). Foram adicionados eventos `logAudit` nesses caminhos, que agora recebem o prefixo da sessão de suporte. Os demais fluxos de persistência revisados passam pelo `dataService`, que já emite eventos de auditoria em suas operações principais.\n\n**Limite conhecido:** `logAudit` é best-effort para operações normais e captura falhas sem interromper a mutação. A correlação por sessão melhora a rastreabilidade das mutações que já chamam essa função, mas não prova que toda escrita direta em rotas de servidor, agentes ou componentes ainda não revisados esteja auditada. A auditoria de escritas restantes continua pendente.
+**Primeira contraprova das escritas diretas:** no dashboard empresarial, foram localizadas escritas diretas em `ClientsView.tsx` (projetos, vínculos de cliente, vínculos de imóvel e trabalho) e `JobCreationOnboarding.tsx` (criação de projeto, vínculo do cliente e vínculo do imóvel). Foram adicionados eventos `logAudit` nesses caminhos, que agora recebem o prefixo da sessão de suporte. Os demais fluxos de persistência revisados passam pelo `dataService`, que já emite eventos de auditoria em suas operações principais.\n\n**Auditoria administrativa global:** as mutações de empresas, usuários, papéis empresariais, agentes, convites, assinaturas e cobranças usam um registrador comum para `platform_audit_logs`. A interface diferencia a alteração aplicada de uma falha no registro de auditoria.\n\n**Limite conhecido:** `logAudit` é best-effort para operações empresariais normais e captura falhas sem interromper a mutação. A correlação por sessão melhora a rastreabilidade das mutações que já chamam essa função, mas não prova que toda escrita direta em rotas de servidor, agentes ou componentes ainda não revisados esteja auditada. A auditoria de escritas restantes continua pendente.
 
 ## 6. Preservação do banco e arquivos
 
@@ -110,7 +110,7 @@ Não foi executada alteração de schema, exclusão de tabela, limpeza de bucket
 
 1. Concluir o inventário de escritas diretas nas rotas de servidor, agentes e componentes restantes, validando cobertura de auditoria.
 2. Registrar os contratos de cálculo, pesquisa, inspeção, PDF e dossiê com fixtures e resultados de referência.
-3. Revisar a gestão global de empresas, usuários, convites, financeiro, agentes e auditoria sem reintroduzir CRUD operacional paralelo.
+3. Concluir a contraprova de todos os caminhos de mutação global e empresarial, inclusive rotas de servidor e agentes, sem reintroduzir CRUD operacional paralelo.
 4. Executar E2E real do Super Admin: entrar em empresa, abrir dashboard, consultar registros, executar uma manutenção controlada, conferir auditoria e retornar.
 5. Continuar a limpeza de dependências órfãs e endpoints sem consumidores comprovados.
 6. Manter build, lint e testes verdes a cada lote.
