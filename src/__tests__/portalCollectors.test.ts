@@ -62,6 +62,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
     const objects = extractJsonLd(htmlQuintoAndar);
     const listing = objects.find((o) => o['@type'] === 'RealEstateListing');
     expect(listing).toBeDefined();
+    if (!listing) throw new Error('JSON-LD RealEstateListing não encontrado no fixture.');
     expect(listing.offers.price).toBe(480000);
     expect(listing.offers.priceCurrency).toBe('BRL');
     expect(listing.about.floorSize.value).toBe(45);
