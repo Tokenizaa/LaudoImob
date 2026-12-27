@@ -71,6 +71,15 @@ export function parsePortalNumber(value: unknown): number | undefined {
   return Number.isFinite(number) && number > 0 ? number : undefined;
 }
 
+/** Coordenadas preservam o sinal: no Brasil, latitude e longitude normalmente são negativas. */
+function parseCoordinate(value: unknown, maxAbsoluteValue: number): number | undefined {
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  const raw = typeof value === 'string' ? value.trim().replace(',', '.') : value;
+  if (typeof raw === 'string' && !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) return undefined;
+  const coordinate = Number(raw);
+  return Number.isFinite(coordinate) && Math.abs(coordinate) <= maxAbsoluteValue ? coordinate : undefined;
+}
+
 function safeUrl(raw: string, allowedDomains?: readonly string[]): URL | null {
   const url = validateSafeOutboundHttpsUrl(raw);
   if (!url) return null;
@@ -218,9 +227,10 @@ export function extractListingFromHtml(
   const title = clean(candidate.name || offeredItem.name || metaContent(html, 'og:title'), 220);
   const description = clean(candidate.description || offeredItem.description || metaContent(html, 'og:description'), 900);
   const propertyType = listingType(candidate, title, criteria.propertyType);
-  const geo = candidate.geo || addressValue.geo || {};
-  const latitude = parsePortalNumber(geo.latitude);
-  const longitude = parsePortalNumber(geo.longitude);
+  // JSON-LD de portais costuma aninhar GeoCoordinates em about.geo/itemOffered.geo.
+  const geo = candidate.geo || offeredItem.geo || about.geo || addressValue.geo || {};
+  const latitude = parseCoordinate(geo.latitude, 90);
+  const longitude = parseCoordinate(geo.longitude, 180);
   const images = buildMarketImages(html, objects, listingUrl, sourceName);
   const externalId = listingUrl.match(/(?:imovel|propriedades|anuncio|imovel-)[/\-]?(\d{5,})/i)?.[1];
 
