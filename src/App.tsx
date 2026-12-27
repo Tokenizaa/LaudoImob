@@ -1464,7 +1464,7 @@ export default function App() {
                 templates={templates}
                 onRefresh={refreshOrgData}
               />
-            )}}
+            )}
           </main>
 
           {showJobOnboarding && (
