@@ -19,6 +19,9 @@ describe('deterministic report composer', () => {
       { id: 's2', number: '2', title: 'Documentação', content: 'Relação de documentos examinados.', autoSource: 'property_docs', required: true },
       { id: 's3', number: '3', title: 'Diagnóstico de Mercado', content: 'Apresentar diagnóstico do mercado local.', autoSource: 'market_diagnosis', required: true },
       { id: 's4', number: '4', title: 'Análise Técnica', content: 'Apresentar análise técnica manual.', required: true },
+      { id: 's5', number: '5', title: 'Pressupostos', content: 'Descrever premissas e limitações.', autoSource: 'assumptions', required: true },
+      { id: 's6', number: '6', title: 'Metodologia', content: 'Indicar método e modelo.', autoSource: 'methodology', required: true },
+      { id: 's7', number: '7', title: 'Anexos', content: 'Listar anexos.', autoSource: 'annexes', required: true },
     ];
     const params = {
       templateSections,
@@ -26,6 +29,7 @@ describe('deterministic report composer', () => {
         ...templateSections.slice(0, 2),
         templateSections[2],
         { ...templateSections[3], content: 'O mercado local apresenta oferta observável no período de referência.' },
+        ...templateSections.slice(4),
       ],
       job,
       documents: [],
@@ -50,6 +54,9 @@ describe('deterministic report composer', () => {
     expect(first[2].content).toContain('3 referências válidas');
     expect(first[2].content).toContain('1 transação(ões)');
     expect(first[3].content).toBe('O mercado local apresenta oferta observável no período de referência.');
+    expect(first[4].content).toContain('Não há ressalvas específicas registradas');
+    expect(first[5].content).toContain('Método de avaliação e memória de cálculo ainda não registrados');
+    expect(first[6].content).toContain('Anexo I — memória de cálculo: pendente');
     const refreshed = buildDeterministicReportSections({
       ...params,
       currentSections: first,
