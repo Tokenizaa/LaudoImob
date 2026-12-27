@@ -576,6 +576,7 @@ export function runFactorHomogenization(
     precisionGrade: classifyPrecision(amplitudePct),
     formulaTrace: [
       `n efetivo saneado = ${n} (ofertas = ${prov.offerCount}, transações = ${prov.transactionCount}, excluídas/fora faixa = ${excludedCount + (activeItems.length - sanitized.length)})`,
+      `Base: ${prov.offerCount} oferta(s) com fator de oferta justificado; ${prov.transactionCount} transação(ões) com fator 1,00`,
       `PU_hom,i = (Preço_i / Área_i) × F_oferta × F_localização × F_conservação × F_área`,
       `Saneamento ±30%: [R$ ${sanMin.toFixed(2)} ; R$ ${sanMax.toFixed(2)}]/m² | Diagnóstico IQR: [R$ ${iqrLower.toFixed(2)} ; R$ ${iqrUpper.toFixed(2)}]/m²`,
       `Estimativa pontual unitária = R$ ${mean.toFixed(2)}/m² (DP = R$ ${stdDev.toFixed(2)}, CV = ${cv.toFixed(1)}%)`,
