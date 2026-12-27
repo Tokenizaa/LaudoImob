@@ -1,4 +1,5 @@
-import type { MarketProviderStatus, MarketSearchCriteria } from '../types/domain.ts';
+import { createHash } from 'node:crypto';
+import type { MarketListingCandidate, MarketProviderStatus, MarketSearchCriteria } from '../types/domain.ts';
 import {
   deduplicateCandidates,
   normalizeAndScoreCandidate,
@@ -7,6 +8,26 @@ import {
 } from '../engine/marketResearchEngine.ts';
 import { executeMarketSearch, listMarketProviderStatuses } from './marketResearch.ts';
 import { collectNationalMarketEvidence } from './nationalMarketCollectors.ts';
+
+function canonicalSnapshotValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalSnapshotValue);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>)
+        .filter(([, entry]) => entry !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, entry]) => [key, canonicalSnapshotValue(entry)]),
+    );
+  }
+  return value;
+}
+
+function attachNormalizedSnapshotHash(candidate: MarketListingCandidate): MarketListingCandidate {
+  const { snapshotSha256: _previousHash, ...snapshot } = candidate;
+  const canonical = JSON.stringify(canonicalSnapshotValue(snapshot));
+  const snapshotSha256 = createHash('sha256').update(canonical).digest('hex');
+  return { ...candidate, snapshotSha256 };
+}
 
 export async function executeNationalMarketSearch(criteria: MarketSearchCriteria) {
   const base = await executeMarketSearch(criteria);
@@ -17,6 +38,7 @@ export async function executeNationalMarketSearch(criteria: MarketSearchCriteria
   const catalogCount = base.candidates.filter(c => c.transactionType === 'referencia' || c.dataNature === 'outra_referencia').length;
   const existingComparables = base.candidates.filter(c => c.transactionType !== 'referencia' && c.dataNature !== 'outra_referencia');
   const candidates = deduplicateCandidates([...existingComparables, ...collectedCandidates]);
+  const candidatesWithHashes = candidates.map(attachNormalizedSnapshotHash);
   const counts = summarizeCandidatesCounts(candidates);
   const providersQueried = [...base.providersQueried, ...collected.providers];
   const transactionCount = candidates.filter(c => c.dataNature === 'transacao' && c.totalPrice && c.area).length;
@@ -39,7 +61,7 @@ export async function executeNationalMarketSearch(criteria: MarketSearchCriteria
   ].join('; ') + '. A cobertura depende da publicação dos dados, da estrutura das páginas e dos termos de acesso das fontes.';
   return {
     ...base,
-    candidates,
+    candidates: candidatesWithHashes,
     counts,
     providersQueried,
     warnings: Array.from(new Set(warnings)),
