@@ -496,6 +496,9 @@ export function validateReportReadinessForEmission(params: {
   sections?: Array<{ id: string; content: string; title?: string }>;
   templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
   referenceDate?: string;
+  clientName?: string;
+  objective?: string;
+  purpose?: string;
   responsibleName?: string;
   responsibleCouncil?: string;
   artRrtNumber?: string;
@@ -506,6 +509,9 @@ export function validateReportReadinessForEmission(params: {
   if (params.property?.isDemo) {
     blockers.push('O imóvel está marcado como demonstrativo. Substitua-o por um cadastro real e verificado antes da emissão.');
   }
+  if (!params.clientName?.trim()) blockers.push('Contratante/solicitante não identificado no trabalho técnico.');
+  if (!params.objective?.trim()) blockers.push('Objetivo da avaliação ou perícia não definido.');
+  if (!params.purpose?.trim()) blockers.push('Finalidade da avaliação ou perícia não definida.');
   if (!params.referenceDate?.trim()) blockers.push('Data de referência do trabalho técnico não definida.');
   if (!params.responsibleName?.trim()) blockers.push('Responsável técnico não identificado no laudo.');
   if (!params.responsibleCouncil?.trim()) blockers.push('Registro profissional do responsável técnico não informado.');
