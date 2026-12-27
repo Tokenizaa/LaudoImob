@@ -694,6 +694,11 @@ export function ValuationWorkspace({
                       </td>
                       <td className="px-3.5 py-2.5">
                         <p>{s.source}</p>
+                        {s.transactionType === 'oferta' && (
+                          <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
+                            Fator de oferta {formatNumber(s.factorOffer ?? 1)} · {s.factorOfferJustification || 'Justificativa técnica pendente'}
+                          </p>
+                        )}
                         <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-muted)] mt-0.5">
                           {safeUrl && (
                             <a
