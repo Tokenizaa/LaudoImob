@@ -57,6 +57,7 @@ export function ReportWorkspace({
   const existing = reports[0];
   const defaultTemplate =
     templates.find((t) => t.id === (existing?.templateId || job.templateId)) ||
+    templates.find((template) => template.modality === job.modality && template.isActive !== false) ||
     getDefaultTemplateForModality(job.modality);
 
   const [selectedTemplateId, setSelectedTemplateId] = useState(defaultTemplate.id);
