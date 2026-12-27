@@ -68,7 +68,7 @@ describe('property document extraction', () => {
       }),
     });
 
-    expect(result.status).toBe('concluido');
+    expect(result.status).toBe('revisao_necessaria');
     expect(result.modelName).toBe('vision-test-model');
     expect(result.fieldEvidence[0].evidenceVerified).toBe(false);
   });
