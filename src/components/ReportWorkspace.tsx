@@ -127,9 +127,9 @@ export function ReportWorkspace({
         job.id,
         {
           title: title.trim(),
-          templateId: existing?.templateId || tpl.id,
-          templateVersion: existing?.templateVersion || tpl.version,
-          normativeEdition: existing?.normativeEdition || tpl.normativeEdition,
+          templateId: tpl.id,
+          templateVersion: tpl.version,
+          normativeEdition: tpl.normativeEdition || existing?.normativeEdition,
           status: nextStatus ?? existing?.status ?? 'rascunho',
           activeVersion: existing?.activeVersion ?? 1,
           locked: existing?.locked ?? false,
@@ -170,9 +170,9 @@ export function ReportWorkspace({
         job.id,
         {
           title: title.trim(),
-          templateId: existing.templateId || tpl.id,
-          templateVersion: existing.templateVersion || tpl.version,
-          normativeEdition: existing.normativeEdition || tpl.normativeEdition,
+          templateId: tpl.id,
+          templateVersion: tpl.version,
+          normativeEdition: tpl.normativeEdition || existing.normativeEdition,
           status: existing.status,
           activeVersion: existing.activeVersion,
           locked: false,
@@ -272,7 +272,7 @@ export function ReportWorkspace({
 
   const handleExportPdf = async () => {
     const tpl = templates.find((t) => t.id === selectedTemplateId) || defaultTemplate;
-    const reportObj: TechnicalReport = existing ? { ...existing, sections } : {
+    const reportObj: TechnicalReport = existing ? { ...existing, templateId: tpl.id, templateVersion: tpl.version, normativeEdition: tpl.normativeEdition, sections } : {
       id: 'preview',
       title,
       templateId: tpl.id,
