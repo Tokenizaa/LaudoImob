@@ -1987,7 +1987,7 @@ export function PropertyDossierView({
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
-                          {j.code || j.id.slice(0, 8)} · {MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
+                          {j.code ? `${j.code} · ` : ''}{MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
                         </p>
                         <h3 className="text-[15px] font-semibold text-[var(--text-primary)] mt-0.5">{j.title}</h3>
                       </div>
@@ -2055,12 +2055,12 @@ export function PropertyDossierView({
                 <div key={j.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="font-mono text-[14px] text-[var(--text-muted)] tabular-nums">
-                      {j.code || j.id.slice(0, 8)} · {MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
+                      {j.code ? `${j.code} · ` : ''}{MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
                       {j.referenceDate ? ` · Data-base ${j.referenceDate}` : ''}
                     </p>
                     <p className="text-[15px] font-semibold text-[var(--text-primary)] mt-0.5">{j.title}</p>
                     <p className="text-[14px] text-[var(--text-muted)] mt-0.5 tabular-nums">
-                      {j.valuationMethod ? `Método: ${METHOD_LABELS[j.valuationMethod]}` : 'Método a definir'}
+                      {j.valuationMethod ? `Método: ${METHOD_LABELS[j.valuationMethod]}` : 'Método não informado'}
                       {j.estimatedValue ? ` · Valor estimado: ${formatBRL(j.estimatedValue)}` : ''}
                     </p>
                   </div>
