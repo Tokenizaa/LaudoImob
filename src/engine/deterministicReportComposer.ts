@@ -1,0 +1,100 @@
+import {
+  DOCUMENT_CATEGORY_LABELS,
+  METHOD_LABELS,
+  type CalculationRecord,
+  type Client,
+  type InspectionFinding,
+  type JobPhoto,
+  type MarketSample,
+  type Property,
+  type PropertyDocument,
+  type ReportSectionContent,
+  type TechnicalJob,
+} from '../types/domain.ts';
+import { formatBRL, formatNumber } from './valuationEngine.ts';
+
+const textValue = (value: string | number | undefined | null) =>
+  value === undefined || value === null || value === '' ? 'Não informado' : String(value);
+
+const dateValue = (value?: string) => value ? value.split('-').reverse().join('/') : 'Não informada';
+
+function composeContent(source: string, p: {
+  job: TechnicalJob; client?: Client; property?: Property; documents: PropertyDocument[];
+  samples: MarketSample[]; calculations: CalculationRecord[]; findings: InspectionFinding[];
+  photos: JobPhoto[]; responsibleName?: string; responsibleCouncil?: string;
+  artRrtNumber?: string; conclusions?: string;
+}): string {
+  const calc = [...p.calculations].sort((a, b) => b.versionNumber - a.versionNumber)[0];
+  const samples = p.samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
+  const photos = p.photos.filter((photo) => Boolean(photo.storagePath) && photo.storageBackend !== 'metadata_only');
+  switch (source) {
+    case 'job_client':
+    case 'inspection_meta':
+      return [
+        `Contratante: ${textValue(p.client?.name || p.job.requesterName)}.`,
+        `CPF/CNPJ: ${textValue(p.client?.document)}.`,
+        `Objeto: ${p.job.title}. Objetivo: ${textValue(p.job.objective)}. Finalidade: ${textValue(p.job.purpose)}.`,
+        `Data de referência: ${dateValue(p.job.referenceDate)}.`,
+        `Responsável técnico: ${textValue(p.responsibleName)} — ${textValue(p.responsibleCouncil)}. ART/RRT: ${textValue(p.artRrtNumber || p.job.artRrtNumber)}.`,
+        `Constatações registradas: ${p.findings.length}; fotografias com arquivo anexado: ${photos.length}.`,
+      ].join(' ');
+    case 'property_docs':
+      return p.documents.length
+        ? `Documentos cadastrados para exame: ${p.documents.length}. ${p.documents.map((d) => `${d.name} (${DOCUMENT_CATEGORY_LABELS[d.category]}, conferência: ${d.conferenceStatus}, arquivo: ${d.storagePath ? 'anexado' : 'não anexado'})`).join('; ')}. A análise deve respeitar o conteúdo efetivamente disponível e as ressalvas registradas.`
+        : 'Nenhum documento técnico ou registral foi anexado para exame nesta versão. A ausência documental deve ser tratada como limitação e não autoriza presumir matrícula, titularidade ou regularidade urbanística/ambiental.';
+    case 'property_details':
+      if (!p.property) return 'Imóvel não vinculado ao trabalho técnico. A caracterização física e locacional permanece pendente.';
+      return [
+        `Imóvel: ${p.property.title}; tipologia: ${p.property.category === 'urbano' ? 'urbana' : 'rural'} — ${p.property.propertyType}.`,
+        `Endereço: ${textValue(p.property.address)}; bairro/distrito: ${textValue(p.property.neighborhood)}; município/UF: ${p.property.city}/${p.property.state}.`,
+        `Matrícula: ${textValue(p.property.matricula)}; cartório: ${textValue(p.property.cartorio)}; inscrição imobiliária: ${textValue(p.property.inscricaoImobiliaria)}.`,
+        `Área do terreno: ${p.property.landArea ? `${formatNumber(p.property.landArea)} m²` : 'não informada'}; construída: ${p.property.builtArea ? `${formatNumber(p.property.builtArea)} m²` : 'não informada'}; privativa: ${p.property.privateArea ? `${formatNumber(p.property.privateArea)} m²` : 'não informada'}; útil: ${p.property.usefulArea ? `${formatNumber(p.property.usefulArea)} m²` : 'não informada'}; área rural: ${p.property.ruralAreaHa ? `${formatNumber(p.property.ruralAreaHa)} ha` : 'não informada/não aplicável'}.`,
+        `Padrão construtivo: ${textValue(p.property.constructiveStandard)}; conservação: ${textValue(p.property.conservationState)}; idade aparente: ${p.property.apparentAge === undefined ? 'não informada' : `${p.property.apparentAge} anos`}.`,
+        `Verificações cadastrais: ${p.property.fieldVerification ? Object.entries(p.property.fieldVerification).map(([k, v]) => `${k}: ${v}`).join('; ') : 'não registradas'}.`,
+      ].join(' ');
+    case 'calculation_summary':
+      return calc
+        ? `Método: ${METHOD_LABELS[calc.method]}; modelo: ${calc.modelName}; versão: v${calc.versionNumber}; valor estimado: ${calc.estimatedValue ? formatBRL(calc.estimatedValue) : 'não calculado'}; valor unitário: ${calc.estimatedUnitValue ? `${formatBRL(calc.estimatedUnitValue)}/m²` : 'não calculado'}; intervalo de 80%: ${calc.minInterval80 && calc.maxInterval80 ? `${formatBRL(calc.minInterval80)} a ${formatBRL(calc.maxInterval80)}` : 'não disponível'}; R²: ${calc.rSquared === undefined ? 'não disponível' : calc.rSquared.toFixed(4)}.`
+        : 'Não existe memória de cálculo versionada vinculada ao trabalho. O resultado não pode ser concluído até que o cálculo seja executado, revisado e salvo.';
+    case 'samples_and_calc':
+      return samples.length
+        ? `Foram incorporadas ${samples.length} amostras válidas à pesquisa. ${samples.map((s) => `${s.code}: ${s.source}; natureza: ${s.transactionType === 'transacao' ? 'transação' : 'oferta'}; preço: ${formatBRL(s.totalPrice)}; área: ${formatNumber(s.area)} m²; preço unitário: ${formatBRL(s.unitPrice || s.totalPrice / s.area)}/m²; coleta: ${dateValue(s.collectionDate || s.collectedAt)}; referência: ${s.listingUrl || s.externalId || 'não informada'}`).join(' | ')}. Conferir seleção e tratamento na memória de cálculo.`
+        : 'Não há amostras de mercado válidas incorporadas. A pesquisa e a memória de cálculo permanecem pendentes.';
+    case 'framing':
+      return calc
+        ? `Grau de fundamentação registrado: ${textValue(calc.framingGrade)}; grau de precisão: ${textValue(calc.precisionGrade)}; alertas do cálculo: ${calc.warnings?.length ? calc.warnings.join('; ') : 'nenhum alerta registrado pelo motor'} . O enquadramento deve ser conferido pelo responsável técnico frente à parte normativa aplicável.`
+        : 'Enquadramento de fundamentação e precisão não calculado. Não atribuir grau sem memória de cálculo e verificação dos critérios aplicáveis.';
+    case 'conclusion':
+      return calc
+        ? `Resultado matemático registrado: ${calc.estimatedValue ? formatBRL(calc.estimatedValue) : 'não disponível'}; valor unitário: ${calc.estimatedUnitValue ? `${formatBRL(calc.estimatedUnitValue)}/m²` : 'não disponível'}; intervalo de 80%: ${calc.minInterval80 && calc.maxInterval80 ? `${formatBRL(calc.minInterval80)} a ${formatBRL(calc.maxInterval80)}` : 'não calculado'}. ${p.conclusions?.trim() ? `Considerações do responsável técnico: ${p.conclusions.trim()}` : 'A interpretação final e o valor adotado dependem da revisão expressa do responsável técnico.'}`
+        : 'Conclusão de valor não gerada: inexiste memória de cálculo versionada e validada.';
+    case 'photos':
+      return photos.length
+        ? `O anexo contém ${photos.length} fotografia(s) com arquivo armazenado. ${photos.map((photo, i) => `Foto ${photo.number ?? i + 1}: ${photo.caption || photo.originalFileName || 'sem legenda'}; ambiente: ${photo.room}; data: ${dateValue(photo.takenDate)}`).join('; ')}.`
+        : 'Não há fotografias com arquivo binário anexado. O registro fotográfico permanece pendente e não pode ser substituído por imagens ilustrativas.';
+    case 'findings':
+      return p.findings.length
+        ? `Foram registradas ${p.findings.length} constatação(ões). ${p.findings.map((f, i) => `Item ${f.number ?? i + 1} — ${f.room}/${f.element}; tipo: ${f.statementType}; severidade: ${f.severity}; descrição: ${f.description}; recomendação: ${f.recommendation || 'não registrada'}`).join(' | ')}. Hipóteses permanecem identificadas como hipóteses.`
+        : 'Nenhuma constatação técnica foi registrada no trabalho até o momento.';
+    default:
+      return '';
+  }
+}
+
+export function buildDeterministicReportSections(params: {
+  templateSections: ReportSectionContent[]; currentSections: ReportSectionContent[];
+  job: TechnicalJob; client?: Client; property?: Property; documents: PropertyDocument[];
+  samples: MarketSample[]; calculations: CalculationRecord[]; findings: InspectionFinding[];
+  photos: JobPhoto[]; responsibleName?: string; responsibleCouncil?: string;
+  artRrtNumber?: string; conclusions?: string;
+}): ReportSectionContent[] {
+  const current = new Map(params.currentSections.map((section) => [section.id, section]));
+  return params.templateSections.map((templateSection) => {
+    const existing = current.get(templateSection.id);
+    const content = existing?.content?.trim() ?? '';
+    const isAuthored = content.length > 0 && content !== templateSection.content.trim();
+    if (!templateSection.autoSource || isAuthored) return { ...templateSection, ...(existing ?? {}) };
+    const generated = composeContent(templateSection.autoSource, params);
+    return { ...templateSection, ...(existing ?? {}), content: generated || content };
+  });
+}
