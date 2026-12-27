@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, FolderKanban, Plus, Search, Trash2, X, Building2, FileText } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, FolderKanban, Plus, Search, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { deleteClient, saveClient } from '../lib/dataService';
 import { getSupabaseClient } from '../lib/supabase';
