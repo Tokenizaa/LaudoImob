@@ -513,6 +513,9 @@ export interface MarketSample {
   factorOffer?: number;
   factorOfferJustification?: string;
   snapshotSha256?: string;
+  sourceCandidateId?: string;
+  sourceSnapshot?: Record<string, unknown>;
+  images?: MarketImage[];
   factorLocation?: number;
   factorConservation?: number;
   factorArea?: number;
