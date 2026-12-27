@@ -16,7 +16,6 @@ import {
 import { formatBRL, formatNumber } from '../engine/valuationEngine';
 import {
   listMarketCandidates,
-  listMarketSearches,
   saveMarketCandidatesBatch,
   saveMarketSearch,
   saveSample,
@@ -26,11 +25,8 @@ import { getAccessToken } from '../lib/supabase';
 import {
   DATA_NATURE_LABELS,
   type MarketListingCandidate,
-  type MarketProviderExecutionResult,
-  type MarketProviderStatus,
   type MarketSample,
   type MarketSearchCriteria,
-  type MarketSearchQueryRecord,
   type Property,
   type TechnicalJob,
 } from '../types/domain';
@@ -43,13 +39,6 @@ interface MarketResearchPanelProps {
   canWrite: boolean;
   onSamplesChanged: () => Promise<void>;
 }
-
-const PROVIDER_EXEC_LABEL: Record<MarketProviderExecutionResult['status'], string> = {
-  sucesso: 'Dados retornados',
-  vazio: 'Sem resultados',
-  nao_configurado: 'Não configurado',
-  erro: 'Falha na consulta',
-};
 
 const REVIEW_STATUS_LABEL: Record<MarketListingCandidate['reviewStatus'], string> = {
   pendente: 'Válido (pendente)',
@@ -71,8 +60,6 @@ export function MarketResearchPanel({
   const [criteria, setCriteria] = useState<MarketSearchCriteria>(initial.criteria);
   const [missingAttributes, setMissingAttributes] = useState<string[]>(initial.missingAttributes);
 
-  const [providers, setProviders] = useState<MarketProviderStatus[]>([]);
-  const [searches, setSearches] = useState<MarketSearchQueryRecord[]>([]);
   const [candidates, setCandidates] = useState<MarketListingCandidate[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [loadingSaved, setLoadingSaved] = useState(true);
@@ -92,11 +79,7 @@ export function MarketResearchPanel({
   const loadPersisted = useCallback(async () => {
     setLoadingSaved(true);
     try {
-      const [sList, cList] = await Promise.all([
-        listMarketSearches(orgId, job.id),
-        listMarketCandidates(orgId, job.id),
-      ]);
-      setSearches(sList);
+      const cList = await listMarketCandidates(orgId, job.id);
       setCandidates(cList);
     } catch {
       // ignore if user has no candidates yet
@@ -105,37 +88,10 @@ export function MarketResearchPanel({
     }
   }, [orgId, job.id]);
 
-  const loadProviders = useCallback(async () => {
-    try {
-      const token = await getAccessToken();
-      if (!token) return;
-      const res = await fetch('/api/market/providers', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ orgId, city: criteria.city, state: criteria.state }),
-      });
-      if (!res.ok) return;
-      const data = (await res.json()) as { providers?: MarketProviderStatus[] };
-      if (Array.isArray(data.providers)) {
-        setProviders(data.providers);
-      }
-    } catch {
-      // silent status refresh failure
-    }
-  }, [orgId, criteria.city, criteria.state]);
-
   useEffect(() => {
     loadPersisted();
   }, [loadPersisted]);
 
-  useEffect(() => {
-    loadProviders();
-  }, [loadProviders]);
-
-  const latestSearch = searches[0];
   const counts = useMemo(() => summarizeCandidatesCounts(candidates), [candidates]);
 
   const selectableCandidates = useMemo(
@@ -233,7 +189,6 @@ export function MarketResearchPanel({
       }
 
       await loadPersisted();
-      await loadProviders();
 
       if (returnedCandidates.length === 0) {
         setMessage({
