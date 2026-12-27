@@ -494,6 +494,10 @@ export function validateReportReadinessForEmission(params: {
   photoCount?: number;
   sections?: Array<{ id: string; content: string; title?: string }>;
   templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
+  referenceDate?: string;
+  responsibleName?: string;
+  responsibleCouncil?: string;
+  artRrtNumber?: string;
 }): { ready: boolean; blockers: string[] } {
   const blockers: string[] = [];
   // Demonstration properties may contain real listing photos but fictitious or estimated
@@ -501,6 +505,10 @@ export function validateReportReadinessForEmission(params: {
   if (params.property?.isDemo) {
     blockers.push('O imóvel está marcado como demonstrativo. Substitua-o por um cadastro real e verificado antes da emissão.');
   }
+  if (!params.referenceDate?.trim()) blockers.push('Data de referência do trabalho técnico não definida.');
+  if (!params.responsibleName?.trim()) blockers.push('Responsável técnico não identificado no laudo.');
+  if (!params.responsibleCouncil?.trim()) blockers.push('Registro profissional do responsável técnico não informado.');
+  if (!params.artRrtNumber?.trim()) blockers.push('ART/RRT não informada para o trabalho técnico.');
   if (params.sections && params.templateSections) {
     const generatedById = new Map(params.sections.map((section) => [section.id, section]));
     for (const templateSection of params.templateSections) {
