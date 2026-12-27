@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
-import { buildDeterministicReportSections } from '../engine/deterministicReportComposer';
+import { buildDeterministicReportSections, buildReportProvenanceLedger } from '../engine/deterministicReportComposer';
 import { discardPendingIssuedReportPdf, finalizeIssuedReportPdf, issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import {
@@ -234,6 +234,9 @@ export function ReportWorkspace({
       const issuedDocumentId = await storeIssuedReportPdf(org.id, job.id, property?.id, reportId, versionNumber, issuedPdf.output('blob'), {
         report: issuedReport,
         template: tpl,
+        claimLedger: buildReportProvenanceLedger({
+          sections: composedSections, job, client, property, documents, samples, calculations, findings, photos,
+        }),
         job,
         property,
         client,
