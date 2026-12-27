@@ -4,7 +4,7 @@ import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
 import { callNvidiaAgentModel } from './agentNvidiaClient.ts';
 
-export const DOCUMENT_EXTRACTION_VERSION = '1.0.0';
+export const DOCUMENT_EXTRACTION_VERSION = '1.1.0';
 const MAX_TEXT_CHARS = 100_000;
 const MAX_VISION_PAGES = 4;
 
