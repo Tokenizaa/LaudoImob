@@ -47,12 +47,29 @@ function composeContent(source: string, p: {
       return p.documents.length
         ? `Documentos cadastrados para exame: ${p.documents.length}. ${p.documents.map((d) => `${d.name} (${DOCUMENT_CATEGORY_LABELS[d.category]}, conferência: ${d.conferenceStatus}, arquivo: ${d.storagePath ? 'anexado' : 'não anexado'})`).join('; ')}. A análise deve respeitar o conteúdo efetivamente disponível e as ressalvas registradas.`
         : 'Nenhum documento técnico ou registral foi anexado para exame nesta versão. A ausência documental deve ser tratada como limitação e não autoriza presumir matrícula, titularidade ou regularidade urbanística/ambiental.';
+    case 'assumptions': {
+      const registeredLimits = [p.job.restrictions, p.job.notes, p.property?.notes].filter((value) => Boolean(value?.trim()));
+      const missingDocuments = p.documents.length === 0;
+      return [
+        registeredLimits.length
+          ? `Ressalvas e limitações registradas nos cadastros: ${registeredLimits.join(' | ')}.`
+          : 'Não há ressalvas específicas registradas nos campos do trabalho ou do imóvel; isso não significa comprovação de inexistência de limitações.',
+        missingDocuments
+          ? 'Não foram anexados documentos para exame nesta versão; titularidade, regularidade registral, urbanística e ambiental não devem ser presumidas.'
+          : `Foram cadastrados ${p.documents.length} documento(s); a extensão das conclusões documentais fica limitada ao conteúdo efetivamente examinado.`,
+        'Premissas não confirmadas por documento, vistoria ou fonte identificada devem permanecer explicitamente qualificadas como premissas e não como fatos.',
+      ].join(' ');
+    }
+    case 'methodology':
+      return calc
+        ? `Método registrado no trabalho: ${METHOD_LABELS[calc.method]}; modelo de cálculo: ${calc.modelName}; versão da memória: v${calc.versionNumber}. O método e os parâmetros apresentados são os efetivamente registrados pelo motor de cálculo. A justificativa técnica de escolha do método deve ser apresentada separadamente pelo responsável técnico.`
+        : 'Método de avaliação e memória de cálculo ainda não registrados. A metodologia não pode ser presumida nem definida automaticamente.';
     case 'property_details':
       if (!p.property) return 'Imóvel não vinculado ao trabalho técnico. A caracterização física e locacional permanece pendente.';
       return [
         `Imóvel: ${p.property.title}; tipologia: ${p.property.category === 'urbano' ? 'urbana' : 'rural'} — ${p.property.propertyType}.`,
         `Endereço: ${textValue(p.property.address)}; bairro/distrito: ${textValue(p.property.neighborhood)}; município/UF: ${p.property.city}/${p.property.state}.`,
-        `Matrícula: ${textValue(p.property.matricula)}; cartório: ${textValue(p.property.cartorio)}; inscrição imobiliária: ${textValue(p.property.inscricaoImobiliaria)}.`,
+        `Proprietário informado no cadastro: ${textValue(p.property.ownerName)}. Matrícula: ${textValue(p.property.matricula)}; cartório: ${textValue(p.property.cartorio)}; inscrição imobiliária: ${textValue(p.property.inscricaoImobiliaria)}.`,
         `Área do terreno: ${p.property.landArea ? `${formatNumber(p.property.landArea)} m²` : 'não informada'}; construída: ${p.property.builtArea ? `${formatNumber(p.property.builtArea)} m²` : 'não informada'}; privativa: ${p.property.privateArea ? `${formatNumber(p.property.privateArea)} m²` : 'não informada'}; útil: ${p.property.usefulArea ? `${formatNumber(p.property.usefulArea)} m²` : 'não informada'}; área rural: ${p.property.ruralAreaHa ? `${formatNumber(p.property.ruralAreaHa)} ha` : 'não informada/não aplicável'}.`,
         `Padrão construtivo: ${textValue(p.property.constructiveStandard)}; conservação: ${textValue(p.property.conservationState)}; idade aparente: ${p.property.apparentAge === undefined ? 'não informada' : `${p.property.apparentAge} anos`}.`,
         `Verificações cadastrais: ${p.property.fieldVerification ? Object.entries(p.property.fieldVerification).map(([k, v]) => `${k}: ${v}`).join('; ') : 'não registradas'}.`,
@@ -88,6 +105,20 @@ function composeContent(source: string, p: {
       return calc
         ? `Resultado matemático registrado: ${calc.estimatedValue ? formatBRL(calc.estimatedValue) : 'não disponível'}; valor unitário: ${calc.estimatedUnitValue ? `${formatBRL(calc.estimatedUnitValue)}/m²` : 'não disponível'}; intervalo de 80%: ${calc.minInterval80 && calc.maxInterval80 ? `${formatBRL(calc.minInterval80)} a ${formatBRL(calc.maxInterval80)}` : 'não calculado'}. ${p.conclusions?.trim() ? `Considerações do responsável técnico: ${p.conclusions.trim()}` : 'A interpretação final e o valor adotado dependem da revisão expressa do responsável técnico.'}`
         : 'Conclusão de valor não gerada: inexiste memória de cálculo versionada e validada.';
+    case 'annexes': {
+      const calc = [...p.calculations].sort((a, b) => b.versionNumber - a.versionNumber)[0];
+      const actualPhotos = p.photos.filter((photo) => Boolean(photo.storagePath) && photo.storageBackend !== 'metadata_only');
+      const actualDocuments = p.documents.filter((doc) => Boolean(doc.storagePath));
+      const activeSamples = p.samples.filter((sample) => !sample.excluded && !sample.isDemo);
+      return [
+        `Anexo I — memória de cálculo: ${calc ? `versão v${calc.versionNumber}, método ${METHOD_LABELS[calc.method]}` : 'pendente'}.`,
+        `Anexo II — pesquisa de mercado: ${activeSamples.length} referência(s) ativa(s) não demonstrativa(s).`,
+        `Anexo III — documentação: ${actualDocuments.length} arquivo(s) binário(s) anexado(s) de ${p.documents.length} documento(s) cadastrado(s).`,
+        `Anexo IV — registro fotográfico: ${actualPhotos.length} arquivo(s) original(is) armazenado(s).`,
+        `Anexo V — localização: ${p.property?.latitude != null && p.property?.longitude != null ? 'coordenadas cadastradas' : 'coordenadas não cadastradas'}.`,
+        'Os arquivos originais e as versões emitidas integram o dossiê eletrônico; esta relação não substitui a conferência de integridade do pacote.',
+      ].join(' ');
+    }
     case 'photos':
       return photos.length
         ? `O anexo contém ${photos.length} fotografia(s) com arquivo armazenado. ${photos.map((photo, i) => `Foto ${photo.number ?? i + 1}: ${photo.caption || photo.originalFileName || 'sem legenda'}; ambiente: ${photo.room}; data: ${dateValue(photo.takenDate)}`).join('; ')}.`
@@ -133,7 +164,20 @@ export function buildReportProvenanceLedger(params: {
         refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
         break;
       case 'property_details':
+      case 'assumptions':
+        refs.push({ type: 'technical_job', id: params.job.id });
         if (params.property) refs.push({ type: 'property', id: params.property.id });
+        refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
+        break;
+      case 'methodology':
+        refs.push(...params.calculations.map((calculation) => ({ type: 'calculation', id: calculation.id })));
+        break;
+      case 'annexes':
+        if (params.property) refs.push({ type: 'property', id: params.property.id });
+        refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
+        refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({ type: 'market_sample', id: sample.id })));
+        refs.push(...params.calculations.map((calculation) => ({ type: 'calculation', id: calculation.id })));
+        refs.push(...params.photos.map((photo) => ({ type: 'job_photo', id: photo.id, sha256: photo.sha256 })));
         break;
       case 'market_diagnosis':
       case 'samples_and_calc':
