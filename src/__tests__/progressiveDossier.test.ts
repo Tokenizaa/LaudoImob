@@ -181,6 +181,36 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     expect(result.blockers.some((blocker) => blocker.includes('demonstrativo'))).toBe(true);
   });
 
+  it('rejects a calculation whose method or numeric result does not match the appraisal', () => {
+    const common = {
+      property: { ...baseProperty, privateArea: 100 },
+      samples: [
+        { id: 'r1', code: 'R1', source: 'Fonte A', externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+        { id: 'r2', code: 'R2', source: 'Fonte A', externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+        { id: 'r3', code: 'R3', source: 'Fonte A', externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+      ],
+      hasSavedCalculation: true,
+      valuationMethod: 'comparativo_direto',
+      referenceDate: '2026-12-27',
+      responsibleName: 'Engenheiro Responsável',
+      responsibleCouncil: 'CREA 12345',
+      artRrtNumber: 'ART-12345',
+    };
+    const wrongMethod = validateReportReadinessForEmission({
+      ...common,
+      calculations: [{ id: 'calc1', versionNumber: 1, method: 'evolutivo', estimatedValue: 500000, estimatedUnitValue: 5000 }],
+    });
+    expect(wrongMethod.ready).toBe(false);
+    expect(wrongMethod.blockers.some((blocker) => blocker.includes('não corresponde'))).toBe(true);
+
+    const missingResult = validateReportReadinessForEmission({
+      ...common,
+      calculations: [{ id: 'calc2', versionNumber: 2, method: 'comparativo_direto' }],
+    });
+    expect(missingResult.ready).toBe(false);
+    expect(missingResult.blockers.some((blocker) => blocker.includes('valor estimado numérico válido'))).toBe(true);
+  });
+
   it('blocks issuance without a fixed reference date and identified professional responsibility', () => {
     const result = validateReportReadinessForEmission({
       property: { ...baseProperty, privateArea: 100 },
