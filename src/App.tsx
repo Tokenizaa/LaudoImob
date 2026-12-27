@@ -572,6 +572,7 @@ export default function App() {
     setShowCreationFlow(false);
     setOnboardingInitialModality(null);
     setOnboardingInitialPropertyId(null);
+    setOnboardingInitialProjectId(null);
     setSelectedJob(null);
     setSelectedProperty(property);
     setDossierTab('documentacao');
@@ -1640,10 +1641,12 @@ export default function App() {
               professionals={professionals}
               initialModality={onboardingInitialModality}
               initialPropertyId={onboardingInitialPropertyId}
+              initialProjectId={onboardingInitialProjectId}
               onClose={() => {
                 setShowJobOnboarding(false);
                 setOnboardingInitialModality(null);
                 setOnboardingInitialPropertyId(null);
+                setOnboardingInitialProjectId(null);
               }}
               onCreated={handleJobCreated}
             />
