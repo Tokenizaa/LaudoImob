@@ -1508,7 +1508,7 @@ export function PropertyDossierView({
             )}
           </div>
 
-          {showDocForm && canWriteTech && (
+          {showDocForm && canWriteDocuments && (
             <form
               onSubmit={handleAddDocument}
               className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-4"
@@ -1665,7 +1665,7 @@ export function PropertyDossierView({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {canWriteTech && !immutable ? (
+                      {canWriteDocuments && !immutable ? (
                         <select
                           aria-label="Situação do documento"
                           value={d.conferenceStatus}
