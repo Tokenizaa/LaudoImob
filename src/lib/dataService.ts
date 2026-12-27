@@ -1611,6 +1611,9 @@ export async function issueReportVersion(
     sections?: Array<{ id: string; content: string; title?: string }>;
     templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
     referenceDate?: string;
+    clientName?: string;
+    objective?: string;
+    purpose?: string;
     responsibleName?: string;
     responsibleCouncil?: string;
     artRrtNumber?: string;
