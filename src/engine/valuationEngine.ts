@@ -356,12 +356,12 @@ export function runFactorHomogenization(
   const inputHash = computeInputHash({
     mode: 'fatores',
     subjectArea,
-    samples: active.map((sample) => ({
-      id: sample.id, code: sample.code, totalPrice: sample.totalPrice, area: sample.area,
+    samples: samples.map((sample) => ({
+      id: sample.id, code: sample.code, totalPrice: sample.totalPrice, area: sample.area, excluded: sample.excluded, exclusionReason: sample.exclusionReason,
       transactionType: sample.transactionType, factorOffer: sample.factorOffer,
       factorOfferJustification: sample.factorOfferJustification, factorLocation: sample.factorLocation,
       factorConservation: sample.factorConservation, factorArea: sample.factorArea,
-      source: sample.source, listingUrl: sample.listingUrl, snapshotSha256: sample.snapshotSha256,
+      source: sample.source, listingUrl: sample.listingUrl, sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256,
     })),
   });
   const prov = countSampleProvenance(active);
