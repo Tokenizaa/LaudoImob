@@ -167,6 +167,7 @@ export function ReportWorkspace({
         property,
         samples,
         hasSavedCalculation: calculations.length > 0,
+        calculations,
         valuationMethod: job.valuationMethod ?? calculations[0]?.method,
         modality: job.modality,
         findingsCount: findings.length,
