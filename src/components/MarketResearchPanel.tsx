@@ -327,11 +327,11 @@ export function MarketResearchPanel({
       {/* Header & Primary Action */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
-          <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">
-            Pesquisa automatizada de imóveis comparáveis
+          <h3 className="text-[17px] font-semibold text-[var(--text-primary)]">
+            Encontrar imóveis comparáveis
           </h3>
-          <p className="mt-1 text-[14px] text-[var(--text-muted)]">
-            Consulta fontes públicas gratuitas (IBGE, dados.gov.br, catálogos municipais CKAN e ITBI aberto), sem APIs comerciais pagas, sem scraping não autorizado e sem dados simulados.
+          <p className="mt-1 max-w-2xl text-[14px] text-[var(--text-muted)]">
+            Busque ofertas e transações semelhantes ao imóvel avaliado. Revise os resultados antes de incluí-los na análise.
           </p>
         </div>
 
@@ -358,24 +358,19 @@ export function MarketResearchPanel({
       </div>
 
       {/* Criteria Summary */}
-      <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-4 py-3 text-[14px] text-[var(--text-secondary)] space-y-1">
-        <p className="tabular-nums">
-          <strong className="font-semibold text-[var(--text-primary)]">Critérios derivados:</strong>{' '}
-          {criteria.propertyCategory === 'rural' ? 'Rural' : 'Urbano'} · {criteria.propertyType} ·{' '}
-          {criteria.city || 'Município não definido'}/{criteria.state || '--'}
-          {criteria.neighborhood ? ` (${criteria.neighborhood})` : ''} · Raio {criteria.radiusKm} km
-          {criteria.minArea || criteria.maxArea
-            ? ` · Área ${criteria.minArea ?? '—'}–${criteria.maxArea ?? '—'} m²`
-            : ''}
-          {criteria.bedrooms ? ` · ${criteria.bedrooms} dorm.` : ''}
-          {` · Filtro: ${criteria.transactionFilter === 'todos' ? 'ofertas e transações' : criteria.transactionFilter}`}
-        </p>
-        {missingAttributes.length > 0 && (
-          <p className="text-[var(--status-warning-fg)]">
-            Atributos ausentes no imóvel (recomenda-se completar ou ajustar manualmente): {missingAttributes.join(', ')}.
-          </p>
-        )}
+      <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--text-secondary)]">
+        <span className="rounded-full bg-[var(--bg-surface-subtle)] px-3 py-1">{criteria.propertyCategory === 'rural' ? 'Imóvel rural' : 'Imóvel urbano'}</span>
+        <span className="rounded-full bg-[var(--bg-surface-subtle)] px-3 py-1">{criteria.propertyType}</span>
+        <span className="rounded-full bg-[var(--bg-surface-subtle)] px-3 py-1">{criteria.city || 'Município não definido'}{criteria.state ? ` / ${criteria.state}` : ''}</span>
+        <span className="rounded-full bg-[var(--bg-surface-subtle)] px-3 py-1">Raio de {criteria.radiusKm} km</span>
+        {criteria.neighborhood && <span className="rounded-full bg-[var(--bg-surface-subtle)] px-3 py-1">{criteria.neighborhood}</span>}
+        {criteria.minArea || criteria.maxArea ? <span className="rounded-full bg-[var(--bg-surface-subtle)] px-3 py-1">Área {criteria.minArea ?? 'sem mínimo'}–{criteria.maxArea ?? 'sem máximo'} m²</span> : null}
       </div>
+      {missingAttributes.length > 0 && (
+        <p className="text-[13px] text-[var(--text-muted)]">
+          Para melhorar a pesquisa, complete no cadastro do imóvel: {missingAttributes.join(', ').toLowerCase()}.
+        </p>
+      )}
 
       {/* Editable Filters */}
       {showFilters && (
@@ -489,50 +484,7 @@ export function MarketResearchPanel({
         </div>
       )}
 
-      {/* Provider Status Matrix */}
-      {providers.length > 0 && (
-        <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2">
-          <p className="text-[14px] font-semibold text-[var(--text-secondary)]">Situação real das fontes de dados</p>
-          <div className="overflow-x-auto border border-[var(--border-subtle)] rounded-lg">
-            <table className="w-full text-[13px] text-left">
-              <thead className="bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Fonte</th>
-                  <th className="px-3 py-2 font-medium">Natureza</th>
-                  <th className="px-3 py-2 font-medium">Situação</th>
-                  <th className="px-3 py-2 font-medium">Observação / Limitação</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border-subtle)]">
-                {providers.map((p) => (
-                  <tr key={p.providerId}>
-                    <td className="px-3 py-2 font-medium text-[var(--text-primary)]">{p.name}</td>
-                    <td className="px-3 py-2 text-[var(--text-muted)]">
-                      {p.kind === 'comercial_api'
-                        ? 'API comercial B2B'
-                        : p.kind === 'catalogo_descoberta'
-                          ? 'Catálogo público CKAN'
-                          : p.kind === 'estatistica_oficial'
-                            ? 'Estatística oficial'
-                            : 'Dados abertos (ITBI)'}
-                    </td>
-                    <td className="px-3 py-2">
-                      {p.configured ? (
-                        <span className="text-[var(--status-success-fg)] font-medium">
-                          Configurada
-                        </span>
-                      ) : (
-                        <span className="text-[var(--status-warning-fg)] font-medium">Não configurada</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-2 text-[var(--text-muted)]">{p.limitations}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      {/* Provider diagnostics are retained in the internal audit trail, not exposed in the work screen. */}
 
       {/* Feedback Banner */}
       {message && (
@@ -550,46 +502,15 @@ export function MarketResearchPanel({
         </div>
       )}
 
-      {/* Latest Search Audit Trail */}
-      {latestSearch && (
-        <div className="border-t border-[var(--border-subtle)] pt-4 space-y-2 text-[14px]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-semibold text-[var(--text-secondary)]">
-              Última consulta ({new Date(latestSearch.executedAtIso).toLocaleString('pt-BR')})
-            </p>
-            <p className="font-mono text-[13px] text-[var(--text-muted)]">{latestSearch.id}</p>
-          </div>
-          {latestSearch.providersQueried && latestSearch.providersQueried.length > 0 && (
-            <div className="grid sm:grid-cols-2 gap-2">
-              {latestSearch.providersQueried.map((pq) => (
-                <div key={pq.providerId} className="rounded border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] px-3 py-2">
-                  <p className="font-medium text-[var(--text-primary)]">
-                    {pq.name} · {PROVIDER_EXEC_LABEL[pq.status]} ({pq.returnedCount})
-                  </p>
-                  {pq.message && <p className="text-[13px] text-[var(--text-muted)] mt-0.5">{pq.message}</p>}
-                </div>
-              ))}
-            </div>
-          )}
-          {latestSearch.adjustmentsApplied && latestSearch.adjustmentsApplied.length > 0 && (
-            <div className="rounded border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] px-3 py-2 text-[13px] text-[var(--status-warning-fg)]">
-              <strong className="font-semibold">Ajustes de critério aplicados:</strong>{' '}
-              {latestSearch.adjustmentsApplied.join(' · ')}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Detailed source execution remains available in the internal audit trail. */}
 
       {/* Candidates Counts & Selective Incorporation */}
       <div className="border-t border-[var(--border-subtle)] pt-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[14px] text-[var(--text-muted)] tabular-nums">
-            <span><strong className="text-[var(--text-primary)]">{counts.found}</strong> encontrados</span>
-            <span><strong className="text-[var(--status-success-fg)]">{counts.valid}</strong> válidos</span>
-            <span><strong className="text-[var(--text-secondary)]">{counts.duplicated}</strong> duplicados</span>
-            <span><strong className="text-[var(--status-warning-fg)]">{counts.incomplete}</strong> incompletos</span>
-            <span><strong className="text-[var(--text-secondary)]">{counts.incompatible}</strong> incompatíveis</span>
-            <span><strong className="text-[var(--accent-primary-fg)]">{counts.incorporated}</strong> incorporados</span>
+          <div className="text-[14px] text-[var(--text-secondary)] tabular-nums">
+            <strong className="text-[var(--text-primary)]">{counts.found}</strong> comparáveis localizados
+            {counts.valid > 0 && <span> · <strong className="text-[var(--status-success-fg)]">{counts.valid}</strong> disponíveis para revisão</span>}
+            {counts.incorporated > 0 && <span> · <strong className="text-[var(--accent-primary-fg)]">{counts.incorporated}</strong> já incluídos na avaliação</span>}
           </div>
 
           {canWrite && selectableCandidates.length > 0 && (
