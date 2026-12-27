@@ -20,6 +20,8 @@ import type {
   PropertyDocumentCategory,
   PropertyEvidence,
   TechnicalJob,
+  TechnicalReport,
+  ReportVersion,
 } from '../types/domain';
 
 const sampleOrg: Organization = {
@@ -156,6 +158,32 @@ describe('buildDossierZip', () => {
     const manifest = await loaded.file('DOSSIE_IMOVEL/INDICE_DOSSIE.txt')!.async('string');
     expect(manifest).toContain('IMV-101');
     expect(manifest).toContain('[IGNORADO] Certidão sem anexo');
+  });
+
+  it('refuses to label a dossier complete when an issued report has no catalogued original PDF', async () => {
+    const report = { id: 'rep_issued' } as TechnicalReport;
+    const version = {
+      id: 'rep_issued_v1',
+      versionNumber: 1,
+      status: 'emitido',
+      issuedBy: 'uid_owner',
+    } as ReportVersion;
+    await expect(buildDossierZip({
+      property: sampleProperty,
+      documents: [],
+      evidence: [],
+      technicalArtifacts: [{
+        job: sampleJobs[0],
+        inspections: [],
+        findings: [],
+        photos: [],
+        calculations: [],
+        reports: [report],
+        reportVersions: [version],
+        issuedReportFiles: [],
+      }],
+      includeIdentificationSummary: true,
+    })).rejects.toThrow(/PDF original catalogado/);
   });
 
   it('throws honestly when nothing has an attached binary or summary', async () => {
