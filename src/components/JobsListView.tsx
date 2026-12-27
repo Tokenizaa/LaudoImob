@@ -135,7 +135,7 @@ export function JobsListView({
                     <td className="px-4 py-3">
                       <p className="font-medium text-[var(--text-primary)]">{j.title}</p>
                       <p className="text-[14px] font-mono text-[var(--text-muted)] mt-0.5">
-                        {j.code || j.id.slice(0, 8)}
+                        {j.code || '—'}
                       </p>
                     </td>
                     <td className="px-4 py-3 text-[14px] text-[var(--text-secondary)]">
