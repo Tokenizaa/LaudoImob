@@ -402,7 +402,7 @@ async function collectProvider(
   const result: MarketProviderExecutionResult = {
     providerId: provider.id,
     name: provider.name,
-    kind: 'dados_abertos_publicos',
+    kind: 'portais_imobiliarios',
     dataNature: 'anuncio',
     status: listings.length ? 'sucesso' : failures ? 'erro' : 'vazio',
     returnedCount: listings.length,
