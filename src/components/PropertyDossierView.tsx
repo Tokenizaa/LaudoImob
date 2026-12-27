@@ -40,6 +40,7 @@ import {
   listPhotos,
   listReports,
   listReportVersions,
+  listSamples,
   listPropertyDocuments,
   listPropertyEvidence,
   listPropertyHistory,
@@ -78,6 +79,7 @@ import {
   type InspectionFinding,
   type JobModality,
   type MarketListingCandidate,
+  type MarketSample,
   type MemberRole,
   type Organization,
   type Property,
@@ -930,25 +932,27 @@ export function PropertyDossierView({
     setBanner(null);
     try {
       const technicalArtifacts = await Promise.all(linkedJobs.map(async (job) => {
-        const [inspections, findings, photos, calculations, reports] = await Promise.all([
+        const [inspections, findings, photos, calculations, reports, samples] = await Promise.all([
           listInspections(org.id, job.id),
           listFindings(org.id, job.id),
           listPhotos(org.id, job.id),
           listCalculations(org.id, job.id),
           listReports(org.id, job.id),
+          listSamples(org.id, job.id),
         ]);
         const reportVersions = (await Promise.all(
           reports.map((report) => listReportVersions(org.id, job.id, report.id)),
         )).flat();
         const reportFiles = await listIssuedReportFiles(org.id, reports.map((report) => report.id));
         const issuedReportFiles = reportFiles.filter((file) => reportVersions.some((version) => version.id === `${file.reportId}_v${file.versionNumber}`));
-        return { job, inspections, findings, photos, calculations, reports, reportVersions, issuedReportFiles };
+        return { job, inspections, findings, photos, calculations, reports, reportVersions, issuedReportFiles, samples: samples as MarketSample[] };
       }));
       const res = await buildDossierZip({
         property,
         documents,
         evidence,
         technicalArtifacts,
+        marketCandidates: researchCandidates,
         includeIdentificationSummary: true,
         onProgress: (label) => setBusyAction(label),
       });
