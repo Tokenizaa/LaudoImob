@@ -48,7 +48,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
   const { organization, job, report, client, property, samples, calculations, findings, photos, documents = [] } = payload;
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const referenceDate = job.referenceDate || '2000-01-01';
-  doc.setCreationDate(new Date(`${referenceDate}T12:00:00.000Z`));
+  doc.setCreationDate(`D:${referenceDate.replace(/-/g, '')}120000+00'00'`);
   doc.setFileId(stablePdfFileId(`${report.id}|${report.activeVersion}|${job.id}|${referenceDate}`));
   doc.setProperties({
     title: report.title || job.title,
