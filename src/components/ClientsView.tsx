@@ -13,8 +13,9 @@ interface ClientsViewProps {
   clients: Client[];
   jobs: TechnicalJob[];
   properties: Property[];
-  onOpenJob: (job: TechnicalJob) => void;
-  onOpenPropertyDossier?: (property: Property) => void;
+  onOpenJob: (job: TechnicalJob, context?: ClientWorkspaceContext) => void;
+  onOpenPropertyDossier?: (property: Property, context?: ClientWorkspaceContext) => void;
+  initialContext?: ClientWorkspaceContext | null;
   openCreateRequest?: number;
   onRequestCreate?: () => void;
   onCreateRequestHandled?: () => void;
@@ -24,6 +25,7 @@ interface ClientsViewProps {
 type ProjectLink = { project_id: string; client_id: string };
 type ProjectForm = { name: string; code: string; description: string; status: BusinessProject['status']; clientId: string };
 type Area = 'clients' | 'projects';
+export type ClientWorkspaceContext = { area: Area; clientId?: string; projectId?: string };
 
 const emptyForm: ClientFormValues = { ...EMPTY_CLIENT_FORM };
 const emptyProjectForm: ProjectForm = { name: '', code: '', description: '', status: 'active', clientId: '' };
@@ -61,13 +63,14 @@ export function ClientsView({
   properties,
   onOpenJob,
   onOpenPropertyDossier,
+  initialContext,
   openCreateRequest = 0,
   onCreateRequestHandled,
   onRefresh,
 }: ClientsViewProps) {
-  const [area, setArea] = useState<Area>('clients');
-  const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+  const [area, setArea] = useState<Area>(initialContext?.area ?? 'clients');
+  const [selectedClientId, setSelectedClientId] = useState<string | null>(initialContext?.clientId ?? null);
+  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(initialContext?.projectId ?? null);
   const [projects, setProjects] = useState<BusinessProject[]>([]);
   const [projectLinks, setProjectLinks] = useState<ProjectLink[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
@@ -299,7 +302,6 @@ export function ClientsView({
   };
 
   const openProject = (project: BusinessProject) => {
-    setSelectedClientId(null);
     setSelectedProjectId(project.id);
   };
 
@@ -397,7 +399,7 @@ export function ClientsView({
         </div>
       )}
 
-      {selectedClient && (
+      {selectedClient && !selectedProject && (
         <section className="space-y-5">
           <button type="button" onClick={() => setSelectedClientId(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-fg)] hover:underline"><ArrowLeft className="h-4 w-4" /> Voltar para clientes</button>
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -423,7 +425,7 @@ export function ClientsView({
               </div>
             )}
           </div>
-          {selectedClientUnassignedJobs.length > 0 && <div><h3 className="mb-3 text-lg font-semibold text-[var(--text-primary)]">Trabalhos ainda não organizados em projetos</h3><div className="space-y-2">{selectedClientUnassignedJobs.map((job) => <button key={job.id} type="button" onClick={() => onOpenJob(job)} className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left"><span><strong className="block text-sm text-[var(--text-primary)]">{job.title}</strong><span className="text-xs text-[var(--text-muted)]">{job.code || job.id.slice(0, 8)} · Trabalho técnico</span></span><ArrowRight className="h-4 w-4 text-[var(--text-muted)]" /></button>)}</div></div>}
+          {selectedClientUnassignedJobs.length > 0 && <div><h3 className="mb-3 text-lg font-semibold text-[var(--text-primary)]">Trabalhos ainda não organizados em projetos</h3><div className="space-y-2">{selectedClientUnassignedJobs.map((job) => <button key={job.id} type="button" onClick={() => onOpenJob(job, { area: 'clients', clientId: selectedClient.id })} className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left"><span><strong className="block text-sm text-[var(--text-primary)]">{job.title}</strong><span className="text-xs text-[var(--text-muted)]">{job.code || job.id.slice(0, 8)} · Trabalho técnico</span></span><ArrowRight className="h-4 w-4 text-[var(--text-muted)]" /></button>)}</div></div>}
         </section>
       )}
 
@@ -437,8 +439,8 @@ export function ClientsView({
           {selectedProject.description && <p className="max-w-3xl text-sm text-[var(--text-secondary)]">{selectedProject.description}</p>}
           <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><p className="text-sm text-[var(--text-muted)]">Clientes vinculados</p><p className="mt-1 text-2xl font-semibold">{selectedProjectClients.length}</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><p className="text-sm text-[var(--text-muted)]">Imóveis</p><p className="mt-1 text-2xl font-semibold">{selectedProjectProperties.length}</p></div><div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><p className="text-sm text-[var(--text-muted)]">Trabalhos técnicos</p><p className="mt-1 text-2xl font-semibold">{selectedProjectJobs.length}</p></div></div>
           <div><h3 className="mb-3 text-lg font-semibold">Clientes / contratantes</h3>{selectedProjectClients.length ? <div className="flex flex-wrap gap-2">{selectedProjectClients.map((client) => <button key={client.id} type="button" onClick={() => { setSelectedProjectId(null); setSelectedClientId(client.id); setArea('clients'); }} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--accent-primary-fg)]">{client.name}</button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum cliente vinculado.</p>}</div>
-          <div><h3 className="mb-3 text-lg font-semibold">Imóveis do projeto</h3>{selectedProjectProperties.length ? <div className="grid gap-3 md:grid-cols-2">{selectedProjectProperties.map((property) => <button key={property.id} type="button" disabled={!onOpenPropertyDossier} onClick={() => onOpenPropertyDossier?.(property)} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left disabled:opacity-60"><span className="font-semibold">{property.title}</span><span className="mt-1 block text-sm text-[var(--text-muted)]">{property.city}/{property.state}</span><span className="mt-2 block text-xs text-[var(--accent-primary-fg)]">Abrir dossiê do imóvel</span></button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum imóvel vinculado a este projeto.</p>}</div>
-          <div><h3 className="mb-3 text-lg font-semibold">Trabalhos técnicos</h3>{selectedProjectJobs.length ? <div className="space-y-2">{selectedProjectJobs.map((job) => <button key={job.id} type="button" onClick={() => onOpenJob(job)} className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left"><span><strong className="block text-sm">{job.title}</strong><span className="text-xs text-[var(--text-muted)]">{job.code || job.id.slice(0, 8)} · Trabalho técnico</span></span><ArrowRight className="h-4 w-4 text-[var(--text-muted)]" /></button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum trabalho técnico vinculado a este projeto.</p>}</div>
+          <div><h3 className="mb-3 text-lg font-semibold">Imóveis do projeto</h3>{selectedProjectProperties.length ? <div className="grid gap-3 md:grid-cols-2">{selectedProjectProperties.map((property) => <button key={property.id} type="button" disabled={!onOpenPropertyDossier} onClick={() => onOpenPropertyDossier?.(property, { area: 'projects', clientId: selectedClientId ?? undefined, projectId: selectedProject.id })} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left disabled:opacity-60"><span className="font-semibold">{property.title}</span><span className="mt-1 block text-sm text-[var(--text-muted)]">{property.city}/{property.state}</span><span className="mt-2 block text-xs text-[var(--accent-primary-fg)]">Abrir dossiê do imóvel</span></button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum imóvel vinculado a este projeto.</p>}</div>
+          <div><h3 className="mb-3 text-lg font-semibold">Trabalhos técnicos</h3>{selectedProjectJobs.length ? <div className="space-y-2">{selectedProjectJobs.map((job) => <button key={job.id} type="button" onClick={() => onOpenJob(job, { area: 'projects', clientId: selectedClientId ?? undefined, projectId: selectedProject.id })} className="flex w-full items-center justify-between rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-left"><span><strong className="block text-sm">{job.title}</strong><span className="text-xs text-[var(--text-muted)]">{job.code || job.id.slice(0, 8)} · Trabalho técnico</span></span><ArrowRight className="h-4 w-4 text-[var(--text-muted)]" /></button>)}</div> : <p className="text-sm text-[var(--text-muted)]">Nenhum trabalho técnico vinculado a este projeto.</p>}</div>
           {canManageProjects && (properties.some((property) => !property.projectId) || jobs.some((job) => !job.projectId && !selectedProjectProperties.some((property) => property.id === job.propertyId))) && (
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-4">
               <h3 className="font-semibold text-[var(--text-primary)]">Organizar registros existentes</h3>
