@@ -600,7 +600,6 @@ export default function App() {
       setSupportSession(null);
       setSelectedJob(null);
       setSelectedProperty(null);
-      setClientWorkspaceContext(null);
       setHasLoadedOrgData(false);
       setNav('platformOverview');
     } catch (error) {
@@ -617,7 +616,6 @@ export default function App() {
       setSupportSession(null);
       setSelectedJob(null);
       setSelectedProperty(null);
-      setClientWorkspaceContext(null);
       setHasLoadedOrgData(false);
       setNav('platformOverview');
     }, Math.max(0, expiresAt - Date.now()));
