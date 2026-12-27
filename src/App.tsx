@@ -83,7 +83,7 @@ import {
   listAllOrgDocuments,
   listAllOrgEvidence,
   listAuditLogs,
-  logAudit,
+  logPlatformSupportEvent,
   listClients,
   listJobs,
   listMembers,
@@ -174,7 +174,8 @@ export default function App() {
   const [activeOrg, setActiveOrg] = useState<Organization | null>(null);
   const [role, setRole] = useState<MemberRole>('admin');
   const [isSuperadmin, setIsSuperadmin] = useState(false);
-  const [supportSession, setSupportSession] = useState<{ organization: Organization; previousOrg: Organization | null; startedAt: string } | null>(null);
+  const [supportSession, setSupportSession] = useState<{ organization: Organization; previousOrg: Organization | null; startedAt: string; sessionId: string } | null>(null);
+  const [supportError, setSupportError] = useState('');
   const [hasPendingPlatformInvitation, setHasPendingPlatformInvitation] = useState(false);
   const [platformInvitationToken, setPlatformInvitationToken] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -651,31 +652,43 @@ export default function App() {
   };
 
   const enterCompanySupport = async (organizationRow: Record<string, any>) => {
-    if (!isSuperadmin || !user || !organizationRow?.id) return;
-    const organization = await fetchOrganization(String(organizationRow.id));
-    if (!organization) throw new Error('Não foi possível carregar a empresa selecionada.');
-    const previousOrg = activeOrg;
-    await logAudit(organization.id, 'platform_support_started', 'organization', organization.id, `Super Admin iniciou sessão de suporte na empresa ${organization.name}.`);
-    setSupportSession({ organization, previousOrg, startedAt: new Date().toISOString() });
-    setActiveOrg(organization);
-    setRole('admin');
-    setMembershipStatus('ativo');
-    setSelectedJob(null);
-    setSelectedProperty(null);
-    setClientWorkspaceContext(null);
-    setNav('dashboard');
+    if (!isSuperadmin || !user || !organizationRow?.id || supportSession) return;
+    setSupportError('');
+    try {
+      const organization = await fetchOrganization(String(organizationRow.id));
+      if (!organization) throw new Error('Não foi possível carregar a empresa selecionada.');
+      const previousOrg = activeOrg;
+      const sessionId = crypto.randomUUID();
+      const startedAt = new Date().toISOString();
+      await logPlatformSupportEvent(organization.id, 'platform_support_started', sessionId, `Super Admin iniciou suporte em ${organization.name} às ${startedAt}.`);
+      setSupportSession({ organization, previousOrg, startedAt, sessionId });
+      setActiveOrg(organization);
+      setRole('admin');
+      setMembershipStatus('ativo');
+      setSelectedJob(null);
+      setSelectedProperty(null);
+      setClientWorkspaceContext(null);
+      setNav('dashboard');
+    } catch (error) {
+      setSupportError(error instanceof Error ? error.message : 'Não foi possível iniciar o acesso de suporte.');
+    }
   };
 
   const exitCompanySupport = async () => {
     if (!supportSession) return;
-    await logAudit(supportSession.organization.id, 'platform_support_ended', 'organization', supportSession.organization.id, `Super Admin encerrou sessão de suporte na empresa ${supportSession.organization.name}.`);
-    setActiveOrg(supportSession.previousOrg);
-    setSupportSession(null);
-    setSelectedJob(null);
-    setSelectedProperty(null);
-    setClientWorkspaceContext(null);
-    setHasLoadedOrgData(false);
-    setNav('platformOverview');
+    setSupportError('');
+    try {
+      await logPlatformSupportEvent(supportSession.organization.id, 'platform_support_ended', supportSession.sessionId, `Super Admin encerrou suporte em ${supportSession.organization.name} às ${new Date().toISOString()}.`);
+      setActiveOrg(supportSession.previousOrg);
+      setSupportSession(null);
+      setSelectedJob(null);
+      setSelectedProperty(null);
+      setClientWorkspaceContext(null);
+      setHasLoadedOrgData(false);
+      setNav('platformOverview');
+    } catch (error) {
+      setSupportError(error instanceof Error ? error.message : 'Não foi possível encerrar a sessão de suporte.');
+    }
   };
 
   const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
@@ -1470,6 +1483,9 @@ export default function App() {
                 : 'flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-8 max-w-7xl w-full mx-auto'
             }
           >
+            {supportError && (
+              <div role="alert" className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/5 px-4 py-3 text-sm text-rose-700 dark:text-rose-300">{supportError}</div>
+            )}
             {supportSession && (
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-200">
                 <div className="min-w-0"><p className="font-semibold">Acesso de suporte à empresa</p><p className="truncate text-xs opacity-90">{supportSession.organization.name} · Sua identidade de Super Admin permanece ativa.</p></div>
