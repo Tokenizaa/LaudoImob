@@ -3,6 +3,7 @@ import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 export type DesktopNavKey =
   | 'dashboard'
   | 'clients'
+  | 'documents'
   | 'intelligence'
   | 'team'
   | 'tutorials'
@@ -27,8 +28,7 @@ export type DossierSectionKey =
   | 'vistorias'
   | 'avaliacoes'
   | 'pericias'
-  | 'historico'
-  | 'gestao_documental';
+  | 'historico';
 
 export const DOSSIER_SECTIONS: ReadonlyArray<{ key: DossierSectionKey; label: string }> = [
   { key: 'visao_geral', label: 'Visão geral' },
@@ -41,15 +41,15 @@ export const DOSSIER_SECTIONS: ReadonlyArray<{ key: DossierSectionKey; label: st
   { key: 'avaliacoes', label: 'Avaliações' },
   { key: 'pericias', label: 'Perícias' },
   { key: 'historico', label: 'Histórico' },
-  { key: 'gestao_documental', label: 'Gestão documental' },
 ];
 
 export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string }> = [
-  { key: 'dashboard', label: 'Dashboard' },
+  { key: 'dashboard', label: 'Visão geral' },
   { key: 'clients', label: 'Clientes e projetos' },
-  { key: 'tutorials', label: 'Academia' },
+  { key: 'documents', label: 'Central de documentos' },
   { key: 'intelligence', label: 'Central de Inteligência' },
-  { key: 'team', label: 'Equipe e auditoria' },
+  { key: 'team', label: 'Equipe e acessos' },
+  { key: 'tutorials', label: 'Academia' },
   { key: 'settings', label: 'Configurações' },
 ];
 
