@@ -57,6 +57,19 @@ function composeContent(source: string, p: {
         `Padrão construtivo: ${textValue(p.property.constructiveStandard)}; conservação: ${textValue(p.property.conservationState)}; idade aparente: ${p.property.apparentAge === undefined ? 'não informada' : `${p.property.apparentAge} anos`}.`,
         `Verificações cadastrais: ${p.property.fieldVerification ? Object.entries(p.property.fieldVerification).map(([k, v]) => `${k}: ${v}`).join('; ') : 'não registradas'}.`,
       ].join(' ');
+    case 'market_diagnosis': {
+      if (!samples.length) return 'Não há amostras de mercado incorporadas para caracterizar quantitativamente o mercado local. Não é possível inferir liquidez, velocidade de absorção ou relação oferta/procura sem dados adicionais.';
+      const unitPrices = samples.map((sample) => sample.unitPrice || sample.totalPrice / sample.area).filter((value) => Number.isFinite(value) && value > 0).sort((a, b) => a - b);
+      const median = unitPrices.length
+        ? unitPrices.length % 2
+          ? unitPrices[Math.floor(unitPrices.length / 2)]
+          : (unitPrices[unitPrices.length / 2 - 1] + unitPrices[unitPrices.length / 2]) / 2
+        : 0;
+      const offers = samples.filter((sample) => sample.transactionType !== 'transacao').length;
+      const transactions = samples.length - offers;
+      const locations = [...new Set(samples.map((sample) => [sample.neighborhood, sample.city, sample.state].filter(Boolean).join('/')).filter(Boolean))];
+      return `A pesquisa incorporada contém ${samples.length} referências válidas, sendo ${offers} oferta(s) e ${transactions} transação(ões) identificadas. Os preços unitários observados variam de ${formatBRL(unitPrices[0] || 0)}/m² a ${formatBRL(unitPrices[unitPrices.length - 1] || 0)}/m², com mediana de ${formatBRL(median)}/m². Localidades representadas: ${locations.length ? locations.join('; ') : 'não individualizadas nos registros'}. A amostra descreve apenas os dados efetivamente coletados; anúncios de oferta não comprovam negócios concluídos e, isoladamente, não permitem afirmar liquidez, velocidade de absorção ou equilíbrio entre oferta e procura.`;
+    }
     case 'calculation_summary':
       return calc
         ? `Método: ${METHOD_LABELS[calc.method]}; modelo: ${calc.modelName}; versão: v${calc.versionNumber}; valor estimado: ${calc.estimatedValue ? formatBRL(calc.estimatedValue) : 'não calculado'}; valor unitário: ${calc.estimatedUnitValue ? `${formatBRL(calc.estimatedUnitValue)}/m²` : 'não calculado'}; intervalo de 80%: ${calc.minInterval80 && calc.maxInterval80 ? `${formatBRL(calc.minInterval80)} a ${formatBRL(calc.maxInterval80)}` : 'não disponível'}; R²: ${calc.rSquared === undefined ? 'não disponível' : calc.rSquared.toFixed(4)}.`
