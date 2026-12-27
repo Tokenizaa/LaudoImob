@@ -258,7 +258,7 @@ export function PropertyMarketResearchSection({
         const code = previousSample?.code || `AM-${String(existing.length + count + 1).padStart(2, '0')}`;
         const review = offerAdjustments[cand.id];
         const offerAdjustment = cand.transactionType === 'oferta'
-          ? { factorOffer: Number(review.factor.replace(',', '.')), justification: review.justification.trim() }
+          ? { factorOffer: Number((review?.factor ?? '').replace(',', '.')), justification: (review?.justification ?? '').trim() }
           : undefined;
         const sampleInput = candidateToMarketSampleInput(cand, code, offerAdjustment);
         const sampleId = await saveSample(orgId, targetJobId, sampleInput, previousSample?.id);
