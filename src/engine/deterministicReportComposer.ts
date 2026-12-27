@@ -162,7 +162,7 @@ export function buildReportProvenanceLedger(params: {
       sourceType: section.autoSource || 'manual_content',
       generatedBy: section.generatedBy || (section.autoSource ? 'template' : 'manual'),
       sourceReferences: refs,
-      requiresHumanReview: !section.autoSource || section.generatedBy === 'manual',
+      requiresHumanReview: true,
     };
   });
 }
