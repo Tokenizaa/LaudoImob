@@ -193,7 +193,7 @@ export function ReportWorkspace({
         samples,
         hasSavedCalculation: calculations.length > 0,
         calculations,
-        valuationMethod: job.valuationMethod ?? calculations[0]?.method,
+        valuationMethod: job.valuationMethod ?? [...calculations].sort((a, b) => b.versionNumber - a.versionNumber)[0]?.method,
         modality: job.modality,
         findingsCount: findings.length,
         photoCount: photos.length,
