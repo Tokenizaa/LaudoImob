@@ -504,7 +504,7 @@ export function runFactorHomogenization(
         'PU_hom,i = PU_i × F_oferta × F_localização × F_conservação × F_área',
         `Saneamento ±30%: restaram ${sanitized.length} amostras válidas; mínimo de 3 não atingido.`,
       ],
-      inputHash: computeInputHash({ mode: 'fatores', subjectArea, samples: activeItems }),
+      inputHash,
       calculatedAt: new Date().toISOString(),
     };
   }
@@ -582,7 +582,7 @@ export function runFactorHomogenization(
       `IC 80% média (t = ${t80.toFixed(3)}, gl = ${n - 1}): amplitude = ${amplitudePct.toFixed(1)}% | IP 80% individual: amplitude = ${predAmplitudePct.toFixed(1)}%`,
       `Valor Total (${subjectArea.toFixed(2)} m²) = R$ ${estTotal.toFixed(2)}`,
     ],
-    inputHash: computeInputHash({ mode: 'fatores', subjectArea, base }),
+    inputHash,
     calculatedAt: new Date().toISOString(),
   };
 }
