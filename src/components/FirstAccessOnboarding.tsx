@@ -187,6 +187,7 @@ export function FirstAccessOnboarding({
   const [memberError, setMemberError] = useState<string | null>(null);
 
   const [busy, setBusy] = useState(false);
+  const [clearingDemoData, setClearingDemoData] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [loadingDemoProperty, setLoadingDemoProperty] = useState(false);
@@ -1029,6 +1030,41 @@ export function FirstAccessOnboarding({
       setError(toUserFriendlyError(err, 'Não foi possível concluir a configuração inicial.'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleClearDemoData = async () => {
+    if (!org?.isDemo || org.onboardingCompleted || clearingDemoData) return;
+    const confirmed = window.confirm(
+      'Limpar os dados de teste desta organização? A empresa de demonstração, os clientes e o rascunho serão removidos. Sua conta de acesso será mantida.'
+    );
+    if (!confirmed) return;
+
+    setError(null);
+    setInfoMessage(null);
+    setClearingDemoData(true);
+    try {
+      const { data, error: sessionError } = await getSupabaseClient().auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = data.session?.access_token;
+      if (!accessToken) throw new Error('Sua sessão expirou. Entre novamente para limpar os dados de teste.');
+
+      const response = await fetch('/api/onboarding/clear-demo-data', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ orgId: org.id }),
+      });
+      const result = await response.json().catch(() => ({})) as { error?: string; message?: string };
+      if (!response.ok) throw new Error(result.error || 'Não foi possível limpar os dados de teste.');
+
+      clearOnboardingDraft(user.uid);
+      window.location.reload();
+    } catch (err) {
+      setError(toUserFriendlyError(err, 'Não foi possível limpar os dados de teste.'));
+      setClearingDemoData(false);
     }
   };
 
@@ -2409,10 +2445,23 @@ export function FirstAccessOnboarding({
           {/* Navigation Footer */}
           <div className="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
+              {org?.isDemo && !org.onboardingCompleted && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  size="sm"
+                  disabled={busy || uploadingDoc || clearingDemoData}
+                  onClick={() => void handleClearDemoData()}
+                  title="Remove somente os dados de demonstração desta organização incompleta; mantém sua conta."
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  {clearingDemoData ? 'Limpando...' : 'Limpar dados de teste'}
+                </Button>
+              )}
               {step > 1 && (
                 <Button
                   variant="secondary"
-                  disabled={busy || uploadingDoc}
+                  disabled={busy || uploadingDoc || clearingDemoData}
                   onClick={() => {
                     setError(null);
                     setInfoMessage(null);
