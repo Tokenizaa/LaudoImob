@@ -3,9 +3,6 @@ import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 export type DesktopNavKey =
   | 'dashboard'
   | 'clients'
-  | 'properties'
-  | 'jobs'
-  | 'documents'
   | 'intelligence'
   | 'team'
   | 'tutorials'
@@ -18,7 +15,7 @@ export type MobileNavKey =
   | 'team'
   | 'settings';
 
-export type NavKey = DesktopNavKey | MobileNavKey | 'field';
+export type NavKey = DesktopNavKey | MobileNavKey;
 
 export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string }> = [
   { key: 'dashboard', label: 'Visão geral' },
