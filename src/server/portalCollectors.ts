@@ -101,25 +101,20 @@ export function extractJsonLd(html: string): Record<string, any>[] {
 }
 
 function metaContent(html: string, key: string): string | undefined {
-  const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const patterns = [
-    new RegExp('<meta[^>]+(?:property|name)=["\\']' + escaped + '["\\'][^>]+content=["\\']([^"\\']+)["\\']', 'i'),
-    new RegExp('<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+(?:property|name)=["\\']' + escaped + '["\\']', 'i'),
-  ];
-  for (const pattern of patterns) {
-    const match = html.match(pattern);
-    if (match?.[1]) return decodeHtml(match[1]);
+  for (const match of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const tag = match[0];
+    const name = tag.match(/(?:property|name)=["']([^"']+)["']/i)?.[1];
+    const content = tag.match(/content=["']([^"']*)["']/i)?.[1];
+    if (name === key && content !== undefined) return decodeHtml(content);
   }
   return undefined;
 }
 
 export function extractOg(html: string): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const match of html.matchAll(/<meta[^>]+(?:property|name)=[\"'](og:[^\"']+)[\"'][^>]+content=[\"']([^\"']*)[\"']/gi)) {
-    result[match[1]] = decodeHtml(match[2]);
-  }
-  for (const match of html.matchAll(/<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+(?:property|name)=[\"'](og:[^\"']+)[\"']/gi)) {
-    result[match[2]] = decodeHtml(match[1]);
+  for (const match of html.matchAll(/<meta\b[^>]*(?:property|name)=["'](og:[^"']+)["'][^>]*>/gi)) {
+    const value = metaContent(match[0], match[1]);
+    if (value !== undefined) result[match[1]] = value;
   }
   return result;
 }
@@ -137,11 +132,11 @@ export function extractImageUrls(html: string): string[] {
     const url = safeUrl(decodeHtml(raw));
     if (url && !urls.includes(url.toString())) urls.push(url.toString());
   };
-  for (const match of html.matchAll(/<img\\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/gi)) add(match[1]);
-  for (const match of html.matchAll(/srcset=[\"']([^\"']+)[\"']/gi)) {
-    for (const part of match[1].split(',')) add(part.trim().split(/\\s+/)[0]);
+  for (const match of html.matchAll(/<img\b[^>]*(?:src|data-src|data-original)=["']([^"']+)["']/gi)) add(match[1]);
+  for (const match of html.matchAll(/srcset=["']([^"']+)["']/gi)) {
+    for (const part of match[1].split(',')) add(part.trim().split(/\s+/)[0]);
   }
-  for (const match of html.matchAll(/<a\\b[^>]+href=[\"']([^\"']+\\.(?:jpg|jpeg|png|webp)(?:\\?[^\"']*)?)[\"']/gi)) add(match[1]);
+  for (const match of html.matchAll(/<a\b[^>]+href=["']([^"']+\.(?:jpg|jpeg|png|webp)(?:\?[^"']*)?)["']/gi)) add(match[1]);
   return urls;
 }
 
