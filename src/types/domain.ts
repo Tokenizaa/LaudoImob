@@ -849,6 +849,11 @@ export interface ReportVersion {
   templateVersion?: string;
   normativeEdition?: string;
   contentSnapshot?: Record<string, unknown>;
+  engineVersion?: string;
+  inputSha256?: string;
+  outputSha256?: string;
+  generationMetadata?: Record<string, unknown>;
+  generatedAt?: string;
   issuedBy: string;
   createdAt?: unknown;
 }
