@@ -73,6 +73,7 @@ import {
 import { subscribeDataChangedEvent } from './lib/businessOperations';
 import { toUserFriendlyError } from './lib/userMessages';
 import { canAccessNavigation, hasPermission } from './lib/rbac';
+import { DESKTOP_SIDEBAR_ITEMS, MOBILE_BOTTOM_ITEMS, type DesktopNavKey, type MobileNavKey } from './lib/navigation';
 import {
   acceptOrganizationInvitation,
   clearDemoData,
@@ -141,17 +142,23 @@ type NavKey =
   | 'platformBilling'
   | 'platformAudit';
 
-const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> = [
-  { key: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
-  { key: 'clients', label: 'Clientes e projetos', icon: Users },
-  { key: 'properties', label: 'Imóveis', icon: Building2 },
-  { key: 'jobs', label: 'Trabalhos técnicos', icon: Briefcase },
-  { key: 'documents', label: 'Central de documentos', icon: FileText },
-  { key: 'intelligence', label: 'Inteligência', icon: BrainCircuit },
-  { key: 'team', label: 'Equipe e acessos', icon: ShieldCheck },
-  { key: 'tutorials', label: 'Academia', icon: GraduationCap },
-  { key: 'settings', label: 'Configurações', icon: Settings },
-];
+const NAV_ICONS: Record<DesktopNavKey, typeof LayoutDashboard> = {
+  dashboard: LayoutDashboard,
+  clients: Users,
+  properties: Building2,
+  jobs: Briefcase,
+  documents: FileText,
+  intelligence: BrainCircuit,
+  team: ShieldCheck,
+  tutorials: GraduationCap,
+  settings: Settings,
+};
+
+const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> =
+  DESKTOP_SIDEBAR_ITEMS.map((item) => ({ ...item, key: item.key as NavKey, icon: NAV_ICONS[item.key] }));
+
+const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> =
+  MOBILE_BOTTOM_ITEMS.map((item) => ({ ...item, key: item.key as MobileNavKey, icon: NAV_ICONS[item.key] as typeof LayoutDashboard }));
 
 const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard; group: string }> =
   PLATFORM_NAV_ITEMS.map((item) => ({ ...item, key: item.key as NavKey }));
