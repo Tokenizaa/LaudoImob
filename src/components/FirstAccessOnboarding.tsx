@@ -65,6 +65,7 @@ import {
   type OnboardingStepNumber,
 } from '../lib/onboarding';
 import { toUserFriendlyError } from '../lib/userMessages';
+import { formatBrazilianCep, formatBrazilianPhone, formatCpfCnpj, onlyDigits, parseLocaleNumber } from '../lib/brazilianInputMasks';
 import { EMPTY_CLIENT_FORM, validateClientForm, type ClientFormValues } from '../forms/client';
 import { ClientFormFields } from './forms/ClientFormFields';
 import { buildRealDemoPropertyProvenance, buildRealDemoPropertyTestAreas, fetchRandomRealDemoProperty } from '../lib/demoPropertyClient';
@@ -145,13 +146,6 @@ const DOC_CATEGORY_OPTIONS: Array<{ value: PropertyDocumentCategory; label: stri
   { value: 'vistoria', label: 'Documento de vistoria' },
   { value: 'outro', label: 'Outro documento' },
 ];
-
-function parseOptionalNumber(raw: string): number | undefined {
-  const cleaned = raw.trim().replace(/\./g, '').replace(',', '.');
-  if (!cleaned) return undefined;
-  const num = Number(cleaned);
-  return Number.isFinite(num) && num >= 0 ? num : undefined;
-}
 
 export function FirstAccessOnboarding({
   user,
@@ -531,8 +525,8 @@ export function FirstAccessOnboarding({
   useEffect(() => {
     if (!draftHydrated || !org || savedClientRecord || selectedClientId || clientSyncStartedRef.current) return;
     clientSyncStartedRef.current = true;
-    const normalizedDocument = (org.cnpj ?? '').replace(/\\D/g, '');
-    const matchingClient = existingClients.find((item) => normalizedDocument && item.document?.replace(/\\D/g, '') === normalizedDocument)
+    const normalizedDocument = (org.cnpj ?? '').replace(/\D/g, '');
+    const matchingClient = existingClients.find((item) => normalizedDocument && item.document?.replace(/\D/g, '') === normalizedDocument)
       ?? existingClients.find((item) => item.name.trim().toLocaleLowerCase('pt-BR') === org.name.trim().toLocaleLowerCase('pt-BR'));
     const payload = {
       type: normalizedDocument.length > 0 && normalizedDocument.length <= 11 ? 'PF' as const : 'PJ' as const,
@@ -588,7 +582,7 @@ export function FirstAccessOnboarding({
     jobForm.family === 'avaliacao' ? 'Avaliação' : jobForm.family === 'pericia' ? 'Perícia' : 'Vistoria';
 
   const lookupOrganizationCep = async (rawCep: string) => {
-    const cep = rawCep.replace(/\\D/g, '');
+    const cep = onlyDigits(rawCep);
     if (cep.length !== 8) return;
     setLookingUpCep(true);
     try {
@@ -722,8 +716,8 @@ export function FirstAccessOnboarding({
         onOrgCreatedOrUpdated(initializedOrg);
       }
       if (organizationToSync) {
-        const normalizedDocument = orgForm.cnpj.replace(/\\D/g, '');
-        const matchingClient = existingClients.find((item) => normalizedDocument && item.document?.replace(/\\D/g, '') === normalizedDocument)
+        const normalizedDocument = orgForm.cnpj.replace(/\D/g, '');
+        const matchingClient = existingClients.find((item) => normalizedDocument && item.document?.replace(/\D/g, '') === normalizedDocument)
           ?? existingClients.find((item) => item.name.trim().toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'));
         const clientPayload = {
           type: orgForm.documentType === 'CPF' || (!orgForm.documentType && normalizedDocument.length > 0 && normalizedDocument.length <= 11) ? 'PF' as const : 'PJ' as const,
@@ -841,9 +835,9 @@ export function FirstAccessOnboarding({
         city: city.slice(0, 100),
         state: state.slice(0, 10),
         zipCode: propertyForm.zipCode.trim() || undefined,
-        landArea: parseOptionalNumber(propertyForm.landArea),
-        builtArea: parseOptionalNumber(propertyForm.builtArea),
-        usefulArea: parseOptionalNumber(propertyForm.usefulArea),
+        landArea: parseLocaleNumber(propertyForm.landArea),
+        builtArea: parseLocaleNumber(propertyForm.builtArea),
+        usefulArea: parseLocaleNumber(propertyForm.usefulArea),
         matricula: propertyForm.matricula.trim() || undefined,
         notes: propertyForm.notes.trim() || undefined,
         clientId: activeClient?.id || undefined,
@@ -1563,7 +1557,7 @@ export function FirstAccessOnboarding({
                     <Input
                       id="onb-org-cnpj"
                       value={orgForm.cnpj}
-                      onChange={(e) => setOrgForm((p) => ({ ...p, cnpj: e.target.value }))}
+                      onChange={(e) => setOrgForm((p) => ({ ...p, cnpj: formatCpfCnpj(e.target.value, p.documentType === 'CPF' ? 'CPF' : 'CNPJ') }))}
                       placeholder={orgForm.documentType === 'CNPJ' ? '00.000.000/0000-00' : '000.000.000-00'}
                       inputMode="numeric"
                       maxLength={orgForm.documentType === 'CNPJ' ? 18 : 14}
@@ -1575,7 +1569,7 @@ export function FirstAccessOnboarding({
                   <Input
                     id="onb-org-phone"
                     value={orgForm.phone}
-                    onChange={(e) => setOrgForm((p) => ({ ...p, phone: e.target.value }))}
+                    onChange={(e) => setOrgForm((p) => ({ ...p, phone: formatBrazilianPhone(e.target.value) }))}
                     placeholder="(11) 99999-0000"
                   />
                 </Field>
@@ -1591,7 +1585,7 @@ export function FirstAccessOnboarding({
                 <div className="sm:col-span-2 flex flex-wrap items-end gap-3">
                   <div className="w-full sm:w-44">
                     <Field label="CEP" htmlFor="onb-org-cep">
-                      <Input id="onb-org-cep" value={orgForm.zipCode} onChange={(e) => { const zipCode = e.target.value.replace(/\\D/g, '').slice(0, 8); setOrgForm((p) => ({ ...p, zipCode })); if (zipCode.length === 8) void lookupOrganizationCep(zipCode); }} placeholder="00000-000" inputMode="numeric" maxLength={9} />
+                      <Input id="onb-org-cep" value={orgForm.zipCode} onChange={(e) => { const zipCode = formatBrazilianCep(e.target.value); setOrgForm((p) => ({ ...p, zipCode })); if (onlyDigits(zipCode).length === 8) void lookupOrganizationCep(zipCode); }} placeholder="00000-000" inputMode="numeric" maxLength={9} />
                     </Field>
                   </div>
                   <Button type="button" variant="secondary" disabled={lookingUpCep} onClick={() => void lookupOrganizationCep(orgForm.zipCode)}>{lookingUpCep ? 'Buscando CEP…' : 'Buscar CEP'}</Button>
@@ -1909,7 +1903,7 @@ export function FirstAccessOnboarding({
                       <Input
                         id="onb-prop-zip"
                         value={propertyForm.zipCode}
-                        onChange={(e) => setPropertyForm((p) => ({ ...p, zipCode: e.target.value }))}
+                        onChange={(e) => setPropertyForm((p) => ({ ...p, zipCode: formatBrazilianCep(e.target.value) }))}
                         placeholder="00000-000"
                         className="font-mono"
                       />
