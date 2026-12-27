@@ -1125,7 +1125,7 @@ export async function saveMarketCandidatesBatch(
   try {
     const client = getSupabaseClient();
     const rows = candidates.map((c) => {
-      const base = camelToRow(c as Record<string, unknown>);
+      const base = camelToRow(c as unknown as Record<string, unknown>);
       return {
         ...base,
         id: c.id,
