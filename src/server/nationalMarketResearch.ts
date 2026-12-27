@@ -23,7 +23,8 @@ function canonicalSnapshotValue(value: unknown): unknown {
 }
 
 function attachNormalizedSnapshotHash(candidate: MarketListingCandidate): MarketListingCandidate {
-  const { snapshotSha256: _previousHash, ...snapshot } = candidate;
+  const snapshot = { ...candidate };
+  delete snapshot.snapshotSha256;
   const canonical = JSON.stringify(canonicalSnapshotValue(snapshot));
   const snapshotSha256 = createHash('sha256').update(canonical).digest('hex');
   return { ...candidate, snapshotSha256 };
