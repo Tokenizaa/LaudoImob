@@ -1,4 +1,5 @@
 import type { ClientFormValues } from '../../forms/client';
+import { formatBrazilianPhone, formatCpfCnpj } from '../../lib/brazilianInputMasks';
 
 interface ClientFormFieldsProps {
   value: ClientFormValues;
@@ -32,11 +33,11 @@ export function ClientFormFields({ value, onChange, readOnly = false }: ClientFo
       <div className="grid grid-cols-2 gap-3">
         <label className="block">
           <span className="mb-1 block text-[14px] font-medium text-[var(--text-secondary)]">{value.type === 'PJ' ? 'CNPJ' : 'CPF'}</span>
-          <input value={value.document ?? ''} onChange={(event) => update('document', event.target.value)} readOnly={readOnly} className={inputClass + ' font-mono'} autoComplete="off" />
+          <input inputMode="numeric" maxLength={value.type === 'PJ' ? 18 : 14} value={value.document ?? ''} onChange={(event) => update('document', formatCpfCnpj(event.target.value, value.type === 'PJ' ? 'CNPJ' : 'CPF'))} readOnly={readOnly} className={inputClass + ' font-mono'} autoComplete="off" />
         </label>
         <label className="block">
           <span className="mb-1 block text-[14px] font-medium text-[var(--text-secondary)]">Telefone</span>
-          <input type="tel" value={value.phone ?? ''} onChange={(event) => update('phone', event.target.value)} readOnly={readOnly} className={inputClass} autoComplete="tel" />
+          <input type="tel" inputMode="tel" value={value.phone ?? ''} onChange={(event) => update('phone', formatBrazilianPhone(event.target.value))} readOnly={readOnly} className={inputClass} autoComplete="tel" />
         </label>
       </div>
 
@@ -57,7 +58,7 @@ export function ClientFormFields({ value, onChange, readOnly = false }: ClientFo
         </label>
         <label className="block">
           <span className="mb-1 block text-[14px] font-medium text-[var(--text-secondary)]">UF</span>
-          <input maxLength={2} value={value.state ?? ''} onChange={(event) => update('state', event.target.value.toUpperCase())} readOnly={readOnly} className={inputClass + ' font-mono'} autoComplete="address-level1" />
+          <input maxLength={2} value={value.state ?? ''} onChange={(event) => update('state', event.target.value.replace(/[^a-z]/gi, '').slice(0, 2).toUpperCase())} readOnly={readOnly} className={inputClass + ' font-mono'} autoComplete="address-level1" />
         </label>
       </div>
 
