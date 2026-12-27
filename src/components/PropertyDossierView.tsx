@@ -899,6 +899,7 @@ export function PropertyDossierView({
     setBusyAction('Gerando e preservando documento PDF...');
     setBanner(null);
     try {
+      const marketSamples = (await Promise.all(linkedJobs.map((job) => listSamples(org.id, job.id)))).flat();
       const pdf = await generateConsolidatedDossierPdf({
         organization: org,
         property,
@@ -906,6 +907,8 @@ export function PropertyDossierView({
         documents,
         evidence,
         jobs: linkedJobs,
+        marketSamples,
+        marketCandidates: researchCandidates,
       });
       const blob = pdf.output('blob');
       const fileName = `${docType}_${property.code || property.id}_${new Date().toISOString().slice(0, 10)}.pdf`;
@@ -915,7 +918,7 @@ export function PropertyDossierView({
         mimeType: 'application/pdf',
         title: `PDF independente (${docType.replace(/_/g, ' ')})`,
         exportType: docType === 'dossie_completo' ? 'pdf_consolidado' : 'documento_independente',
-        itemCount: documents.length + evidence.length + linkedJobs.length,
+        itemCount: documents.length + evidence.length + linkedJobs.length + marketSamples.length + researchCandidates.length,
       });
       triggerBrowserDownload(blob, fileName);
       await loadDossier();
