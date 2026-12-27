@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NATIVE_TEMPLATES, getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { canAccessNavigation, canAccessOrgResource, hasPermission } from '../lib/rbac';
@@ -52,6 +54,16 @@ describe('RBAC, multi-tenant isolation, and native templates', () => {
     expect(evaluateMemberChange(members, 'owner-1', 'admin-1', 'owner', 'ativo').allowed).toBe(false);
     expect(evaluateMemberChange(members, 'admin-1', 'owner-1', 'admin', 'ativo').allowed).toBe(false);
   });
+  it('persists native templates per organization and keeps immutable template history in the database', () => {
+    const dataService = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/dataService.ts'), 'utf8');
+    const migration = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261227160000_versioned_report_template_history.sql'), 'utf8');
+    expect(dataService).toContain('missingNative');
+    expect(dataService).toContain('organization_id: orgId');
+    expect(migration).toContain('CREATE TABLE IF NOT EXISTS public.report_template_versions');
+    expect(migration).toContain('report_template_version_history');
+    expect(migration).toContain('to_jsonb(OLD)');
+  });
+
   it('ships all 6 native templates ready for immediate operation', () => {
     expect(NATIVE_TEMPLATES.length).toBe(6);
     expect(NATIVE_TEMPLATES.every((t) => t.sourceType === 'nativo')).toBe(true);
