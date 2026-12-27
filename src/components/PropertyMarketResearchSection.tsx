@@ -94,6 +94,7 @@ export function PropertyMarketResearchSection({
     buildInitialResearchCriteria(property),
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [offerAdjustments, setOfferAdjustments] = useState<Record<string, { factor: string; justification: string }>>({});
   const [targetJobId, setTargetJobId] = useState<string>(valuationJobs[0]?.id ?? '');
   const [triggering, setTriggering] = useState(false);
   const [incorporating, setIncorporating] = useState(false);
@@ -232,15 +233,34 @@ export function PropertyMarketResearchSection({
     }
     const chosen = candidates.filter((c) => selectedIds.has(c.id) && isIncorporable(c));
     if (chosen.length === 0) return;
+    const missingOfferReview = chosen.find((candidate) => {
+      if (candidate.transactionType !== 'oferta') return false;
+      const review = offerAdjustments[candidate.id];
+      const factor = Number((review?.factor || '').replace(',', '.'));
+      return !Number.isFinite(factor) || factor <= 0 || !review?.justification.trim();
+    });
+    if (missingOfferReview) {
+      setFeedback({
+        type: 'warn',
+        text: `Informe o fator de oferta e a justificativa técnica para “${missingOfferReview.title || missingOfferReview.sourceName}” antes de incorporar os anúncios selecionados.`,
+      });
+      return;
+    }
     setIncorporating(true);
     setFeedback(null);
     try {
       const existing = await listSamples(orgId, targetJobId);
+      const existingByCandidateId = new Map(existing.filter((sample) => sample.sourceCandidateId).map((sample) => [sample.sourceCandidateId!, sample]));
       let count = 0;
       for (const cand of chosen) {
-        const code = `AM-${String(existing.length + count + 1).padStart(2, '0')}`;
-        const sampleInput = candidateToMarketSampleInput(cand, code);
-        const sampleId = await saveSample(orgId, targetJobId, sampleInput);
+        const previousSample = existingByCandidateId.get(cand.id);
+        const code = previousSample?.code || `AM-${String(existing.length + count + 1).padStart(2, '0')}`;
+        const review = offerAdjustments[cand.id];
+        const offerAdjustment = cand.transactionType === 'oferta'
+          ? { factorOffer: Number(review.factor.replace(',', '.')), justification: review.justification.trim() }
+          : undefined;
+        const sampleInput = candidateToMarketSampleInput(cand, code, offerAdjustment);
+        const sampleId = await saveSample(orgId, targetJobId, sampleInput, previousSample?.id);
         await updatePropertyResearchCandidateReview(orgId, property.id, cand.id, {
           reviewStatus: 'incorporado',
           incorporatedSampleId: sampleId,
@@ -248,6 +268,7 @@ export function PropertyMarketResearchSection({
         count++;
       }
       setSelectedIds(new Set());
+      setOfferAdjustments({});
       await onReload();
       setFeedback({
         type: 'ok',
@@ -546,6 +567,53 @@ export function PropertyMarketResearchSection({
             >
               {incorporating ? 'Incorporando...' : `Incorporar selecionados (${selectedIds.size})`}
             </button>
+          </div>
+        )}
+
+        {canWrite && selectedIds.size > 0 && (
+          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3 space-y-3">
+            <div>
+              <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">Revisão dos fatores de oferta</h4>
+              <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                Anúncios não são transações concluídas. Informe o fator de cada oferta e registre a justificativa técnica; o sistema não presume desconto.
+                Use 1,00 quando não houver ajuste justificado.
+              </p>
+            </div>
+            {candidates.filter((candidate) => selectedIds.has(candidate.id) && candidate.transactionType === 'oferta' && isIncorporable(candidate)).map((candidate) => (
+              <div key={candidate.id} className="grid grid-cols-1 gap-2 rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 md:grid-cols-[minmax(0,1fr)_130px_minmax(0,2fr)] md:items-start">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-medium text-[var(--text-primary)]">{candidate.title || candidate.sourceName}</p>
+                  <p className="text-[11px] text-[var(--text-muted)]">{candidate.sourceName} · {formatBRL(candidate.totalPrice || 0)} · {formatNumber(candidate.area || 0)} m²</p>
+                </div>
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Fator de oferta</span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={offerAdjustments[candidate.id]?.factor ?? ''}
+                    onChange={(event) => setOfferAdjustments((current) => ({
+                      ...current,
+                      [candidate.id]: { factor: event.target.value, justification: current[candidate.id]?.justification ?? '' },
+                    }))}
+                    placeholder="Ex.: 0,95"
+                    className="w-full rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-2 text-[13px] text-[var(--text-primary)]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-medium text-[var(--text-secondary)]">Justificativa técnica</span>
+                  <textarea
+                    value={offerAdjustments[candidate.id]?.justification ?? ''}
+                    onChange={(event) => setOfferAdjustments((current) => ({
+                      ...current,
+                      [candidate.id]: { factor: current[candidate.id]?.factor ?? '', justification: event.target.value },
+                    }))}
+                    rows={2}
+                    placeholder="Registre a fonte, evidência ou critério que sustenta o ajuste."
+                    className="w-full resize-y rounded-md border border-[var(--border-strong)] bg-[var(--bg-surface)] px-2.5 py-2 text-[13px] text-[var(--text-primary)]"
+                  />
+                </label>
+              </div>
+            ))}
           </div>
         )}
 
