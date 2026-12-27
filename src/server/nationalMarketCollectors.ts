@@ -15,7 +15,7 @@ function safeText(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
 }
 
-function parseNumber(value: unknown): number | undefined {
+export function parseNationalMarketNumber(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) return value > 0 ? value : undefined;
   if (typeof value !== 'string') return undefined;
   let s = value.replace(/[^\d,.-]/g, '').trim();
@@ -70,8 +70,8 @@ function rowToItbiListing(headers: string[], values: string[], criteria: MarketS
   const areaPatterns = /terreno|lote|gleba/i.test(criteria.propertyType) ? [/^areaterreno$/, ...AREA_HEADERS] : AREA_HEADERS;
   const areaIdx = headerIndex(headers, areaPatterns);
   if (priceIdx < 0 || areaIdx < 0 || isExcludedPriceHeader(headers[priceIdx])) return null;
-  const price = parseNumber(values[priceIdx]);
-  const area = parseNumber(values[areaIdx]);
+  const price = parseNationalMarketNumber(values[priceIdx]);
+  const area = parseNationalMarketNumber(values[areaIdx]);
   if (!price || !area || price < 1000 || area < 5 || area > 100000000) return null;
   const cityIdx = headerIndex(headers, CITY_HEADERS);
   const ufIdx = headerIndex(headers, UF_HEADERS);
@@ -250,9 +250,9 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
   const objects = getJsonLdObjects(html);
   const candidate = objects.find(o => /product|realestate|apartment|house|offer|residence/i.test(String(o['@type'] || '')) || o.offers || o.floorSize);
   const offers = candidate?.offers?.[0] || candidate?.offers || {};
-  const price = parseNumber(nestedValue(offers, ['price', 'lowPrice']) ?? nestedValue(candidate, ['price']));
+  const price = parseNationalMarketNumber(nestedValue(offers, ['price', 'lowPrice']) ?? nestedValue(candidate, ['price']));
   const floor = candidate?.floorSize;
-  const area = parseNumber(typeof floor === 'object' ? floor.value : floor) || parseNumber(candidate?.additionalProperty?.find?.((p: any) => /area|metragem/i.test(p.name || ''))?.value);
+  const area = parseNationalMarketNumber(typeof floor === 'object' ? floor.value : floor) || parseNationalMarketNumber(candidate?.additionalProperty?.find?.((p: any) => /area|metragem/i.test(p.name || ''))?.value);
   if (!price || !area) return null;
   const addressObj = candidate?.address || {};
   const address = typeof addressObj === 'string' ? safeText(addressObj, 220) : safeText(addressObj.streetAddress, 220);
@@ -280,8 +280,8 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
   const currency = safeText(offers?.priceCurrency || candidate?.priceCurrency, 8).toUpperCase();
   if (currency && currency !== 'BRL') return null;
   const geo = candidate?.geo || {};
-  const latitude = parseNumber(geo.latitude);
-  const longitude = parseNumber(geo.longitude);
+  const latitude = parseNationalMarketNumber(geo.latitude);
+  const longitude = parseNationalMarketNumber(geo.longitude);
   return {
     providerId: 'internet_anuncios',
     sourceName: url.hostname.replace(/^www\./, ''),
@@ -305,9 +305,9 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
     state,
     latitude,
     longitude,
-    bedrooms: parseNumber(candidate?.numberOfBedrooms),
-    bathrooms: parseNumber(candidate?.numberOfBathroomsTotal),
-    parkingSpaces: parseNumber(candidate?.numberOfParkingSpaces),
+    bedrooms: parseNationalMarketNumber(candidate?.numberOfBedrooms),
+    bathrooms: parseNationalMarketNumber(candidate?.numberOfBathroomsTotal),
+    parkingSpaces: parseNationalMarketNumber(candidate?.numberOfParkingSpaces),
     images: images.length ? images : undefined,
     publishedAt: safeText(candidate?.datePosted, 32) || undefined,
   };
