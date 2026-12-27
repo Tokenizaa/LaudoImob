@@ -28,6 +28,7 @@ import {
 } from '../lib/autoResearchClient';
 import {
   createDossierSnapshot,
+  listIssuedReportFiles,
   createPropertyDocument,
   createPropertyEvidence,
   deletePropertyDocument,
@@ -783,7 +784,8 @@ export function PropertyDossierView({
         const reportVersions = (await Promise.all(
           reports.map((report) => listReportVersions(org.id, job.id, report.id)),
         )).flat();
-        return { job, inspections, findings, photos, calculations, reports, reportVersions };
+        const issuedReportFiles = await listIssuedReportFiles(org.id, reports.map((report) => report.id));
+        return { job, inspections, findings, photos, calculations, reports, reportVersions, issuedReportFiles };
       }));
       const res = await buildDossierZip({
         property,
