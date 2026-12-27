@@ -9,7 +9,6 @@ describe('deterministic report composer', () => {
       title: 'Avaliação de apartamento',
       modality: 'avaliacao_urbana',
       status: 'analise',
-      requesterName: 'Cliente de Teste',
       objective: 'Estimar o valor de mercado',
       purpose: 'Garantia bancária',
       referenceDate: '2026-12-27',
@@ -39,7 +38,7 @@ describe('deterministic report composer', () => {
     const first = buildDeterministicReportSections(params);
     const second = buildDeterministicReportSections(params);
     expect(first).toEqual(second);
-    expect(first[0].content).toContain('Cliente de Teste');
+    expect(first[0].content).toContain('Não informado');
     expect(first[0].content).toContain('27/12/2026');
     expect(first[1].content).toContain('Nenhum documento técnico');
     expect(first[2].content).toBe('O mercado local apresenta oferta observável no período de referência.');
