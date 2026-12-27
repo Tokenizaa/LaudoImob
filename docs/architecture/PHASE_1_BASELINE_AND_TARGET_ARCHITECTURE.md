@@ -1,10 +1,10 @@
 # Fase 1 — Diagnóstico, arquitetura e especificação do LaudoImob
 
 **Status:** concluída como baseline arquitetural  
-**Repositório:** \`Tokenizaa/LaudoImob\`  
-**Branch auditada:** \`main\`  
-**Commit-base auditado:** \`dfcb8f723558395ec42cf857e76f37d62173cbc7\`  
-**Supabase:** projeto \`LaudoFacil\` (\`feokrnmcqfgumlhqdaov\`), estado \`ACTIVE_HEALTHY\`  
+**Repositório:** `Tokenizaa/LaudoImob`  
+**Branch auditada:** `main`  
+**Commit-base auditado:** `dfcb8f723558395ec42cf857e76f37d62173cbc7`  
+**Supabase:** projeto `LaudoFacil` (`feokrnmcqfgumlhqdaov`), estado `ACTIVE_HEALTHY`  
 **Data da auditoria:** 27/12/2026
 
 ---
@@ -39,25 +39,25 @@ A arquitetura-alvo será um **monólito modular**: domínios separados no códig
 A auditoria encontrou:
 
 - 802 caminhos no repositório.
-- 279 caminhos sob \`src/\`.
+- 279 caminhos sob `src/`.
 - 64 migrações Supabase registradas.
 - Uma aplicação React/Vite com servidor Express.
 - Testes unitários, de integração e E2E já existentes.
 - Pipeline GitHub Actions de validação.
-- O nome do pacote ainda é \`react-example\`.
-- A interface autenticada apresenta a marca \`BaseTécnica\`, enquanto o repositório e produto ativo são \`LaudoImob\`.
+- O nome do pacote ainda é `react-example`.
+- A interface autenticada apresenta a marca `BaseTécnica`, enquanto o repositório e produto ativo são `LaudoImob`.
 
-A implementação de interface está concentrada em \`src/App.tsx\`, que importa e coordena clientes, imóveis, trabalhos, documentos, inteligência, administração e Super Admin.
+A implementação de interface está concentrada em `src/App.tsx`, que importa e coordena clientes, imóveis, trabalhos, documentos, inteligência, administração e Super Admin.
 
-As telas operacionais estão agrupadas em \`src/components/\`, sem separação arquitetural por domínio. A navegação também está concentrada em arquivos centrais como \`src/lib/navigation.ts\` e \`src/lib/platformNavigation.ts\`.
+As telas operacionais estão agrupadas em `src/components/`, sem separação arquitetural por domínio. A navegação também está concentrada em arquivos centrais como `src/lib/navigation.ts` e `src/lib/platformNavigation.ts`.
 
 ### 2.2. Problema comprovado de navegação
 
 A aplicação possui uma separação de rotas públicas e privadas, mas não uma rota para cada página operacional.
 
-O roteador atual reconhece a área autenticada como \`/app\`. Depois disso, o componente principal controla a página por estado React, usando uma variável \`nav\` e seleções como \`selectedJob\`, \`selectedProperty\` e \`clientWorkspaceContext\`.
+O roteador atual reconhece a área autenticada como `/app`. Depois disso, o componente principal controla a página por estado React, usando uma variável `nav` e seleções como `selectedJob`, `selectedProperty` e `clientWorkspaceContext`.
 
-A função interna \`navigateTo\` altera esses estados, sem alterar o endereço do navegador. Portanto, clicar em Clientes, Imóveis, Trabalhos técnicos ou Documentos não cria uma URL correspondente à página.
+A função interna `navigateTo` altera esses estados, sem alterar o endereço do navegador. Portanto, clicar em Clientes, Imóveis, Trabalhos técnicos ou Documentos não cria uma URL correspondente à página.
 
 Consequências:
 
@@ -85,7 +85,7 @@ A navegação empresarial atual apresenta destinos separados para:
 - Academia.
 - Configurações.
 
-O código confirma componentes separados para \`ClientsView\`, \`PropertiesView\`, \`JobsListView\`, \`JobDetailView\`, \`PropertyDossierView\` e \`DocumentCenterView\`.
+O código confirma componentes separados para `ClientsView`, `PropertiesView`, `JobsListView`, `JobDetailView`, `PropertyDossierView` e `DocumentCenterView`.
 
 O mesmo contexto pode ser acessado por caminhos diferentes, e os registros têm vínculos opcionais. A central de documentos global repete parte da documentação que também aparece no dossiê do imóvel e no trabalho técnico.
 
@@ -200,40 +200,40 @@ Essas capacidades não devem ser replicadas dentro de cada domínio.
 
 ## 4. Mapa de navegação e rotas-alvo
 
-Todas as páginas privadas seguirão o padrão \`/dominio/pagina\`. Os identificadores serão parâmetros de rota, e não somente seleções locais em memória.
+Todas as páginas privadas seguirão o padrão `/dominio/pagina`. Os identificadores serão parâmetros de rota, e não somente seleções locais em memória.
 
 ### 4.1. Rotas públicas
 
 | Página | Rota |
 |---|---|
-| Página inicial | \`/\` |
-| Entrar | \`/entrar\` |
-| Criar conta | \`/cadastro\` |
-| Documentação pública | \`/documentacao\` |
-| Tutoriais públicos | \`/documentacao/tutoriais\` |
-| Tutorial público | \`/documentacao/tutoriais/:slug\` |
-| Guia público | \`/documentacao/guias/:slug\` |
+| Página inicial | `/` |
+| Entrar | `/entrar` |
+| Criar conta | `/cadastro` |
+| Documentação pública | `/documentacao` |
+| Tutoriais públicos | `/documentacao/tutoriais` |
+| Tutorial público | `/documentacao/tutoriais/:slug` |
+| Guia público | `/documentacao/guias/:slug` |
 
 ### 4.2. Operação
 
 | Página | Rota |
 |---|---|
-| Visão geral | \`/operacao/visao-geral\` |
-| Clientes | \`/operacao/clientes\` |
-| Novo cliente | \`/operacao/clientes/novo\` |
-| Cliente | \`/operacao/clientes/:clienteId\` |
-| Novo projeto do cliente | \`/operacao/clientes/:clienteId/projetos/novo\` |
-| Projeto | \`/operacao/projetos/:projetoId\` |
-| Imóvel do projeto | \`/operacao/projetos/:projetoId/imovel\` |
-| Trabalhos do projeto | \`/operacao/projetos/:projetoId/trabalhos\` |
-| Trabalho técnico | \`/operacao/projetos/:projetoId/trabalhos/:trabalhoId\` |
-| Pesquisas | \`/operacao/projetos/:projetoId/pesquisas\` |
-| Avaliação e cálculos | \`/operacao/projetos/:projetoId/calculos\` |
-| Vistorias e evidências | \`/operacao/projetos/:projetoId/vistorias\` |
-| Documentação | \`/operacao/projetos/:projetoId/documentos\` |
-| Laudo | \`/operacao/projetos/:projetoId/laudo\` |
-| Dossiê | \`/operacao/projetos/:projetoId/dossie\` |
-| Histórico | \`/operacao/projetos/:projetoId/historico\` |
+| Visão geral | `/operacao/visao-geral` |
+| Clientes | `/operacao/clientes` |
+| Novo cliente | `/operacao/clientes/novo` |
+| Cliente | `/operacao/clientes/:clienteId` |
+| Novo projeto do cliente | `/operacao/clientes/:clienteId/projetos/novo` |
+| Projeto | `/operacao/projetos/:projetoId` |
+| Imóvel do projeto | `/operacao/projetos/:projetoId/imovel` |
+| Trabalhos do projeto | `/operacao/projetos/:projetoId/trabalhos` |
+| Trabalho técnico | `/operacao/projetos/:projetoId/trabalhos/:trabalhoId` |
+| Pesquisas | `/operacao/projetos/:projetoId/pesquisas` |
+| Avaliação e cálculos | `/operacao/projetos/:projetoId/calculos` |
+| Vistorias e evidências | `/operacao/projetos/:projetoId/vistorias` |
+| Documentação | `/operacao/projetos/:projetoId/documentos` |
+| Laudo | `/operacao/projetos/:projetoId/laudo` |
+| Dossiê | `/operacao/projetos/:projetoId/dossie` |
+| Histórico | `/operacao/projetos/:projetoId/historico` |
 
 Não haverá rotas principais independentes para uma central global de imóveis, trabalhos ou documentos. Páginas específicas existirão dentro do contexto do projeto.
 
@@ -241,43 +241,43 @@ Não haverá rotas principais independentes para uma central global de imóveis,
 
 | Página | Rota |
 |---|---|
-| Biblioteca | \`/conhecimento/biblioteca\` |
-| Fontes | \`/conhecimento/fontes\` |
-| Documento | \`/conhecimento/documentos/:documentoId\` |
-| Busca | \`/conhecimento/busca\` |
-| Processamento e indexação | \`/conhecimento/processamento\` |
+| Biblioteca | `/conhecimento/biblioteca` |
+| Fontes | `/conhecimento/fontes` |
+| Documento | `/conhecimento/documentos/:documentoId` |
+| Busca | `/conhecimento/busca` |
+| Processamento e indexação | `/conhecimento/processamento` |
 
 ### 4.4. Inteligência
 
 | Página | Rota |
 |---|---|
-| Chat | \`/inteligencia/chat\` |
-| Agentes | \`/inteligencia/agentes\` |
-| Perfil do agente | \`/inteligencia/agentes/:agenteId\` |
-| Departamentos | \`/inteligencia/departamentos\` |
-| Tarefas | \`/inteligencia/tarefas\` |
-| Execuções | \`/inteligencia/execucoes\` |
-| Aprovações | \`/inteligencia/aprovacoes\` |
-| Histórico | \`/inteligencia/historico\` |
+| Chat | `/inteligencia/chat` |
+| Agentes | `/inteligencia/agentes` |
+| Perfil do agente | `/inteligencia/agentes/:agenteId` |
+| Departamentos | `/inteligencia/departamentos` |
+| Tarefas | `/inteligencia/tarefas` |
+| Execuções | `/inteligencia/execucoes` |
+| Aprovações | `/inteligencia/aprovacoes` |
+| Histórico | `/inteligencia/historico` |
 
 ### 4.5. Administração e Academia
 
 | Página | Rota |
 |---|---|
-| Empresa | \`/administracao/empresa\` |
-| Equipe | \`/administracao/equipe\` |
-| Convites | \`/administracao/convites\` |
-| Permissões | \`/administracao/permissoes\` |
-| Auditoria | \`/administracao/auditoria\` |
-| Configurações | \`/administracao/configuracoes\` |
-| Cursos | \`/academia/cursos\` |
-| Curso | \`/academia/cursos/:cursoId\` |
-| Tutorial | \`/academia/tutoriais/:tutorialId\` |
-| Progresso | \`/academia/progresso\` |
+| Empresa | `/administracao/empresa` |
+| Equipe | `/administracao/equipe` |
+| Convites | `/administracao/convites` |
+| Permissões | `/administracao/permissoes` |
+| Auditoria | `/administracao/auditoria` |
+| Configurações | `/administracao/configuracoes` |
+| Cursos | `/academia/cursos` |
+| Curso | `/academia/cursos/:cursoId` |
+| Tutorial | `/academia/tutoriais/:tutorialId` |
+| Progresso | `/academia/progresso` |
 
 ### 4.6. Administração global da plataforma
 
-As páginas globais terão prefixo próprio, por exemplo \`/plataforma/empresas\`, \`/plataforma/usuarios\`, \`/plataforma/convites\`, \`/plataforma/agentes\`, \`/plataforma/cobrancas\` e \`/plataforma/auditoria\`.
+As páginas globais terão prefixo próprio, por exemplo `/plataforma/empresas`, `/plataforma/usuarios`, `/plataforma/convites`, `/plataforma/agentes`, `/plataforma/cobrancas` e `/plataforma/auditoria`.
 
 O acesso global não cria entidades operacionais duplicadas. A abertura de um registro operacional deve levar ao domínio Operação, com o escopo autorizado da empresa selecionada.
 
@@ -300,7 +300,7 @@ A sidebar exibirá somente os domínios principais. A navegação contextual do 
 
 ### 5.1. Hierarquia-alvo
 
-\`Empresa → Cliente → Projeto → Imóvel → Trabalho técnico → Documentos e evidências\`
+`Empresa → Cliente → Projeto → Imóvel → Trabalho técnico → Documentos e evidências`
 
 O projeto representa a contratação e é o centro de organização do serviço.
 
@@ -329,9 +329,9 @@ A relação de um projeto com um único imóvel principal segue o modelo de cont
 
 ### 5.4. Observação sobre o schema atual
 
-O banco atual possui \`business_projects\` e a tabela associativa \`business_project_clients\`, que permite múltiplos clientes por projeto. Imóveis, trabalhos e documentos possuem \`project_id\` opcional, e há vínculos diretos redundantes com cliente.
+O banco atual possui `business_projects` e a tabela associativa `business_project_clients`, que permite múltiplos clientes por projeto. Imóveis, trabalhos e documentos possuem `project_id` opcional, e há vínculos diretos redundantes com cliente.
 
-O schema também deixa registros antigos com \`project_id\` nulo, pois a migração anterior não tinha como inferir com segurança o projeto correspondente.
+O schema também deixa registros antigos com `project_id` nulo, pois a migração anterior não tinha como inferir com segurança o projeto correspondente.
 
 Esses pontos serão redesenhados na Fase 3. A Fase 2 removerá o código operacional antigo, mas não executará exclusão indiscriminada de registros reais nem truncamento do banco.
 
@@ -406,7 +406,7 @@ O banco Supabase auditado está ativo e saudável.
 | Buckets de Storage | 6 |
 | Objetos totais em Storage | 40 |
 
-Os seis buckets existentes são \`attachments\`, \`avatars\`, \`documents\`, \`knowledge-documents\`, \`property-images\` e \`reports\`.
+Os seis buckets existentes são `attachments`, `avatars`, `documents`, `knowledge-documents`, `property-images` e `reports`.
 
 Os 40 objetos são o total do Storage, não uma contagem exclusiva dos arquivos da biblioteca.
 
@@ -424,7 +424,7 @@ As tabelas da biblioteca já possuem políticas RLS. A leitura do acervo técnic
 
 ### 7.3. Limitação técnica identificada
 
-A extensão \`vector\` aparece disponível no catálogo do PostgreSQL, mas não está instalada no banco auditado. As migrações atuais declaram embeddings em campos JSONB, e não foi comprovada a utilização de colunas vetoriais nativas com índice pgvector.
+A extensão `vector` aparece disponível no catálogo do PostgreSQL, mas não está instalada no banco auditado. As migrações atuais declaram embeddings em campos JSONB, e não foi comprovada a utilização de colunas vetoriais nativas com índice pgvector.
 
 **Decisão:** não declarar a busca vetorial nativa como pronta. Na Fase 4, avaliar dimensões, modelos, dados existentes e estratégia de indexação antes de decidir se a biblioteca usará pgvector, recuperação híbrida externa ou outra solução. Não reprocessar nem descartar os 1.085 trechos existentes sem plano e validação.
 
@@ -451,15 +451,15 @@ O repositório possui:
 - Serviços de agentes e cliente NVIDIA.
 
 O banco possui:
-- 8 departamentos em \`agent_departments\`.
-- 0 registros em \`agents\` no momento da auditoria.
+- 8 departamentos em `agent_departments`.
+- 0 registros em `agents` no momento da auditoria.
 - Tabelas de tarefas, eventos, aprovações, atribuições, mensagens, memórias e documentos de workspace.
 
-O inventário documental está no repositório em \`docs/agent-workspaces\`. A própria documentação registra que o runtime ainda não carrega automaticamente todos os Markdown como fonte persistida de instruções.
+O inventário documental está no repositório em `docs/agent-workspaces`. A própria documentação registra que o runtime ainda não carrega automaticamente todos os Markdown como fonte persistida de instruções.
 
 **Decisão:** o runtime futuro deverá consultar definições, permissões e documentos de agente persistidos e versionados. Os arquivos versionados no Git servirão como fonte de bootstrap/revisão e histórico de mudanças, não como um segundo catálogo concorrente em runtime. O catálogo e a documentação dos 37 agentes serão reconciliados antes da ativação operacional.
 
-O domínio Inteligência usará nomes como execução, workflow e tarefa. A tabela legada \`agent_projects\` não deverá continuar confundindo execução de IA com projeto comercial.
+O domínio Inteligência usará nomes como execução, workflow e tarefa. A tabela legada `agent_projects` não deverá continuar confundindo execução de IA com projeto comercial.
 
 ---
 
@@ -503,7 +503,7 @@ No projeto Supabase auditado:
 - 4 imóveis.
 - 4 trabalhos técnicos.
 - 1 projeto comercial.
-- 0 vínculos registrados em \`business_project_clients\`.
+- 0 vínculos registrados em `business_project_clients`.
 - 8 departamentos de agentes.
 
 A presença de RLS em todas as tabelas é positiva, mas não comprova por si só que cada política esteja correta. A autorização deverá ser revisada por domínio e por operação.
@@ -524,11 +524,11 @@ Permissões serão verificadas no backend/banco, não somente na sidebar.
 ### 10.3. Alertas encontrados nos advisors
 
 A auditoria de segurança apontou avisos que precisam de revisão:
-- 3 funções com \`search_path\` mutável.
-- 1 função \`SECURITY DEFINER\` executável por \`anon\`.
-- 17 avisos de funções \`SECURITY DEFINER\` executáveis por usuários autenticados.
+- 3 funções com `search_path` mutável.
+- 1 função `SECURITY DEFINER` executável por `anon`.
+- 17 avisos de funções `SECURITY DEFINER` executáveis por usuários autenticados.
 
-Esses avisos precisam ser analisados individualmente para distinguir exposição indevida de RPCs intencionais protegidas por validações internas. Não se deve remover controles nem trocar funções para \`SECURITY DEFINER\` como atalho.
+Esses avisos precisam ser analisados individualmente para distinguir exposição indevida de RPCs intencionais protegidas por validações internas. Não se deve remover controles nem trocar funções para `SECURITY DEFINER` como atalho.
 
 A auditoria de desempenho apontou:
 - 107 chaves estrangeiras sem índice de cobertura.
@@ -540,7 +540,7 @@ Os avisos são uma linha de base do advisor e devem ser reavaliados após a reco
 
 ### 10.4. Infraestrutura
 
-O projeto Supabase está \`ACTIVE_HEALTHY\`, PostgreSQL 17.12.0.012. Não foram encontradas Edge Functions implantadas no projeto. O servidor atual está na aplicação Express/Vercel.
+O projeto Supabase está `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.012. Não foram encontradas Edge Functions implantadas no projeto. O servidor atual está na aplicação Express/Vercel.
 
 A Fase 3/4 deverá decidir explicitamente quais tarefas ficam no servidor Express, quais exigem processamento assíncrono persistente e quais justificam Edge Functions ou workers. Não criar funções distribuídas apenas para separar pastas.
 
@@ -550,7 +550,7 @@ A Fase 3/4 deverá decidir explicitamente quais tarefas ficam no servidor Expres
 
 A estrutura proposta é modular e orientada a domínio:
 
-\`\`\`text
+```text
 src/
   app/
     router/
@@ -622,7 +622,7 @@ src/
     market-research/
     deterministic-reports/
     dossier-export/
-\`\`\`
+```
 
 Cada domínio deverá conter, conforme sua necessidade:
 - Páginas e componentes.
@@ -632,7 +632,7 @@ Cada domínio deverá conter, conforme sua necessidade:
 - Contratos de entrada e saída.
 - Testes próprios.
 
-A pasta \`shared\` não poderá se tornar um depósito de regras de negócio. Motores determinísticos ficarão separados da interface e serão chamados por serviços do domínio responsável.
+A pasta `shared` não poderá se tornar um depósito de regras de negócio. Motores determinísticos ficarão separados da interface e serão chamados por serviços do domínio responsável.
 
 ---
 
@@ -641,8 +641,8 @@ A pasta \`shared\` não poderá se tornar um depósito de regras de negócio. Mo
 A Fase 2 removerá a implementação operacional antiga, incluindo:
 
 - Sidebar operacional atual e seus estados de navegação.
-- Alternância interna de telas baseada em \`nav\`.
-- \`ClientsView\`, \`PropertiesView\`, \`JobsListView\`, \`JobDetailView\`, \`PropertyDossierView\` e \`DocumentCenterView\` antigos, depois de mapear seus contratos e dependências.
+- Alternância interna de telas baseada em `nav`.
+- `ClientsView`, `PropertiesView`, `JobsListView`, `JobDetailView`, `PropertyDossierView` e `DocumentCenterView` antigos, depois de mapear seus contratos e dependências.
 - Fluxos antigos de criação e onboarding que dependam dessa navegação.
 - Duplicidades de Super Admin para administrar entidades operacionais.
 - Contextos locais que simulam páginas e rotas.
@@ -659,7 +659,7 @@ Não serão removidos automaticamente:
 
 A permanência de qualquer serviço ou motor será decidida por avaliação explícita. Não será mantido apenas para evitar reescrita.
 
-A Fase 2 não executará \`DROP SCHEMA\`, truncamento geral, exclusão de Storage ou remoção em massa de tabelas. A limpeza de estruturas antigas do banco será feita por migrações específicas, somente depois da reconstrução e da validação dos dados que dependem delas.
+A Fase 2 não executará `DROP SCHEMA`, truncamento geral, exclusão de Storage ou remoção em massa de tabelas. A limpeza de estruturas antigas do banco será feita por migrações específicas, somente depois da reconstrução e da validação dos dados que dependem delas.
 
 ---
 
