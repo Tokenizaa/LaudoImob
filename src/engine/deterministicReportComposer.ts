@@ -56,11 +56,12 @@ function composeContent(source: string, p: {
         }
         const verifiedFields = extraction.fieldEvidence
           .filter((field) => field.value !== null && field.value !== undefined && String(field.value).trim())
+          .slice(0, 40)
           .map((field) => {
-            const label = String(field.label || field.key || 'Campo');
-            const value = String(field.value);
+            const label = String(field.label || field.key || 'Campo').slice(0, 120);
+            const value = String(field.value).slice(0, 500);
             const page = field.page ? `, página ${String(field.page)}` : '';
-            const quote = typeof field.quote === 'string' && field.quote ? `, trecho conferido: "${field.quote}"` : '';
+            const quote = typeof field.quote === 'string' && field.quote ? `, trecho conferido: "${field.quote.slice(0, 400)}"` : '';
             return `${label}: ${value}${page}${quote}`;
           });
         return header + `. Extração validada por revisão humana, versão ${extraction.extractorVersion}, hash original ${extraction.sourceSha256}. Campos conferidos: ${verifiedFields.length ? verifiedFields.join('; ') : 'nenhum campo estruturado'}.`;
