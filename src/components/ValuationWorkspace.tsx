@@ -760,6 +760,8 @@ export function ValuationWorkspace({
                 ) : (
                   samples.map((s) => {
                     const safeUrl = canonicalizeUrl(s.listingUrl);
+                    const mainImage = s.images?.find((image) => image.isMain) ?? s.images?.[0];
+                    const safeImageUrl = mainImage?.url ? canonicalizeUrl(mainImage.url) : undefined;
                     const demoFlag = isDemoSample(s);
                     return (
                     <tr key={s.id} className={s.excluded ? 'bg-[var(--bg-surface-subtle)] text-[var(--text-muted)]' : 'hover:bg-[var(--bg-surface-hover)]'}>
@@ -768,7 +770,23 @@ export function ValuationWorkspace({
                         {demoFlag ? ' [DEMO]' : ''}
                       </td>
                       <td className="px-3.5 py-2.5">
-                        <p>{s.source}</p>
+                        <div className="flex items-start gap-2.5">
+                          {safeImageUrl && (
+                            <a href={safeImageUrl} target="_blank" rel="noopener noreferrer" className="shrink-0" title="Abrir imagem de referência">
+                              <img
+                                src={safeImageUrl}
+                                alt={`Imagem de referência da amostra ${s.code}`}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                className="h-12 w-14 rounded-md border border-[var(--border-subtle)] object-cover"
+                              />
+                            </a>
+                          )}
+                          <div className="min-w-0">
+                            <p>{s.source}</p>
+                            {(s.images?.length ?? 0) > 0 && (
+                              <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{s.images?.length} imagem(ns) de referência</p>
+                            )}
                         {s.transactionType === 'oferta' && (
                           <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">
                             Fator de oferta {formatNumber(s.factorOffer ?? 1)} · {s.factorOfferJustification || 'Justificativa técnica pendente'}
@@ -787,6 +805,8 @@ export function ValuationWorkspace({
                           )}
                           {s.distanceKm !== undefined && <span className="tabular-nums">{s.distanceKm.toFixed(2)} km</span>}
                           {s.collectionDate && <span>{s.collectionDate}</span>}
+                        </div>
+                          </div>
                         </div>
                       </td>
                       <td className="px-3.5 py-2.5">{s.transactionType === 'transacao' ? 'Transação' : 'Oferta'}</td>
