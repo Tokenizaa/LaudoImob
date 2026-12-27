@@ -253,6 +253,9 @@ describe('marketResearchEngine', () => {
     );
     const sampleInput = candidateToMarketSampleInput(cand, 'A1');
     expect(sampleInput.factorOffer).toBe(1.0); // transação não recebe redutor de oferta
+    expect(sampleInput.factorOfferJustification).toBeUndefined();
+    expect(sampleInput.ageYears).toBeUndefined();
+    expect(sampleInput.locationIndex).toBeUndefined();
     expect(sampleInput.externalId).toBe('ID-42');
     expect(sampleInput.listingUrl).toBe('https://exemplo.com.br/imovel/42');
     expect(sampleInput.searchId).toBe('msq_prov');
