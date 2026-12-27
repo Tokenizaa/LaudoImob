@@ -2491,11 +2491,20 @@ export async function createDossierSnapshot(
     selectedEvidenceIds: string[];
     selectedJobIds: string[];
     itemCount: number;
+    file?: {
+      storageBucket: string;
+      storagePath: string;
+      fileName: string;
+      mimeType: string;
+      fileSizeBytes: number;
+      sha256: string;
+    };
   },
 ): Promise<{ id: string; versionNumber: number }> {
   try {
     const client = getSupabaseClient();
-    const { data: rows, error } = await client.rpc('create_dossier_snapshot_atomic', {
+    const rpcName = data.file ? 'create_dossier_snapshot_with_file_atomic' : 'create_dossier_snapshot_atomic';
+    const rpcArgs: Record<string, unknown> = {
       p_org_id: orgId,
       p_property_id: propertyId,
       p_title: data.title.slice(0, 200),
@@ -2505,7 +2514,18 @@ export async function createDossierSnapshot(
       p_selected_evidence_ids: data.selectedEvidenceIds.slice(0, 200),
       p_selected_job_ids: data.selectedJobIds.slice(0, 100),
       p_item_count: data.itemCount,
-    });
+    };
+    if (data.file) {
+      Object.assign(rpcArgs, {
+        p_storage_bucket: data.file.storageBucket,
+        p_storage_path: data.file.storagePath,
+        p_file_name: data.file.fileName.slice(0, 240),
+        p_mime_type: data.file.mimeType.slice(0, 120),
+        p_file_size_bytes: data.file.fileSizeBytes,
+        p_sha256: data.file.sha256,
+      });
+    }
+    const { data: rows, error } = await client.rpc(rpcName, rpcArgs);
     if (error) throw error;
     const row = Array.isArray(rows) ? rows[0] : rows;
     return {
