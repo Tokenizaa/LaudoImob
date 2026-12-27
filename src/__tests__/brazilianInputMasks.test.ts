@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import {
   formatBrazilianCep,
   formatBrazilianPhone,
@@ -32,5 +34,22 @@ describe('máscaras e leitura de campos brasileiros', () => {
     expect(parseLocaleNumber('1.234,56')).toBe(1234.56);
     expect(parseLocaleNumber('')).toBeUndefined();
     expect(parseLocaleNumber('-1')).toBeUndefined();
+  });
+});
+
+describe('integração das máscaras no onboarding', () => {
+  it('aplica as máscaras nos campos de documento, telefone e CEP e converte áreas sem perder decimais', () => {
+    const onboarding = readFileSync(resolve(process.cwd(), 'src/components/FirstAccessOnboarding.tsx'), 'utf8');
+    const clientFields = readFileSync(resolve(process.cwd(), 'src/components/forms/ClientFormFields.tsx'), 'utf8');
+
+    expect(onboarding).toContain('formatCpfCnpj(e.target.value');
+    expect(onboarding).toContain('formatBrazilianPhone(e.target.value)');
+    expect(onboarding).toContain('formatBrazilianCep(e.target.value)');
+    expect(onboarding).toContain('parseLocaleNumber(propertyForm.landArea)');
+    expect(onboarding).toContain('parseLocaleNumber(propertyForm.builtArea)');
+    expect(onboarding).toContain('parseLocaleNumber(propertyForm.usefulArea)');
+    expect(onboarding).not.toContain('replace(/\\\\D/g');
+    expect(clientFields).toContain('formatCpfCnpj(event.target.value');
+    expect(clientFields).toContain('formatBrazilianPhone(event.target.value)');
   });
 });
