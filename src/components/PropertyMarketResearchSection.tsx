@@ -60,6 +60,7 @@ const PROVIDER_EXEC_LABEL: Record<MarketProviderExecutionResult['status'], strin
 const KIND_LABELS: Record<MarketProviderStatus['kind'], string> = {
   dados_abertos_publicos: 'Dados abertos (ITBI)',
   catalogo_descoberta: 'Catálogo público CKAN',
+  portais_imobiliarios: 'Portais imobiliários',
   estatistica_oficial: 'Estatística oficial',
   comercial_api: 'API comercial B2B',
 };
