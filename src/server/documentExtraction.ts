@@ -1,3 +1,4 @@
+import { CanvasFactory } from 'pdf-parse/worker';
 import { PDFParse } from 'pdf-parse';
 import * as mammoth from 'mammoth';
 import * as XLSX from 'xlsx';
@@ -35,7 +36,7 @@ function toDataUrl(buffer: Buffer, mimeType: string): string {
 }
 
 async function extractPdf(buffer: Buffer): Promise<ExtractedDocumentPayload> {
-  const parser = new PDFParse({ data: new Uint8Array(buffer) });
+  const parser = new PDFParse({ data: new Uint8Array(buffer), CanvasFactory });
   try {
     const result = await parser.getText() as {
       text?: string;
