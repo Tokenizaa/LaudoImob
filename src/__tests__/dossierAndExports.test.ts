@@ -187,6 +187,38 @@ describe('buildDossierZip', () => {
     })).rejects.toThrow(/PDF original catalogado/);
   });
 
+  it('requires original PDFs for every historical version, not only the active version', async () => {
+    const report = { id: 'rep_history', status: 'retificado', activeVersion: 2 } as TechnicalReport;
+    const versions = [
+      { id: 'rep_history_v1', versionNumber: 1, status: 'emitido', issuedBy: 'uid_owner' },
+      { id: 'rep_history_v2', versionNumber: 2, status: 'retificado', issuedBy: 'uid_owner' },
+    ] as ReportVersion[];
+    await expect(buildDossierZip({
+      property: sampleProperty,
+      documents: [],
+      evidence: [],
+      technicalArtifacts: [{
+        job: sampleJobs[0],
+        inspections: [],
+        findings: [],
+        photos: [],
+        calculations: [],
+        reports: [report],
+        reportVersions: versions,
+        issuedReportFiles: [{
+          id: 'pdf-v2',
+          reportId: 'rep_history',
+          versionNumber: 2,
+          fileName: 'laudo-v2.pdf',
+          storageBucket: 'reports',
+          storagePath: 'org/rep/v2.pdf',
+          sha256: 'a'.repeat(64),
+        }],
+      }],
+      includeIdentificationSummary: true,
+    })).rejects.toThrow(/versão histórica rep_history_v1 não possui seu PDF original/);
+  });
+
   it('rejects an issued report when its immutable version record is missing', async () => {
     const report = {
       id: 'rep_without_version',
