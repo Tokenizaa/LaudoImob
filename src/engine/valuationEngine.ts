@@ -318,6 +318,9 @@ function countSampleProvenance(active: MarketSample[]): {
       }
     } else {
       offerCount++;
+      if (!Number.isFinite(s.factorOffer) || (s.factorOffer ?? 0) <= 0) {
+        warnings.push(`Amostra ${s.code}: informe um fator de oferta positivo antes de calcular.`);
+      }
       if (!s.factorOfferJustification?.trim()) {
         warnings.push(`Amostra ${s.code}: registre a justificativa técnica do fator de oferta antes de salvar a memória de cálculo.`);
       }
@@ -329,11 +332,6 @@ function countSampleProvenance(active: MarketSample[]): {
   if (demoSamplesCount > 0) {
     warnings.push(
       `ATENÇÃO: ${demoSamplesCount} amostra(s) demonstrativa(s) [DEMO] estão incluídas neste cálculo. Não utilize este resultado como avaliação real.`,
-    );
-  }
-  if (offerCount > 0 && transactionCount > 0) {
-    warnings.push(
-      `Base mista detectada: ${offerCount} oferta(s) e ${transactionCount} transação(ões). Certifique-se de aplicar fator de oferta / elasticidade apenas às ofertas, conforme justificativa técnica.`,
     );
   }
   return { offerCount, transactionCount, demoSamplesCount, warnings };
@@ -355,6 +353,17 @@ export function runFactorHomogenization(
   const warnings: string[] = [];
   const active = samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
   const excludedCount = samples.length - active.length;
+  const inputHash = computeInputHash({
+    mode: 'fatores',
+    subjectArea,
+    samples: active.map((sample) => ({
+      id: sample.id, code: sample.code, totalPrice: sample.totalPrice, area: sample.area,
+      transactionType: sample.transactionType, factorOffer: sample.factorOffer,
+      factorOfferJustification: sample.factorOfferJustification, factorLocation: sample.factorLocation,
+      factorConservation: sample.factorConservation, factorArea: sample.factorArea,
+      source: sample.source, listingUrl: sample.listingUrl, snapshotSha256: sample.snapshotSha256,
+    })),
+  });
   const prov = countSampleProvenance(active);
   warnings.push(...prov.warnings);
   const subjectAreaValid = Number.isFinite(subjectArea) && subjectArea > 0;
@@ -405,7 +414,7 @@ export function runFactorHomogenization(
         'PU_hom,i = PU_i × F_oferta × F_localização × F_conservação × F_área',
         'Saneamento: faixa fixa [0,70 × μ ; 1,30 × μ] acompanhada de diagnóstico IQR e Chauvenet.',
       ],
-      inputHash: computeInputHash({ mode: 'fatores', subjectArea, samples: active.map((s) => [s.code, s.totalPrice, s.area, s.factorOffer, s.factorLocation, s.factorConservation, s.factorArea]) }),
+      inputHash,
       calculatedAt: new Date().toISOString(),
     };
   }
@@ -591,17 +600,31 @@ export function runMultipleLinearRegression(
   const warnings: string[] = [];
   const active = samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
   const excludedCount = samples.length - active.length;
+  const inputHash = computeInputHash({
+    mode: 'ols',
+    subject,
+    samples: active.map((sample) => ({
+      id: sample.id, code: sample.code, totalPrice: sample.totalPrice, area: sample.area,
+      transactionType: sample.transactionType, factorOffer: sample.factorOffer,
+      factorOfferJustification: sample.factorOfferJustification, locationIndex: sample.locationIndex,
+      ageYears: sample.ageYears, source: sample.source, listingUrl: sample.listingUrl,
+      snapshotSha256: sample.snapshotSha256,
+    })),
+  });
   const prov = countSampleProvenance(active);
   warnings.push(...prov.warnings);
 
-  const baseHom = samples.map((s) => ({
+  const baseHom = samples.map((s) => {
+    const offerFactor = s.transactionType === 'transacao' ? 1 : (s.factorOffer && s.factorOffer > 0 ? s.factorOffer : 1);
+    const rawUnitPrice = s.area > 0 ? s.totalPrice / s.area : 0;
+    return {
     code: s.code,
-    rawUnitPrice: s.area > 0 ? s.totalPrice / s.area : 0,
-    homogenizedUnitPrice: s.area > 0 ? s.totalPrice / s.area : 0,
-    totalFactor: 1,
+    rawUnitPrice,
+    homogenizedUnitPrice: rawUnitPrice * offerFactor,
+    totalFactor: offerFactor,
     excluded: Boolean(s.excluded),
     withinSanitization: true,
-  }));
+  }; });
 
   // Active independent variables only if they vary across the sample (prevents constant collinearity)
   const areas = active.map((s) => s.area);
@@ -658,7 +681,7 @@ export function runMultipleLinearRegression(
       framingGrade: 'Não enquadrado (n insuficiente)',
       precisionGrade: 'Não aplicável',
       formulaTrace: ['Modelo OLS: Y = Xβ + ε (mínimo n ≥ p + 2 para cálculo de variância residual)', ...(invalidSubjectFields.length ? [`Entradas inválidas: ${invalidSubjectFields.join(', ')}.`] : [])],
-      inputHash: computeInputHash({ mode: 'ols', subject, samples: active.map((s) => s.code) }),
+      inputHash,
       calculatedAt: new Date().toISOString(),
     };
   }
@@ -670,7 +693,7 @@ export function runMultipleLinearRegression(
     if (useAge) row.push(s.ageYears ?? 0);
     return row;
   });
-  const Y: number[] = active.map((s) => s.totalPrice / s.area);
+  const Y: number[] = active.map((s) => (s.totalPrice / s.area) * (s.transactionType === 'transacao' ? 1 : (s.factorOffer && s.factorOffer > 0 ? s.factorOffer : 1)));
 
   const Xt = transpose(X);
   const XtX = multiplyMatrices(Xt, X);
@@ -700,7 +723,7 @@ export function runMultipleLinearRegression(
       framingGrade: 'Rejeitado (multicolinearidade)',
       precisionGrade: 'Não aplicável',
       formulaTrace: ['β = (XᵀX)⁻¹ XᵀY — falhou por determinância nula'],
-      inputHash: computeInputHash({ mode: 'ols-singular', X, Y }),
+      inputHash,
       calculatedAt: new Date().toISOString(),
     };
   }
@@ -883,12 +906,13 @@ export function runMultipleLinearRegression(
     formulaTrace: [
       `Equação estimada: PU = ${coefficients.map((c, idx) => `${idx === 0 ? '' : c.estimate >= 0 ? ' + ' : ' - '}${Math.abs(c.estimate).toFixed(2)}${idx === 0 ? '' : ` × [${c.name}]`}`).join('')}`,
       `n = ${n} (ofertas = ${prov.offerCount}, transações = ${prov.transactionCount}) | gl = ${dfRes} | t80 = ${t80.toFixed(3)} | t90 = ${t90.toFixed(3)}`,
+      'Variável dependente: PU ajustado = (preço total / área) × fator de oferta para anúncios; transações realizadas usam fator 1,00.',
       `R² = ${rSquared.toFixed(4)} | R² ajust. = ${adjustedRSquared.toFixed(4)} | F = ${fStatistic.toFixed(2)} | s = R$ ${stdError.toFixed(2)}/m²`,
       `Alavancagem h₀ = ${leverage.toFixed(4)} | SE_média = R$ ${meanSe.toFixed(2)}/m² | SE_predição = R$ ${predictionSe.toFixed(2)}/m²`,
       `IC 80% média (E[Y|x₀]) amplitude = ${confAmplitudePct.toFixed(1)}% | IP 80% individual (Y|x₀) amplitude = ${predAmplitudePct.toFixed(1)}%`,
       `Valor Total estimado = R$ ${estTotal.toFixed(2)}`,
     ],
-    inputHash: computeInputHash({ mode: 'ols', X, Y, subject }),
+    inputHash,
     calculatedAt: new Date().toISOString(),
   };
 }
