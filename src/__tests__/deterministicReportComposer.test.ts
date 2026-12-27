@@ -37,6 +37,7 @@ describe('deterministic report composer', () => {
         { id: 'm1', code: 'M1', source: 'Portal A', transactionType: 'oferta' as const, totalPrice: 500000, area: 100, unitPrice: 5000, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
         { id: 'm2', code: 'M2', source: 'Portal B', transactionType: 'oferta' as const, totalPrice: 520000, area: 100, unitPrice: 5200, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
         { id: 'm3', code: 'M3', source: 'Registro C', transactionType: 'transacao' as const, totalPrice: 510000, area: 100, unitPrice: 5100, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', createdBy: 'user-1' },
+        { id: 'm4', code: 'M4', source: 'Demonstração', transactionType: 'oferta' as const, totalPrice: 990000, area: 100, unitPrice: 9900, neighborhood: 'Centro', city: 'Porto Alegre', state: 'RS', isDemo: true, createdBy: 'user-1' },
       ],
       calculations: [],
       findings: [],
@@ -52,6 +53,7 @@ describe('deterministic report composer', () => {
     expect(first[0].content).toContain('27/12/2026');
     expect(first[1].content).toContain('Nenhum documento técnico');
     expect(first[2].content).toContain('3 referências válidas');
+    expect(first[2].content).not.toContain('Demonstração');
     expect(first[2].content).toContain('1 transação(ões)');
     expect(first[3].content).toBe('O mercado local apresenta oferta observável no período de referência.');
     expect(first[4].content).toContain('Não há ressalvas específicas registradas');
@@ -85,6 +87,7 @@ describe('deterministic report composer', () => {
     });
     expect(ledger[0].sourceReferences.some((source) => source.type === 'technical_job' && source.id === job.id)).toBe(true);
     expect(ledger[2].sourceReferences).toHaveLength(3);
+    expect(ledger[2].sourceReferences.some((source) => source.id === 'm4')).toBe(false);
     expect(ledger.every((entry) => entry.requiresHumanReview)).toBe(true);
     expect(manuallyEdited[3].content).toBe('O mercado local apresenta oferta observável no período de referência.');
   });
