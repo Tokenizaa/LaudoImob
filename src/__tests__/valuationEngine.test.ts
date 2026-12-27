@@ -67,12 +67,26 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(res.transactionCount).toBe(1);
     expect(res.demoSamplesCount).toBe(1);
     expect(res.warnings.some((w) => w.includes('[DEMO]'))).toBe(true);
-    expect(res.warnings.some((w) => w.includes('Base mista'))).toBe(true);
+    expect(res.warnings.some((w) => w.includes('Base mista'))).toBe(false);
     expect(res.sanitizationDiagnostics).toBeDefined();
     expect(res.sanitizationDiagnostics!.excludedItems.some((e) => e.code === 'A7')).toBe(true);
     expect(res.estimatedTotalValue).toBeCloseTo(res.estimatedUnitValue * 110, 2);
     expect(res.predictionInterval80!.max).toBeGreaterThan(res.confidenceInterval80!.max);
     expect(res.inputHash.startsWith('BT-')).toBe(true);
+  });
+
+  it('applies offer factors to OLS dependent values and permits justified mixed offer/transaction bases', () => {
+    const res = runMultipleLinearRegression(sampleSet, { area: 110, locationIndex: 1.02, ageYears: 9 });
+    const offer = res.homogenizedSamples.find((sample) => sample.code === 'A1');
+    const transaction = res.homogenizedSamples.find((sample) => sample.code === 'A6');
+    expect(offer?.rawUnitPrice).toBe(10000);
+    expect(offer?.homogenizedUnitPrice).toBe(9000);
+    expect(offer?.totalFactor).toBe(0.9);
+    expect(transaction?.rawUnitPrice).toBe(10000);
+    expect(transaction?.homogenizedUnitPrice).toBe(10000);
+    expect(transaction?.totalFactor).toBe(1);
+    expect(res.warnings.some((warning) => warning.includes('Base mista'))).toBe(false);
+    expect(res.formulaTrace.some((line) => line.includes('fator de oferta'))).toBe(true);
   });
 
   it('matches an independent simple linear regression reference and guarantees prediction interval > confidence interval', () => {
