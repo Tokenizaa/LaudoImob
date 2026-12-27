@@ -1,6 +1,6 @@
 import type { MarketProviderExecutionResult, MarketSearchCriteria } from '../types/domain.ts';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
-import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 import { collectNationalPortalListings } from './portalCollectors.ts';
 
 const UA = 'LaudoFacilMarketResearch/2.0 (+pesquisa-publica; contato: suporte)';
