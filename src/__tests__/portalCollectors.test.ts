@@ -133,6 +133,8 @@ describe('portalCollectors — utilitários de extração pura', () => {
       city: 'São Paulo',
       state: 'SP',
       propertyType: 'Apartamento',
+      latitude: -23.5925617,
+      longitude: -46.5952186,
       externalId: '894399000',
     });
     expect(listing?.images?.length).toBeGreaterThanOrEqual(2);
