@@ -187,6 +187,10 @@ async function queryCkanCatalogDiscovery(
 }
 
 export function listMarketProviderStatuses(_city?: string, _state?: string): MarketProviderStatus[] {
+  const firecrawlConfigured = Boolean(process.env.FIRECRAWL_API_KEY);
+  const portalLimitations = firecrawlConfigured
+    ? 'Preço anunciado, não transação; disponibilidade e metadados dependem da página pública e das regras do portal.'
+    : 'Sem FIRECRAWL_API_KEY no servidor: a coleta tenta o acesso básico e usa HTTP direto como fallback; páginas que exigem renderização JavaScript podem não ser extraídas.';
   // A lista é nacional e não funciona como whitelist de municípios.
   // Adaptadores municipais específicos são acionados internamente apenas
   // quando a fonte corresponde ao município pesquisado; nunca bloqueiam a pesquisa.
@@ -227,7 +231,7 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       coverageNote: 'Busca nacional de anúncios públicos por município, tipologia e características do imóvel.',
       requiresContract: false,
       envVarsRequired: [],
-      limitations: 'Preço anunciado, não transação; disponibilidade e metadados dependem da página pública e das regras do portal.',
+      limitations: portalLimitations,
       usageTerms: 'Atribuir a fonte e respeitar os termos de uso do portal. Imagens permanecem como referências externas.',
     },
     {
