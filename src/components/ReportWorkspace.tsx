@@ -175,7 +175,7 @@ export function ReportWorkspace({
           normativeEdition: tpl.normativeEdition || existing.normativeEdition,
           status: existing.status,
           activeVersion: existing.activeVersion,
-          locked: false,
+          locked: nextStatus === 'retificado',
           sections: composedSections,
           responsibleName: responsible?.name || existing.responsibleName || '',
           responsibleCouncil: responsible
