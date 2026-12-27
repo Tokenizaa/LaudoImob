@@ -185,10 +185,8 @@ export function buildReportProvenanceLedger(params: {
         refs.push(...params.documents.map((doc) => ({
           type: 'property_document',
           id: doc.id,
-          sha256: doc.sha256,
-          extractionId: doc.extraction?.id,
-          extractionSha256: doc.extraction?.sourceSha256,
-          extractionReviewStatus: doc.extraction?.reviewStatus || 'ausente',
+          sha256: doc.extraction?.sourceSha256 || doc.sha256,
+          origin: `${doc.name} | extração: ${doc.extraction?.id || 'ausente'} | revisão: ${doc.extraction?.reviewStatus || 'ausente'}`,
         })));
         break;
       case 'property_details':
@@ -198,10 +196,8 @@ export function buildReportProvenanceLedger(params: {
         refs.push(...params.documents.map((doc) => ({
           type: 'property_document',
           id: doc.id,
-          sha256: doc.sha256,
-          extractionId: doc.extraction?.id,
-          extractionSha256: doc.extraction?.sourceSha256,
-          extractionReviewStatus: doc.extraction?.reviewStatus || 'ausente',
+          sha256: doc.extraction?.sourceSha256 || doc.sha256,
+          origin: `${doc.name} | extração: ${doc.extraction?.id || 'ausente'} | revisão: ${doc.extraction?.reviewStatus || 'ausente'}`,
         })));
         break;
       case 'methodology':
@@ -212,10 +208,8 @@ export function buildReportProvenanceLedger(params: {
         refs.push(...params.documents.map((doc) => ({
           type: 'property_document',
           id: doc.id,
-          sha256: doc.sha256,
-          extractionId: doc.extraction?.id,
-          extractionSha256: doc.extraction?.sourceSha256,
-          extractionReviewStatus: doc.extraction?.reviewStatus || 'ausente',
+          sha256: doc.extraction?.sourceSha256 || doc.sha256,
+          origin: `${doc.name} | extração: ${doc.extraction?.id || 'ausente'} | revisão: ${doc.extraction?.reviewStatus || 'ausente'}`,
         })));
         refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({
           type: 'market_sample',
