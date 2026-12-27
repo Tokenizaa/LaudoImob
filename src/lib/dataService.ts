@@ -2241,6 +2241,31 @@ export async function listPropertyDocuments(
   }
 }
 
+export async function reviewPropertyDocumentExtraction(
+  orgId: string,
+  extractionId: string,
+  reviewStatus: 'validado' | 'rejeitado',
+): Promise<void> {
+  try {
+    const client = getSupabaseClient();
+    const { error } = await client.rpc('review_property_document_extraction', {
+      p_org_id: orgId,
+      p_extraction_id: extractionId,
+      p_review_status: reviewStatus,
+    });
+    if (error) throw error;
+    await logAudit(
+      orgId,
+      'update',
+      'property_document_extraction',
+      extractionId,
+      reviewStatus === 'validado' ? 'Extração documental validada após conferência humana.' : 'Extração documental rejeitada após conferência humana.',
+    );
+  } catch (err) {
+    handleSupabaseError(err, OperationType.UPDATE, `property_document_extractions/${extractionId}`);
+  }
+}
+
 export async function createPropertyDocument(
   orgId: string,
   propertyId: string,
