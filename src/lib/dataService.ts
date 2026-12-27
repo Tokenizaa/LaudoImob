@@ -1526,6 +1526,25 @@ export async function storeIssuedReportPdf(
   }
 }
 
+export async function discardPendingIssuedReportPdf(orgId: string, documentId: string, reportId: string, versionNumber: number): Promise<void> {
+  const client = getSupabaseClient();
+  const { data, error } = await client.rpc('discard_unissued_report_pdf_atomic', {
+    p_org_id: orgId,
+    p_document_id: documentId,
+    p_report_id: reportId,
+    p_version_number: versionNumber,
+  });
+  if (error) handleSupabaseError(error, OperationType.WRITE, 'rpc/discard_unissued_report_pdf_atomic');
+  const receipt = Array.isArray(data) ? data[0] : data;
+  if (receipt?.storage_path) {
+    await removeOriginalFile({
+      storageBackend: 'supabase_storage',
+      storageBucket: receipt.storage_bucket || 'reports',
+      storagePath: receipt.storage_path,
+    });
+  }
+}
+
 export async function finalizeIssuedReportPdf(orgId: string, documentId: string, reportId: string, versionNumber: number): Promise<void> {
   const client = getSupabaseClient();
   const { error } = await client
