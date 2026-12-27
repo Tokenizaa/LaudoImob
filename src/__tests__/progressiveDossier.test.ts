@@ -181,6 +181,23 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     expect(result.blockers.some((blocker) => blocker.includes('demonstrativo'))).toBe(true);
   });
 
+  it('blocks issuance without a fixed reference date and identified professional responsibility', () => {
+    const result = validateReportReadinessForEmission({
+      property: { ...baseProperty, privateArea: 100 },
+      samples: [
+        { id: 'r1', code: 'R1', source: 'Fonte A', externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+        { id: 'r2', code: 'R2', source: 'Fonte A', externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+        { id: 'r3', code: 'R3', source: 'Fonte A', externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+      ],
+      hasSavedCalculation: true,
+      valuationMethod: 'comparativo_direto',
+    });
+    expect(result.ready).toBe(false);
+    expect(result.blockers.some((blocker) => blocker.includes('Data de referência'))).toBe(true);
+    expect(result.blockers.some((blocker) => blocker.includes('Responsável técnico'))).toBe(true);
+    expect(result.blockers.some((blocker) => blocker.includes('ART/RRT'))).toBe(true);
+  });
+
   it('blocks template guidance from being issued as if it were technical report content', () => {
     const property = { ...baseProperty, privateArea: 100 };
     const samples: MarketSample[] = [
