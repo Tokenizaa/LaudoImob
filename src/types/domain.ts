@@ -578,7 +578,7 @@ export interface MarketSearchCriteria {
 export interface MarketProviderStatus {
   providerId: string;
   name: string;
-  kind: 'dados_abertos_publicos' | 'catalogo_descoberta' | 'estatistica_oficial' | 'comercial_api';
+  kind: 'dados_abertos_publicos' | 'catalogo_descoberta' | 'estatistica_oficial' | 'comercial_api' | 'portais_imobiliarios';
   dataNature: ReferenceDataNature;
   transactionType: 'oferta' | 'transacao' | 'misto';
   configured: boolean;
