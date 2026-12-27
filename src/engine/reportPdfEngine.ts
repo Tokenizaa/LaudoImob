@@ -346,10 +346,11 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
             margin: { left: margin, right: margin },
             styles: { fontSize: 7.5, cellPadding: 2 },
             headStyles: { fillColor: [51, 65, 85], textColor: [255, 255, 255] },
-            head: [['Amostra', 'Fator de oferta', 'Fator localização', 'Fator conservação', 'Fator área']],
+            head: [['Amostra', 'Fator de oferta', 'Justificativa técnica', 'Fator localização', 'Fator conservação', 'Fator área']],
             body: factorRows.map((factor) => [
               sampleCodes.get(String(factor.id)) || String(factor.id || '—'),
               formatNumber(Number(factor.factorOffer ?? 1)),
+              String(factor.factorOfferJustification || 'Não registrada'),
               formatNumber(Number(factor.factorLocation ?? 1)),
               formatNumber(Number(factor.factorConservation ?? 1)),
               formatNumber(Number(factor.factorArea ?? 1)),
