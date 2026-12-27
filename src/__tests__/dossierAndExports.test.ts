@@ -161,7 +161,7 @@ describe('buildDossierZip', () => {
   });
 
   it('refuses to label a dossier complete when an issued report has no catalogued original PDF', async () => {
-    const report = { id: 'rep_issued' } as TechnicalReport;
+    const report = { id: 'rep_issued', status: 'emitido', activeVersion: 1 } as TechnicalReport;
     const version = {
       id: 'rep_issued_v1',
       versionNumber: 1,
