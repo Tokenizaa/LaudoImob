@@ -186,6 +186,29 @@ describe('portalCollectors — utilitários de extração pura', () => {
     }
   });
 
+  it('does not query listing portals when the search requires completed transactions', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const result = await collectNationalPortalListings({
+        propertyCategory: 'urbano',
+        propertyType: 'Apartamento',
+        city: 'São Paulo',
+        state: 'SP',
+        radiusKm: 5,
+        minSamples: 6,
+        transactionFilter: 'transacao',
+      });
+      expect(result.listings).toHaveLength(0);
+      expect(result.providers).toHaveLength(3);
+      expect(result.providers.every((provider) => provider.status === 'vazio')).toBe(true);
+      expect(result.providers.every((provider) => provider.message?.includes('não comprova transações'))).toBe(true);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('não inventa comparável quando preço, área ou moeda não são válidos', () => {
     const noPrice = htmlQuintoAndar.replace('"price": 480000, ', '');
     expect(extractListingFromHtml(noPrice, 'https://www.quintoandar.com.br/imovel/894399000', 'quintoandar', 'QuintoAndar', {
