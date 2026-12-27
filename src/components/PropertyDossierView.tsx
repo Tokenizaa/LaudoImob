@@ -1496,7 +1496,7 @@ export function PropertyDossierView({
                 Arquivos originais são preservados integralmente (com hash SHA-256) em buckets privados do Supabase Storage. Nenhum binário é gravado no banco PostgreSQL.
               </p>
             </div>
-            {canWriteTech && (
+            {canWriteDocuments && (
               <button
                 type="button"
                 onClick={() => setShowDocForm((v) => !v)}
