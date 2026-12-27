@@ -40,11 +40,11 @@ describe('market sample CSV parser', () => {
   });
 
   it('forces transaction factor to 1.00 and rejects a discount on a transaction', () => {
-    const result = parseMarketSampleCsv('AM-04;Cartório;950000;95;transacao;1;');
+    const result = parseMarketSampleCsv('AM-04;Cartório;950000;95;transacao;;;1;');
     expect(result.errors).toEqual([]);
     expect(result.rows[0].factorOffer).toBe(1);
 
-    const invalid = parseMarketSampleCsv('AM-05;Cartório;950000;95;transacao;0.9;');
+    const invalid = parseMarketSampleCsv('AM-05;Cartório;950000;95;transacao;;;0.9;');
     expect(invalid.errors.join(' ')).toContain('transações devem usar fator de oferta 1,00');
   });
 
