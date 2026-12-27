@@ -181,6 +181,9 @@ export async function buildDossierZip(params: {
         storageBackend: doc.storageBackend,
         storagePath: doc.storagePath,
       });
+      const actualHash = await computeSha256Hex(blob);
+      if (!/^[a-f0-9]{64}$/.test(actualHash)) throw new Error('Não foi possível verificar a integridade SHA-256 do documento.');
+      if (doc.sha256 && actualHash !== doc.sha256) throw new Error('O SHA-256 do documento diverge do registro original.');
       const folderName = mapDocumentCategoryToFolder(doc.category);
       const folder = root.folder(folderName);
       const fileName = uniqueName(folderName, doc.originalFileName || `${doc.name}`);
@@ -188,7 +191,7 @@ export async function buildDossierZip(params: {
       foldersUsed.add(folderName);
       packedCount += 1;
       manifestLines.push(
-        `[${folderName}] ${fileName} | ${DOCUMENT_CATEGORY_LABELS[doc.category]} | ${DOCUMENT_CONFERENCE_LABELS[doc.conferenceStatus]} | ${formatFileSize(doc.fileSizeBytes)} | Origem: ${doc.sourceOrigin || 'Não informada'} | SHA-256: ${doc.sha256 || 'n/d'}`,
+        `[${folderName}] ${fileName} | ${DOCUMENT_CATEGORY_LABELS[doc.category]} | ${DOCUMENT_CONFERENCE_LABELS[doc.conferenceStatus]} | ${formatFileSize(doc.fileSizeBytes)} | Origem: ${doc.sourceOrigin || 'Não informada'} | SHA-256: ${actualHash}`,
       );
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Falha ao recuperar arquivo original.';
@@ -210,6 +213,9 @@ export async function buildDossierZip(params: {
         storageBackend: ev.storageBackend,
         storagePath: ev.storagePath,
       });
+      const actualHash = await computeSha256Hex(blob);
+      if (!/^[a-f0-9]{64}$/.test(actualHash)) throw new Error('Não foi possível verificar a integridade SHA-256 da evidência.');
+      if (ev.sha256 && actualHash !== ev.sha256) throw new Error('O SHA-256 da evidência diverge do registro original.');
       const folderName = '04_EVIDENCIAS';
       const folder = root.folder(folderName);
       const fileName = uniqueName(folderName, ev.originalFileName || `${ev.title}`);
@@ -217,7 +223,7 @@ export async function buildDossierZip(params: {
       foldersUsed.add(folderName);
       packedCount += 1;
       manifestLines.push(
-        `[${folderName}] ${fileName} | ${EVIDENCE_KIND_LABELS[ev.kind]} | ${STATEMENT_NATURE_LABELS[ev.statementNature]} | ${formatFileSize(ev.fileSizeBytes)} | SHA-256: ${ev.sha256 || 'n/d'}`,
+        `[${folderName}] ${fileName} | ${EVIDENCE_KIND_LABELS[ev.kind]} | ${STATEMENT_NATURE_LABELS[ev.statementNature]} | ${formatFileSize(ev.fileSizeBytes)} | SHA-256: ${actualHash}`,
       );
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'Falha ao recuperar evidência original.';
@@ -308,13 +314,16 @@ export async function buildDossierZip(params: {
           storageBackend: photo.storageBackend,
           storagePath: photo.storagePath,
         });
+        const actualHash = await computeSha256Hex(blob);
+        if (!/^[a-f0-9]{64}$/.test(actualHash)) throw new Error('Não foi possível verificar a integridade SHA-256 da fotografia.');
+        if (photo.sha256 && actualHash !== photo.sha256) throw new Error('O SHA-256 da fotografia diverge do registro original.');
         const photoFolderName = `05_VISTORIAS/${jobName}_FOTOGRAFIAS`;
         const photoFolder = root.folder(photoFolderName);
         const photoName = uniqueName(photoFolderName, photo.originalFileName || `foto_${photo.number ?? photo.id}.jpg`);
         photoFolder?.file(photoName, blob);
         foldersUsed.add(photoFolderName);
         packedCount += 1;
-        manifestLines.push(`[${photoFolderName}] ${photoName} | ${photo.room} | ${photo.caption} | SHA-256: ${photo.sha256 || 'n/d'}`);
+        manifestLines.push(`[${photoFolderName}] ${photoName} | ${photo.room} | ${photo.caption} | SHA-256: ${actualHash}`);
       } catch (err) {
         const reason = err instanceof Error ? err.message : 'Falha ao recuperar fotografia original.';
         skippedItems.push({ name: photo.caption || photo.id, reason });
