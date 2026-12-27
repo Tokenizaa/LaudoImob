@@ -264,29 +264,7 @@ export default function App() {
       const profile = await getOrCreateUserProfile();
       const superadmin = Boolean(profile?.isSuperadmin);
       setIsSuperadmin(superadmin);
-      if (superadmin) {
-        setNav('platformOverview');
-        const persistedSupport = await getActivePlatformSupportSession();
-        if (persistedSupport) {
-          const supportOrganization = await fetchOrganization(persistedSupport.organization_id);
-          if (supportOrganization) {
-            setPlatformSupportAuditContext(persistedSupport.id);
-            setSupportSession({
-              organization: supportOrganization,
-              previousOrg: null,
-              startedAt: persistedSupport.started_at,
-              sessionId: persistedSupport.id,
-            });
-            setActiveOrg(supportOrganization);
-            setRole('admin');
-            setMembershipStatus('ativo');
-            setNav('dashboard');
-          }
-        } else {
-          setSupportSession(null);
-          setPlatformSupportAuditContext(null);
-        }
-      }
+      if (superadmin) setNav('platformOverview');
       const orgIds = Array.from(new Set([
         ...(profile?.orgIds ?? []),
         ...(profile?.defaultOrgId ? [profile.defaultOrgId] : []),
@@ -314,6 +292,28 @@ export default function App() {
       if (loadedOrgs.length > 0) {
         const preferred = loadedOrgs.find((o) => o.id === profile?.defaultOrgId) ?? loadedOrgs[0];
         setActiveOrg(preferred);
+      }
+      if (superadmin) {
+        const persistedSupport = await getActivePlatformSupportSession();
+        if (persistedSupport) {
+          const supportOrganization = await fetchOrganization(persistedSupport.organization_id);
+          if (supportOrganization) {
+            setPlatformSupportAuditContext(persistedSupport.id);
+            setSupportSession({
+              organization: supportOrganization,
+              previousOrg: null,
+              startedAt: persistedSupport.started_at,
+              sessionId: persistedSupport.id,
+            });
+            setActiveOrg(supportOrganization);
+            setRole('admin');
+            setMembershipStatus('ativo');
+            setNav('dashboard');
+          }
+        } else {
+          setSupportSession(null);
+          setPlatformSupportAuditContext(null);
+        }
       }
     } catch (err) {
       console.error('Erro ao carregar perfil:', err);
@@ -717,6 +717,22 @@ export default function App() {
       setSupportError(error instanceof Error ? error.message : 'Não foi possível encerrar a sessão de suporte.');
     }
   };
+
+  useEffect(() => {
+    if (!supportSession) return;
+    const expiresAt = new Date(supportSession.startedAt).getTime() + 60 * 60 * 1000;
+    const timeout = window.setTimeout(() => {
+      setPlatformSupportAuditContext(null);
+      setActiveOrg(supportSession.previousOrg);
+      setSupportSession(null);
+      setSelectedJob(null);
+      setSelectedProperty(null);
+      setClientWorkspaceContext(null);
+      setHasLoadedOrgData(false);
+      setNav('platformOverview');
+    }, Math.max(0, expiresAt - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [supportSession?.sessionId]);
 
   const isVerifiedSession = Boolean(user && (!isEmailVerificationPending(user) || emailVerifiedOverride));
   const isPlatformAdminView = isSuperadmin && !supportSession;
