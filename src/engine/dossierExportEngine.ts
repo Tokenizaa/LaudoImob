@@ -30,6 +30,7 @@ import {
   type TechnicalJob,
 } from '../types/domain.ts';
 import { formatBRL, formatNumber } from './valuationEngine.ts';
+import { computeSha256Hex } from '../lib/fileStorage.ts';
 
 const DEMO_DOCUMENT_BANNER = 'DOCUMENTO DE DEMONSTRAÇÃO — DADOS FICTÍCIOS — SEM VALIDADE OFICIAL.';
 
@@ -83,6 +84,7 @@ export interface DossierTechnicalArtifact {
   calculations: CalculationRecord[];
   reports: TechnicalReport[];
   reportVersions: ReportVersion[];
+  issuedReportFiles?: Array<{ id: string; reportId: string; versionNumber: number; fileName: string; storageBucket: string; storagePath: string; sha256?: string }>;
 }
 
 export async function buildDossierZip(params: {
@@ -98,7 +100,7 @@ export async function buildDossierZip(params: {
   const root = zip.folder('DOSSIE_IMOVEL');
   if (!root) throw new Error('Falha ao inicializar estrutura do arquivo ZIP.');
 
-  const total = documents.length + evidence.length + (includeIdentificationSummary && property ? 1 : 0) + technicalArtifacts.reduce((sum, item) => sum + 1 + item.photos.length, 0);
+  const total = documents.length + evidence.length + (includeIdentificationSummary && property ? 1 : 0) + technicalArtifacts.reduce((sum, item) => sum + 1 + item.photos.length + (item.issuedReportFiles?.length ?? 0), 0);
   let done = 0;
   let packedCount = 0;
   const foldersUsed = new Set<string>();
@@ -225,6 +227,12 @@ export async function buildDossierZip(params: {
   }
 
   for (const artifact of technicalArtifacts) {
+    const issuedVersions = artifact.reportVersions.filter((version) => version.status === 'emitido' || version.status === 'retificado');
+    for (const version of issuedVersions) {
+      if (!(artifact.issuedReportFiles ?? []).some((file) => file.reportId === artifact.reports.find((report) => report.id === version.id.split('_v')[0])?.id && file.versionNumber === version.versionNumber)) {
+        throw new Error(`O laudo ${version.id} não possui PDF original catalogado. O dossiê não pode ser considerado completo.`);
+      }
+    }
     const job = artifact.job;
     const jobName = sanitizeFileName(job.code || job.title || job.id);
     const recordsFolderName = '10_TRABALHOS_TECNICOS';
@@ -243,6 +251,34 @@ export async function buildDossierZip(params: {
     packedCount += 1;
     done += 1;
     manifestLines.push(`[${recordsFolderName}] ${jobName}_REGISTROS_TECNICOS.json | ${MODALITY_LABELS[job.modality]} | ${artifact.findings.length} constatação(ões) | ${artifact.calculations.length} cálculo(s) | ${artifact.reports.length} laudo(s)`);
+
+    for (const issuedFile of artifact.issuedReportFiles ?? []) {
+      done += 1;
+      onProgress?.(`Incluindo laudo emitido: ${issuedFile.fileName}`, done, total);
+      try {
+        const blob = await loadOriginalFileBlob({
+          storageBackend: 'supabase_storage',
+          storageBucket: issuedFile.storageBucket,
+          storagePath: issuedFile.storagePath,
+        });
+        const actualHash = await computeSha256Hex(blob);
+        if (issuedFile.sha256 && actualHash && actualHash !== issuedFile.sha256) {
+          throw new Error('A verificação SHA-256 do PDF emitido não confere com o catálogo.');
+        }
+        const folderName = '08_LAUDOS_E_PARECERES';
+        const folder = root.folder(folderName);
+        const fileName = uniqueName(folderName, issuedFile.fileName);
+        folder?.file(fileName, blob);
+        foldersUsed.add(folderName);
+        packedCount += 1;
+        manifestLines.push(`[${folderName}] ${fileName} | Laudo emitido v${issuedFile.versionNumber} | SHA-256: ${actualHash || issuedFile.sha256 || 'n/d'}`);
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'Falha ao recuperar o PDF emitido.';
+        skippedItems.push({ name: issuedFile.fileName, reason });
+        manifestLines.push(`[FALHA] ${issuedFile.fileName} — ${reason}`);
+        throw new Error(`Não foi possível incluir o laudo emitido ${issuedFile.fileName}: ${reason}`);
+      }
+    }
 
     for (const photo of artifact.photos) {
       done += 1;
