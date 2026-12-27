@@ -107,7 +107,7 @@ function Empty({ title, detail, icon: Icon = Sparkles }: { title: string; detail
   return <div className="flex min-h-44 flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface-subtle/50 px-6 py-9 text-center"><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-surface text-ink-muted"><Icon className="h-5 w-5"/></div><p className="text-sm font-semibold text-ink">{title}</p><p className="mt-1 max-w-sm text-xs leading-relaxed text-ink-muted">{detail}</p></div>;
 }
 
-export function SuperAdminWorkspace({ section, onNavigate, currentUserName }: { section: string; onNavigate: (key: string) => void; currentUserName: string }) {
+export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, currentUserName }: { section: string; onNavigate: (key: string) => void; onEnterSupport: (organization: Row) => void | Promise<void>; currentUserName: string }) {
   const [overview, setOverview] = useState<Overview>(EMPTY);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -339,12 +339,21 @@ export function SuperAdminWorkspace({ section, onNavigate, currentUserName }: { 
     const members = overview.memberships.filter((m) => String(m.organization_id) === String(org.id));
     const projects = overview.projects.filter((p) => String(p.organization_id) === String(org.id));
     const sub = subscriptions.find((s) => s.organization_id === org.id);
-    return <button key={org.id} onClick={() => { setSelectedOrg(org); setCompanyForm({ name: org.name ?? '', cnpj: org.cnpj ?? '', email: org.email ?? '', phone: org.phone ?? '', city: org.city ?? '', state: org.state ?? '', technical_responsible: org.technical_responsible ?? '' }); setEditingCompany(false); onNavigate('platformCompanies'); }} className="group rounded-2xl border border-line bg-surface p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-md">
+    const selectCompany = () => {
+      setSelectedOrg(org);
+      setCompanyForm({ name: org.name ?? '', cnpj: org.cnpj ?? '', email: org.email ?? '', phone: org.phone ?? '', city: org.city ?? '', state: org.state ?? '', technical_responsible: org.technical_responsible ?? '' });
+      setEditingCompany(false);
+      onNavigate('platformCompanies');
+    };
+    return <article key={org.id} className="group rounded-2xl border border-line bg-surface p-4 text-left shadow-sm transition hover:border-brand/40 hover:shadow-md">
       <div className="flex items-start justify-between gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand/10 text-sm font-bold text-brand">{initials(org.name)}</div><Badge value={org.platform_status ?? 'active'}/></div>
       <h3 className="mt-4 truncate text-base font-semibold text-ink">{org.name}</h3><p className="mt-1 truncate text-xs text-ink-muted">{[org.city,org.state].filter(Boolean).join(' · ') || 'Localização não informada'}</p>
       <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3"><div><p className="text-lg font-semibold tabular-nums text-ink">{members.length}</p><p className="text-[10px] text-ink-muted">Usuários</p></div><div><p className="text-lg font-semibold tabular-nums text-ink">{projects.length}</p><p className="text-[10px] text-ink-muted">Projetos</p></div><div><p className="text-sm font-semibold text-ink">{sub ? money(sub.amount) : '—'}</p><p className="text-[10px] text-ink-muted">Mensalidade</p></div></div>
-      <div className="mt-3 flex items-center justify-between text-xs font-semibold text-brand"><span>Gerenciar empresa</span><ChevronRight className="h-4 w-4 transition group-hover:translate-x-1"/></div>
-    </button>;
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
+        <button type="button" onClick={selectCompany} className="text-xs font-semibold text-ink-muted hover:text-ink">Gerenciar empresa</button>
+        <button type="button" onClick={() => void onEnterSupport(org)} className="inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90">Acessar painel da empresa <ChevronRight className="h-4 w-4"/></button>
+      </div>
+    </article>;
   });
 
   const content = () => {
