@@ -357,16 +357,26 @@ export async function runAuthorizedAgentTool(
       const inconsistent = docs.filter((d) => d.conferenceStatus === 'inconsistente');
       const verified = docs.filter((d) => d.conferenceStatus === 'conferido');
       const metadataOnly = docs.filter((d) => d.storageBackend === 'metadata_only');
+      const extracted = docs.filter((d) => d.extraction?.status === 'concluido');
+      const validatedExtractions = docs.filter((d) =>
+        d.extraction?.status === 'concluido' &&
+        d.extraction.reviewStatus === 'validado' &&
+        d.extraction.sourceSha256 === d.sha256,
+      );
+      const pendingExtractions = docs.filter((d) => d.extraction && d.extraction.reviewStatus === 'pendente');
       return {
         toolId,
         ok: true,
-        summary: `${docs.length} documento(s): ${verified.length} conferido(s), ${pending.length} pendente(s), ${inconsistent.length} inconsistente(s).`,
+        summary: `${docs.length} documento(s): ${verified.length} conferido(s), ${pending.length} pendente(s), ${inconsistent.length} inconsistente(s); ${validatedExtractions.length} extração(ões) validada(s) de ${extracted.length} leitura(s) concluída(s).`,
         data: {
           totalDocuments: docs.length,
           verifiedCount: verified.length,
           pendingCount: pending.length,
           inconsistentCount: inconsistent.length,
           metadataOnlyCount: metadataOnly.length,
+          extractedCount: extracted.length,
+          validatedExtractionCount: validatedExtractions.length,
+          pendingExtractionCount: pendingExtractions.length,
           evidenceCount: evs.length,
           documents: docs.slice(0, 30).map((d) => ({
             id: d.id,
@@ -376,15 +386,29 @@ export async function runAuthorizedAgentTool(
             storageBackend: d.storageBackend,
             sha256: d.sha256,
             statementNature: d.statementNature,
+            extraction: d.extraction ? {
+              id: d.extraction.id,
+              sourceSha256: d.extraction.sourceSha256,
+              status: d.extraction.status,
+              reviewStatus: d.extraction.reviewStatus,
+              fields: d.extraction.fieldEvidence.slice(0, 40),
+              warnings: d.extraction.warnings.slice(0, 12),
+              extractedText: d.extraction.reviewStatus === 'validado' && d.extraction.sourceSha256 === d.sha256
+                ? d.extraction.extractedText?.slice(0, 8000)
+                : undefined,
+            } : null,
           })),
         },
-        sources: docs.map((d) => `${d.name} (${d.id})`),
+        sources: docs.map((d) => `${d.name} (${d.id})${d.extraction?.id ? ' · extração ' + d.extraction.id : ''}`),
         limitations: [
           ...(metadataOnly.length > 0
             ? [`${metadataOnly.length} documento(s) possui(em) apenas metadado sem binário acessível.`]
             : []),
           ...(inconsistent.length > 0
             ? [`${inconsistent.length} documento(s) sinalizado(s) com inconsistência.`]
+            : []),
+          ...(pendingExtractions.length > 0
+            ? [`${pendingExtractions.length} extração(ões) aguardam conferência humana e não devem ser tratadas como fatos.`]
             : []),
         ],
       };
@@ -846,7 +870,7 @@ export async function runAuthorizedAgentTool(
           sourceType: 'property_document' as const,
           sourceName: d.sourceOrigin || 'Documento do dossiê',
           title: d.name,
-          content: `${d.category} | ${d.conferenceStatus} | ${d.notes || ''}`,
+          content: `${d.category} | conferência documental: ${d.conferenceStatus} | ${d.notes || ''} | ${d.extraction?.reviewStatus === 'validado' && d.extraction.sourceSha256 === d.sha256 ? 'EXTRAÇÃO VALIDADA POR PESSOA: ' + (d.extraction.extractedText || JSON.stringify(d.extraction.fieldEvidence)) : 'CONTEÚDO EXTRAÍDO NÃO VALIDADO; não utilizar como fato: ' + (d.extraction?.warnings.join('; ') || 'sem extração estruturada')}`,
           isDemo: d.isDemo,
         })),
         ...cands.map((c) => ({
