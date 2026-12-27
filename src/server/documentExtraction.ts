@@ -6,7 +6,7 @@ import { callNvidiaAgentModel } from './agentNvidiaClient.ts';
 
 export const DOCUMENT_EXTRACTION_VERSION = '1.0.0';
 const MAX_TEXT_CHARS = 100_000;
-const MAX_VISION_PAGES = 5;
+const MAX_VISION_PAGES = 4;
 
 export interface ExtractedDocumentPayload {
   text: string;
@@ -55,7 +55,7 @@ async function extractPdf(buffer: Buffer): Promise<ExtractedDocumentPayload> {
       try {
         const screenshot = await parser.getScreenshot({
           first: Math.min(pageCount, MAX_VISION_PAGES),
-          scale: 1.25,
+          scale: 1.1,
           imageDataUrl: true,
           imageBuffer: true,
         }) as {
@@ -222,7 +222,7 @@ export async function extractPropertyDocument(params: {
     systemInstruction,
     userPrompt,
     expectJson: true,
-    timeoutMs: 48_000,
+    timeoutMs: 18_000,
     maxTokens: 4096,
     images: payload.images,
   });
