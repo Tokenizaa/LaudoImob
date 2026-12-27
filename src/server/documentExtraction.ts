@@ -51,6 +51,8 @@ async function extractPdf(buffer: Buffer): Promise<ExtractedDocumentPayload> {
     const warnings: string[] = [];
     const images: Array<{ dataUrl: string; detail: 'low' | 'high' }> = [];
 
+    if (text.length > MAX_TEXT_CHARS) warnings.push('O texto excedeu o limite de processamento e foi truncado. Confira as páginas finais no original antes de validar a extração.');
+
     if (text.length < 120 && pageCount && pageCount > 0) {
       try {
         const screenshot = await parser.getScreenshot({
@@ -89,11 +91,14 @@ async function extractTextByMime(buffer: Buffer, mimeType: string, fileName: str
     extension === 'docx'
   ) {
     const result = await mammoth.extractRawText({ buffer });
+    const rawText = normalizeText(result.value);
+    const warnings = result.messages.map((message) => message.message).slice(0, 20);
+    if (rawText.length > MAX_TEXT_CHARS) warnings.push('O texto excedeu o limite de processamento e foi truncado. Confira o documento original antes de validar a extração.');
     return {
-      text: normalizeText(result.value).slice(0, MAX_TEXT_CHARS),
+      text: rawText.slice(0, MAX_TEXT_CHARS),
       pageCount: null,
       images: [],
-      warnings: result.messages.map((message) => message.message).slice(0, 20),
+      warnings,
       supported: true,
     };
   }
@@ -108,15 +113,22 @@ async function extractTextByMime(buffer: Buffer, mimeType: string, fileName: str
       const sheet = workbook.Sheets[name];
       return '[PLANILHA: ' + name + ']\n' + XLSX.utils.sheet_to_csv(sheet, { FS: ';' });
     });
-    return { text: normalizeText(sheets.join('\n\n')).slice(0, MAX_TEXT_CHARS), pageCount: null, images: [], warnings: [], supported: true };
+    const rawText = normalizeText(sheets.join('\n\n'));
+    const warnings = rawText.length > MAX_TEXT_CHARS
+      ? ['O conteúdo da planilha excedeu o limite de processamento e foi truncado. Confira as abas e linhas finais no original.']
+      : [];
+    return { text: rawText.slice(0, MAX_TEXT_CHARS), pageCount: null, images: [], warnings, supported: true };
   }
 
   if (mimeType === 'text/csv' || mimeType === 'text/plain' || ['csv', 'txt', 'tsv'].includes(extension)) {
+    const rawText = normalizeText(buffer.toString('utf8').replace(/^\uFEFF/, ''));
     return {
-      text: normalizeText(buffer.toString('utf8').replace(/^\uFEFF/, '')).slice(0, MAX_TEXT_CHARS),
+      text: rawText.slice(0, MAX_TEXT_CHARS),
       pageCount: null,
       images: [],
-      warnings: [],
+      warnings: rawText.length > MAX_TEXT_CHARS
+        ? ['O texto excedeu o limite de processamento e foi truncado. Confira o arquivo original antes de validar a extração.']
+        : [],
       supported: true,
     };
   }
