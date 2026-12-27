@@ -1679,11 +1679,16 @@ export async function listOrgTemplates(orgId: string): Promise<ReportTemplate[]>
       .eq('user_id', user.id)
       .maybeSingle();
     if (membership?.status === 'ativo' && hasPermission(membership.role as MemberRole, 'templates.manage')) {
-      const persistedCodes = new Set(persisted.filter((template) => template.sourceType === 'nativo').map((template) => template.code));
-      const missingNative = NATIVE_TEMPLATES.filter((template) => !persistedCodes.has(template.code));
-      if (missingNative.length > 0) {
-        const rows = missingNative.map((template) => ({
-          id: `${orgId}_${template.id}`,
+      const persistedNativeByCode = new Map(
+        persisted.filter((template) => template.sourceType === 'nativo').map((template) => [template.code, template]),
+      );
+      const templatesToSync = NATIVE_TEMPLATES.filter((template) => {
+        const saved = persistedNativeByCode.get(template.code);
+        return !saved || saved.version !== template.version;
+      });
+      if (templatesToSync.length > 0) {
+        const rows = templatesToSync.map((template) => ({
+          id: persistedNativeByCode.get(template.code)?.id || `${orgId}_${template.id}`,
           organization_id: orgId,
           ...camelToRow(template as unknown as Record<string, unknown>, { dropKeys: new Set(['id', 'createdAt', 'updatedAt', 'updatedBy']) }),
           updated_by: user.id,
