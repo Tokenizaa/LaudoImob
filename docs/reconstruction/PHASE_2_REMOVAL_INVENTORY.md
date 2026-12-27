@@ -40,7 +40,19 @@ Esses elementos não são considerados automaticamente aprovados: serão revisad
 
 ## Banco de dados e arquivos
 
-Nenhuma tabela, política RLS, função, bucket, arquivo de biblioteca ou registro de cliente foi apagado nesta fase. A remoção de estruturas de banco exige inventário de dependências, classificação de dados reais e plano de migração/rollback. Não foi aplicada migração destrutiva.
+Auditoria somente de leitura no projeto Supabase `feokrnmcqfgumlhqdaov`:
+
+- 75 tabelas no schema `public`; todas com RLS habilitado.
+- 3 organizações, 4 clientes, 1 projeto empresarial, 4 imóveis e 4 trabalhos técnicos.
+- 0 vínculos em `business_project_clients`.
+- Os 4 imóveis e os 4 trabalhos técnicos existentes estão sem `project_id`.
+- Biblioteca institucional: 9 fontes, 17 documentos e 1.085 chunks indexados.
+- Biblioteca jurídica: 17 documentos.
+- 8 departamentos de agentes; 0 tarefas persistidas no momento da consulta.
+
+Isso comprova que a estrutura de projetos já existe no banco, mas os registros operacionais atuais ainda não foram organizados na hierarquia de projeto. A transição precisará tratar esses vínculos explicitamente e preservar a origem dos registros.
+
+Nenhuma tabela, política RLS, função, bucket, arquivo de biblioteca ou registro foi apagado nesta fase. A remoção de estruturas de banco exige inventário completo de dependências, classificação de dados e plano de migração/rollback. Não foi aplicada migração destrutiva.
 
 ## Pendências que impedem declarar a fase homologada
 
