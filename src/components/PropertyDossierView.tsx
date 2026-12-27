@@ -1662,6 +1662,69 @@ export function PropertyDossierView({
                         </p>
                       )}
                       {d.notes && <p className="text-[14px] text-[var(--text-muted)]">{d.notes}</p>}
+                      {d.extraction ? (
+                        <details className="mt-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3">
+                          <summary className="cursor-pointer text-[13px] font-medium text-[var(--text-primary)]">
+                            Leitura do documento: {d.extraction.status === 'concluido' ? 'concluída' : d.extraction.status === 'revisao_necessaria' ? 'precisa de revisão' : d.extraction.status === 'nao_suportado' ? 'formato não suportado' : 'falhou'}
+                            {' · '}
+                            {d.extraction.reviewStatus === 'validado' ? 'validada por pessoa' : d.extraction.reviewStatus === 'rejeitado' ? 'rejeitada' : 'aguardando conferência'}
+                          </summary>
+                          <div className="mt-3 space-y-3">
+                            <p className="text-[12px] text-[var(--text-muted)]">
+                              Extração {d.extraction.extractorVersion}
+                              {d.extraction.modelName ? ' · ' + d.extraction.modelName : ''}
+                              {d.extraction.pageCount ? ' · ' + d.extraction.pageCount + ' página(s)' : ''}
+                              {' · SHA-256 do original: '}{d.extraction.sourceSha256.slice(0, 16)}…
+                            </p>
+                            {d.extraction.warnings.length > 0 && (
+                              <ul className="list-disc pl-5 space-y-1 text-[12px] text-[var(--status-warning-fg)]">
+                                {d.extraction.warnings.slice(0, 8).map((warning, index) => <li key={index}>{warning}</li>)}
+                              </ul>
+                            )}
+                            {d.extraction.fieldEvidence.length > 0 ? (
+                              <div className="space-y-2">
+                                {d.extraction.fieldEvidence.slice(0, 30).map((field, index) => (
+                                  <div key={index} className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p className="text-[13px] font-semibold text-[var(--text-primary)]">{String(field.label || field.key || 'Campo extraído')}</p>
+                                      <span className="text-[11px] text-[var(--text-muted)]">
+                                        {field.page ? 'Página ' + String(field.page) : 'Página não identificada'}
+                                        {typeof field.confidence === 'number' ? ' · confiança ' + Math.round(field.confidence * 100) + '%' : ''}
+                                      </span>
+                                    </div>
+                                    <p className="mt-1 text-[13px] text-[var(--text-primary)]">{field.value === null || field.value === undefined ? 'Não identificado' : String(field.value)}</p>
+                                    {typeof field.quote === 'string' && field.quote && (
+                                      <p className="mt-1 text-[12px] text-[var(--text-muted)]">“{field.quote}”</p>
+                                    )}
+                                    <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+                                      {field.evidenceVerified === true ? 'Trecho localizado no texto original extraído.' : 'Citação não verificada automaticamente; confira diretamente no arquivo original.'}
+                                    </p>
+                                  </div>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[13px] text-[var(--text-muted)]">Nenhum campo estruturado foi identificado. O texto extraído continua disponível para conferência.</p>
+                            )}
+                            {d.extraction.extractedText && (
+                              <details className="rounded-md border border-[var(--border-subtle)] p-2.5">
+                                <summary className="cursor-pointer text-[12px] font-medium">Ver texto extraído</summary>
+                                <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11px] text-[var(--text-secondary)]">{d.extraction.extractedText.slice(0, 20000)}</pre>
+                              </details>
+                            )}
+                            {canReviewDocuments && d.extraction.reviewStatus === 'pendente' && ['concluido', 'revisao_necessaria'].includes(d.extraction.status) && (
+                              <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                                <p className="text-[12px] text-[var(--text-muted)]">Valide somente depois de comparar os campos e as citações com o documento original. A validação permite usar os dados no laudo, mas não altera automaticamente o cadastro do imóvel.</p>
+                                <div className="flex flex-wrap gap-2">
+                                  <button type="button" onClick={() => handleReviewDocumentExtraction(d.extraction!, 'validado')} className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-[12px] font-medium text-white">Validar dados conferidos</button>
+                                  <button type="button" onClick={() => handleReviewDocumentExtraction(d.extraction!, 'rejeitado')} className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-[12px] text-[var(--text-secondary)]">Rejeitar extração</button>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </details>
+                      ) : (
+                        <p className="mt-2 text-[12px] text-[var(--text-muted)]">Leitura automática ainda não executada.</p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1684,6 +1747,16 @@ export function PropertyDossierView({
                         </span>
                       )}
 
+                      {canWriteDocuments && d.storageBackend === 'supabase_storage' && d.storagePath && d.sha256 && d.extraction?.reviewStatus !== 'validado' && (
+                        <button
+                          type="button"
+                          onClick={() => handleExtractDocument(d)}
+                          disabled={extractingDocumentId === d.id || busyAction !== null}
+                          className="rounded border border-[var(--border-subtle)] px-2.5 py-1.5 text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] disabled:opacity-50"
+                        >
+                          {extractingDocumentId === d.id ? 'Lendo…' : d.extraction ? 'Reprocessar leitura' : 'Extrair informações'}
+                        </button>
+                      )}
                       {d.storageBackend !== 'metadata_only' && d.storagePath && (
                         <>
                           <button
