@@ -32,6 +32,7 @@ describe('máscaras e leitura de campos brasileiros', () => {
     expect(parseLocaleNumber('55,5')).toBe(55.5);
     expect(parseLocaleNumber('55.5')).toBe(55.5);
     expect(parseLocaleNumber('1.234,56')).toBe(1234.56);
+    expect(parseLocaleNumber('1.234')).toBe(1234);
     expect(parseLocaleNumber('')).toBeUndefined();
     expect(parseLocaleNumber('-1')).toBeUndefined();
   });
