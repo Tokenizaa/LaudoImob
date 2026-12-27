@@ -439,6 +439,21 @@ export async function collectNationalPortalListings(
   criteria: MarketSearchCriteria,
   _options?: { transacao?: string },
 ): Promise<{ listings: RawMarketListing[]; providers: MarketProviderExecutionResult[] }> {
+  if (criteria.transactionFilter === 'transacao') {
+    return {
+      listings: [],
+      providers: PROVIDERS.map((provider) => ({
+        providerId: provider.id,
+        name: provider.name,
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: 'vazio',
+        returnedCount: 0,
+        elapsedMs: 0,
+        message: 'Esta fonte publica anúncios e não comprova transações efetivamente realizadas.',
+      })),
+    };
+  }
   const results = await Promise.allSettled(PROVIDERS.map((provider) => collectProvider(provider, criteria)));
   const listings: RawMarketListing[] = [];
   const providers: MarketProviderExecutionResult[] = [];
