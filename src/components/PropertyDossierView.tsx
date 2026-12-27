@@ -49,6 +49,7 @@ import {
   updatePropertyResearchState,
 } from '../lib/dataService';
 import {
+  computeSha256Hex,
   formatFileSize,
   loadOriginalFileBlob,
   removeOriginalFile,
@@ -738,8 +739,81 @@ export function PropertyDossierView({
     }
   };
 
+  const persistDossierExport = async (params: {
+    blob: Blob;
+    fileName: string;
+    mimeType: 'application/pdf' | 'application/zip';
+    title: string;
+    exportType: DossierSnapshot['exportType'];
+    itemCount: number;
+  }) => {
+    const file = new File([params.blob], params.fileName, { type: params.mimeType });
+    const stored = await uploadOriginalFile({
+      orgId: org.id,
+      propertyId: property.id,
+      kind: 'reports',
+      itemId: `dossier_${Date.now()}`,
+      file,
+    });
+    try {
+      if (
+        stored.storageBackend !== 'supabase_storage' ||
+        stored.storageBucket !== 'reports' ||
+        !stored.storagePath ||
+        !/^[a-f0-9]{64}$/.test(stored.sha256 || '')
+      ) {
+        throw new Error('O arquivo foi gerado, mas não foi confirmado no armazenamento privado da plataforma. O histórico não foi finalizado.');
+      }
+      const snapshot = await createDossierSnapshot(org.id, property.id, {
+        title: params.title,
+        exportType: params.exportType,
+        selectedDocumentIds: documents.map((d) => d.id),
+        selectedEvidenceIds: evidence.map((e) => e.id),
+        selectedJobIds: linkedJobs.map((j) => j.id),
+        itemCount: params.itemCount,
+        file: {
+          storageBucket: stored.storageBucket,
+          storagePath: stored.storagePath,
+          fileName: stored.originalFileName || params.fileName,
+          mimeType: stored.mimeType || params.mimeType,
+          fileSizeBytes: stored.fileSizeBytes,
+          sha256: stored.sha256,
+        },
+      });
+      return snapshot;
+    } catch (error) {
+      await removeOriginalFile({
+        storageBackend: stored.storageBackend,
+        storageBucket: stored.storageBucket,
+        storagePath: stored.storagePath,
+      });
+      throw error;
+    }
+  };
+
+  const handleDownloadSnapshot = async (snapshot: DossierSnapshot) => {
+    setBanner(null);
+    try {
+      if (!snapshot.storagePath || !snapshot.storageBucket || !snapshot.sha256) {
+        throw new Error('Esta versão histórica foi registrada antes do armazenamento dos arquivos. Ela não possui um arquivo recuperável na plataforma.');
+      }
+      const blob = await loadOriginalFileBlob({
+        storageBackend: 'supabase_storage',
+        storageBucket: snapshot.storageBucket,
+        storagePath: snapshot.storagePath,
+      });
+      const actualHash = await computeSha256Hex(blob);
+      if (actualHash !== snapshot.sha256) {
+        throw new Error('A integridade do arquivo histórico não confere com o SHA-256 registrado. O download foi interrompido.');
+      }
+      triggerBrowserDownload(blob, snapshot.fileName || snapshot.title);
+    } catch (err) {
+      setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Não foi possível baixar o arquivo do histórico.' });
+    }
+  };
+
   const handleStandalonePdf = async (docType: StandaloneDocType) => {
-    setBusyAction('Gerando documento PDF consolidado...');
+    setBusyAction('Gerando e preservando documento PDF...');
     setBanner(null);
     try {
       const pdf = await generateConsolidatedDossierPdf({
@@ -750,17 +824,19 @@ export function PropertyDossierView({
         evidence,
         jobs: linkedJobs,
       });
-      pdf.save(`${docType}_${property.code || property.id}_${new Date().toISOString().slice(0, 10)}.pdf`);
-      const snap = await createDossierSnapshot(org.id, property.id, {
+      const blob = pdf.output('blob');
+      const fileName = `${docType}_${property.code || property.id}_${new Date().toISOString().slice(0, 10)}.pdf`;
+      const snap = await persistDossierExport({
+        blob,
+        fileName,
+        mimeType: 'application/pdf',
         title: `PDF independente (${docType.replace(/_/g, ' ')})`,
         exportType: docType === 'dossie_completo' ? 'pdf_consolidado' : 'documento_independente',
-        selectedDocumentIds: documents.map((d) => d.id),
-        selectedEvidenceIds: evidence.map((e) => e.id),
-        selectedJobIds: linkedJobs.map((j) => j.id),
         itemCount: documents.length + evidence.length + linkedJobs.length,
       });
+      triggerBrowserDownload(blob, fileName);
       await loadDossier();
-      setBanner({ type: 'ok', text: `Documento PDF gerado e snapshot v${snap.versionNumber} registrado no histórico.` });
+      setBanner({ type: 'ok', text: `PDF preservado na plataforma e registrado como versão v${snap.versionNumber}.` });
     } catch (err) {
       setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Erro ao gerar PDF.' });
     } finally {
@@ -795,15 +871,15 @@ export function PropertyDossierView({
         includeIdentificationSummary: true,
         onProgress: (label) => setBusyAction(label),
       });
-      triggerBrowserDownload(res.blob, res.fileName);
-      const snap = await createDossierSnapshot(org.id, property.id, {
+      const snap = await persistDossierExport({
+        blob: res.blob,
+        fileName: res.fileName,
+        mimeType: 'application/zip',
         title: `Pacote ZIP do dossiê (${res.packedCount} arquivo(s))`,
         exportType: 'zip',
-        selectedDocumentIds: documents.map((d) => d.id),
-        selectedEvidenceIds: evidence.map((e) => e.id),
-        selectedJobIds: linkedJobs.map((j) => j.id),
         itemCount: res.packedCount,
       });
+      triggerBrowserDownload(res.blob, res.fileName);
       await loadDossier();
       if (res.skippedItems.length > 0) {
         setBanner({
@@ -2187,14 +2263,23 @@ export function PropertyDossierView({
             ) : (
               <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] divide-y divide-[var(--border-subtle)]">
                 {snapshots.map((s) => (
-                  <div key={s.id} className="p-4 space-y-1 text-[14px]">
-                    <p className="font-mono text-[var(--text-muted)] tabular-nums">
-                      v{s.versionNumber} · {s.exportType === 'zip' ? 'ZIP' : s.exportType === 'pdf_consolidado' ? 'PDF consolidado' : 'Doc. independente'} · {formatTimestamp(s.createdAt)}
-                    </p>
-                    <p className="font-medium text-[var(--text-primary)]">{s.title}</p>
-                    <p className="text-[var(--text-muted)] tabular-nums">
-                      {formatNumber(s.itemCount, 0)} item(ns){s.createdByName ? ` · ${s.createdByName}` : ''}
-                    </p>
+                  <div key={s.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-[14px]">
+                    <div className="min-w-0 space-y-1">
+                      <p className="font-mono text-[var(--text-muted)] tabular-nums">
+                        v{s.versionNumber} · {s.exportType === 'zip' ? 'ZIP' : s.exportType === 'pdf_consolidado' ? 'PDF consolidado' : 'Doc. independente'} · {formatTimestamp(s.createdAt)}
+                      </p>
+                      <p className="font-medium text-[var(--text-primary)]">{s.title}</p>
+                      <p className="text-[var(--text-muted)] tabular-nums">
+                        {formatNumber(s.itemCount, 0)} item(ns){s.fileSizeBytes ? ` · ${formatFileSize(s.fileSizeBytes)}` : ''}{s.createdByName ? ` · ${s.createdByName}` : ''}
+                      </p>
+                    </div>
+                    {s.storagePath ? (
+                      <button type="button" onClick={() => void handleDownloadSnapshot(s)} className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-strong)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)]">
+                        <Download className="h-3.5 w-3.5" /> Baixar versão
+                      </button>
+                    ) : (
+                      <span className="text-xs text-[var(--text-muted)]">Arquivo não preservado nesta versão histórica</span>
+                    )}
                   </div>
                 ))}
               </div>
