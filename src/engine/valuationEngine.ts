@@ -310,8 +310,14 @@ function countSampleProvenance(active: MarketSample[]): {
   let transactionCount = 0;
   let demoSamplesCount = 0;
   for (const s of active) {
-    if (s.transactionType === 'transacao') transactionCount++;
-    else offerCount++;
+    if (s.transactionType === 'transacao') {
+      transactionCount++;
+      if (s.factorOffer !== undefined && Math.abs(s.factorOffer - 1) > 1e-9) {
+        warnings.push(`Amostra ${s.code}: transação realizada não pode receber fator de oferta diferente de 1,00.`);
+      }
+    } else {
+      offerCount++;
+    }
     if (s.isDemo || s.source.trim().toUpperCase().startsWith('[DEMO]')) {
       demoSamplesCount++;
     }
@@ -353,7 +359,7 @@ export function runFactorHomogenization(
 
   const homogenizedAll: ComparativeDirectResult['homogenizedSamples'] = samples.map((s) => {
     const rawUnitPrice = s.area > 0 ? s.totalPrice / s.area : 0;
-    const fOffer = s.factorOffer && s.factorOffer > 0 ? s.factorOffer : 1;
+    const fOffer = s.transactionType === 'transacao' ? 1 : s.factorOffer && s.factorOffer > 0 ? s.factorOffer : 1;
     const fLoc = s.factorLocation && s.factorLocation > 0 ? s.factorLocation : 1;
     const fCons = s.factorConservation && s.factorConservation > 0 ? s.factorConservation : 1;
     const fArea = s.factorArea && s.factorArea > 0 ? s.factorArea : 1;
