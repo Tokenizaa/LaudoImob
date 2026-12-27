@@ -6,7 +6,7 @@ export const NATIVE_TEMPLATES: ReportTemplate[] = [
     code: 'MOD-AV-URB',
     name: 'Laudo de Avaliação de Imóvel Urbano',
     modality: 'avaliacao_urbana',
-    version: '1.0.0',
+    version: '1.1.0',
     normativeEdition: 'ABNT NBR 14653-1 (ref. 2019) · NBR 14653-2 (ref. 2011)',
     normativeCodes: ['ABNT NBR 14653-1', 'ABNT NBR 14653-2'],
     description:
