@@ -1010,6 +1010,7 @@ export default function App() {
           clients={clients}
           properties={properties}
           professionals={[]}
+          canManageProjects={role === 'owner' || role === 'admin' || role === 'gestor'}
           onClose={() => {
             setOnboardingPausedForSession(true);
             setOnboardingStepOverride(null);
@@ -1650,6 +1651,7 @@ export default function App() {
               initialModality={onboardingInitialModality}
               initialPropertyId={onboardingInitialPropertyId}
               initialProjectId={onboardingInitialProjectId}
+              canManageProjects={role === 'owner' || role === 'admin' || role === 'gestor'}
               onClose={() => {
                 setShowJobOnboarding(false);
                 setOnboardingInitialModality(null);
