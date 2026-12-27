@@ -47,7 +47,7 @@ import type {
 } from '../types/domain.ts';
 import { camelToRow, rowToCamel, timestampToMillis } from './dbMappers.ts';
 import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from './demoPropertyClient.ts';
-import { removeOriginalFile, uploadOriginalFile } from './fileStorage.ts';
+import { computeSha256Hex, removeOriginalFile, uploadOriginalFile } from './fileStorage.ts';
 import { evaluateMemberChange } from './governance.ts';
 import {
   getSupabaseClient,
@@ -1475,15 +1475,80 @@ export async function storeIssuedReportPdf(
       is_demo: false,
     });
     if (error) throw error;
+    const inputSnapshot = {
+      engineVersion: 'laudoimob-report-engine/2.0.0',
+      reportId, versionNumber, jobId, propertyId: propertyId || null,
+      report: { title: reportId, version: versionNumber },
+      pdfSha256: stored.sha256,
+    };
+    const inputSha256 = await computeSha256Hex(new Blob([JSON.stringify(inputSnapshot)], { type: 'application/json' }));
+    const { error: fileError } = await client.from('report_files').insert({
+      organization_id: orgId,
+      report_id: reportId,
+      report_version: versionNumber,
+      file_name: stored.originalFileName,
+      format: 'pdf',
+      storage_bucket: stored.storageBucket,
+      storage_path: stored.storagePath,
+      mime_type: stored.mimeType,
+      file_size_bytes: stored.fileSizeBytes,
+      sha256: stored.sha256,
+      created_by: user.id,
+      engine_version: 'laudoimob-report-engine/2.0.0',
+      input_sha256: inputSha256 || null,
+      generation_metadata: inputSnapshot,
+    });
+    if (fileError) {
+      await client.from('documents').delete().eq('id', documentId).eq('organization_id', orgId);
+      throw fileError;
+    }
     await logAudit(orgId, 'issue_pdf', 'report', reportId, `PDF original da versão v${versionNumber} armazenado no dossiê.`);
     return documentId;
   } catch (error) {
+    await client.from('report_files').delete().eq('organization_id', orgId).eq('report_id', reportId).eq('report_version', versionNumber);
+    await client.from('documents').delete().eq('id', documentId).eq('organization_id', orgId);
     await removeOriginalFile({
       storageBackend: stored.storageBackend,
       storageBucket: stored.storageBucket,
       storagePath: stored.storagePath,
     });
     throw error;
+  }
+}
+
+export interface IssuedReportFileRef {
+  id: string;
+  reportId: string;
+  versionNumber: number;
+  fileName: string;
+  storageBucket: string;
+  storagePath: string;
+  sha256?: string;
+}
+
+export async function listIssuedReportFiles(orgId: string, reportIds: string[]): Promise<IssuedReportFileRef[]> {
+  if (reportIds.length === 0) return [];
+  try {
+    const client = getSupabaseClient();
+    const { data, error } = await client
+      .from('report_files')
+      .select('id,report_id,report_version,file_name,storage_bucket,storage_path,sha256')
+      .eq('organization_id', orgId)
+      .in('report_id', reportIds)
+      .eq('format', 'pdf')
+      .order('report_version', { ascending: true });
+    if (error) throw error;
+    return (data ?? []).map((row) => ({
+      id: String(row.id),
+      reportId: String(row.report_id),
+      versionNumber: Number(row.report_version),
+      fileName: String(row.file_name),
+      storageBucket: String(row.storage_bucket),
+      storagePath: String(row.storage_path),
+      sha256: typeof row.sha256 === 'string' ? row.sha256 : undefined,
+    }));
+  } catch (err) {
+    handleSupabaseError(err, OperationType.LIST, 'report_files');
   }
 }
 
