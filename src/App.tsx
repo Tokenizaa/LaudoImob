@@ -23,7 +23,6 @@ import { AuthGate } from './components/AuthGate';
 import { ClientsView } from './components/ClientsView';
 import { CreationFlow } from './components/CreationFlow';
 import { DashboardView } from './components/DashboardView';
-import { DocumentCenterView } from './components/DocumentCenterView';
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FieldMobileMode } from './components/FieldMobileMode';
@@ -124,7 +123,6 @@ type NavKey =
   | 'field'
   | 'intelligence'
   | 'tutorials'
-  | 'documents'
   | 'team'
   | 'settings'
   | 'platformOverview'
@@ -1020,7 +1018,7 @@ export default function App() {
                 const Icon = item.icon;
                 const isActive =
                   (nav === item.key && !selectedJob && !selectedProperty) ||
-                  (item.key === 'clients' && ['clients', 'properties', 'jobs', 'documents'].includes(nav));
+                  (item.key === 'clients' && ['clients', 'properties', 'jobs'].includes(nav));
                 const groupLabel = 'group' in item && typeof item.group === 'string' ? item.group : '';
                 const previousGroup = 'group' in (visibleSidebarNav[index - 1] ?? {}) && typeof (visibleSidebarNav[index - 1] as any).group === 'string' ? (visibleSidebarNav[index - 1] as any).group : '';
                 const groupHeading = isSuperadmin && groupLabel && groupLabel !== previousGroup
@@ -1041,7 +1039,7 @@ export default function App() {
                       </button>
                       {selectedProperty && (
                         <div className="ml-4 border-l border-[var(--border-sidebar)] pl-2.5 py-1 space-y-0.5">
-                          <p className="px-2.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">Projeto aberto</p>
+                          <p className="px-2.5 pt-1 pb-1 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-sidebar-muted)]">Dossiê do imóvel</p>
                           <p className="px-2.5 pb-1 text-xs font-medium text-white truncate" title={selectedProperty.title}>{selectedProperty.title}</p>
                           {DOSSIER_TABS.map((section) => (
                             <button
@@ -1049,7 +1047,7 @@ export default function App() {
                               type="button"
                               onClick={() => { setNav('properties'); setDossierTab(section.key); }}
                               className={`w-full rounded-md px-2.5 py-1.5 text-left text-[13px] transition-colors cursor-pointer ${
-                                nav !== 'documents' && dossierTab === section.key
+                                dossierTab === section.key
                                   ? 'bg-[var(--bg-sidebar-active-soft)] text-[var(--text-sidebar-subactive)] font-medium'
                                   : 'text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white'
                               }`}
@@ -1057,9 +1055,6 @@ export default function App() {
                               {section.label}
                             </button>
                           ))}
-                          <button type="button" onClick={() => setNav('documents')} className="w-full rounded-md px-2.5 py-1.5 text-left text-[13px] text-[var(--text-sidebar-muted)] hover:bg-[var(--bg-sidebar-hover)] hover:text-white">
-                            Documentos e dossiê
-                          </button>
                         </div>
                       )}
                     </div>
@@ -1413,17 +1408,6 @@ export default function App() {
                 onJobUpdated={refreshOrgData}
                 onQueueChanged={refreshQueue}
               />
-            ) : selectedProperty && nav === 'documents' ? (
-              <DocumentCenterView
-                org={activeOrgRequired}
-                properties={[selectedProperty]}
-                jobs={jobs.filter((job) => job.propertyId === selectedProperty.id)}
-                documents={allDocuments.filter((doc) => doc.propertyId === selectedProperty.id)}
-                evidence={allEvidence.filter((item) => item.propertyId === selectedProperty.id)}
-                initialPropertyFilter={selectedProperty.id}
-                onOpenPropertyDossier={() => setNav('properties')}
-                onRefresh={refreshOrgData}
-              />
             ) : selectedProperty ? (
               <PropertyDossierView
                 org={activeOrgRequired}
@@ -1440,7 +1424,6 @@ export default function App() {
                 }}
                 activeTab={dossierTab}
                 onTabChange={setDossierTab}
-                onOpenDocumentCenter={() => setNav('documents')}
               />
             ) : nav === 'dashboard' ? (
               <DashboardView
@@ -1489,16 +1472,6 @@ export default function App() {
                   }
                   await refreshOrgData();
                 }}
-                onRefresh={refreshOrgData}
-              />
-            ) : nav === 'documents' ? (
-              <DocumentCenterView
-                org={activeOrgRequired}
-                properties={properties}
-                jobs={jobs}
-                documents={allDocuments}
-                evidence={allEvidence}
-                onOpenPropertyDossier={openPropertyDossier}
                 onRefresh={refreshOrgData}
               />
             ) : nav === 'field' ? (
@@ -1674,8 +1647,7 @@ export default function App() {
             const Icon = item.icon;
             const active =
               (nav === item.key && !selectedJob && !selectedProperty) ||
-              (item.key === 'properties' && Boolean(selectedProperty) && nav !== 'documents') ||
-              (item.key === 'documents' && nav === 'documents');
+              (item.key === 'properties' && Boolean(selectedProperty));
             return (
               <button
                 key={item.key}
