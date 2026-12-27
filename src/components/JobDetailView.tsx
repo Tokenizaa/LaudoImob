@@ -144,7 +144,7 @@ export function JobDetailView({
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div>
             <p className="text-[13px] font-medium text-[var(--text-muted)]">
-              {job.code || job.id.slice(0, 8)} <span className="mx-1.5">·</span> {MODALITY_LABELS[job.modality]}
+              {job.code ? <>{job.code} <span className="mx-1.5">·</span> </> : null}{MODALITY_LABELS[job.modality]}
             </p>
             <h1 className="font-display text-[28px] font-semibold text-[var(--text-primary)] mt-0.5">{job.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] text-[var(--text-secondary)]">
