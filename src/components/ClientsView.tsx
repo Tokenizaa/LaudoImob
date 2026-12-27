@@ -436,7 +436,7 @@ export function ClientsView({
 
       {selectedProject && (
         <section className="space-y-5">
-          <button type="button" onClick={() => setSelectedProjectId(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-fg)] hover:underline"><ArrowLeft className="h-4 w-4" /> Voltar para projetos</button>
+          <button type="button" onClick={() => setSelectedProjectId(null)} className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary-fg)] hover:underline"><ArrowLeft className="h-4 w-4" /> {selectedClient ? 'Voltar para cliente' : 'Voltar para projetos'}</button>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div><p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">Projeto</p><h2 className="mt-1 text-2xl font-semibold text-[var(--text-primary)]">{selectedProject.name}</h2><p className="mt-1 text-sm text-[var(--text-muted)]">{selectedProject.code || 'Sem código'} · {PROJECT_STATUS[selectedProject.status]}</p></div>
             <div className="flex flex-wrap gap-2">
