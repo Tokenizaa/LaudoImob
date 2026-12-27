@@ -163,11 +163,29 @@ test.describe('Super Admin — Convites de plataforma', () => {
   });
 
   test('formulário de criação de convite de plataforma', async ({ page }) => {
-    await expect(page.locator('input[name*="email"], input[placeholder*="e-mail"]')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('input[name*="email"], input[placeholder*="E-mail"]')).toBeVisible({ timeout: 5000 });
   });
 
   test('botão "Criar convite" está presente', async ({ page }) => {
-    await expect(page.getByRole('button', { name: /Criar convite/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /Gerar convite/ })).toBeVisible();
+  });
+});
+
+test.describe('Super Admin — Agentes', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginViaUI(page, TEST_USERS.superadmin.email, TEST_USERS.superadmin.password);
+    const btn = page.getByRole('button', { name: /Equipe de agentes/ }).first();
+    if (await btn.isVisible()) await btn.click();
+    if (await page.getByRole('heading', { name: /Organização não vinculada/ }).isVisible()) test.skip();
+    await expect(page.getByRole('heading', { name: /Agentes de IA/ })).toBeVisible({ timeout: 5000 });
+  });
+
+  test.afterEach(async ({ page }) => {
+    await captureEvidence(page, 'superadmin-agentes');
+  });
+
+  test('exibe catálogo de agentes ou estado vazio explícito', async ({ page }) => {
+    await expect(page.getByText(/Nenhum agente publicado para execução|Agente cadastrado na plataforma/)).toBeVisible();
   });
 });
 
