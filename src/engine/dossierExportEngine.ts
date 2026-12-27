@@ -563,14 +563,14 @@ export async function generateConsolidatedDossierPdf(params: {
   if (docType !== 'relatorio_fotografico' && docType !== 'ficha_cadastral') {
     toc.push(`${toc.length + 1}. Trabalhos técnicos vinculados (${jobs.length})`);
   }
+  if (docType === 'dossie_completo' || docType === 'anexos_tecnicos') {
+    toc.push(`${toc.length + 1}. Pesquisa de mercado (${marketSamples.length} amostra(s) / ${marketCandidates.length} candidato(s))`);
+  }
   if (docType !== 'relatorio_fotografico' && docType !== 'ficha_cadastral') {
     toc.push(`${toc.length + 1}. Inventário de documentos selecionados (${documents.length})`);
   }
   if (docType === 'dossie_completo' || docType === 'relatorio_fotografico' || docType === 'anexos_tecnicos') {
     toc.push(`${toc.length + 1}. Evidências e registros fotográficos (${evidence.length})`);
-  }
-  if (docType === 'dossie_completo' || docType === 'anexos_tecnicos') {
-    toc.push(`${toc.length + 1}. Pesquisa de mercado (${marketSamples.length} amostra(s) / ${marketCandidates.length} candidato(s))`);
   }
 
   pdf.setFont('helvetica', 'bold');
@@ -722,6 +722,25 @@ export async function generateConsolidatedDossierPdf(params: {
       });
       // @ts-expect-error jspdf-autotable attaches lastAutoTable
       y = pdf.lastAutoTable.finalY + 5;
+      const offerJustifications = marketSamples
+        .filter((sample) => sample.transactionType === 'oferta')
+        .map((sample) => [
+          sample.code,
+          'Fator ' + (sample.factorOffer !== undefined ? sample.factorOffer.toFixed(3) : 'não informado') + ': ' + (sample.factorOfferJustification || 'Justificativa não registrada.'),
+        ]);
+      if (offerJustifications.length > 0) {
+        ensureSpace(18);
+        autoTable(pdf, {
+          startY: y,
+          margin: { left: margin, right: margin },
+          styles: { fontSize: 7.2, cellPadding: 2, overflow: 'linebreak' },
+          headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] },
+          head: [['Amostra', 'Justificativa do fator de oferta']],
+          body: offerJustifications,
+        });
+        // @ts-expect-error jspdf-autotable attaches lastAutoTable
+        y = pdf.lastAutoTable.finalY + 5;
+      }
       ensureSpace(18);
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(7.5);
