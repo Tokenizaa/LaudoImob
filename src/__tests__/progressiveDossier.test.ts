@@ -170,7 +170,7 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
 
   it('blocks offers without a technical factor justification and calculations with unresolved warnings', () => {
     const property = { ...baseProperty, privateArea: 100 };
-    const offers = [
+    const offers: MarketSample[] = [
       { id: 'o1', code: 'O1', source: 'Portal A', transactionType: 'oferta' as const, totalPrice: 500000, area: 100, factorOffer: 0.9, createdBy: 'u1' },
       { id: 'o2', code: 'O2', source: 'Portal B', transactionType: 'oferta' as const, totalPrice: 510000, area: 100, factorOffer: 0.9, createdBy: 'u1' },
       { id: 'o3', code: 'O3', source: 'Portal C', transactionType: 'oferta' as const, totalPrice: 520000, area: 100, factorOffer: 0.9, createdBy: 'u1' },
