@@ -64,7 +64,7 @@ import {
   type VerifiedUserAuthContext,
 } from './src/server/aiSecurity.ts';
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts';
-import { createSupabaseUserClient, verifySupabaseAccessToken } from './src/server/supabaseAdmin.ts';
+import { createSupabaseUserClient, getSupabaseAdminClient, verifySupabaseAccessToken } from './src/server/supabaseAdmin.ts';
 import {
   executeNationalMarketSearch as executeMarketSearch,
   listNationalMarketProviderStatuses as listMarketProviderStatuses,
@@ -419,6 +419,7 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/agents/chat': ['POST'],
   '/api/platform/chat': ['POST'],
   '/api/agents/onboarding-guide': ['POST'],
+  '/api/onboarding/clear-demo-data': ['POST'],
   '/api/agents/operate': ['POST'],
   '/api/agent-documents': ['GET', 'POST'],
   '/api/agent-documents/:documentId': ['GET'],
@@ -600,6 +601,103 @@ export async function createApp(options: CreateAppOptions = {}) {
     limiter: createSlidingWindowRateLimiter({ maxRequests: 30, windowMs: 60_000 }),
     verifyToken: options.verifyToken,
     lookupMember: options.lookupMember,
+  });
+
+  // Remove apenas uma organização de demonstração incompleta pertencente ao usuário autenticado.
+  // A conta Supabase e o perfil permanecem intactos para que o usuário possa reiniciar o onboarding.
+  app.post('/api/onboarding/clear-demo-data', aiTemplateAuth, async (_req: Request, res: Response) => {
+    const auth = res.locals.aiAuth as AiAuthContext | undefined;
+    if (!auth?.uid || !auth.orgId) {
+      res.status(401).json({ error: 'Não foi possível identificar a sessão e a organização ativa.' });
+      return;
+    }
+
+    try {
+      const admin = getSupabaseAdminClient();
+      const organizationResult = await admin
+        .from('organizations')
+        .select('id, owner_uid, is_demo, onboarding_completed')
+        .eq('id', auth.orgId)
+        .maybeSingle();
+
+      if (organizationResult.error) throw organizationResult.error;
+      const organization = organizationResult.data;
+      if (
+        !organization ||
+        organization.owner_uid !== auth.uid ||
+        organization.is_demo !== true ||
+        organization.onboarding_completed === true
+      ) {
+        res.status(403).json({
+          error: 'A limpeza está disponível somente para uma organização de demonstração incompleta criada por esta conta.',
+        });
+        return;
+      }
+
+      const protectedTables = [
+        'jobs',
+        'properties',
+        'documents',
+        'reports',
+        'report_files',
+        'dossier_snapshots',
+        'business_projects',
+        'platform_payment_records',
+        'platform_subscriptions',
+        'inspections',
+        'calculations',
+        'market_samples',
+      ] as const;
+      const protectedCounts = await Promise.all(
+        protectedTables.map(async (table) => {
+          const result = await admin
+            .from(table)
+            .select('id', { count: 'exact', head: true })
+            .eq('organization_id', auth.orgId);
+          if (result.error) throw result.error;
+          return { table, count: result.count ?? 0 };
+        }),
+      );
+      const populatedTables = protectedCounts.filter((item) => item.count > 0);
+      if (populatedTables.length > 0) {
+        res.status(409).json({
+          error: 'Esta organização já possui trabalhos, imóveis ou documentos. A limpeza automática foi bloqueada para proteger esses dados.',
+          protectedRecords: populatedTables,
+        });
+        return;
+      }
+
+      const deletion = await admin
+        .from('organizations')
+        .delete()
+        .eq('id', auth.orgId)
+        .eq('owner_uid', auth.uid)
+        .eq('is_demo', true)
+        .eq('onboarding_completed', false)
+        .select('id')
+        .maybeSingle();
+
+      if (deletion.error) throw deletion.error;
+      if (!deletion.data) {
+        res.status(409).json({ error: 'A organização mudou durante a operação. Atualize a página e tente novamente.' });
+        return;
+      }
+
+      const draftDeletion = await admin
+        .from('onboarding_drafts')
+        .delete()
+        .eq('user_id', auth.uid);
+      if (draftDeletion.error) throw draftDeletion.error;
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.json({
+        success: true,
+        message: 'Dados de demonstração removidos. Sua conta e seu perfil foram preservados.',
+      });
+    } catch (error: unknown) {
+      console.error('Erro ao limpar dados de demonstração do onboarding:', error);
+      res.status(500).json({ error: 'Não foi possível limpar os dados de demonstração agora.' });
+    }
   });
 
   // Public runtime config: only URL + publishable/anon key are exposed.
