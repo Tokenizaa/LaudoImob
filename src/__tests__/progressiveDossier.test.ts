@@ -165,6 +165,21 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     expect(ready.blockers).toHaveLength(0);
   });
 
+  it('blocks issuance when the property itself is demonstrative, even with real market samples and a saved calculation', () => {
+    const result = validateReportReadinessForEmission({
+      property: { ...baseProperty, privateArea: 100, isDemo: true },
+      samples: [
+        { id: 'r1', code: 'R1', source: 'Fonte pública A', externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+        { id: 'r2', code: 'R2', source: 'Fonte pública A', externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+        { id: 'r3', code: 'R3', source: 'Fonte pública A', externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+      ],
+      hasSavedCalculation: true,
+      valuationMethod: 'comparativo_direto',
+    });
+    expect(result.ready).toBe(false);
+    expect(result.blockers.some((blocker) => blocker.includes('demonstrativo'))).toBe(true);
+  });
+
   it('keeps Supabase SQL schema synchronized with Property fields and research tables', () => {
     const schema = readFileSync(
       resolve(process.cwd(), 'supabase/migrations/20261223060635_20261222000001_initial_schema.sql'),
