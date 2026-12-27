@@ -85,6 +85,7 @@ interface JobCreationOnboardingProps {
   initialPropertyId?: string | null;
   /** Projeto pré-selecionado. */
   initialProjectId?: string | null;
+  canManageProjects?: boolean;
   /** Tipo de cenário de demonstração pré-selecionado. */
   initialScenarioType?: DemoScenarioType | null;
   onClose: () => void;
@@ -99,6 +100,7 @@ export function JobCreationOnboarding({
   initialModality,
   initialPropertyId,
   initialProjectId,
+  canManageProjects = false,
   initialScenarioType,
   onClose,
   onCreated,
@@ -506,6 +508,10 @@ export function JobCreationOnboarding({
       let createdClient: Client | undefined;
       let resolvedPropertyId = propertyId.trim() || undefined;
       let createdProperty: Property | undefined;
+      const existingProperty = properties.find((item) => item.id === resolvedPropertyId);
+      if (!projectId && !existingProperty?.projectId && !canManageProjects) {
+        throw new Error('Sua conta precisa selecionar um projeto existente. Peça ao administrador para criar um projeto se ainda não houver nenhum.');
+      }
 
       // 2. Cliente (novo, se nao selecionou existente).
       if (!resolvedClientId && newClientName.trim()) {
@@ -526,13 +532,13 @@ export function JobCreationOnboarding({
         createdClient = { id, type: newClientType, name: newClientName.trim(), document: newClientDocument.trim() || undefined, createdBy: '' } as Client;
       }
 
-      const existingProperty = properties.find((item) => item.id === resolvedPropertyId);
       if (existingProperty?.projectId && projectId && existingProperty.projectId !== projectId) {
         throw new Error('O imóvel já pertence a outro projeto. Selecione o projeto correspondente ou mantenha o vínculo atual.');
       }
       const supabase = getSupabaseClient();
       let resolvedProjectId = projectId || existingProperty?.projectId || undefined;
       if (!resolvedProjectId) {
+        if (!canManageProjects) throw new Error('Selecione um projeto existente para continuar.');
         const { data: authData, error: authError } = await supabase.auth.getUser();
         if (authError || !authData.user) throw new Error('Sua sessão expirou. Entre novamente para criar o projeto.');
         const { data: projectData, error: projectError } = await supabase
@@ -550,7 +556,7 @@ export function JobCreationOnboarding({
         resolvedProjectId = String(projectData.id);
         setProjectId(resolvedProjectId);
       }
-      if (resolvedClientId && resolvedProjectId) {
+      if (canManageProjects && resolvedClientId && resolvedProjectId) {
         const { data: authData, error: authError } = await supabase.auth.getUser();
         if (authError || !authData.user) throw new Error('Sua sessão expirou. Entre novamente para vincular o cliente.');
         const { error } = await supabase.from('business_project_clients').upsert({
@@ -657,7 +663,7 @@ export function JobCreationOnboarding({
       setSaving(false);
     }
   }, [
-    orgId, jobTitle, projectId, clientId, newClientType, newClientName, newClientDocument, newClientEmail,
+    orgId, jobTitle, projectId, canManageProjects, clientId, newClientType, newClientName, newClientDocument, newClientEmail,
     newClientPhone, newClientAddress, newClientCity, newClientState, propertyId, newPropCategory, newPropType, newPropTitle, newPropAddress,
     newPropNeighborhood, newPropCity, newPropState, newPropZip, newPropPrivateArea,
     newPropBuiltArea, newPropUsefulArea, constructiveStandard, conservationState,
@@ -895,10 +901,10 @@ export function JobCreationOnboarding({
           <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Projeto</label>
             <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className="w-full rounded-lg border border-[var(--border-strong)] px-3 py-2 text-[15px] bg-[var(--bg-surface)] text-[var(--text-primary)]">
-              <option value="">Criar projeto automaticamente</option>
+              <option value="">{canManageProjects ? 'Criar projeto automaticamente' : businessProjects.length ? 'Selecione um projeto' : 'Nenhum projeto disponível'}</option>
               {businessProjects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
             </select>
-            <p className="mt-1 text-xs text-[var(--text-muted)]">O trabalho e o imóvel serão associados ao projeto. Se nenhum for selecionado, um novo projeto será criado com o título deste trabalho e vinculado ao cliente.</p>
+            <p className="mt-1 text-xs text-[var(--text-muted)]">{canManageProjects ? 'O trabalho e o imóvel serão associados ao projeto. Se nenhum for selecionado, um novo projeto será criado com o título deste trabalho e vinculado ao cliente.' : 'Selecione um projeto existente. Se nenhum estiver disponível, peça ao administrador para criar um antes de iniciar o trabalho.'}</p>
           </div>
         )}
         <div className="grid sm:grid-cols-2 gap-4">
