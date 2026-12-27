@@ -1250,33 +1250,9 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const startedAtIso = new Date().toISOString();
-      const token = extractBearerToken(req.headers.authorization);
-      const [result, storedListings] = await Promise.all([
-        executeMarketSearch(criteria),
-        token ? loadDemoRealPropertyListings(token, criteria) : Promise.resolve([]),
-      ]);
-      if (storedListings.length > 0) {
-        const storedCandidates = storedListings.map((listing) =>
-          normalizeAndScoreCandidate(listing, result.criteriaUsed, result.searchId, new Date().toISOString()),
-        );
-        result.candidates = deduplicateCandidates([...result.candidates, ...storedCandidates]);
-        result.counts = summarizeCandidatesCounts(result.candidates);
-        result.providersQueried.push({
-          providerId: 'quintoandar_demo_catalog',
-          name: 'QuintoAndar — anúncios públicos capturados para testes',
-          kind: 'dados_abertos_publicos',
-          dataNature: 'anuncio',
-          status: 'sucesso',
-          returnedCount: storedListings.length,
-          message: 'Anúncios públicos persistidos no catálogo de testes e associados à pesquisa. Preços são ofertas, não transações.',
-          elapsedMs: 0,
-        });
-        if (result.lifecycleStatus === 'sem_referencias' || result.lifecycleStatus === 'falha_temporaria') {
-          result.lifecycleStatus = 'parcial';
-        }
-        result.coverageNote = `${result.coverageNote} Catálogo de testes: ${storedListings.length} anúncios públicos adicionais disponíveis.`;
-        result.warnings.push('A pesquisa incluiu anúncios públicos persistidos no catálogo interno de testes. São ofertas anunciadas, não transações; revise cada amostra e confirme os dados na fonte antes de qualquer conclusão técnica.');
-      }
+      // Production research must contain only live public-source results.
+      // Demo catalog records are available through the explicit demo catalog flow, never merged into a real market search.
+      const result = await executeMarketSearch(criteria);
       const finishedAtIso = new Date().toISOString();
       const runRecord = {
         runId: `prun_${result.searchId}`,
