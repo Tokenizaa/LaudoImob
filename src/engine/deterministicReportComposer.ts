@@ -30,7 +30,7 @@ function composeContent(source: string, p: {
   artRrtNumber?: string; conclusions?: string;
 }): string {
   const calc = [...p.calculations].sort((a, b) => b.versionNumber - a.versionNumber)[0];
-  const samples = p.samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
+  const samples = p.samples.filter((s) => !s.excluded && !s.isDemo && s.totalPrice > 0 && s.area > 0);
   const photos = p.photos.filter((photo) => Boolean(photo.storagePath) && photo.storageBackend !== 'metadata_only');
   switch (source) {
     case 'job_client':
@@ -213,7 +213,7 @@ export function buildReportProvenanceLedger(params: {
           sha256: doc.extraction?.sourceSha256 || doc.sha256,
           origin: `${doc.name} | extração: ${doc.extraction?.id || 'ausente'} | revisão: ${doc.extraction?.reviewStatus || 'ausente'}`,
         })));
-        refs.push(...params.samples.filter((sample) => !sample.excluded).map((sample) => ({
+        refs.push(...params.samples.filter((sample) => !sample.excluded && !sample.isDemo).map((sample) => ({
           type: 'market_sample',
           id: sample.id,
           sha256: sample.snapshotSha256,
