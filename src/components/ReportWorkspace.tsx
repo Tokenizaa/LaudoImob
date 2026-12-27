@@ -6,6 +6,7 @@ import { validateReportReadinessForEmission } from '../engine/dossierIntelligenc
 import { buildDeterministicReportSections, buildReportProvenanceLedger } from '../engine/deterministicReportComposer';
 import { discardPendingIssuedReportPdf, finalizeIssuedReportPdf, issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
+import { getSupabaseClient } from '../lib/supabase';
 import {
   REPORT_STATUS_LABELS,
   type CalculationRecord,
@@ -73,6 +74,9 @@ export function ReportWorkspace({
   const [showRectify, setShowRectify] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [aiWorkingSectionId, setAiWorkingSectionId] = useState<string | null>(null);
+  const [aiSuggestion, setAiSuggestion] = useState<{ sectionId: string; text: string; evidenceCount: number; ragMode: string } | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const composeSections = (template: ReportTemplate, documents: import('../types/domain').PropertyDocument[]) =>
     buildDeterministicReportSections({
@@ -308,6 +312,54 @@ export function ReportWorkspace({
     pdf.save(`${safeName}_v${reportObj.activeVersion}.pdf`);
   };
 
+  const handleAiSectionAssist = async (section: ReportSectionContent) => {
+    setAiWorkingSectionId(section.id);
+    setAiSuggestion(null);
+    setAiError(null);
+    try {
+      const supabase = getSupabaseClient();
+      const { data, error } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (error || !token) throw new Error('Sessão autenticada indisponível. Entre novamente.');
+      const records = [
+        { id: job.id, sourceType: 'knowledge_document', sourceName: 'Cadastro do trabalho', title: job.title, content: JSON.stringify({ objective: job.objective, purpose: job.purpose, referenceDate: job.referenceDate, modality: job.modality, valuationMethod: job.valuationMethod, notes: job.notes, restrictions: job.restrictions }) },
+        ...(client ? [{ id: client.id, sourceType: 'knowledge_document', sourceName: 'Contratante', title: client.name, content: JSON.stringify({ type: client.type, city: client.city, state: client.state }) }] : []),
+        ...(property ? [{ id: property.id, sourceType: 'knowledge_document', sourceName: 'Imóvel', title: property.title, content: JSON.stringify({ category: property.category, type: property.propertyType, city: property.city, state: property.state, area: property.landArea, ruralAreaHa: property.ruralAreaHa, topography: property.topography, infrastructure: property.infrastructure, notes: property.notes }), propertyCategory: property.category, propertyType: property.propertyType, city: property.city, state: property.state }] : []),
+        ...samples.filter((item) => !item.excluded && !item.isDemo).map((item) => ({ id: item.id, sourceType: 'market_sample', sourceName: item.source, title: item.code, content: JSON.stringify({ totalPrice: item.totalPrice, area: item.area, unitPrice: item.unitPrice, transactionType: item.transactionType, address: item.address, notes: item.notes }), dataNature: item.transactionType === 'transacao' ? 'transacao' : 'anuncio', propertyCategory: item.propertyCategory || property?.category, propertyType: item.propertyType || property?.propertyType, city: item.city || property?.city, state: item.state || property?.state, totalPrice: item.totalPrice, area: item.area, unitPrice: item.unitPrice, listingUrl: item.listingUrl, isDemo: false })),
+        ...calculations.map((item) => ({ id: item.id, sourceType: 'knowledge_document', sourceName: 'Memória de cálculo', title: `Cálculo v${item.versionNumber}`, content: JSON.stringify({ method: item.method, modelName: item.modelName, result: item.result, parameters: item.parameters }) })),
+        ...findings.map((item) => ({ id: item.id, sourceType: 'finding', sourceName: 'Constatação técnica', title: item.element || item.room, content: item.description, isDemo: false })),
+      ].slice(0, 300);
+      const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+      const ragResponse = await fetch('/api/rag/retrieve', { method: 'POST', headers, body: JSON.stringify({
+        query: `Redação técnica da seção "${section.title}" do trabalho "${job.title}". ${section.content || ''}`.slice(0, 1000),
+        records,
+        options: { subjectCategory: property?.category, subjectType: property?.propertyType, subjectCity: property?.city, subjectState: property?.state, excludeDemo: true, topK: 12 },
+      }) });
+      const rag = await ragResponse.json().catch(() => ({})) as { mode?: string; chunks?: Array<{ id: string; sourceType: string; sourceName: string; title: string; content: string; score: number; listingUrl?: string }>; warnings?: string[]; error?: string };
+      if (!ragResponse.ok) throw new Error(rag.error || 'Falha na recuperação de evidências.');
+      const evidence = Array.isArray(rag.chunks) ? rag.chunks : [];
+      const aiResponse = await fetch('/api/ai/assist', { method: 'POST', headers, body: JSON.stringify({
+        task: 'livre',
+        context: {
+          work: { id: job.id, title: job.title, modality: job.modality, objective: job.objective, purpose: job.purpose, referenceDate: job.referenceDate },
+          property: property ? { id: property.id, category: property.category, type: property.propertyType, city: property.city, state: property.state, landArea: property.landArea, ruralAreaHa: property.ruralAreaHa } : null,
+          section: { id: section.id, title: section.title, existingText: section.content },
+          retrievedEvidence: evidence.map((item) => ({ id: item.id, sourceType: item.sourceType, source: item.sourceName, title: item.title, content: item.content, score: item.score, url: item.listingUrl })),
+          ragMode: rag.mode,
+          ragWarnings: rag.warnings,
+        },
+        prompt: `Elabore uma minuta revisável apenas para a seção "${section.title}". Use exclusivamente fatos explícitos no contexto e nas evidências recuperadas. Não invente medições, documentos, normas, resultados, datas, produtividade, preços ou conclusões. Diferencie documentos, declarações, ofertas, transações e hipóteses. Se faltarem elementos, declare a lacuna. Retorne somente o texto sugerido. Texto-base: ${section.content || '(sem conteúdo)'}`,
+      }) });
+      const ai = await aiResponse.json().catch(() => ({})) as { text?: string; error?: string };
+      if (!aiResponse.ok || !ai.text) throw new Error(ai.error || 'Assistente técnico indisponível.');
+      setAiSuggestion({ sectionId: section.id, text: ai.text, evidenceCount: evidence.length, ragMode: rag.mode || 'indisponível' });
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : 'Falha ao consultar o assistente técnico.');
+    } finally {
+      setAiWorkingSectionId(null);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Toolbar */}
@@ -444,16 +496,26 @@ export function ReportWorkspace({
       <div className="space-y-3">
         {sections.map((sec, idx) => (
           <div key={sec.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-[15px] font-semibold text-[var(--text-primary)]">
                 {sec.number}. {sec.title}
               </h4>
-              {sec.autoSource && (
-                <span className="text-[13px] text-[var(--text-muted)]">
-                  Preenchimento automático no PDF ({sec.autoSource.replace(/_/g, ' ')})
-                </span>
-              )}
+              <div className="flex items-center gap-2">
+                {sec.autoSource && <span className="text-[13px] text-[var(--text-muted)]">Composição determinística ({sec.autoSource.replace(/_/g, ' ')})</span>}
+                {canEditDraft && <button type="button" disabled={saving || aiWorkingSectionId !== null} onClick={() => handleAiSectionAssist(sec)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-[13px] font-medium text-[var(--text-secondary)] disabled:opacity-50">{aiWorkingSectionId === sec.id ? 'Consultando fontes…' : 'Assistente técnico (RAG + IA)'}</button>}
+              </div>
             </div>
+            {aiError && aiWorkingSectionId === null && <p className="text-[13px] text-[var(--status-danger-fg)]">{aiError}</p>}
+            {aiSuggestion?.sectionId === sec.id && (
+              <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3 space-y-2">
+                <p className="text-[12px] text-[var(--text-muted)]">Minuta assistida · {aiSuggestion.evidenceCount} evidência(s) recuperada(s) · {aiSuggestion.ragMode}. Revisão obrigatória.</p>
+                <pre className="whitespace-pre-wrap text-[13px] font-sans text-[var(--text-primary)]">{aiSuggestion.text}</pre>
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={() => setAiSuggestion(null)} className="rounded-lg border border-[var(--border-subtle)] px-3 py-1.5 text-[13px]">Descartar</button>
+                  <button type="button" disabled={!canEditDraft} onClick={() => { setSections((current) => current.map((item) => item.id === sec.id ? { ...item, content: aiSuggestion.text, generatedBy: 'manual' } : item)); setAiSuggestion(null); }} className="rounded-lg bg-[var(--accent-primary)] px-3 py-1.5 text-[13px] font-medium text-white">Aplicar à seção</button>
+                </div>
+              </div>
+            )}
             <textarea
               rows={3}
               disabled={!canEditDraft}
