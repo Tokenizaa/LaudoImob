@@ -46,7 +46,7 @@ export function parseLocaleNumber(raw: string): number | undefined {
   if (!value) return undefined;
   const normalized = value.includes(',')
     ? value.replace(/\./g, '').replace(',', '.')
-    : /^\\d{1,3}(\\.\\d{3})+$/.test(value)
+    : /^\d{1,3}(\.\d{3})+$/.test(value)
       ? value.replace(/\./g, '')
       : value;
   const parsed = Number(normalized);
