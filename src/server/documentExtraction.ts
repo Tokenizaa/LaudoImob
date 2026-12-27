@@ -69,7 +69,12 @@ async function extractPdf(buffer: Buffer): Promise<ExtractedDocumentPayload> {
             : '');
           if (dataUrl.startsWith('data:image/')) images.push({ dataUrl, detail: 'high' });
         }
-        if (images.length > 0) warnings.push('O PDF não possui camada de texto suficiente. As páginas iniciais foram encaminhadas para leitura visual assistida; confira os números e citações no original.');
+        if (images.length > 0) {
+          warnings.push('O PDF não possui camada de texto suficiente. As páginas iniciais foram encaminhadas para leitura visual assistida; confira os números e citações no original.');
+          if (pageCount > MAX_VISION_PAGES) {
+            warnings.push(`A leitura visual processou apenas as primeiras ${MAX_VISION_PAGES} de ${pageCount} páginas. As páginas restantes precisam ser conferidas ou processadas em lotes adicionais.`);
+          }
+        }
       } catch {
         warnings.push('O PDF parece digitalizado, mas não foi possível renderizar páginas para leitura visual.');
       }
