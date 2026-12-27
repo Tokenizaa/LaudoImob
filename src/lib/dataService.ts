@@ -1463,6 +1463,29 @@ export async function storeIssuedReportPdf(
     throw new Error('O PDF não foi armazenado no Storage compartilhado. A emissão está registrada, mas o arquivo precisa ser reenviado após restabelecer o Storage.');
   }
   try {
+    const inputSnapshot = {
+      engineVersion: 'laudoimob-report-engine/2.0.0',
+      reportId, versionNumber, jobId, propertyId: propertyId || null,
+      ...generationMetadata,
+    };
+    const inputSha256 = await computeSha256Hex(new Blob([canonicalJson(inputSnapshot)], { type: 'application/json' }));
+    const { error: fileError } = await client.from('report_files').insert({
+      organization_id: orgId,
+      report_id: reportId,
+      report_version: versionNumber,
+      file_name: stored.originalFileName,
+      format: 'pdf',
+      storage_bucket: stored.storageBucket,
+      storage_path: stored.storagePath,
+      mime_type: stored.mimeType,
+      file_size_bytes: stored.fileSizeBytes,
+      sha256: stored.sha256,
+      created_by: user.id,
+      engine_version: 'laudoimob-report-engine/2.0.0',
+      input_sha256: inputSha256 || null,
+      generation_metadata: { ...inputSnapshot, outputSha256: stored.sha256 },
+    });
+    if (fileError) throw fileError;
     const { error } = await client.from('documents').insert({
       id: documentId,
       organization_id: orgId,
@@ -1486,32 +1509,6 @@ export async function storeIssuedReportPdf(
       is_demo: false,
     });
     if (error) throw error;
-    const inputSnapshot = {
-      engineVersion: 'laudoimob-report-engine/2.0.0',
-      reportId, versionNumber, jobId, propertyId: propertyId || null,
-      ...generationMetadata,
-    };
-    const inputSha256 = await computeSha256Hex(new Blob([canonicalJson(inputSnapshot)], { type: 'application/json' }));
-    const { error: fileError } = await client.from('report_files').insert({
-      organization_id: orgId,
-      report_id: reportId,
-      report_version: versionNumber,
-      file_name: stored.originalFileName,
-      format: 'pdf',
-      storage_bucket: stored.storageBucket,
-      storage_path: stored.storagePath,
-      mime_type: stored.mimeType,
-      file_size_bytes: stored.fileSizeBytes,
-      sha256: stored.sha256,
-      created_by: user.id,
-      engine_version: 'laudoimob-report-engine/2.0.0',
-      input_sha256: inputSha256 || null,
-      generation_metadata: { ...inputSnapshot, outputSha256: stored.sha256 },
-    });
-    if (fileError) {
-      await client.from('documents').delete().eq('id', documentId).eq('organization_id', orgId);
-      throw fileError;
-    }
     await logAudit(orgId, 'issue_pdf', 'report', reportId, `PDF original da versão v${versionNumber} armazenado no dossiê.`);
     return documentId;
   } catch (error) {
