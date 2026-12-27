@@ -648,3 +648,21 @@ export function candidateToMarketSampleInput(
     comparabilityScore: candidate.comparabilityScore,
   };
 }
+
+
+/** Reuses a previously persisted candidate identity and its human review decision across research runs. */
+export function reconcilePersistedResearchCandidate(
+  candidate: MarketListingCandidate,
+  existing?: Pick<MarketListingCandidate, 'id' | 'reviewStatus' | 'exclusionReason' | 'incorporatedSampleId'>,
+): MarketListingCandidate {
+  if (!existing) return candidate;
+  return {
+    ...candidate,
+    id: existing.id,
+    reviewStatus: existing.reviewStatus,
+    exclusionReason: existing.reviewStatus === 'descartado'
+      ? existing.exclusionReason || candidate.exclusionReason
+      : candidate.exclusionReason,
+    incorporatedSampleId: existing.incorporatedSampleId || candidate.incorporatedSampleId,
+  };
+}
