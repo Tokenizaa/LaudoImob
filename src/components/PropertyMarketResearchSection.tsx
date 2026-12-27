@@ -570,7 +570,7 @@ export function PropertyMarketResearchSection({
           </div>
         )}
 
-        {canWrite && selectedIds.size > 0 && (
+        {canWrite && candidates.some((candidate) => selectedIds.has(candidate.id) && candidate.transactionType === 'oferta' && isIncorporable(candidate)) && (
           <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-subtle)] p-3 space-y-3">
             <div>
               <h4 className="text-[13px] font-semibold text-[var(--text-primary)]">Revisão dos fatores de oferta</h4>
