@@ -157,14 +157,6 @@ const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDas
 const SUPERADMIN_MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> =
   PLATFORM_NAV_ITEMS.map((item) => ({ key: item.key as NavKey, shortLabel: item.shortLabel, icon: item.icon }));
 
-const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> = [
-  { key: 'dashboard', shortLabel: 'Painel', icon: LayoutDashboard },
-  { key: 'clients', shortLabel: 'Clientes', icon: Users },
-  { key: 'intelligence', shortLabel: 'Inteligência', icon: BrainCircuit },
-  { key: 'team', shortLabel: 'Equipe', icon: ShieldCheck },
-  { key: 'settings', shortLabel: 'Ajustes', icon: Settings },
-];
-
 export default function App() {
   const [route, setRoute] = useState<PublicRoute>(() =>
     typeof window !== 'undefined' ? parseAppRoute(window.location.pathname) : { kind: 'landing', path: '/' },
