@@ -182,7 +182,14 @@ export function buildReportProvenanceLedger(params: {
         if (params.property) refs.push({ type: 'property', id: params.property.id });
         break;
       case 'property_docs':
-        refs.push(...params.documents.map((doc) => ({ type: 'property_document', id: doc.id, sha256: doc.sha256 })));
+        refs.push(...params.documents.map((doc) => ({
+          type: 'property_document',
+          id: doc.id,
+          sha256: doc.sha256,
+          extractionId: doc.extraction?.id,
+          extractionSha256: doc.extraction?.sourceSha256,
+          extractionReviewStatus: doc.extraction?.reviewStatus || 'ausente',
+        })));
         break;
       case 'property_details':
       case 'assumptions':
