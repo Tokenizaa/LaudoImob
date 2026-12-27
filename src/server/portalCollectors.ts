@@ -4,7 +4,7 @@ import type {
   MarketSearchCriteria,
 } from '../types/domain.ts';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
-import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 
 /**
  * Coleta de anúncios por HTTP/Firecrawl.
