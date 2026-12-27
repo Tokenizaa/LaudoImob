@@ -215,6 +215,9 @@ export async function uploadOriginalFile(params: {
   // Path starts with organizations/{orgId}/... to match public.storage_org_id() RLS policy
   const storagePath = `organizations/${params.orgId}/properties/${params.propertyId}/${params.kind}/${params.itemId}_${safeName}`;
   const sha256 = await computeSha256Hex(params.file);
+  if (!/^[a-f0-9]{64}$/.test(sha256)) {
+    throw new Error('Não foi possível calcular o SHA-256 do arquivo. O upload foi interrompido para preservar a integridade documental.');
+  }
 
   // A cloud upload failure must never be disguised as a successful platform upload.
   if (isSupabaseConfigured()) {
