@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractJsonLd, extractOg, extractImageUrls } from '../server/portalCollectors';
+import { extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber } from '../server/portalCollectors';
 import type { RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
@@ -94,6 +94,59 @@ describe('portalCollectors — utilitários de extração pura', () => {
     expect(objects).toEqual([]);
     const urls = extractImageUrls('<img src="/relative.png" /><img src="ftp://x.com/a.jpg" />');
     expect(urls).toEqual([]);
+  });
+
+  it('interpreta valores brasileiros sem confundir separador de milhar e decimal', () => {
+    expect(parsePortalNumber('R$ 550.000,00')).toBe(550000);
+    expect(parsePortalNumber('550.000')).toBe(550000);
+    expect(parsePortalNumber('82,50')).toBe(82.5);
+    expect(parsePortalNumber('82.50')).toBe(82.5);
+    expect(parsePortalNumber('')).toBeUndefined();
+  });
+
+  it('constrói anúncio apenas com preço e área explícitos e preserva fonte, endereço e fotos', () => {
+    const listing = extractListingFromHtml(
+      htmlQuintoAndar,
+      'https://www.quintoandar.com.br/imovel/894399000/comprar/apartamento-2-quartos-vila-independencia-sao-paulo',
+      'quintoandar',
+      'QuintoAndar',
+      {
+        propertyCategory: 'urbano',
+        propertyType: 'Apartamento',
+        city: 'São Paulo',
+        state: 'SP',
+        radiusKm: 5,
+        minSamples: 6,
+        transactionFilter: 'todos',
+      },
+    );
+    expect(listing).toMatchObject({
+      providerId: 'quintoandar',
+      sourceName: 'QuintoAndar',
+      transactionType: 'oferta',
+      dataNature: 'anuncio',
+      totalPrice: 480000,
+      area: 45,
+      city: 'São Paulo',
+      state: 'SP',
+      propertyType: 'Apartamento',
+      externalId: '894399000',
+    });
+    expect(listing?.images?.length).toBeGreaterThanOrEqual(2);
+    expect(listing?.images?.[0].isMain).toBe(true);
+  });
+
+  it('não inventa comparável quando preço, área ou moeda não são válidos', () => {
+    const noPrice = htmlQuintoAndar.replace('"price": 480000, ', '');
+    expect(extractListingFromHtml(noPrice, 'https://www.quintoandar.com.br/imovel/894399000', 'quintoandar', 'QuintoAndar', {
+      propertyCategory: 'urbano', propertyType: 'Apartamento', city: 'São Paulo', state: 'SP',
+      radiusKm: 5, minSamples: 6, transactionFilter: 'todos',
+    })).toBeNull();
+    const foreignCurrency = htmlQuintoAndar.replace('"priceCurrency": "BRL"', '"priceCurrency": "USD"');
+    expect(extractListingFromHtml(foreignCurrency, 'https://www.quintoandar.com.br/imovel/894399000', 'quintoandar', 'QuintoAndar', {
+      propertyCategory: 'urbano', propertyType: 'Apartamento', city: 'São Paulo', state: 'SP',
+      radiusKm: 5, minSamples: 6, transactionFilter: 'todos',
+    })).toBeNull();
   });
 
   it('RawMarketListing aceita campo images (tipo unificado)', () => {
