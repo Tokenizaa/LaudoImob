@@ -186,6 +186,30 @@ describe('buildDossierZip', () => {
     })).rejects.toThrow(/PDF original catalogado/);
   });
 
+  it('rejects an issued report when its immutable version record is missing', async () => {
+    const report = {
+      id: 'rep_without_version',
+      status: 'emitido',
+      activeVersion: 1,
+    } as TechnicalReport;
+    await expect(buildDossierZip({
+      property: sampleProperty,
+      documents: [],
+      evidence: [],
+      technicalArtifacts: [{
+        job: sampleJobs[0],
+        inspections: [],
+        findings: [],
+        photos: [],
+        calculations: [],
+        reports: [report],
+        reportVersions: [],
+        issuedReportFiles: [],
+      }],
+      includeIdentificationSummary: true,
+    })).rejects.toThrow(/versão imutável correspondente/);
+  });
+
   it('throws honestly when nothing has an attached binary or summary', async () => {
     const metadataOnlyEv: PropertyEvidence = {
       id: 'e_meta',
