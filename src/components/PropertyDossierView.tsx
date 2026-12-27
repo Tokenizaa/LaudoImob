@@ -1750,7 +1750,7 @@ export function PropertyDossierView({
                         </span>
                       )}
 
-                      {canWriteDocuments && d.storageBackend === 'supabase_storage' && d.storagePath && d.sha256 && d.extraction?.reviewStatus !== 'validado' && (
+                      {canWriteDocuments && d.storageBackend === 'supabase_storage' && d.storagePath && d.sha256 && d.extraction?.reviewStatus !== 'validado' && d.extraction?.status !== 'nao_suportado' && (
                         <button
                           type="button"
                           onClick={() => handleExtractDocument(d)}
