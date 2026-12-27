@@ -81,7 +81,7 @@ function safeUrl(raw: string, allowedDomains?: readonly string[]): URL | null {
   return url;
 }
 
-function extractJsonLd(html: string): Record<string, any>[] {
+export function extractJsonLd(html: string): Record<string, any>[] {
   const found: Record<string, any>[] = [];
   const scripts = html.match(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) || [];
   const visit = (node: unknown) => {
@@ -113,6 +113,17 @@ function metaContent(html: string, key: string): string | undefined {
   return undefined;
 }
 
+export function extractOg(html: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const match of html.matchAll(/<meta[^>]+(?:property|name)=[\"'](og:[^\"']+)[\"'][^>]+content=[\"']([^\"']*)[\"']/gi)) {
+    result[match[1]] = decodeHtml(match[2]);
+  }
+  for (const match of html.matchAll(/<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+(?:property|name)=[\"'](og:[^\"']+)[\"']/gi)) {
+    result[match[2]] = decodeHtml(match[1]);
+  }
+  return result;
+}
+
 function flattenImages(value: unknown): string[] {
   const values = Array.isArray(value) ? value : value ? [value] : [];
   return values.map((item) => typeof item === 'string' ? item : item && typeof item === 'object'
@@ -120,7 +131,21 @@ function flattenImages(value: unknown): string[] {
     : '').filter(Boolean);
 }
 
-function extractImageUrls(html: string, jsonLd: Record<string, any>[], listingUrl: string, portal: string): MarketImage[] {
+export function extractImageUrls(html: string): string[] {
+  const urls: string[] = [];
+  const add = (raw: string) => {
+    const url = safeUrl(decodeHtml(raw));
+    if (url && !urls.includes(url.toString())) urls.push(url.toString());
+  };
+  for (const match of html.matchAll(/<img\\b[^>]*(?:src|data-src|data-original)=[\"']([^\"']+)[\"']/gi)) add(match[1]);
+  for (const match of html.matchAll(/srcset=[\"']([^\"']+)[\"']/gi)) {
+    for (const part of match[1].split(',')) add(part.trim().split(/\\s+/)[0]);
+  }
+  for (const match of html.matchAll(/<a\\b[^>]+href=[\"']([^\"']+\\.(?:jpg|jpeg|png|webp)(?:\\?[^\"']*)?)[\"']/gi)) add(match[1]);
+  return urls;
+}
+
+function buildMarketImages(html: string, jsonLd: Record<string, any>[], listingUrl: string, portal: string): MarketImage[] {
   const urls = [
     ...jsonLd.flatMap((item) => flattenImages(item.image)),
     metaContent(html, 'og:image') || '',
@@ -166,7 +191,7 @@ function listingType(candidate: Record<string, any>, title: string, fallback: st
   return fallback;
 }
 
-function extractListingFromHtml(
+export function extractListingFromHtml(
   html: string,
   listingUrl: string,
   providerId: string,
@@ -201,7 +226,7 @@ function extractListingFromHtml(
   const geo = candidate.geo || addressValue.geo || {};
   const latitude = parsePortalNumber(geo.latitude);
   const longitude = parsePortalNumber(geo.longitude);
-  const images = extractImageUrls(html, objects, listingUrl, sourceName);
+  const images = buildMarketImages(html, objects, listingUrl, sourceName);
   const externalId = listingUrl.match(/(?:imovel|propriedades|anuncio|imovel-)[/\-]?(\d{5,})/i)?.[1];
 
   return {
