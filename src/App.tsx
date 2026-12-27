@@ -1110,7 +1110,7 @@ export default function App() {
                   (item.key === 'jobs' && Boolean(selectedJob) && nav === 'jobs');
                 const groupLabel = 'group' in item && typeof item.group === 'string' ? item.group : '';
                 const previousGroup = 'group' in (visibleSidebarNav[index - 1] ?? {}) && typeof (visibleSidebarNav[index - 1] as any).group === 'string' ? (visibleSidebarNav[index - 1] as any).group : '';
-                const groupHeading = isSuperadmin && groupLabel && groupLabel !== previousGroup
+                const groupHeading = isPlatformAdminView && groupLabel && groupLabel !== previousGroup
                   ? <p className="px-3 pt-4 pb-1 text-[9px] font-bold tracking-[.16em] text-[var(--text-sidebar-muted)]">{groupLabel}</p>
                   : null;
                 if (item.key === 'clients') {
@@ -1374,9 +1374,9 @@ export default function App() {
               </div>
               <ThemeSwitcher variant="sidebar" className="w-full" />
               <div className="px-1 text-xs">
-                <p className="font-medium text-white truncate">{isSuperadmin ? 'Administração da plataforma' : activeOrg?.name}</p>
+                <p className="font-medium text-white truncate">{isPlatformAdminView ? 'Administração da plataforma' : activeOrg?.name}</p>
                 <p className="text-[var(--text-sidebar-muted)] truncate mt-0.5">
-                  {isSuperadmin ? 'Super Admin' : ROLE_LABELS[role]} · {user?.email}
+                  {isPlatformAdminView ? 'Super Admin' : ROLE_LABELS[role]} · {user?.email}
                 </p>
               </div>
               <div className="flex items-center justify-between gap-2">
@@ -1400,7 +1400,7 @@ export default function App() {
           <header className="lg:hidden h-13 bg-surface border-b border-line px-4 flex items-center justify-between gap-3 sticky top-0 z-30">
             <span className="font-display font-semibold text-ink tracking-tight">BaseTécnica</span>
             <div className="flex items-center gap-1.5">
-              {!isSuperadmin && <button
+              {!isPlatformAdminView && <button
                 type="button"
                 onClick={() => navigateTo('intelligence')}
                 aria-label="Abrir Central de Inteligência"
@@ -1444,7 +1444,7 @@ export default function App() {
             </div>
           </header>
 
-          {!isSuperadmin && <>
+          {!isPlatformAdminView && <>
             <OfflineBanner
               pendingCount={offlineQueue.filter((item) => item.status === 'pendente').length}
               conflictCount={offlineQueue.filter((item) => item.status === 'conflito').length}
@@ -1459,7 +1459,7 @@ export default function App() {
           </>}
 
           {/* Main Viewport — Intelligence Center gets full edge-to-edge workspace width & height */}
-          {!isSuperadmin && nav === 'intelligence' && !selectedJob && !selectedProperty && (
+          {!isPlatformAdminView && nav === 'intelligence' && !selectedJob && !selectedProperty && (
             <div className="lg:hidden shrink-0 border-b border-line bg-surface px-3 py-2 flex items-center gap-2 overflow-x-auto">
               <label htmlFor="mobile-intel-section" className="text-xs font-medium text-ink-muted whitespace-nowrap">
                 Central:
@@ -1724,7 +1724,7 @@ export default function App() {
         </div>
 
         {/* Compact icon-only global shortcut to Intelligence chat */}
-        {!isSuperadmin && !intelligenceOpen && nav !== 'intelligence' && (
+        {!isPlatformAdminView && !intelligenceOpen && nav !== 'intelligence' && (
           <button
             type="button"
             onClick={() => setIntelligenceOpen(true)}
@@ -1737,7 +1737,7 @@ export default function App() {
         )}
 
         {/* Full-height collaborative chat overlay */}
-        {!isSuperadmin && intelligenceOpen && (
+        {!isPlatformAdminView && intelligenceOpen && (
           <div
             className="fixed inset-0 z-[60] bg-[var(--bg-overlay)] lg:p-4 flex justify-end"
             role="dialog"
@@ -1778,7 +1778,7 @@ export default function App() {
         {/* Mobile Bottom Tab Bar — exactly 5 destinations matching grid-cols-5 */}
         <nav
           aria-label="Navegação móvel"
-          className={`lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line ${isSuperadmin ? 'flex overflow-x-auto' : 'grid grid-cols-5'}`}
+          className={`lg:hidden fixed bottom-0 inset-x-0 z-40 min-h-16 pb-safe bg-surface/95 backdrop-blur-md border-t border-line ${isPlatformAdminView ? 'flex overflow-x-auto' : 'grid grid-cols-5'}`}
         >
           {visibleMobileNav.map((item) => {
             const Icon = item.icon;
@@ -1790,7 +1790,7 @@ export default function App() {
                 key={item.key}
                 type="button"
                 onClick={() => navigateTo(item.key)}
-                className={`flex flex-col items-center justify-center gap-1 min-h-16 px-2 text-[11px] font-medium transition-colors cursor-pointer ${isSuperadmin ? 'min-w-[84px] shrink-0' : ''} ${
+                className={`flex flex-col items-center justify-center gap-1 min-h-16 px-2 text-[11px] font-medium transition-colors cursor-pointer ${isPlatformAdminView ? 'min-w-[84px] shrink-0' : ''} ${
                   active ? 'text-brand-ink' : 'text-ink-muted hover:text-ink'
                 }`}
               >
