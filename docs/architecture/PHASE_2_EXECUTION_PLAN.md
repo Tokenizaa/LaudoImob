@@ -35,7 +35,7 @@ Na ficha/cartão de cada empresa contratante haverá a ação **Acessar painel d
 
 Esse acesso será uma sessão/contexto administrativo temporário, sem trocar a identidade autenticada do Super Admin e sem se passar pelo administrador da empresa.
 
-Requisitos obrigatórios para a implementação posterior:
+Requisitos obrigatórios da implementação nesta fase:
 - Empresa-alvo selecionada explicitamente antes de entrar.
 - Contexto de suporte visível durante toda a sessão, com identificação da empresa.
 - Ação clara para retornar à gestão global.
@@ -128,13 +128,15 @@ A Fase 2 só será considerada concluída quando:
 ## 6. Sequência de execução
 
 1. Inventário e grafo de dependências atualizados.
-2. Contratos dos motores e fluxos legados documentados.
-3. Remoção em lotes pequenos, começando por navegação e entradas de UI.
-4. Remoção de serviços e endpoints exclusivos do legado.
-5. Limpeza de testes e dependências.
-6. Validação completa e correção de regressões.
-7. O fluxo de suporte do Super Admin deve estar funcional, visível, auditável e testado em cenário real de empresa, sem impersonação de usuário.\n8. Relatório final com commits, checks e itens explicitamente adiados para a Fase 3.
+2. Auditoria do RBAC/RLS e desenho técnico do contexto de suporte.
+3. Implementação e testes do acesso de suporte do Super Admin.
+4. Contratos dos motores e fluxos legados documentados.
+5. Remoção em lotes pequenos, começando por navegação e entradas de UI.
+6. Remoção de serviços e endpoints exclusivos do legado.
+7. Limpeza de testes e dependências.
+8. Validação completa e correção de regressões.
+9. Relatório final com commits, checks e itens explicitamente adiados para a Fase 3.
 
 ## 7. Limite entre Fase 2 e Fase 3
 
-A Fase 2 entrega uma base limpa e preserva as fundações necessárias. A Fase 3 implementará a nova arquitetura operacional, roteamento por domínio, páginas contextuais, modelo de dados definitivo e o fluxo de suporte do Super Admin com autorização e auditoria completas. Não será criado um sistema operacional provisório na Fase 2.
+A Fase 2 entrega uma base limpa e preserva as fundações necessárias. A Fase 3 implementará a nova arquitetura operacional, roteamento por domínio, páginas contextuais, modelo de dados definitivo e refinamentos posteriores de navegação por URL. Não será criado um sistema operacional provisório na Fase 2.
