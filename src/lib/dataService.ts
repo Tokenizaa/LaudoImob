@@ -1501,6 +1501,8 @@ export async function issueReportVersion(
     modality?: import('../types/domain.ts').JobModality;
     findingsCount?: number;
     photoCount?: number;
+    sections?: Array<{ id: string; content: string; title?: string }>;
+    templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
   },
 ): Promise<number> {
   const readinessResult = validateReportReadinessForEmission(readiness);
