@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { getDefaultTemplateForModality } from '../data/nativeTemplates';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine';
 import { validateReportReadinessForEmission } from '../engine/dossierIntelligence';
-import { issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
+import { finalizeIssuedReportPdf, issueReportVersion, listReportVersions, listPropertyDocuments, listReports, saveReport, storeIssuedReportPdf } from '../lib/dataService';
 import { hasPermission } from '../lib/rbac';
 import {
   REPORT_STATUS_LABELS,
@@ -183,7 +183,7 @@ export function ReportWorkspace({
         setFeedback(`Emissão bloqueada: ${readinessResult.blockers.join(' ')}`);
         return;
       }
-      const versionNumber = await issueReportVersion(org.id, job.id, persistedReport, nextStatus, reason, readiness);
+      const versionNumber = nextStatus === 'emitido' ? 1 : persistedReport.activeVersion + 1;
       const issuedReport: TechnicalReport = {
         ...persistedReport,
         status: nextStatus,
@@ -203,7 +203,7 @@ export function ReportWorkspace({
         photos,
         documents,
       });
-      await storeIssuedReportPdf(org.id, job.id, property?.id, reportId, versionNumber, issuedPdf.output('blob'), {
+      const issuedDocumentId = await storeIssuedReportPdf(org.id, job.id, property?.id, reportId, versionNumber, issuedPdf.output('blob'), {
         report: issuedReport,
         template: tpl,
         job,
@@ -216,6 +216,8 @@ export function ReportWorkspace({
         documents: documents.map(({ storagePath: _storagePath, ...document }) => document),
         referenceDate: job.referenceDate,
       });
+      await issueReportVersion(org.id, job.id, persistedReport, nextStatus, reason, readiness);
+      await finalizeIssuedReportPdf(org.id, issuedDocumentId, reportId, versionNumber);
       setShowRectify(false);
       setRectifyReason('');
       setFeedback(
