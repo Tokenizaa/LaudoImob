@@ -593,6 +593,7 @@ export function PropertyDossierView({
         });
       }
 
+      let extractionNotice = '';
       try {
         await createPropertyDocument(
           org.id,
@@ -610,6 +611,18 @@ export function PropertyDossierView({
           },
           explicitId,
         );
+        if (docFile && fileMeta.storageBackend === 'supabase_storage') {
+          try {
+            const extractionResult = await requestDocumentExtraction(explicitId);
+            extractionNotice = extractionResult.extraction?.status === 'concluido'
+              ? ' Leitura assistida concluída; confira e valide os campos extraídos antes de usá-los no laudo.'
+              : ' O arquivo foi preservado, mas a leitura automática precisa de revisão manual.';
+          } catch (extractionError) {
+            extractionNotice = ' O arquivo foi preservado; a extração não foi concluída: ' + (extractionError instanceof Error ? extractionError.message : 'erro de processamento.');
+          }
+        } else if (docFile) {
+          extractionNotice = ' O arquivo está preservado apenas neste dispositivo; envie-o novamente com o armazenamento em nuvem habilitado para extrair informações.';
+        }
       } catch (metaErr) {
         // Compensação para evitar binário órfão no Storage ou IndexedDB
         if (fileMeta.storagePath && fileMeta.storageBackend !== 'metadata_only') {
@@ -631,13 +644,13 @@ export function PropertyDossierView({
       await loadDossier();
       await onPropertyUpdated();
       setBanner({
-        type: fileMeta.storageBackend === 'indexeddb_local' ? 'warn' : 'ok',
+        type: fileMeta.storageBackend === 'indexeddb_local' || extractionNotice.includes('não foi concluída') || extractionNotice.includes('apenas neste dispositivo') ? 'warn' : 'ok',
         text:
-          fileMeta.storageBackend === 'indexeddb_local'
-            ? 'Metadados salvos no banco PostgreSQL e arquivo original preservado no cofre local (configure o Supabase Storage para acesso multi-dispositivo).'
+          (fileMeta.storageBackend === 'indexeddb_local'
+            ? 'Metadados salvos no banco PostgreSQL e arquivo original preservado no cofre local.'
             : docFile
               ? 'Documento e arquivo original preservados no dossiê.'
-              : 'Registro documental salvo (sem arquivo binário anexado).',
+              : 'Registro documental salvo (sem arquivo binário anexado).') + extractionNotice,
       });
     } catch (err) {
       setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Falha ao incluir documento.' });
