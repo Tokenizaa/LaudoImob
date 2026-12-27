@@ -215,9 +215,9 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     const result = validateReportReadinessForEmission({
       property: { ...baseProperty, privateArea: 100, isDemo: true },
       samples: [
-        { id: 'r1', code: 'R1', source: 'Fonte pública A', transactionType: 'transacao', factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
-        { id: 'r2', code: 'R2', source: 'Fonte pública A', transactionType: 'transacao', factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
-        { id: 'r3', code: 'R3', source: 'Fonte pública A', transactionType: 'transacao', factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+        { id: 'r1', code: 'R1', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+        { id: 'r2', code: 'R2', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+        { id: 'r3', code: 'R3', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
       ],
       hasSavedCalculation: true,
       valuationMethod: 'comparativo_direto',
@@ -230,9 +230,9 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     const common = {
       property: { ...baseProperty, privateArea: 100 },
       samples: [
-        { id: 'r1', code: 'R1', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
-        { id: 'r2', code: 'R2', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
-        { id: 'r3', code: 'R3', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+        { id: 'r1', code: 'R1', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+        { id: 'r2', code: 'R2', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+        { id: 'r3', code: 'R3', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
       ],
       hasSavedCalculation: true,
       valuationMethod: 'comparativo_direto',
@@ -263,9 +263,9 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     const result = validateReportReadinessForEmission({
       property: { ...baseProperty, privateArea: 100 },
       samples: [
-        { id: 'r1', code: 'R1', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
-        { id: 'r2', code: 'R2', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
-        { id: 'r3', code: 'R3', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+        { id: 'r1', code: 'R1', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+        { id: 'r2', code: 'R2', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+        { id: 'r3', code: 'R3', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
       ],
       hasSavedCalculation: true,
       valuationMethod: 'comparativo_direto',
@@ -279,9 +279,9 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
   it('blocks template guidance from being issued as if it were technical report content', () => {
     const property = { ...baseProperty, privateArea: 100 };
     const samples: MarketSample[] = [
-      { id: 'r1', code: 'R1', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
-      { id: 'r2', code: 'R2', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
-      { id: 'r3', code: 'R3', source: 'Fonte A', transactionType: 'transacao', factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+      { id: 'r1', code: 'R1', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+      { id: 'r2', code: 'R2', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+      { id: 'r3', code: 'R3', source: 'Fonte A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
     ];
     const templateSections = [
       { id: 's1', title: 'Identificação', content: 'Identificação do solicitante, objetivo e finalidade.', required: true },
