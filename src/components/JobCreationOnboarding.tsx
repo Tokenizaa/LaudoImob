@@ -522,6 +522,7 @@ export function JobCreationOnboarding({
           isDemo: demoDataUsed,
         });
         resolvedClientId = id;
+        setClientId(id);
         createdClient = { id, type: newClientType, name: newClientName.trim(), document: newClientDocument.trim() || undefined, createdBy: '' } as Client;
       }
 
@@ -547,6 +548,7 @@ export function JobCreationOnboarding({
           .single();
         if (projectError || !projectData?.id) throw projectError || new Error('Não foi possível criar o projeto.');
         resolvedProjectId = String(projectData.id);
+        setProjectId(resolvedProjectId);
       }
       if (resolvedClientId && resolvedProjectId) {
         const { data: authData, error: authError } = await supabase.auth.getUser();
@@ -604,6 +606,7 @@ export function JobCreationOnboarding({
           isDemo: demoDataUsed,
         });
         resolvedPropertyId = id;
+        setPropertyId(id);
         createdProperty = { id, title: newPropTitle.trim(), projectId: resolvedProjectId, category: newPropCategory, propertyType: newPropType.trim(), city: newPropCity.trim(), state: newPropState.trim(), createdBy: '' } as Property;
       }
 
