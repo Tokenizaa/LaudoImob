@@ -65,7 +65,8 @@ export function ValuationWorkspace({
     area: '',
     locationIndex: '1.0',
     ageYears: '10',
-    factorOffer: '0.90',
+    factorOffer: '',
+    factorOfferJustification: '',
     factorLocation: '1.0',
     factorConservation: '1.0',
     factorArea: '1.0',
@@ -75,6 +76,7 @@ export function ValuationWorkspace({
   const [showCsv, setShowCsv] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [editingSampleId, setEditingSampleId] = useState<string | null>(null);
   const [propertyResearchRuns, setPropertyResearchRuns] = useState<import('../types/domain').PropertyResearchRun[]>([]);
   const [propertyResearchCandidates, setPropertyResearchCandidates] = useState<import('../types/domain').MarketListingCandidate[]>([]);
 
@@ -200,8 +202,17 @@ export function ValuationWorkspace({
     e.preventDefault();
     const totalPrice = num(smp.totalPrice);
     const area = num(smp.area);
+    const factorOffer = smp.transactionType === 'transacao' ? 1 : num(smp.factorOffer, Number.NaN);
     if (!smp.source.trim() || totalPrice <= 0 || area <= 0) {
       setFeedback('Informe fonte, preço total (> 0) e área (> 0).');
+      return;
+    }
+    if (smp.transactionType === 'oferta' && (!Number.isFinite(factorOffer) || factorOffer <= 0)) {
+      setFeedback('Informe um fator de oferta válido para esta amostra.');
+      return;
+    }
+    if (smp.transactionType === 'oferta' && !smp.factorOfferJustification.trim()) {
+      setFeedback('Registre a justificativa técnica do fator de oferta. Um desconto padrão não será presumido.');
       return;
     }
     setSaving(true);
@@ -216,22 +227,26 @@ export function ValuationWorkspace({
         area,
         locationIndex: num(smp.locationIndex, 1),
         ageYears: num(smp.ageYears, 0),
-        factorOffer: smp.transactionType === 'transacao' ? 1 : num(smp.factorOffer, 1),
+        factorOffer,
+        factorOfferJustification: smp.transactionType === 'oferta' ? smp.factorOfferJustification.trim() : undefined,
         factorLocation: num(smp.factorLocation, 1),
         factorConservation: num(smp.factorConservation, 1),
         factorArea: num(smp.factorArea, 1),
         notes: smp.notes.trim() || undefined,
         excluded: false,
-      });
+      }, editingSampleId ?? undefined);
+      setEditingSampleId(null);
       setSmp({
         ...smp,
         code: `AM-${String(samples.length + 2).padStart(2, '0')}`,
         source: '',
         totalPrice: '',
         area: '',
+        factorOffer: '',
+        factorOfferJustification: '',
         notes: '',
       });
-      setFeedback('Amostra registrada com sucesso.');
+      setFeedback(editingSampleId ? 'Amostra atualizada com sucesso.' : 'Amostra registrada com sucesso.');
       await onRefresh();
     } catch (err) {
       console.error(err);
@@ -462,8 +477,8 @@ export function ValuationWorkspace({
           )}
 
           {canWrite && (
-            <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
-              <summary className="cursor-pointer text-[15px] font-semibold text-[var(--text-primary)]">Adicionar comparável manualmente</summary>
+            <details open={Boolean(editingSampleId)} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+              <summary className="cursor-pointer text-[15px] font-semibold text-[var(--text-primary)]">{editingSampleId ? 'Editar comparável' : 'Adicionar comparável manualmente'}</summary>
               <div className="mt-4">
               <div className="flex items-center justify-between mb-4">
                 <div>
@@ -539,7 +554,8 @@ export function ValuationWorkspace({
                       setSmp({
                         ...smp,
                         transactionType: e.target.value as 'oferta' | 'transacao',
-                        factorOffer: e.target.value === 'transacao' ? '1.0' : '0.90',
+                        factorOffer: e.target.value === 'transacao' ? '1.0' : '',
+                        factorOfferJustification: '',
                       })
                     }
                     className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px]"
@@ -585,14 +601,28 @@ export function ValuationWorkspace({
                   />
                 </div>
                 <div>
-                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">F. oferta</label>
+                  <label className="block text-[13px] text-[var(--text-muted)] mb-1">Fator de oferta {smp.transactionType === 'oferta' ? '*' : ''}</label>
                   <input
                     value={smp.transactionType === 'transacao' ? '1.00' : smp.factorOffer}
                     disabled={smp.transactionType === 'transacao'}
+                    required={smp.transactionType === 'oferta'}
                     onChange={(e) => setSmp({ ...smp, factorOffer: e.target.value })}
                     className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px] font-mono disabled:opacity-60"
                   />
                 </div>
+                {smp.transactionType === 'oferta' && (
+                  <div className="col-span-2 sm:col-span-4 lg:col-span-6">
+                    <label className="block text-[13px] text-[var(--text-muted)] mb-1">Justificativa técnica do fator de oferta *</label>
+                    <textarea
+                      required
+                      rows={2}
+                      value={smp.factorOfferJustification}
+                      onChange={(e) => setSmp({ ...smp, factorOfferJustification: e.target.value })}
+                      placeholder="Informe a fonte, análise ou evidência que sustenta o ajuste aplicado ao preço anunciado."
+                      className="w-full rounded-lg border border-[var(--border-strong)] px-2.5 py-2 text-[14px]"
+                    />
+                  </div>
+                )}
                 <div>
                   <label className="block text-[13px] text-[var(--text-muted)] mb-1">F. localiz.</label>
                   <input
@@ -615,10 +645,15 @@ export function ValuationWorkspace({
                     disabled={saving}
                     className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[var(--accent-primary)] px-3 py-2 text-[14px] font-medium text-white hover:bg-[var(--accent-primary-hover)] disabled:opacity-60 cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    Adicionar
+                    {editingSampleId ? <Save className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+                    {editingSampleId ? 'Salvar alterações' : 'Adicionar'}
                   </button>
                 </div>
+                {editingSampleId && (
+                  <button type="button" onClick={() => setEditingSampleId(null)} className="col-span-2 sm:col-span-4 lg:col-span-6 text-[13px] text-[var(--text-muted)] hover:underline">
+                    Cancelar edição
+                  </button>
+                )}
               </form>
               </div>
             </details>
@@ -687,6 +722,31 @@ export function ValuationWorkspace({
                       <td className="px-3.5 py-2.5 text-right">
                         {canWrite && (
                           <div className="inline-flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSmp({
+                                  code: s.code,
+                                  source: s.source,
+                                  transactionType: s.transactionType ?? 'oferta',
+                                  totalPrice: String(s.totalPrice),
+                                  area: String(s.area),
+                                  locationIndex: String(s.locationIndex ?? 1),
+                                  ageYears: s.ageYears === undefined ? '' : String(s.ageYears),
+                                  factorOffer: String(s.factorOffer ?? 1),
+                                  factorOfferJustification: s.factorOfferJustification ?? '',
+                                  factorLocation: String(s.factorLocation ?? 1),
+                                  factorConservation: String(s.factorConservation ?? 1),
+                                  factorArea: String(s.factorArea ?? 1),
+                                  notes: s.notes ?? '',
+                                });
+                                setEditingSampleId(s.id);
+                                setShowCsv(false);
+                              }}
+                              className="text-[var(--accent-primary-fg)] hover:underline cursor-pointer"
+                            >
+                              Editar
+                            </button>
                             <button
                               type="button"
                               onClick={async () => {
