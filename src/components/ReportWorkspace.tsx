@@ -200,7 +200,7 @@ export function ReportWorkspace({
         sections: composedSections,
         templateSections: tpl.sections,
         referenceDate: job.referenceDate,
-        clientName: client?.name || job.requesterName,
+        clientName: client?.name,
         objective: job.objective,
         purpose: job.purpose,
         responsibleName: responsible?.name || existing.responsibleName,
