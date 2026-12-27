@@ -141,42 +141,53 @@ A Fase 2 só será considerada concluída quando:
 
 ## 7. Limite entre Fase 2 e Fase 3
 
-A Fase 2 entrega uma base administrativa sem duplicidades, com acesso de suporte funcional e preserva o dashboard empresarial atual como superfície operacional única. A Fase 3 substituirá esse dashboard pela nova arquitetura operacional, com roteamento por domínio, páginas contextuais e modelo de dados definitivo. Não haverá duas implementações operacionais concorrentes.
+A Fase 2 remove do aplicativo ativo as telas, navegação, estados, serviços, adaptadores e endpoints exclusivos da operação antiga. Não basta ocultar os módulos no menu nem mantê-los como implementação alternativa.
+
+A Fase 2 preserva os dados, documentos, arquivos, biblioteca institucional, autenticação, administração da plataforma e infraestrutura compartilhada. O shell resultante mantém acesso público, autenticação e Super Admin, mas não executa a operação antiga.
+
+A Fase 3 reconstrói a operação nos domínios e rotas definitivos. Nenhuma implementação operacional legada permanecerá ativa como fallback ou compatibilidade.
 
 
-## 8. Auditoria de reconciliação — 27/12/2026
+## 8. Auditoria de execução — 27/12/2026
 
-**Estado verificado:** `main` em `ab7efe13ad1448c2570e621fd828db0de022efb2`.
+### 8.1. Autorização temporária do Super Admin
 
-### 8.1. Constatações
+Foi implementada e aplicada no Supabase a autorização de suporte por sessão persistida:
+- Sessões vinculadas ao usuário Super Admin e a uma única empresa.
+- Expiração automática em 60 minutos e encerramento explícito.
+- RPCs server-side para iniciar, recuperar e encerrar sessões.
+- RLS de tabelas empresariais e Storage restringe o Super Admin à empresa da sessão.
+- O bypass indireto em `has_org_permission`, `has_org_role` e `is_active_org_member` foi removido.
+- Gestão global de empresas, usuários, membros, convites de plataforma, cobrança e catálogo global de agentes permanece como responsabilidade administrativa da plataforma.
+- Trigger de auditoria registra mutações em tabelas empresariais feitas durante suporte, incluindo operações que não passam pelo helper de auditoria do frontend.
+- A interface restaura a sessão após atualizar o navegador e encerra a visualização ao atingir o prazo.
 
-- A aplicação empresarial legada continua ativa e é a única superfície operacional empresarial. Conforme a regra da Fase 2, deve permanecer até sua substituição na Fase 3.
-- A área Super Admin possui navegação própria e páginas globais para empresas, usuários, convites, agentes, financeiro e auditoria. Os CRUDs operacionais paralelos foram removidos do inventário de navegação; métricas agregadas podem permanecer.
-- O repositório ainda contém os componentes, serviços, motores e rotas que sustentam a operação empresarial atual. Sua remoção integral não pertence à Fase 2: o plano determina que essa superfície seja preservada até a entrega substituta na Fase 3.
-- O banco mantém 74 tabelas públicas, todas com RLS habilitado no inventário consultado. Nenhuma exclusão de dados ou alteração de schema foi realizada nesta auditoria.
-- Bibliotecas preservadas: 9 fontes técnicas, 17 documentos técnicos e 1.085 chunks; 7 fontes jurídicas, 17 documentos jurídicos e 33 chunks.
-- Há registros operacionais reais e históricos no banco. Documentos, conhecimento, arquivos e dados existentes permanecem fora do escopo de exclusão desta fase.
-- O CI do commit-base executou TypeScript, testes unitários e build de produção com resultado `success`.
+### 8.2. Verificações executadas no banco
 
-### 8.2. Bloqueio crítico: autorização do suporte Super Admin
+Teste transacional executado com identidade Super Admin real simulada pelo contexto JWT:
+- Sem sessão: acesso de suporte negado.
+- Com sessão: acesso permitido apenas à empresa selecionada.
+- Outra empresa: acesso negado.
+- `has_org_role` e `has_org_permission`: sem bypass global fora da sessão.
+- Recuperação da sessão ativa: identificador correto.
+- Encerramento: acesso revogado.
+- Auditoria: mutação de teste registrada no log global; transação revertida ao final para não alterar dados reais.
 
-A implementação atual em `src/App.tsx` cria um UUID no navegador, registra eventos em `audit_logs`, troca o estado local da empresa e atribui `role='admin'`. Em `src/lib/dataService.ts`, o contexto de suporte é uma variável em memória usada para prefixar mensagens de auditoria.
+As migrações correspondentes estão versionadas em:
+- `20261227230000_platform_support_sessions_scoped_rls.sql`
+- `20261227233000_restore_platform_support_session_and_membership_admin_read.sql`
+- `20261227234500_allow_superadmin_to_read_own_support_sessions.sql`
+- `20261227240000_close_remaining_superadmin_tenant_rls_bypasses.sql`
 
-Isso **não é uma sessão de suporte autorizada pelo servidor**. A identidade autenticada continua sendo Super Admin. As políticas RLS consultadas nas tabelas operacionais concedem acesso global diretamente por `is_superadmin()`, sem exigir uma sessão ativa e limitada ao tenant. Portanto, o escopo de suporte não é imposto pelo banco e não existe contraprova de isolamento por sessão.
+### 8.3. Estado restante da Fase 2
 
-A Fase 2 não pode ser encerrada enquanto esse desenho permanecer. É necessário implementar autorização de suporte persistida e validada no banco/servidor, limitar as operações ao tenant autorizado, registrar entrada, saída e mutações, e testar que um Super Admin sem sessão ativa não consegue operar dados empresariais fora do escopo autorizado. A implementação atual não deve ser descrita como suporte seguro concluído.
+**Fase 2: EM EXECUÇÃO — ainda não encerrada.**
 
-### 8.3. Estado
+Pendências para concluir a desmontagem e liberar a base:
+1. Remover do aplicativo ativo as telas, navegação, estados e serviços da operação antiga, mantendo apenas infraestrutura compartilhada e administração.
+2. Separar ou remover serviços, rotas e ferramentas de servidor exclusivos da operação antiga, preservando conhecimento, agentes e infraestrutura compartilhada.
+3. Remover dependências, testes e componentes órfãos após confirmar seus consumidores.
+4. Executar CI final no commit mais recente e E2E autenticado de Super Admin/suporte.
+5. Confirmar deploy de produção da versão aprovada.
 
-**Fase 2: EM EXECUÇÃO — NÃO CONCLUÍDA.**
-
-Pendências obrigatórias:
-1. Corrigir autorização da sessão de suporte e suas políticas RLS, incluindo tabelas relacionadas e Storage.
-2. Executar testes positivos e negativos de isolamento multi-tenant e expiração/encerramento da sessão.
-3. Confirmar a remoção das telas CRUD operacionais paralelas do Super Admin, preservando o dashboard empresarial como única operação.
-4. Auditar rotas de servidor, ferramentas dos agentes e mutações diretas para confirmar escopo e auditoria.
-5. Revisar dependências e testes órfãos sem remover funcionalidades compartilhadas.
-6. Executar E2E autenticado do Super Admin e do suporte.
-7. Confirmar publicação da versão aprovada; não há deployment de produção associado ao commit-base consultado.
-
-Nenhuma alteração de schema ou dado de produção foi feita durante esta auditoria.
+Nenhuma tabela operacional, documento, arquivo de Storage, biblioteca institucional ou registro de cliente foi apagado.

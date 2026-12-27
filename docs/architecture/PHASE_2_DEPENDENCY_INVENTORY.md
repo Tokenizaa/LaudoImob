@@ -114,3 +114,12 @@ Não foi executada alteração de schema, exclusão de tabela, limpeza de bucket
 4. Executar E2E real do Super Admin: entrar em empresa, abrir dashboard, consultar registros, executar uma manutenção controlada, conferir auditoria e retornar.
 5. Continuar a limpeza de dependências órfãs e endpoints sem consumidores comprovados.
 6. Manter build, lint e testes verdes a cada lote.
+
+
+## Atualização de segurança — 27/12/2026
+
+A sessão de suporte do Super Admin agora é persistida e validada no banco. A autorização é vinculada ao usuário autenticado, à empresa específica e ao prazo de 60 minutos. As funções `has_org_permission`, `has_org_role` e `is_active_org_member` não concedem mais bypass global ao Super Admin. Políticas RLS de tabelas com `organization_id` foram ajustadas; Storage empresarial respeita o mesmo escopo. Mutações durante suporte geram auditoria global por trigger, inclusive escritas diretas.
+
+Testes transacionais confirmaram negação sem sessão, acesso apenas ao tenant selecionado, negação de outro tenant, recuperação da sessão, revogação no encerramento e registro de auditoria. A transação de teste foi revertida, sem deixar alteração nos dados operacionais.
+
+A área Super Admin mantém capacidades globais administrativas necessárias: organizações, perfis, gestão de membros, convites da plataforma, financeiro, catálogo global de agentes e auditoria. Essas permissões não concedem leitura ou escrita irrestrita aos dados operacionais das empresas.
