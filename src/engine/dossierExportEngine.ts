@@ -228,9 +228,19 @@ export async function buildDossierZip(params: {
 
   for (const artifact of technicalArtifacts) {
     const issuedVersions = artifact.reportVersions.filter((version) => version.status === 'emitido' || version.status === 'retificado');
+    const issuedReports = artifact.reports.filter((report) => report.status === 'emitido' || report.status === 'retificado');
+    for (const report of issuedReports) {
+      const version = issuedVersions.find((item) => item.id === `${report.id}_v${report.activeVersion}`);
+      if (!version) {
+        throw new Error(`O laudo ${report.id} está marcado como emitido, mas não possui versão imutável correspondente no histórico.`);
+      }
+      if (!(artifact.issuedReportFiles ?? []).some((file) => file.reportId === report.id && file.versionNumber === version.versionNumber)) {
+        throw new Error(`O laudo ${report.id} v${version.versionNumber} não possui PDF original catalogado. O dossiê não pode ser considerado completo.`);
+      }
+    }
     for (const version of issuedVersions) {
-      if (!(artifact.issuedReportFiles ?? []).some((file) => artifact.reports.some((report) => version.id === `${report.id}_v${version.versionNumber}` && file.reportId === report.id && file.versionNumber === version.versionNumber))) {
-        throw new Error(`O laudo ${version.id} não possui PDF original catalogado. O dossiê não pode ser considerado completo.`);
+      if (!issuedReports.some((report) => version.id === `${report.id}_v${version.versionNumber}`)) {
+        throw new Error(`A versão emitida ${version.id} não está vinculada ao laudo ativo. O dossiê não pode ser considerado completo.`);
       }
     }
     const job = artifact.job;
@@ -244,6 +254,7 @@ export async function buildDossierZip(params: {
       calculations: artifact.calculations,
       reports: artifact.reports,
       reportVersions: artifact.reportVersions,
+      issuedReportFiles: artifact.issuedReportFiles ?? [],
       photos: artifact.photos.map(({ dataUrl: _dataUrl, ...photo }) => photo),
     };
     recordsFolder?.file(`${jobName}_REGISTROS_TECNICOS.json`, JSON.stringify(snapshot, null, 2));
