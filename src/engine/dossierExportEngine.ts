@@ -499,14 +499,18 @@ export async function generateConsolidatedDossierPdf(params: {
   documents: PropertyDocument[];
   evidence: PropertyEvidence[];
   jobs: TechnicalJob[];
+  marketSamples?: MarketSample[];
+  marketCandidates?: MarketListingCandidate[];
 }): Promise<jsPDF> {
-  const { organization, property, docType = 'dossie_completo', documents, evidence, jobs } = params;
+  const { organization, property, docType = 'dossie_completo', documents, evidence, jobs, marketSamples = [], marketCandidates = [] } = params;
   const isDemoDossier =
     Boolean(organization && isDemoMarked(organization)) ||
     Boolean(property && isDemoMarked(property)) ||
     documents.some((d) => isDemoMarked(d)) ||
     evidence.some((e) => isDemoMarked(e)) ||
-    jobs.some((j) => isDemoMarked(j));
+    jobs.some((j) => isDemoMarked(j)) ||
+    marketSamples.some((sample) => isDemoMarked(sample)) ||
+    marketCandidates.some((candidate) => isDemoMarked(candidate));
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
@@ -545,7 +549,7 @@ export async function generateConsolidatedDossierPdf(params: {
   pdf.setFontSize(9);
   pdf.setTextColor(226, 232, 240);
   pdf.text(
-    `Gerado em ${new Date().toLocaleDateString('pt-BR')}  ·  ${documents.length} documento(s)  ·  ${evidence.length} evidência(s)  ·  ${jobs.length} trabalho(s)`,
+    `Gerado em ${new Date().toLocaleDateString('pt-BR')}  ·  ${documents.length} documento(s)  ·  ${evidence.length} evidência(s)  ·  ${jobs.length} trabalho(s)  ·  ${marketSamples.length} amostra(s) de mercado`,
     margin,
     47,
   );
@@ -564,6 +568,9 @@ export async function generateConsolidatedDossierPdf(params: {
   }
   if (docType === 'dossie_completo' || docType === 'relatorio_fotografico' || docType === 'anexos_tecnicos') {
     toc.push(`${toc.length + 1}. Evidências e registros fotográficos (${evidence.length})`);
+  }
+  if (docType === 'dossie_completo' || docType === 'anexos_tecnicos') {
+    toc.push(`${toc.length + 1}. Pesquisa de mercado (${marketSamples.length} amostra(s) / ${marketCandidates.length} candidato(s))`);
   }
 
   pdf.setFont('helvetica', 'bold');
@@ -668,6 +675,66 @@ export async function generateConsolidatedDossierPdf(params: {
       });
       // @ts-expect-error jspdf-autotable attaches lastAutoTable
       y = pdf.lastAutoTable.finalY + 10;
+    }
+  }
+
+  // Market research and incorporated samples
+  if (docType === 'dossie_completo' || docType === 'anexos_tecnicos') {
+    ensureSpace(30);
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(12);
+    pdf.setTextColor(15, 23, 42);
+    pdf.text(String(sectionNum) + '. Pesquisa de mercado e amostras incorporadas', margin, y);
+    sectionNum += 1;
+    y += 6;
+    const counts = marketCandidates.reduce((acc, candidate) => {
+      acc[candidate.reviewStatus] = (acc[candidate.reviewStatus] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+    pdf.setFont('helvetica', 'normal');
+    pdf.setFontSize(8);
+    pdf.setTextColor(71, 85, 105);
+    const countText = 'Candidatos coletados: ' + marketCandidates.length + ' · Pendentes: ' + (counts.pendente || 0) + ' · Incorporados: ' + (counts.incorporado || 0) + ' · Descartados: ' + (counts.descartado || 0) + ' · Duplicados: ' + (counts.duplicado || 0) + ' · Incompletos: ' + (counts.incompleto || 0);
+    pdf.text(pdf.splitTextToSize(countText, usableWidth), margin, y);
+    y += 8;
+    if (marketSamples.length === 0) {
+      pdf.setFontSize(9);
+      pdf.text('Nenhuma amostra foi incorporada a um trabalho técnico. Os candidatos coletados permanecem disponíveis no arquivo ZIP do dossiê.', margin, y);
+      y += 10;
+    } else {
+      autoTable(pdf, {
+        startY: y,
+        margin: { left: margin, right: margin },
+        styles: { fontSize: 7.2, cellPadding: 2, overflow: 'linebreak' },
+        headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] },
+        head: [['Código', 'Fonte', 'Natureza', 'Preço', 'Área', 'R$/m²', 'Fator oferta', 'Imagens', 'Situação']],
+        body: marketSamples.map((sample) => [
+          sample.code,
+          sample.source,
+          sample.transactionType === 'transacao' ? 'Transação' : 'Oferta',
+          formatBRL(sample.totalPrice),
+          formatNumber(sample.area) + ' m²',
+          formatBRL(sample.unitPrice ?? sample.totalPrice / sample.area),
+          sample.transactionType === 'transacao' ? '—' : sample.factorOffer !== undefined ? sample.factorOffer.toFixed(3) : 'Pendente',
+          String(sample.images?.length ?? 0),
+          sample.isDemo ? 'Demonstração' : sample.excluded ? 'Excluída' : 'Ativa',
+        ]),
+      });
+      // @ts-expect-error jspdf-autotable attaches lastAutoTable
+      y = pdf.lastAutoTable.finalY + 5;
+      ensureSpace(18);
+      pdf.setFont('helvetica', 'normal');
+      pdf.setFontSize(7.5);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text(
+        pdf.splitTextToSize(
+          'Os preços de anúncios representam ofertas, não transações efetivamente realizadas. O fator de oferta e sua justificativa devem ser avaliados pelo responsável técnico. As URLs e imagens de origem, hashes e snapshots completos são preservados no pacote ZIP.',
+          usableWidth,
+        ),
+        margin,
+        y,
+      );
+      y += 12;
     }
   }
 
