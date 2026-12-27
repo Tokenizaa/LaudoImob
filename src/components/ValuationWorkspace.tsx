@@ -51,10 +51,10 @@ export function ValuationWorkspace({
   const [subTab, setSubTab] = useState<SubTab>('amostras');
   const [compMode, setCompMode] = useState<'homogeneizacao_fatores' | 'regressao_linear'>('regressao_linear');
   const [subjectArea, setSubjectArea] = useState(
-    String(property?.privateArea || property?.builtArea || property?.landArea || 120),
+    String(property?.privateArea || property?.builtArea || property?.landArea || ''),
   );
-  const [subjectLoc, setSubjectLoc] = useState('1.02');
-  const [subjectAge, setSubjectAge] = useState(String(property?.apparentAge ?? 10));
+  const [subjectLoc, setSubjectLoc] = useState('');
+  const [subjectAge, setSubjectAge] = useState(property?.apparentAge !== undefined ? String(property.apparentAge) : '');
 
   // New sample form
   const [smp, setSmp] = useState({
@@ -83,7 +83,7 @@ export function ValuationWorkspace({
     unitConstructionCost: '',
     apparentAge: property?.apparentAge !== undefined ? String(property.apparentAge) : '',
     usefulLife: '',
-    heideckeCode: 'C' as EvolutivoInput['heideckeCode'],
+    heideckeCode: '' as EvolutivoInput['heideckeCode'],
     commercializationFactor: '',
   });
   const [invol, setInvol] = useState({
@@ -108,19 +108,20 @@ export function ValuationWorkspace({
   });
 
   const num = (v: string, fallback = 0) => {
+    if (!v.trim()) return fallback;
     const parsed = Number(v.replace(',', '.'));
     return Number.isFinite(parsed) ? parsed : fallback;
   };
 
   const comparativeResult = useMemo(() => {
-    const area = Math.max(1, num(subjectArea, 120));
+    const area = num(subjectArea, Number.NaN);
     if (compMode === 'homogeneizacao_fatores') {
       return runFactorHomogenization(samples, area);
     }
     return runMultipleLinearRegression(samples, {
       area,
-      locationIndex: num(subjectLoc, 1),
-      ageYears: num(subjectAge, 0),
+      locationIndex: num(subjectLoc, Number.NaN),
+      ageYears: num(subjectAge, Number.NaN),
     });
   }, [samples, compMode, subjectArea, subjectLoc, subjectAge]);
 
@@ -128,12 +129,12 @@ export function ValuationWorkspace({
     () =>
       runEvolutivo({
         landValue: num(evol.landValue),
-        builtArea: Math.max(1, num(evol.builtArea, 1)),
+        builtArea: num(evol.builtArea, Number.NaN),
         unitConstructionCost: num(evol.unitConstructionCost),
-        apparentAge: num(evol.apparentAge),
-        usefulLife: Math.max(1, num(evol.usefulLife, 60)),
+        apparentAge: num(evol.apparentAge, Number.NaN),
+        usefulLife: num(evol.usefulLife, Number.NaN),
         heideckeCode: evol.heideckeCode,
-        commercializationFactor: num(evol.commercializationFactor, 1),
+        commercializationFactor: num(evol.commercializationFactor, Number.NaN),
       }),
     [evol],
   );
@@ -141,15 +142,15 @@ export function ValuationWorkspace({
   const involResult = useMemo(
     () =>
       runInvolutivo({
-        vgvTotal: num(invol.vgvTotal),
-        landArea: num(invol.landArea),
-        builtArea: num(invol.builtArea),
-        constructionCostPerSqm: num(invol.constructionCostPerSqm),
-        bdiPct: num(invol.bdiPct),
-        taxesAndSalesPct: num(invol.taxesAndSalesPct),
-        developerMarginPct: num(invol.developerMarginPct),
-        projectMonths: Math.max(1, num(invol.projectMonths, 1)),
-        monthlyDiscountRatePct: num(invol.monthlyDiscountRatePct),
+        vgvTotal: num(invol.vgvTotal, Number.NaN),
+        landArea: num(invol.landArea, Number.NaN),
+        builtArea: num(invol.builtArea, Number.NaN),
+        constructionCostPerSqm: num(invol.constructionCostPerSqm, Number.NaN),
+        bdiPct: num(invol.bdiPct, Number.NaN),
+        taxesAndSalesPct: num(invol.taxesAndSalesPct, Number.NaN),
+        developerMarginPct: num(invol.developerMarginPct, Number.NaN),
+        projectMonths: num(invol.projectMonths, Number.NaN),
+        monthlyDiscountRatePct: num(invol.monthlyDiscountRatePct, Number.NaN),
       }),
     [invol],
   );
@@ -157,13 +158,13 @@ export function ValuationWorkspace({
   const rendaResult = useMemo(
     () =>
       runCapitalizacaoRenda({
-        monthlyGrossRent: num(renda.monthlyGrossRent),
-        vacancyRatePct: num(renda.vacancyRatePct),
-        operatingExpensesPct: num(renda.operatingExpensesPct),
-        monthlyCapRatePct: num(renda.monthlyCapRatePct, 0.6),
-        projectionMonths: Math.max(1, num(renda.projectionMonths, 12)),
-        discountRateMonthlyPct: num(renda.discountRateMonthlyPct, 0.8),
-        residualSaleValue: num(renda.residualSaleValue),
+        monthlyGrossRent: num(renda.monthlyGrossRent, Number.NaN),
+        vacancyRatePct: num(renda.vacancyRatePct, Number.NaN),
+        operatingExpensesPct: num(renda.operatingExpensesPct, Number.NaN),
+        monthlyCapRatePct: num(renda.monthlyCapRatePct, Number.NaN),
+        projectionMonths: num(renda.projectionMonths, Number.NaN),
+        discountRateMonthlyPct: num(renda.discountRateMonthlyPct, Number.NaN),
+        residualSaleValue: num(renda.residualSaleValue, Number.NaN),
       }),
     [renda],
   );
@@ -320,7 +321,7 @@ export function ValuationWorkspace({
       await onRefresh();
     } catch (err) {
       console.error(err);
-      setFeedback('Erro ao salvar memória de cálculo.');
+      setFeedback(err instanceof Error ? err.message : 'Erro ao salvar memória de cálculo.');
     } finally {
       setSaving(false);
     }
@@ -356,7 +357,7 @@ export function ValuationWorkspace({
       await onRefresh();
     } catch (err) {
       console.error(err);
-      setFeedback('Erro ao salvar cálculo.');
+      setFeedback(err instanceof Error ? err.message : 'Erro ao salvar cálculo.');
     } finally {
       setSaving(false);
     }
@@ -923,6 +924,7 @@ export function ValuationWorkspace({
                 <label>Idade / Vida útil<div className="flex gap-1 mt-1"><input value={evol.apparentAge} onChange={(e) => setEvol({ ...evol, apparentAge: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /><input value={evol.usefulLife} onChange={(e) => setEvol({ ...evol, usefulLife: e.target.value })} className="w-1/2 rounded border border-[var(--border-strong)] px-2 py-1.5 font-mono" /></div></label>
                 <label>Conservação Heidecke
                   <select value={evol.heideckeCode} onChange={(e) => setEvol({ ...evol, heideckeCode: e.target.value as EvolutivoInput['heideckeCode'] })} className="mt-1 w-full rounded border border-[var(--border-strong)] px-2 py-1.5">
+                    <option value="">Selecione o estado</option>
                     {(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const).map((k) => <option key={k} value={k}>Estado {k}</option>)}
                   </select>
                 </label>
