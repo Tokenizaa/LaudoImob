@@ -229,6 +229,46 @@ describe('marketResearchEngine', () => {
     expect(steps[1].criteria.maxArea).toBeGreaterThan(criteria.maxArea!);
   });
 
+  it('requires an explicit factor and justification for each offer and preserves listing media', () => {
+    const { criteria } = buildSearchCriteriaFromProperty(sampleProperty);
+    const offer = normalizeAndScoreCandidate(
+      {
+        providerId: 'fixture',
+        sourceName: 'Portal de teste',
+        externalId: 'OFFER-42',
+        listingUrl: 'https://exemplo.com.br/imovel/42',
+        title: 'Apartamento anunciado',
+        propertyCategory: 'urbano',
+        propertyType: 'Apartamento',
+        transactionType: 'oferta',
+        dataNature: 'anuncio',
+        totalPrice: 500000,
+        area: 100,
+        city: 'São Paulo',
+        state: 'SP',
+        images: [{ url: 'https://cdn.exemplo.com/foto.jpg', position: 0, isMain: true, portal: 'exemplo', listingUrl: 'https://exemplo.com.br/imovel/42', collectedAtIso: '2026-12-27T12:00:00.000Z' }],
+      },
+      criteria,
+      'msq_offer',
+      '2026-12-27T12:00:00.000Z',
+    );
+    expect(() => candidateToMarketSampleInput(offer, 'A1')).toThrow(/fator de oferta positivo e a justificativa técnica/);
+    const mapped = candidateToMarketSampleInput(offer, 'A1', {
+      factorOffer: 0.95,
+      justification: 'Ajuste de 5% sustentado por negociação documentada na fonte.',
+    });
+    expect(mapped.factorOffer).toBe(0.95);
+    expect(mapped.factorOfferJustification).toContain('Ajuste de 5%');
+    expect(mapped.sourceCandidateId).toBe(offer.id);
+    expect(mapped.images).toHaveLength(1);
+    expect(mapped.sourceSnapshot).toMatchObject({
+      candidateId: offer.id,
+      providerId: 'fixture',
+      totalPrice: 500000,
+      area: 100,
+    });
+  });
+
   it('maps incorporated candidate to MarketSample preserving full provenance and safe defaults', () => {
     const { criteria } = buildSearchCriteriaFromProperty(sampleProperty);
     const cand = normalizeAndScoreCandidate(
