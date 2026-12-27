@@ -175,7 +175,7 @@ export function PropertyDossierView({
 }: PropertyDossierViewProps) {
   const canWriteTech = hasPermission(role, 'properties.write');
   const canWriteDocuments = hasPermission(role, 'documents.write');
-  const canReviewDocuments = canWriteDocuments || hasPermission(role, 'documents.review');
+  const canReviewDocuments = canWriteDocuments;
   const isAdmin = hasPermission(role, 'org.manage');
   const canIssue = hasPermission(role, 'reports.approve_issue');
 
