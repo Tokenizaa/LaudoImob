@@ -391,7 +391,9 @@ export async function runAuthorizedAgentTool(
               sourceSha256: d.extraction.sourceSha256,
               status: d.extraction.status,
               reviewStatus: d.extraction.reviewStatus,
-              fields: d.extraction.fieldEvidence.slice(0, 40),
+              fields: d.extraction.reviewStatus === 'validado' && d.extraction.sourceSha256 === d.sha256
+                ? d.extraction.fieldEvidence.slice(0, 40)
+                : [],
               warnings: d.extraction.warnings.slice(0, 12),
               extractedText: d.extraction.reviewStatus === 'validado' && d.extraction.sourceSha256 === d.sha256
                 ? d.extraction.extractedText?.slice(0, 8000)
