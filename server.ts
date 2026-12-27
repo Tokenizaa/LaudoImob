@@ -855,6 +855,13 @@ export async function createApp(options: CreateAppOptions = {}) {
       const taskLabel = allowedTasks[taskKey];
       const safeContext = context ? JSON.stringify(context).slice(0, 12000) : '{}';
       const evidenceCount = countContextEvidence(context);
+      const retrievedEvidence = Array.isArray(context?.retrievedEvidence) ? context.retrievedEvidence.slice(0, 30) : [];
+      const retrievedEvidenceIds = retrievedEvidence.flatMap((item) =>
+        item && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'string'
+          ? [String((item as Record<string, unknown>).id).slice(0, 128)]
+          : [],
+      );
+      const ragMode = typeof context?.ragMode === 'string' ? context.ragMode.slice(0, 64) : 'none';
 
       const routerResult = await runAiModelRouter(
         {
@@ -882,9 +889,9 @@ export async function createApp(options: CreateAppOptions = {}) {
         usedFallback: routerResult.usedFallback,
         attempts: routerResult.attempts,
         evidenceCount,
-        evidenceIds: [] as string[],
+        evidenceIds: retrievedEvidenceIds,
         validationIssues: routerResult.validationIssues,
-        ragMode: 'none' as const,
+        ragMode,
       };
 
       if (routerResult.status !== 'success' || !routerResult.text) {
