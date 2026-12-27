@@ -1241,7 +1241,7 @@ export async function createApp(options: CreateAppOptions = {}) {
     const orgId = typeof req.body?.orgId === 'string' ? req.body.orgId.trim() : '';
     const force = req.body?.force === true;
 
-    if (!authCtx || !documentId || !orgId || orgId !== authCtx.organizationId) {
+    if (!authCtx || !documentId || !orgId || orgId !== authCtx.orgId) {
       return res.status(400).json({ success: false, error: 'Documento ou organização inválidos.' });
     }
 
