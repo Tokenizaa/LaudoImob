@@ -492,12 +492,28 @@ export function validateReportReadinessForEmission(params: {
   modality?: JobModality;
   findingsCount?: number;
   photoCount?: number;
+  sections?: Array<{ id: string; content: string; title?: string }>;
+  templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
 }): { ready: boolean; blockers: string[] } {
   const blockers: string[] = [];
   // Demonstration properties may contain real listing photos but fictitious or estimated
   // cadastral fields. They are useful for exercising the workflow, never for issuing a report.
   if (params.property?.isDemo) {
     blockers.push('O imóvel está marcado como demonstrativo. Substitua-o por um cadastro real e verificado antes da emissão.');
+  }
+  if (params.sections && params.templateSections) {
+    const generatedById = new Map(params.sections.map((section) => [section.id, section]));
+    for (const templateSection of params.templateSections) {
+      if (templateSection.required === false) continue;
+      const generatedSection = generatedById.get(templateSection.id);
+      const generatedText = generatedSection?.content?.trim() ?? '';
+      const templateGuidance = templateSection.content?.trim() ?? '';
+      if (!generatedText) {
+        blockers.push(`A seção obrigatória "${templateSection.title}" está sem conteúdo técnico.`);
+      } else if (generatedText === templateGuidance || /^(conteúdo em elaboração|preencher|descrever|informar)\\b/i.test(generatedText)) {
+        blockers.push(`A seção "${templateSection.title}" ainda contém apenas a orientação do modelo, não um conteúdo técnico elaborado.`);
+      }
+    }
   }
   if (params.modality && !params.modality.startsWith('avaliacao')) {
     if (!params.property) blockers.push('Imóvel não vinculado ao trabalho técnico.');
