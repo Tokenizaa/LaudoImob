@@ -49,6 +49,7 @@ import { camelToRow, rowToCamel, timestampToMillis } from './dbMappers.ts';
 import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from './demoPropertyClient.ts';
 import { computeSha256Hex, removeOriginalFile, uploadOriginalFile } from './fileStorage.ts';
 import { evaluateMemberChange } from './governance.ts';
+import { hasPermission } from './rbac.ts';
 import {
   getSupabaseClient,
   handleSupabaseError,
@@ -1634,9 +1635,38 @@ export async function listOrgTemplates(orgId: string): Promise<ReportTemplate[]>
       .eq('organization_id', orgId)
       .order('created_at', { ascending: false });
     if (error) throw error;
-    const custom = (data ?? []).map((row) => rowToCamel<ReportTemplate>(row as Record<string, unknown>));
-    const customIds = new Set(custom.map((t) => t.id));
-    return [...custom, ...NATIVE_TEMPLATES.filter((t) => !customIds.has(t.id))];
+    let persisted = (data ?? []).map((row) => rowToCamel<ReportTemplate>(row as Record<string, unknown>));
+    const user = await requireUser();
+    const { data: membership } = await client
+      .from('organization_members')
+      .select('role,status')
+      .eq('organization_id', orgId)
+      .eq('user_id', user.id)
+      .maybeSingle();
+    if (membership?.status === 'ativo' && hasPermission(membership.role as MemberRole, 'templates.manage')) {
+      const persistedCodes = new Set(persisted.filter((template) => template.sourceType === 'nativo').map((template) => template.code));
+      const missingNative = NATIVE_TEMPLATES.filter((template) => !persistedCodes.has(template.code));
+      if (missingNative.length > 0) {
+        const rows = missingNative.map((template) => ({
+          id: `${orgId}_${template.id}`,
+          organization_id: orgId,
+          ...camelToRow(template as unknown as Record<string, unknown>, { dropKeys: new Set(['id', 'createdAt', 'updatedAt', 'updatedBy']) }),
+          updated_by: user.id,
+        }));
+        const { error: seedError } = await client.from('report_templates').upsert(rows, { onConflict: 'id' });
+        if (!seedError) {
+          const { data: refreshed, error: refreshError } = await client
+            .from('report_templates')
+            .select('*')
+            .eq('organization_id', orgId)
+            .order('created_at', { ascending: false });
+          if (!refreshError) persisted = (refreshed ?? []).map((row) => rowToCamel<ReportTemplate>(row as Record<string, unknown>));
+        }
+      }
+    }
+    const persistedCodes = new Set(persisted.map((template) => template.code));
+    const fallback = NATIVE_TEMPLATES.filter((template) => !persistedCodes.has(template.code));
+    return [...persisted, ...fallback];
   } catch (err) {
     handleSupabaseError(err, OperationType.LIST, `report_templates?org=${orgId}`);
   }
