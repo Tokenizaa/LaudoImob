@@ -1459,6 +1459,7 @@ export default function App() {
                 professionals={professionals}
                 templates={templates}
                 onBack={() => setSelectedJob(null)}
+                backLabel={clientWorkspaceContext?.projectId ? 'Voltar para o projeto' : clientWorkspaceContext?.clientId ? 'Voltar para o cliente' : 'Voltar aos trabalhos'}
                 onOpenPropertyDossier={(property) => openPropertyDossier(property, clientWorkspaceContext)}
                 onJobUpdated={refreshOrgData}
                 onQueueChanged={refreshQueue}
@@ -1474,6 +1475,7 @@ export default function App() {
                   setSelectedProperty(null);
                   if (clientWorkspaceContext) setNav('clients');
                 }}
+                backLabel={clientWorkspaceContext?.projectId ? 'Voltar para o projeto' : clientWorkspaceContext?.clientId ? 'Voltar para o cliente' : 'Voltar para imóveis'}
                 onPropertyUpdated={refreshOrgData}
                 onOpenJob={(job) => openJobDetail(job, clientWorkspaceContext)}
                 onCreateJobForProperty={(propId, mod) => {
