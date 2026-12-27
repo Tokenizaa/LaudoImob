@@ -585,7 +585,7 @@ export default function App() {
     setSelectedJob(null);
     setSelectedProperty(null);
 
-    setNav('properties');
+    setNav('clients');
     setPropertyCreateRequest((value) => value + 1);
   };
 
@@ -600,7 +600,7 @@ export default function App() {
     setSelectedJob(null);
     setSelectedProperty(property);
 
-    setNav('properties');
+    setNav('clients');
   };
 
   const handleCreateJobForProperty = (propertyId: string, modality: JobModality) => {
@@ -646,7 +646,7 @@ export default function App() {
     setClientWorkspaceContext(context ?? null);
     setSelectedJob(null);
     setSelectedProperty(property);
-    setNav('properties');
+    setNav('clients');
   };
 
   const openJobDetail = (job: TechnicalJob, context?: ClientWorkspaceContext | null) => {
