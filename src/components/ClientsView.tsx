@@ -317,6 +317,11 @@ export function ClientsView({
   const assignPropertyToProject = async (propertyId: string) => {
     if (!selectedProject || !propertyId) return;
     setProjectActionMessage(null);
+    const conflictingJobs = jobs.filter((job) => job.propertyId === propertyId && job.projectId && job.projectId !== selectedProject.id);
+    if (conflictingJobs.length > 0) {
+      setProjectActionMessage('Este imóvel possui trabalhos vinculados a outro projeto. Organize esses trabalhos antes de mover o imóvel.');
+      return;
+    }
     try {
       const supabase = getSupabaseClient();
       const { error } = await supabase.from('properties')
@@ -344,6 +349,12 @@ export function ClientsView({
   const assignJobToProject = async (jobId: string) => {
     if (!selectedProject || !jobId) return;
     setProjectActionMessage(null);
+    const job = jobs.find((item) => item.id === jobId);
+    const jobProperty = job?.propertyId ? properties.find((item) => item.id === job.propertyId) : undefined;
+    if (jobProperty?.projectId && jobProperty.projectId !== selectedProject.id) {
+      setProjectActionMessage('O imóvel deste trabalho já pertence a outro projeto.');
+      return;
+    }
     try {
       const { error } = await getSupabaseClient().from('jobs')
         .update({ project_id: selectedProject.id })
