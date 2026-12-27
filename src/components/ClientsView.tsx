@@ -282,6 +282,7 @@ export function ClientsView({
         }).select('id').single();
         if (error) throw error;
         projectId = String(data.id);
+        setEditingProjectId(projectId);
       }
       if (projectForm.clientId && projectId && !projectLinks.some((link) => link.project_id === projectId && link.client_id === projectForm.clientId)) {
         const { error } = await supabase.from('business_project_clients').insert({
