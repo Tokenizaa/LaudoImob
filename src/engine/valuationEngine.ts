@@ -348,6 +348,8 @@ export function runFactorHomogenization(
   const excludedCount = samples.length - active.length;
   const prov = countSampleProvenance(active);
   warnings.push(...prov.warnings);
+  const subjectAreaValid = Number.isFinite(subjectArea) && subjectArea > 0;
+  if (!subjectAreaValid) warnings.push('Informe a área técnica válida do imóvel avaliando antes de calcular.');
 
   const homogenizedAll: ComparativeDirectResult['homogenizedSamples'] = samples.map((s) => {
     const rawUnitPrice = s.area > 0 ? s.totalPrice / s.area : 0;
@@ -366,7 +368,7 @@ export function runFactorHomogenization(
     };
   });
 
-  if (active.length < 3) {
+  if (active.length < 3 || !subjectAreaValid) {
     warnings.push(
       'Quantidade insuficiente de amostras válidas (mínimo 3 para tratamento por fatores). Não foi produzida estimativa central técnica.',
     );
@@ -445,11 +447,51 @@ export function runFactorHomogenization(
   const sanitized = homogenizedAll.filter((h) => !h.excluded && h.withinSanitization);
   if (sanitized.length < 3) {
     warnings.push(
-      'Após saneamento (±30%), restaram menos de 3 amostras coerentes. Revise fatores ou amplie a pesquisa de mercado.',
+      'Após saneamento (±30%), restaram menos de 3 amostras coerentes. Nenhuma estimativa central foi produzida.',
     );
+    return {
+      method: 'comparativo_direto',
+      mode: 'homogeneizacao_fatores',
+      modelName: 'Tratamento por Fatores (Homogeneização)',
+      validSamplesCount: sanitized.length,
+      excludedSamplesCount: excludedCount + (activeItems.length - sanitized.length),
+      offerCount: prov.offerCount,
+      transactionCount: prov.transactionCount,
+      demoSamplesCount: prov.demoSamplesCount,
+      warnings,
+      canReportCentralEstimate: false,
+      sanitizationRange: { min: sanMin, max: sanMax, mean: initialMean, amplitudePct: initialMean > 0 ? (initialSd / initialMean) * 100 : 0 },
+      sanitizationDiagnostics: {
+        method: 'Faixa fixa ±30% sobre média homogeneizada (com diagnósticos complementares IQR e Chauvenet)',
+        iqrLower,
+        iqrUpper,
+        chauvenetThreshold: chauvenetLimit,
+        chauvenetFlaggedCodes,
+        excludedItems,
+      },
+      estimatedUnitValue: 0,
+      estimatedTotalValue: 0,
+      interval80: { min: 0, max: 0, amplitudePct: 0 },
+      confidenceInterval80: { min: 0, max: 0, amplitudePct: 0 },
+      predictionInterval80: { min: 0, max: 0, amplitudePct: 0 },
+      meanSe: 0,
+      predictionSe: 0,
+      arbitrio15: { min: 0, max: 0 },
+      stdError: 0,
+      homogenizedSamples: homogenizedAll,
+      framingGrade: 'Não enquadrado (amostra insuficiente após saneamento)',
+      precisionGrade: 'Não aplicável',
+      formulaTrace: [
+        'PU_i = Preço_i / Área_i',
+        'PU_hom,i = PU_i × F_oferta × F_localização × F_conservação × F_área',
+        `Saneamento ±30%: restaram ${sanitized.length} amostras válidas; mínimo de 3 não atingido.`,
+      ],
+      inputHash: computeInputHash({ mode: 'fatores', subjectArea, samples: activeItems }),
+      calculatedAt: new Date().toISOString(),
+    };
   }
 
-  const base = sanitized.length >= 3 ? sanitized : activeItems;
+  const base = sanitized;
   const n = base.length;
   const mean = base.reduce((sum, h) => sum + h.homogenizedUnitPrice, 0) / n;
   const variance =
@@ -561,6 +603,11 @@ export function runMultipleLinearRegression(
   const useArea = hasVariance(areas);
   const useLoc = hasVariance(locs);
   const useAge = hasVariance(ages);
+  const invalidSubjectFields: string[] = [];
+  if (!Number.isFinite(subject.area) || subject.area <= 0) invalidSubjectFields.push('área do avaliando');
+  if (useLoc && (!Number.isFinite(subject.locationIndex) || subject.locationIndex <= 0)) invalidSubjectFields.push('índice de localização do avaliando');
+  if (useAge && (!Number.isFinite(subject.ageYears) || subject.ageYears < 0)) invalidSubjectFields.push('idade aparente do avaliando');
+  if (invalidSubjectFields.length > 0) warnings.push(`Informe valores válidos para: ${invalidSubjectFields.join(', ')}.`);
   const varNames = ['Intercepto'];
   if (useArea) varNames.push('Área (m²)');
   if (useLoc) varNames.push('Índice Localização');
@@ -570,7 +617,7 @@ export function runMultipleLinearRegression(
   const k = p - 1;
   const n = active.length;
 
-  if (n < p + 2) {
+  if (n < p + 2 || invalidSubjectFields.length > 0) {
     warnings.push(
       `Graus de liberdade insuficientes para regressão múltipla (n=${n}, parâmetros=${p}, mínimo exigido n ≥ ${p + 2}). Inclua mais amostras válidas ou reduza variáveis.`,
     );
@@ -593,7 +640,7 @@ export function runMultipleLinearRegression(
       homogenizedSamples: baseHom,
       framingGrade: 'Não enquadrado (n insuficiente)',
       precisionGrade: 'Não aplicável',
-      formulaTrace: ['Modelo OLS: Y = Xβ + ε (mínimo n ≥ p + 2 para cálculo de variância residual)'],
+      formulaTrace: ['Modelo OLS: Y = Xβ + ε (mínimo n ≥ p + 2 para cálculo de variância residual)', ...(invalidSubjectFields.length ? [`Entradas inválidas: ${invalidSubjectFields.join(', ')}.`] : [])],
       inputHash: computeInputHash({ mode: 'ols', subject, samples: active.map((s) => s.code) }),
       calculatedAt: new Date().toISOString(),
     };
@@ -831,6 +878,32 @@ export function runMultipleLinearRegression(
 
 export function runEvolutivo(input: EvolutivoInput): EvolutivoResult {
   const warnings: string[] = [];
+  const invalid: string[] = [];
+  if (!Number.isFinite(input.landValue) || input.landValue <= 0) invalid.push('valor do terreno maior que zero');
+  if (!Number.isFinite(input.builtArea) || input.builtArea <= 0) invalid.push('área construída maior que zero');
+  if (!Number.isFinite(input.unitConstructionCost) || input.unitConstructionCost <= 0) invalid.push('custo unitário de construção maior que zero');
+  if (!Number.isFinite(input.apparentAge) || input.apparentAge < 0) invalid.push('idade aparente válida');
+  if (!Number.isFinite(input.usefulLife) || input.usefulLife <= 0) invalid.push('vida útil maior que zero');
+  if (!Object.prototype.hasOwnProperty.call(HEIDECKE_TABLE, input.heideckeCode)) invalid.push('estado de conservação pela escala Heidecke');
+  if (!Number.isFinite(input.commercializationFactor) || input.commercializationFactor <= 0) invalid.push('fator de comercialização maior que zero');
+  if (invalid.length > 0) {
+    warnings.push(`Cálculo não executado. Informe: ${invalid.join('; ')}.`);
+    return {
+      method: 'evolutivo',
+      modelName: 'Método Evolutivo (Ross-Heidecke)',
+      landValue: input.landValue,
+      reproductionCostNew: 0,
+      depreciationCoeff: 0,
+      depreciatedBuildingValue: 0,
+      commercializationFactor: input.commercializationFactor,
+      estimatedTotalValue: 0,
+      estimatedUnitValue: 0,
+      warnings,
+      formulaTrace: ['Cálculo não executado por ausência ou invalidade de premissas obrigatórias.'],
+      inputHash: computeInputHash(input),
+      calculatedAt: new Date().toISOString(),
+    };
+  }
   const ageRatio = Math.min(1, Math.max(0, input.apparentAge / Math.max(1, input.usefulLife)));
   const rRoss = 0.5 * (ageRatio + ageRatio * ageRatio);
   const cHeidecke = HEIDECKE_TABLE[input.heideckeCode];
@@ -872,6 +945,35 @@ export function runEvolutivo(input: EvolutivoInput): EvolutivoResult {
 
 export function runInvolutivo(input: InvolutivoInput): InvolutivoResult {
   const warnings: string[] = [];
+  const invalid: string[] = [];
+  if (!Number.isFinite(input.vgvTotal) || input.vgvTotal <= 0) invalid.push('VGV maior que zero');
+  if (!Number.isFinite(input.landArea) || input.landArea <= 0) invalid.push('área do terreno maior que zero');
+  if (!Number.isFinite(input.builtArea) || input.builtArea <= 0) invalid.push('área construída maior que zero');
+  if (!Number.isFinite(input.constructionCostPerSqm) || input.constructionCostPerSqm <= 0) invalid.push('custo de construção por m² maior que zero');
+  if (!Number.isFinite(input.bdiPct) || input.bdiPct < 0 || input.bdiPct > 100) invalid.push('BDI entre 0% e 100%');
+  if (!Number.isFinite(input.taxesAndSalesPct) || input.taxesAndSalesPct < 0 || input.taxesAndSalesPct > 100) invalid.push('tributos e comercialização entre 0% e 100%');
+  if (!Number.isFinite(input.developerMarginPct) || input.developerMarginPct < 0 || input.developerMarginPct > 100) invalid.push('margem do incorporador entre 0% e 100%');
+  if (!Number.isInteger(input.projectMonths) || input.projectMonths <= 0) invalid.push('prazo do empreendimento em meses inteiros maior que zero');
+  if (!Number.isFinite(input.monthlyDiscountRatePct) || input.monthlyDiscountRatePct < 0 || input.monthlyDiscountRatePct > 100) invalid.push('taxa mensal de desconto entre 0% e 100%');
+  if (invalid.length > 0) {
+    warnings.push(`Cálculo não executado. Informe: ${invalid.join('; ')}.`);
+    return {
+      method: 'involutivo',
+      modelName: 'Método Involutivo (Residual Estático / Descontado)',
+      vgvTotal: input.vgvTotal,
+      hardCost: 0,
+      bdiCost: 0,
+      taxesAndSalesCost: 0,
+      developerMargin: 0,
+      nominalResidualLand: 0,
+      presentResidualLand: 0,
+      estimatedUnitValue: 0,
+      warnings,
+      formulaTrace: ['Cálculo não executado por ausência ou invalidade de premissas obrigatórias.'],
+      inputHash: computeInputHash(input),
+      calculatedAt: new Date().toISOString(),
+    };
+  }
   const hardCost = input.builtArea * input.constructionCostPerSqm;
   const bdiCost = hardCost * (input.bdiPct / 100);
   const taxesAndSalesCost = input.vgvTotal * (input.taxesAndSalesPct / 100);
@@ -918,15 +1020,40 @@ export function runInvolutivo(input: InvolutivoInput): InvolutivoResult {
 
 export function runCapitalizacaoRenda(input: CapitalizacaoInput): CapitalizacaoResult {
   const warnings: string[] = [];
+  const invalid: string[] = [];
+  if (!Number.isFinite(input.monthlyGrossRent) || input.monthlyGrossRent <= 0) invalid.push('aluguel bruto mensal maior que zero');
+  if (!Number.isFinite(input.vacancyRatePct) || input.vacancyRatePct < 0 || input.vacancyRatePct > 100) invalid.push('vacância entre 0% e 100%');
+  if (!Number.isFinite(input.operatingExpensesPct) || input.operatingExpensesPct < 0 || input.operatingExpensesPct > 100) invalid.push('despesas operacionais entre 0% e 100%');
+  if (!Number.isFinite(input.monthlyCapRatePct) || input.monthlyCapRatePct <= 0 || input.monthlyCapRatePct > 100) invalid.push('taxa de capitalização mensal maior que zero e até 100%');
+  if (!Number.isInteger(input.projectionMonths) || input.projectionMonths <= 0) invalid.push('prazo de projeção em meses inteiros maior que zero');
+  if (!Number.isFinite(input.discountRateMonthlyPct) || input.discountRateMonthlyPct < 0 || input.discountRateMonthlyPct > 100) invalid.push('taxa mensal de desconto entre 0% e 100%');
+  if (!Number.isFinite(input.residualSaleValue) || input.residualSaleValue < 0) invalid.push('valor residual de venda igual ou maior que zero');
+  if (invalid.length > 0) {
+    warnings.push(`Cálculo não executado. Informe: ${invalid.join('; ')}.`);
+    return {
+      method: 'capitalizacao_renda',
+      modelName: 'Método da Capitalização da Renda (Direta + FCD)',
+      annualNetOperatingIncome: 0,
+      monthlyNetOperatingIncome: 0,
+      annualCapRatePct: 0,
+      directCapitalizationValue: 0,
+      dcfPresentValue: 0,
+      sensitivity: [],
+      warnings,
+      formulaTrace: ['Cálculo não executado por ausência ou invalidade de premissas obrigatórias.'],
+      inputHash: computeInputHash(input),
+      calculatedAt: new Date().toISOString(),
+    };
+  }
   const monthlyEffective = input.monthlyGrossRent * (1 - input.vacancyRatePct / 100);
   const monthlyNOI = monthlyEffective * (1 - input.operatingExpensesPct / 100);
   const annualNOI = monthlyNOI * 12;
 
-  const monthlyCap = Math.max(0.0001, input.monthlyCapRatePct / 100);
+  const monthlyCap = input.monthlyCapRatePct / 100;
   const annualCapRatePct = (Math.pow(1 + monthlyCap, 12) - 1) * 100;
   const directCapitalizationValue = monthlyNOI / monthlyCap;
 
-  const disc = Math.max(0.0001, input.discountRateMonthlyPct / 100);
+  const disc = input.discountRateMonthlyPct / 100;
   let pvCashflows = 0;
   for (let m = 1; m <= input.projectionMonths; m++) {
     pvCashflows += monthlyNOI / Math.pow(1 + disc, m);
