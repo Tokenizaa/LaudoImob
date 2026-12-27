@@ -111,8 +111,6 @@ import {
   type TechnicalJob,
 } from './types/domain';
 
-type ClientWorkspaceContext = { area: 'clients' | 'projects'; clientId?: string; projectId?: string };
-
 type NavKey =
   | WorkspaceNavKey
   | 'platformOverview'
@@ -193,7 +191,6 @@ export default function App() {
   const [nav, setNav] = useState<NavKey>('dashboard');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
-  const [clientWorkspaceContext, setClientWorkspaceContext] = useState<ClientWorkspaceContext | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
   const [onboardingInitialProjectId, setOnboardingInitialProjectId] = useState<string | null>(null);
   const [intelligenceMenuOpen, setIntelligenceMenuOpen] = useState(false);
@@ -537,11 +534,6 @@ export default function App() {
     setOnboardingInitialProjectId(null);
     await refreshOrgData();
     setSelectedProperty(null);
-    setClientWorkspaceContext(job.projectId ? {
-      area: 'projects',
-      clientId: job.clientId,
-      projectId: job.projectId,
-    } : null);
     setSelectedJob(job);
     if (job.projectId) setNav('clients');
   };
@@ -557,15 +549,13 @@ export default function App() {
         })
       : null;
 
-  const openPropertyDossier = (property: Property, context?: ClientWorkspaceContext | null) => {
-    setClientWorkspaceContext(context ?? null);
+  const openPropertyDossier = (property: Property) => {
     setSelectedJob(null);
     setSelectedProperty(property);
     setNav('clients');
   };
 
-  const openJobDetail = (job: TechnicalJob, context?: ClientWorkspaceContext | null) => {
-    setClientWorkspaceContext(context ?? null);
+  const openJobDetail = (job: TechnicalJob) => {
     setSelectedProperty(null);
     setSelectedJob(job);
     if (context) setNav('clients');
@@ -575,7 +565,6 @@ export default function App() {
     if (!(isSuperadmin && !supportSession) && !canAccessNavigation(role, key)) return;
     setSelectedJob(null);
     setSelectedProperty(null);
-    setClientWorkspaceContext(null);
     setNav(key);
   };
 
@@ -595,7 +584,6 @@ export default function App() {
       setMembershipStatus('ativo');
       setSelectedJob(null);
       setSelectedProperty(null);
-      setClientWorkspaceContext(null);
       setNav('dashboard');
     } catch (error) {
       setSupportError(error instanceof Error ? error.message : 'Não foi possível iniciar o acesso de suporte.');
