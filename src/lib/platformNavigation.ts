@@ -19,7 +19,6 @@ export const PLATFORM_NAV_ITEMS = [
   { key: 'platformInvitations', label: 'Convites', shortLabel: 'Convites', icon: Mail, group: 'ACESSO E IDENTIDADE' },
   { key: 'platformUsers', label: 'Usuários e equipes', shortLabel: 'Usuários', icon: Users, group: 'ACESSO E IDENTIDADE' },
   { key: 'platformBilling', label: 'Financeiro e assinaturas', shortLabel: 'Financeiro', icon: CreditCard, group: 'FINANCEIRO' },
-  { key: 'platformRecords', label: 'Acervo global', shortLabel: 'Acervo', icon: BriefcaseBusiness, group: 'GOVERNANÇA' },
   { key: 'platformAudit', label: 'Auditoria global', shortLabel: 'Auditoria', icon: ShieldCheck, group: 'GOVERNANÇA' },
 ] as const;
 
