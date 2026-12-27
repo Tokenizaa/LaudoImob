@@ -166,6 +166,33 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
   const pendingTotal = payments.filter((p) => ['pending','overdue'].includes(p.status)).reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
   const activeSubs = subscriptions.filter((s) => ['active','trial'].includes(s.status)).length;
 
+  const recordPlatformAudit = async (
+    action: string,
+    targetType: string,
+    targetId: string,
+    summary: string,
+    metadata: Row = {},
+  ): Promise<boolean> => {
+    try {
+      const db = getSupabaseClient();
+      const { data, error: authError } = await db.auth.getUser();
+      if (authError || !data.user) throw authError || new Error('Sessão administrativa indisponível.');
+      const { error } = await db.from('platform_audit_logs').insert({
+        actor_uid: data.user.id,
+        action,
+        target_type: targetType,
+        target_id: targetId,
+        summary,
+        metadata,
+      });
+      if (error) throw error;
+      return true;
+    } catch (error) {
+      console.error('Falha ao registrar auditoria da plataforma:', error);
+      return false;
+    }
+  };
+
   const updateOrgStatus = async (org: Row) => {
     const next = org.platform_status === 'suspended' ? 'active' : 'suspended';
     const reason = next === 'suspended' ? window.prompt('Motivo da suspensão (opcional):') ?? '' : '';
@@ -174,9 +201,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
       const db = getSupabaseClient();
       const { error: e } = await db.from('organizations').update({ platform_status: next, suspended_at: next === 'suspended' ? new Date().toISOString() : null, suspension_reason: reason || null }).eq('id', org.id);
       if (e) throw e;
-      const actor = await db.auth.getUser();
-      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: next === 'suspended' ? 'company_suspended' : 'company_reactivated', target_type: 'organization', target_id: org.id, summary: `${org.name}: ${next === 'suspended' ? 'empresa suspensa' : 'empresa reativada'}.`, metadata: { reason } });
-      setNotice(next === 'suspended' ? 'Empresa suspensa. Os acessos de seus membros foram bloqueados.' : 'Empresa reativada.');
+      const auditOk = await recordPlatformAudit(next === 'suspended' ? 'company_suspended' : 'company_reactivated', 'organization', String(org.id), `${org.name}: ${next === 'suspended' ? 'empresa suspensa' : 'empresa reativada'}.`, { reason });
+      setNotice(auditOk ? (next === 'suspended' ? 'Empresa suspensa. Os acessos de seus membros foram bloqueados.' : 'Empresa reativada.') : 'Empresa atualizada, mas a auditoria global não confirmou o registro.');
       setSelectedOrg(null); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar a empresa.'); }
     finally { setSaving(false); }
@@ -197,9 +223,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
         technical_responsible: String(companyForm.technical_responsible ?? '').trim() || null,
       }).eq('id', selectedOrg.id);
       if (e) throw e;
-      const actor = await db.auth.getUser();
-      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'company_profile_updated', target_type: 'organization', target_id: selectedOrg.id, summary: `Cadastro de ${companyForm.name} atualizado.` });
-      setNotice('Cadastro da empresa atualizado.'); setEditingCompany(false); setSelectedOrg(null); await refresh();
+      const auditOk = await recordPlatformAudit('company_profile_updated', 'organization', String(selectedOrg.id), `Cadastro de ${companyForm.name} atualizado.`);
+      setNotice(auditOk ? 'Cadastro da empresa atualizado.' : 'Cadastro atualizado, mas a auditoria global não confirmou o registro.'); setEditingCompany(false); setSelectedOrg(null); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar o cadastro.'); }
     finally { setSaving(false); }
   };
@@ -214,9 +239,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
       const db = getSupabaseClient();
       const { error: e } = await db.from('user_profiles').update({ status }).eq('id', user.id);
       if (e) throw e;
-      const actor = await db.auth.getUser();
-      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'user_status_changed', target_type: 'user', target_id: user.id, summary: `Acesso de ${user.display_name} alterado para ${status}.`, metadata: { status } });
-      setNotice(`Usuário ${status === 'ativo' ? 'reativado' : 'suspenso'}.`); await refresh();
+      const auditOk = await recordPlatformAudit('user_status_changed', 'user', String(user.id), `Acesso de ${user.display_name} alterado para ${status}.`, { status });
+      setNotice(auditOk ? `Usuário ${status === 'ativo' ? 'reativado' : 'suspenso'}.` : 'Acesso do usuário atualizado, mas a auditoria global não confirmou o registro.'); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o usuário.'); }
     finally { setSaving(false); }
   };
@@ -227,9 +251,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
       const db = getSupabaseClient();
       const { error: e } = await db.from('organization_members').update({ role }).eq('organization_id', membership.organization_id).eq('user_id', membership.user_id);
       if (e) throw e;
-      const actor = await db.auth.getUser();
-      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'membership_role_changed', target_type: 'organization_membership', target_id: String(membership.user_id), summary: `Papel de ${membership.display_name || membership.email} alterado para ${role} em ${membership.organization_name}.`, metadata: { organization_id: membership.organization_id, role } });
-      setNotice('Papel da equipe atualizado.'); await refresh();
+      const auditOk = await recordPlatformAudit('membership_role_changed', 'organization_membership', String(membership.user_id), `Papel de ${membership.display_name || membership.email} alterado para ${role} em ${membership.organization_name}.`, { organization_id: membership.organization_id, role });
+      setNotice(auditOk ? 'Papel da equipe atualizado.' : 'Papel atualizado, mas a auditoria global não confirmou o registro.'); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o vínculo.'); }
     finally { setSaving(false); }
   };
@@ -241,9 +264,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
       const db = getSupabaseClient();
       const { error: e } = await db.from('agents').update({ status, disabled_at: status === 'disabled' ? new Date().toISOString() : null }).eq('id', agent.id);
       if (e) throw e;
-      const actor = await db.auth.getUser();
-      await db.from('platform_audit_logs').insert({ actor_uid: actor.data.user?.id, action: 'agent_status_changed', target_type: 'agent', target_id: agent.id, summary: `Agente ${agent.name} alterado para ${status}.`, metadata: { status } });
-      setNotice(`Agente ${status === 'disabled' ? 'desativado' : 'reativado'}.`); await refresh();
+      const auditOk = await recordPlatformAudit('agent_status_changed', 'agent', String(agent.id), `Agente ${agent.name} alterado para ${status}.`, { status });
+      setNotice(auditOk ? `Agente ${status === 'disabled' ? 'desativado' : 'reativado'}.` : 'Agente atualizado, mas a auditoria global não confirmou o registro.'); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o agente.'); }
     finally { setSaving(false); }
   };
@@ -259,8 +281,9 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
       const expiresAt = inviteExpiry === 'never' ? null : new Date(Date.now() + Number(inviteExpiry) * 86400000).toISOString();
       const { error: e } = await getSupabaseClient().from('platform_global_invitations').insert({ email, token_hash: tokenHash, invited_by: (await getSupabaseClient().auth.getUser()).data.user?.id, expires_at: expiresAt });
       if (e) throw e;
+      const auditOk = await recordPlatformAudit('platform_invitation_created', 'platform_invitation', email, `Convite de primeiro administrador criado para ${email}.`, { expires_at: expiresAt });
       setInviteUrl(`${window.location.origin}/cadastro?platform_invite=${token}`);
-      setInviteEmail(''); setNotice('Convite criado. Copie o link e envie ao administrador indicado.'); await refresh();
+      setInviteEmail(''); setNotice(auditOk ? 'Convite criado. Copie o link e envie ao administrador indicado.' : 'Convite criado, mas a auditoria global não confirmou o registro.'); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível criar o convite.'); }
     finally { setSaving(false); }
   };
@@ -280,7 +303,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
     try {
       const { error: e } = await getSupabaseClient().from('platform_global_invitations').update({ status: 'revoked' }).eq('id', inv.id).eq('status', 'pending');
       if (e) throw e;
-      setNotice('Convite revogado.'); await refresh();
+      const auditOk = await recordPlatformAudit('platform_invitation_revoked', 'platform_invitation', String(inv.id), `Convite de ${inv.email} revogado.`);
+      setNotice(auditOk ? 'Convite revogado.' : 'Convite revogado, mas a auditoria global não confirmou o registro.'); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível revogar o convite.'); }
     finally { setSaving(false); }
   };
@@ -293,7 +317,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
       const payload = { organization_id: billingOrg, plan_name: planName.trim(), amount: Number(planAmount), billing_cycle: planCycle, status: planStatus, updated_by: user.data.user?.id };
       const { error: e } = await getSupabaseClient().from('platform_subscriptions').upsert(payload, { onConflict: 'organization_id' });
       if (e) throw e;
-      setNotice('Assinatura salva.'); setPlanName(''); setPlanAmount(''); await refresh();
+      const auditOk = await recordPlatformAudit('platform_subscription_saved', 'subscription', billingOrg, `Assinatura ${planName.trim()} salva para ${orgNames.get(billingOrg) || 'empresa'}.`, { amount: Number(planAmount), billing_cycle: planCycle, status: planStatus });
+      setNotice(auditOk ? 'Assinatura salva.' : 'Assinatura salva, mas a auditoria global não confirmou o registro.'); setPlanName(''); setPlanAmount(''); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível salvar a assinatura.'); }
     finally { setSaving(false); }
   };
@@ -306,7 +331,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
       const user = await getSupabaseClient().auth.getUser();
       const { error: e } = await getSupabaseClient().from('platform_payment_records').insert({ organization_id: paymentOrg, subscription_id: subscription?.id ?? null, amount: Number(paymentAmount), due_date: paymentDue || null, reference: paymentReference || null, recorded_by: user.data.user?.id, payment_method: 'manual', status: 'pending' });
       if (e) throw e;
-      setNotice('Cobrança registrada.'); setPaymentAmount(''); setPaymentDue(''); setPaymentReference(''); await refresh();
+      const auditOk = await recordPlatformAudit('platform_payment_recorded', 'payment', paymentOrg, `Cobrança de ${money(paymentAmount)} registrada para ${orgNames.get(paymentOrg) || 'empresa'}.`, { amount: Number(paymentAmount), due_date: paymentDue || null, reference: paymentReference || null });
+      setNotice(auditOk ? 'Cobrança registrada.' : 'Cobrança registrada, mas a auditoria global não confirmou o registro.'); setPaymentAmount(''); setPaymentDue(''); setPaymentReference(''); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível registrar a cobrança.'); }
     finally { setSaving(false); }
   };
@@ -316,7 +342,8 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
     try {
       const { error: e } = await getSupabaseClient().from('platform_payment_records').update({ status: 'paid', paid_at: new Date().toISOString() }).eq('id', payment.id);
       if (e) throw e;
-      setNotice('Pagamento marcado como recebido.'); await refresh();
+      const auditOk = await recordPlatformAudit('platform_payment_marked_paid', 'payment', String(payment.id), `Pagamento de ${money(payment.amount)} marcado como recebido para ${orgNames.get(String(payment.organization_id)) || 'empresa'}.`);
+      setNotice(auditOk ? 'Pagamento marcado como recebido.' : 'Pagamento atualizado, mas a auditoria global não confirmou o registro.'); await refresh();
     } catch (e) { setError(e instanceof Error ? e.message : 'Não foi possível atualizar o pagamento.'); }
     finally { setSaving(false); }
   };
