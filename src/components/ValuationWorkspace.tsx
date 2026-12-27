@@ -408,10 +408,12 @@ export function ValuationWorkspace({
           />
 
           {canWrite && (
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+            <details className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+              <summary className="cursor-pointer text-[15px] font-semibold text-[var(--text-primary)]">Adicionar comparável manualmente</summary>
+              <div className="mt-4">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-[15px] font-semibold text-[var(--text-primary)]">Entrada manual alternativa</h3>
+                  <h3 className="text-[14px] font-medium text-[var(--text-primary)]">Dados do comparável</h3>
                   <p className="text-[13px] text-[var(--text-muted)]">Use quando coletar dados diretamente em cartório, imobiliárias ou pesquisa de campo.</p>
                 </div>
                 <button
@@ -563,9 +565,9 @@ export function ValuationWorkspace({
                   </button>
                 </div>
               </form>
-            </div>
+              </div>
+            </details>
           )}
-
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] overflow-x-auto">
             <table className="w-full text-[14px] text-left">
               <thead className="bg-[var(--bg-surface-subtle)] border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
