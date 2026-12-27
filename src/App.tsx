@@ -73,7 +73,7 @@ import {
 import { subscribeDataChangedEvent } from './lib/businessOperations';
 import { toUserFriendlyError } from './lib/userMessages';
 import { canAccessNavigation, hasPermission } from './lib/rbac';
-import { DESKTOP_SIDEBAR_ITEMS, MOBILE_BOTTOM_ITEMS, type DesktopNavKey, type MobileNavKey } from './lib/navigation';
+import { DESKTOP_SIDEBAR_ITEMS, MOBILE_BOTTOM_ITEMS, type DesktopNavKey, type MobileNavKey, type NavKey as WorkspaceNavKey } from './lib/navigation';
 import {
   acceptOrganizationInvitation,
   clearDemoData,
@@ -118,16 +118,7 @@ import {
 } from './types/domain';
 
 type NavKey =
-  | 'dashboard'
-  | 'properties'
-  | 'clients'
-  | 'jobs'
-  | 'documents'
-  | 'field'
-  | 'intelligence'
-  | 'tutorials'
-  | 'team'
-  | 'settings'
+  | WorkspaceNavKey
   | 'platformOverview'
   | 'platformClients'
   | 'platformChat'
