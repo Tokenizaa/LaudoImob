@@ -241,6 +241,7 @@ export default function App() {
   const [showCreationFlow, setShowCreationFlow] = useState(false);
   const [clientCreateRequest, setClientCreateRequest] = useState(0);
   const [propertyCreateRequest, setPropertyCreateRequest] = useState(0);
+  const [propertyInitialProjectId, setPropertyInitialProjectId] = useState<string | null>(null);
   const [loadingDemo, setLoadingDemo] = useState(false);
   const [showJobOnboarding, setShowJobOnboarding] = useState(false);
   const [onboardingInitialModality, setOnboardingInitialModality] = useState<JobModality | null>(null);
@@ -539,6 +540,19 @@ export default function App() {
     setShowJobOnboarding(true);
   };
 
+  const startPropertyCreationForProject = (projectId: string) => {
+    if (!hasPermission(role, 'properties.write')) return;
+    setShowCreationFlow(false);
+    setOnboardingInitialModality(null);
+    setOnboardingInitialPropertyId(null);
+    setOnboardingInitialProjectId(null);
+    setPropertyInitialProjectId(projectId);
+    setSelectedJob(null);
+    setSelectedProperty(null);
+    setNav('properties');
+    setPropertyCreateRequest((value) => value + 1);
+  };
+
   const startClientCreation = () => {
     if (!hasPermission(role, 'clients.write')) return;
     setShowCreationFlow(false);
@@ -558,6 +572,7 @@ export default function App() {
     setOnboardingInitialModality(null);
     setOnboardingInitialPropertyId(null);
     setOnboardingInitialProjectId(null);
+    setPropertyInitialProjectId(null);
     setSelectedJob(null);
     setSelectedProperty(null);
 
@@ -1509,10 +1524,11 @@ export default function App() {
                 evidence={allEvidence}
                 onOpenDossier={openPropertyDossier}
                 openCreateRequest={propertyCreateRequest}
+                initialProjectId={propertyInitialProjectId}
                 onRequestCreate={startPropertyCreation}
                 onCreateRequestHandled={() => setPropertyCreateRequest(0)}
                 onPropertyCreated={async (created, options) => {
-                  openPropertyDossier(created);
+                  openPropertyDossier(created, created.projectId ? { area: 'projects', clientId: created.clientId, projectId: created.projectId } : null);
                   if (options.startAutoResearch) {
                     void triggerPropertyAutoResearch({
                       orgId: activeOrgRequired.id,
@@ -1556,7 +1572,9 @@ export default function App() {
                 onOpenPropertyDossier={openPropertyDossier}
                 initialContext={clientWorkspaceContext}
                 onCreateJobForProject={startWorkCreationForProject}
+                onCreatePropertyForProject={startPropertyCreationForProject}
                 canCreateJobs={hasPermission(role, 'jobs.create')}
+                canCreateProperties={hasPermission(role, 'properties.write')}
                 openCreateRequest={clientCreateRequest}
                 onRequestCreate={startClientCreation}
                 onCreateRequestHandled={() => setClientCreateRequest(0)}
