@@ -107,6 +107,10 @@ export function JobDetailView({
     loadJobData();
   }, [loadJobData]);
 
+  useEffect(() => {
+    setTab('resumo');
+  }, [job.id]);
+
   const handleStatusChange = async (status: JobStatus) => {
     await updateJobPatch(org.id, job.id, { status });
     await onJobUpdated();
