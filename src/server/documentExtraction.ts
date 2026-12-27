@@ -264,7 +264,7 @@ export async function extractPropertyDocument(params: {
   }
 
   return {
-    status: 'concluido',
+    status: fields.length > 0 ? 'concluido' : 'revisao_necessaria',
     extractedText,
     structuredData,
     fieldEvidence: fields,
