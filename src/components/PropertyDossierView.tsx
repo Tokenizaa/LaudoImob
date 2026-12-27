@@ -174,6 +174,8 @@ export function PropertyDossierView({
   onTabChange,
 }: PropertyDossierViewProps) {
   const canWriteTech = hasPermission(role, 'properties.write');
+  const canWriteDocuments = hasPermission(role, 'documents.write');
+  const canReviewDocuments = canWriteDocuments || hasPermission(role, 'documents.review');
   const isAdmin = hasPermission(role, 'org.manage');
   const canIssue = hasPermission(role, 'reports.approve_issue');
 
@@ -190,6 +192,7 @@ export function PropertyDossierView({
   const [geocoding, setGeocoding] = useState(false);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err' | 'warn'; text: string } | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [extractingDocumentId, setExtractingDocumentId] = useState<string | null>(null);
 
   // Preview modal
   const [preview, setPreview] = useState<{
@@ -496,6 +499,68 @@ export function PropertyDossierView({
       setBanner({ type: 'err', text: err instanceof Error ? err.message : 'Falha ao localizar endereço.' });
     } finally {
       setGeocoding(false);
+    }
+  };
+
+  const requestDocumentExtraction = async (documentId: string, force = false) => {
+    const { data, error } = await getSupabaseClient().auth.getSession();
+    if (error || !data.session?.access_token) throw new Error('Sessão expirada. Entre novamente para extrair o documento.');
+    const response = await fetch('/api/documents/extract', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + data.session.access_token,
+      },
+      body: JSON.stringify({ orgId: org.id, documentId, force }),
+    });
+    const payload = await response.json() as { success?: boolean; error?: string; extraction?: { status?: string; warnings?: string[] } };
+    if (!response.ok || !payload.success) throw new Error(payload.error || 'Não foi possível extrair informações do documento.');
+    return payload;
+  };
+
+  const handleExtractDocument = async (document: PropertyDocument) => {
+    setExtractingDocumentId(document.id);
+    setBusyAction('Lendo o documento e identificando informações...');
+    setBanner(null);
+    try {
+      const result = await requestDocumentExtraction(document.id, true);
+      await loadDossier();
+      await onPropertyUpdated();
+      const warnings = result.extraction?.warnings ?? [];
+      setBanner({
+        type: warnings.length > 0 || result.extraction?.status !== 'concluido' ? 'warn' : 'ok',
+        text: result.extraction?.status === 'concluido'
+          ? 'Leitura concluída. Os campos extraídos aguardam conferência humana antes de serem utilizados no laudo.'
+          : 'Arquivo original preservado. A leitura precisa de revisão manual: ' + (warnings[0] || 'não foi possível concluir a extração automática.'),
+      });
+    } catch (error) {
+      setBanner({ type: 'warn', text: error instanceof Error ? error.message : 'Falha ao extrair informações.' });
+    } finally {
+      setExtractingDocumentId(null);
+      setBusyAction(null);
+    }
+  };
+
+  const handleReviewDocumentExtraction = async (
+    extraction: PropertyDocumentExtraction,
+    reviewStatus: 'validado' | 'rejeitado',
+  ) => {
+    setBusyAction(reviewStatus === 'validado' ? 'Validando dados extraídos...' : 'Rejeitando extração...');
+    setBanner(null);
+    try {
+      await reviewPropertyDocumentExtraction(org.id, extraction.id, reviewStatus);
+      await loadDossier();
+      await onPropertyUpdated();
+      setBanner({
+        type: 'ok',
+        text: reviewStatus === 'validado'
+          ? 'Extração validada. Os campos conferidos passam a integrar a composição determinística do laudo, sem alterar automaticamente o cadastro do imóvel.'
+          : 'Extração rejeitada. O conteúdo não será utilizado como fato no laudo.',
+      });
+    } catch (error) {
+      setBanner({ type: 'err', text: error instanceof Error ? error.message : 'Falha ao revisar a extração.' });
+    } finally {
+      setBusyAction(null);
     }
   };
 
