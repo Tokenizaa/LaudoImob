@@ -2891,7 +2891,7 @@ export async function savePropertyResearchCandidatesBatch(
         exclusionReason: existing.exclusion_reason || undefined,
         incorporatedSampleId: existing.incorporated_sample_id || undefined,
       } : undefined);
-      const base = camelToRow(c as Record<string, unknown>);
+      const base = camelToRow(c as unknown as Record<string, unknown>);
       return {
         ...base,
         id: c.id,
