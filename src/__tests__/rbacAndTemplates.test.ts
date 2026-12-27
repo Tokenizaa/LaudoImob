@@ -54,6 +54,16 @@ describe('RBAC, multi-tenant isolation, and native templates', () => {
     expect(evaluateMemberChange(members, 'owner-1', 'admin-1', 'owner', 'ativo').allowed).toBe(false);
     expect(evaluateMemberChange(members, 'admin-1', 'owner-1', 'admin', 'ativo').allowed).toBe(false);
   });
+  it('binds the urban master template to the downloaded official source and its checksum', () => {
+    const urban = NATIVE_TEMPLATES.find((template) => template.code === 'MOD-AV-URB');
+    expect(urban?.version).toBe('1.2.0');
+    expect(urban?.sourceInstitution).toContain('SEPLAG');
+    expect(urban?.sourceReference).toContain('modelo_de_laudo_completo.docx');
+    expect(urban?.sourceSha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(urban?.sections.some((section) => section.autoSource === 'market_diagnosis')).toBe(true);
+    expect(urban?.sections.some((section) => section.title.includes('Justificativa Técnica'))).toBe(true);
+  });
+
   it('persists native templates per organization and keeps immutable template history in the database', () => {
     const dataService = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/dataService.ts'), 'utf8');
     const migration = fs.readFileSync(path.resolve(process.cwd(), 'supabase/migrations/20261227160000_versioned_report_template_history.sql'), 'utf8');
