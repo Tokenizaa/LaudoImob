@@ -309,6 +309,7 @@ function countSampleProvenance(active: MarketSample[]): {
   let offerCount = 0;
   let transactionCount = 0;
   let demoSamplesCount = 0;
+  const warnings: string[] = [];
   for (const s of active) {
     if (s.transactionType === 'transacao') {
       transactionCount++;
@@ -322,7 +323,6 @@ function countSampleProvenance(active: MarketSample[]): {
       demoSamplesCount++;
     }
   }
-  const warnings: string[] = [];
   if (demoSamplesCount > 0) {
     warnings.push(
       `ATENÇÃO: ${demoSamplesCount} amostra(s) demonstrativa(s) [DEMO] estão incluídas neste cálculo. Não utilize este resultado como avaliação real.`,
