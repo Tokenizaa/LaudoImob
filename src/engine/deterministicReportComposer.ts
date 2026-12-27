@@ -96,7 +96,7 @@ function composeContent(source: string, p: {
     }
     case 'samples_and_calc':
       return samples.length
-        ? `Foram incorporadas ${samples.length} amostras válidas à pesquisa. ${samples.map((s) => `${s.code}: ${s.source}; natureza: ${s.transactionType === 'transacao' ? 'transação' : 'oferta'}; preço: ${formatBRL(s.totalPrice)}; área: ${formatNumber(s.area)} m²; preço unitário: ${formatBRL(s.unitPrice || s.totalPrice / s.area)}/m²; coleta: ${dateValue(s.collectionDate || s.collectedAt)}; referência: ${s.listingUrl || s.externalId || 'não informada'}`).join(' | ')}. Conferir seleção e tratamento na memória de cálculo.`
+        ? `Foram incorporadas ${samples.length} amostras válidas à pesquisa. ${samples.map((s) => `${s.code}: ${s.source}; natureza: ${s.transactionType === 'transacao' ? 'transação' : 'oferta'}; preço: ${formatBRL(s.totalPrice)}; área: ${formatNumber(s.area)} m²; preço unitário: ${formatBRL(s.unitPrice || s.totalPrice / s.area)}/m²; fator de oferta: ${s.transactionType === 'oferta' ? textValue(s.factorOffer) : 'não aplicável a transação'}; justificativa do fator: ${s.transactionType === 'oferta' ? textValue(s.factorOfferJustification) : 'não aplicável'}; coleta: ${dateValue(s.collectionDate || s.collectedAt)}; referência: ${s.listingUrl || s.externalId || 'não informada'}`).join(' | ')}. Conferir seleção e tratamento na memória de cálculo.`
         : 'Não há amostras de mercado válidas incorporadas. A pesquisa e a memória de cálculo permanecem pendentes.';
     case 'framing':
       return calc
