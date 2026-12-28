@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { ChevronDown, ChevronUp, Mail, Phone, Plus, Search, UserRound, Building2, CalendarDays, MapPin, Pencil, X } from 'lucide-react';
 import { ClientFormFields } from '../../components/forms/ClientFormFields';
 import { Button, Card, PageHeader } from '../../components/ui/DesignSystem';
@@ -43,7 +43,7 @@ export function OperationFoundationView({ orgId, clients, properties, jobs, canM
   const startEdit = (client: Client) => { setEditing(client); setForm(clientToFormValues(client)); setError(''); setCreating(true); };
   const closeForm = () => { if (!saving) { setCreating(false); setEditing(null); setError(''); } };
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const validation = validateClientForm(form);
     if (validation) { setError(validation); return; }
