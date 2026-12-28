@@ -21,6 +21,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { AuthGate } from './components/AuthGate';
 import { DashboardView } from './components/DashboardView';
 import { OperationFoundationView } from './domains/operacao/OperationFoundationView';
+
 import { EmailVerificationScreen } from './components/EmailVerificationScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FirstAccessOnboarding } from './components/FirstAccessOnboarding';
@@ -1420,8 +1421,16 @@ export default function App() {
               <PlatformChatWorkspace currentUserName={user.displayName || user.email || 'Super Admin'} />
             ) : isPlatformAdminView ? (
               <SuperAdminWorkspace section={nav} onNavigate={(key) => navigateTo(key as NavKey)} onEnterSupport={enterCompanySupport} currentUserName={user.displayName || user.email || 'Super Admin'} />
-            ) : selectedJob || selectedProperty || nav === 'clients' ? (
-              <OperationFoundationView />
+            ) : selectedJob || selectedProperty || nav === 'clients' || nav === 'operacao' ? (
+              <OperationFoundationView
+                orgId={activeOrgRequired.id}
+                clients={clients}
+                properties={properties}
+                jobs={jobs}
+                canManageClients={hasPermission(role, 'clients.create') || hasPermission(role, 'clients.update') || hasPermission(role, 'clients.manage')}
+                onRefresh={refreshOrgData}
+                onCreateProject={() => { setOnboardingInitialModality(null); setShowJobOnboarding(true); }}
+              />
             ) : nav === 'dashboard' ? (
               <DashboardView
                 properties={properties}
