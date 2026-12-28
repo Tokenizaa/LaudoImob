@@ -20,6 +20,7 @@ import {
   type Property,
   type PropertyDocument,
   type PropertyEvidence,
+  type Professional,
   type TechnicalJob,
 } from '../types/domain';
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from './ui/DesignSystem';
@@ -30,6 +31,7 @@ interface DashboardViewProps {
   documents: PropertyDocument[];
   evidence: PropertyEvidence[];
   jobs: TechnicalJob[];
+  professionals: Professional[];
   clients: Client[];
   auditLogs: AuditLog[];
   onCreateJob: (modality?: JobModality | null) => void;
@@ -56,6 +58,12 @@ export function DashboardView({
   canManageDemo,
   onCloseDemoResult,
 }: DashboardViewProps) {
+  const jobsByProfessional = professionals.map((professional) => ({
+    name: professional.name.split(' ').slice(0, 2).join(' '),
+    total: jobs.filter((job) => job.responsibleProfId === professional.id).length,
+  }));
+  const jobsByProfessionalLength = jobsByProfessional.length;
+
   const totalJobs = jobs.length;
   const jobsInProgress = jobs.filter(
     (j) => !['emitido', 'retificado', 'aprovado'].includes(j.status),
@@ -573,23 +581,4 @@ export function DashboardView({
   );
 }
 
-// Helper types and data for the dashboard - these would normally come from props or selectors
 
-type JobsByProfessionalEntry = {
-  name: string;
-  total: number;
-};
-
-const jobsByProfessional = (professionals || []).map((p) => ({
-  name: p.name.split(' ').slice(0, 2).join(' '),
-  total: (jobs || []).filter((j) => j.responsibleProfId === p.id).length,
-}));
-
-const jobsByProfessionalLength = jobsByProfessional.length;
-
-// Filter entries with total > 0
-const filteredJobsByProfessional = jobsByProfessional.filter(
-  (entry) => entry.total > 0
-);
-
-/* MODALITY_LABELS and STATUS_LABELS are imported from types/domain at top */
