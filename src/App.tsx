@@ -65,7 +65,11 @@ import {
 import { subscribeDataChangedEvent } from './lib/businessOperations';
 import { toUserFriendlyError } from './lib/userMessages';
 import { canAccessNavigation, hasPermission } from './lib/rbac';
-import { DESKTOP_SIDEBAR_ITEMS, MOBILE_BOTTOM_ITEMS, type DesktopNavKey, type MobileNavKey, type NavKey as WorkspaceNavKey } from './lib/navigation';
+import { DESKTOP_SIDEBAR_ITEMS, MOBILE_BOTTOM_ITEMS, type DesktopNavKey, type MobileNavKey, type NavKey } from './lib/navigation';
+import { TenantProvider } from './lib/tenantContext';
+import { GlobalLayout } from './components/global/Layout';
+import { AuthGuard } from './components/global/AuthGuard';
+import { RouteBreadcrumbs } from './lib/breadcrumbs';
 import {
   acceptOrganizationInvitation,
   clearDemoData,
@@ -130,16 +134,9 @@ type NavKey =
   | 'platformAudit';
 
 const NAV_ICONS: Record<DesktopNavKey, typeof LayoutDashboard> = {
-  dashboard: LayoutDashboard,
-  clients: Users,
-  documents: FolderKanban,
-  field: Folder,
-  jobs: FolderKanban,
-  intelligence: BrainCircuit,
-  properties: FolderKanban,
-  team: ShieldCheck,
-  tutorials: GraduationCap,
-  settings: Settings,
+  operacao: LayoutDashboard,
+  configuracoes: Settings,
+  admin: ShieldCheck,
 };
 
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> =
@@ -194,7 +191,7 @@ export default function App() {
   const [organizationInvitationError, setOrganizationInvitationError] = useState<string | null>(null);
   const [acceptedOrganizationInvitation, setAcceptedOrganizationInvitation] = useState(false);
 
-  const [nav, setNav] = useState<NavKey>('dashboard');
+  const [nav, setNav] = useState<NavKey>('operacao');
   const [selectedJob, setSelectedJob] = useState<TechnicalJob | null>(null);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [onboardingInitialPropertyId, setOnboardingInitialPropertyId] = useState<string | null>(null);
@@ -1036,15 +1033,13 @@ export default function App() {
             <nav className="px-3 py-3 space-y-0.5" aria-label="Navegação principal">
               {visibleSidebarNav.map((item, index) => {
                 const Icon = item.icon;
-                const isActive =
-                  (nav === item.key && !selectedJob && !selectedProperty) ||
-                  (item.key === 'clients' && Boolean(selectedJob));
+                const isActive = nav === item.key;
                 const groupLabel = 'group' in item && typeof item.group === 'string' ? item.group : '';
                 const previousGroup = 'group' in (visibleSidebarNav[index - 1] ?? {}) && typeof (visibleSidebarNav[index - 1] as any).group === 'string' ? (visibleSidebarNav[index - 1] as any).group : '';
                 const groupHeading = isPlatformAdminView && groupLabel && groupLabel !== previousGroup
                   ? <p className="px-3 pt-4 pb-1 text-[9px] font-bold tracking-[.16em] text-[var(--text-sidebar-muted)]">{groupLabel}</p>
                   : null;
-                if (item.key === 'clients') {
+                if (item.key === 'operacao') {
                   return (
                     <button
                       key={item.key}
@@ -1056,6 +1051,36 @@ export default function App() {
                     >
                       <Icon className="h-4 w-4 shrink-0" />
                       <span className="flex-1 text-left">Operação</span>
+                    </button>
+                  );
+                }
+                if (item.key === 'configuracoes') {
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => navigateTo('configuracoes')}
+                      className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                        isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="flex-1 text-left">Configurações</span>
+                    </button>
+                  );
+                }
+                if (item.key === 'admin') {
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => navigateTo('admin')}
+                      className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
+                        isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span className="flex-1 text-left">Administração</span>
                     </button>
                   );
                 }

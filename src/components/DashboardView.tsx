@@ -15,35 +15,30 @@ import {
   MODALITY_LABELS,
   STATUS_LABELS,
   type AuditLog,
+  type Client,
   type JobModality,
-  type Professional,
   type Property,
   type PropertyDocument,
   type PropertyEvidence,
   type TechnicalJob,
 } from '../types/domain';
-import type { DemoSeedResult } from '../data/demoFixtures';
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from './ui/DesignSystem';
+import type { DemoSeedResult } from '../data/demoFixtures';
 
 interface DashboardViewProps {
   properties: Property[];
   documents: PropertyDocument[];
   evidence: PropertyEvidence[];
   jobs: TechnicalJob[];
-  professionals: Professional[];
-  clientsCount?: number;
+  clients: Client[];
   auditLogs: AuditLog[];
   onCreateJob: (modality?: JobModality | null) => void;
+  onNavigate: (target: 'clients' | 'jobs') => void;
   onOpenJob: (job: TechnicalJob) => void;
-  onLoadDemo: () => Promise<void>;
-  onClearDemo?: () => Promise<void>;
-  canCreateJob: boolean;
-  canManageDemo: boolean;
-  onCloseDemoResult?: () => void;
   loadingDemo: boolean;
   demoSeedResult?: DemoSeedResult | null;
-  canManageMembers?: boolean;
-  onNavigate?: (target: 'clients' | 'jobs' | 'documents' | 'team') => void;
+  canManageDemo: boolean;
+  onCloseDemoResult?: () => void;
 }
 
 export function DashboardView({
@@ -51,20 +46,15 @@ export function DashboardView({
   documents,
   evidence,
   jobs,
-  professionals,
-  clientsCount = 0,
+  clients,
   auditLogs,
   onCreateJob,
+  onNavigate,
   onOpenJob,
-  onLoadDemo,
-  onClearDemo,
-  canCreateJob,
-  canManageDemo,
-  onCloseDemoResult,
   loadingDemo,
   demoSeedResult,
-  canManageMembers = false,
-  onNavigate,
+  canManageDemo,
+  onCloseDemoResult,
 }: DashboardViewProps) {
   const totalJobs = jobs.length;
   const jobsInProgress = jobs.filter(
@@ -84,21 +74,27 @@ export function DashboardView({
   const emittedDocs = documents.filter(
     (d) => d.conferenceStatus === 'emitido' || d.conferenceStatus === 'retificado',
   ).length;
-  const hasDemoRecords =
-    properties.some((p) => p.isDemo) || jobs.some((j) => j.isDemo) || documents.some((d) => d.isDemo);
 
-  const jobsByProfessional = professionals.map((p) => ({
-    name: p.name.split(' ').slice(0, 2).join(' '),
-    total: jobs.filter((j) => j.responsibleProfId === p.id).length,
-  }));
-  const unassigned = jobs.filter((j) => !j.responsibleProfId).length;
-  if (unassigned > 0) {
-    jobsByProfessional.push({ name: 'Sem resp.', total: unassigned });
-  }
+  // Pendências operacionais - itens que exigem atenção imediata
+  const propertiesWithoutClient = properties.filter(
+    (p) => !p.clientId,
+  ).length;
+  const jobsWithoutProperty = jobs.filter(
+    (j) => !j.propertyId,
+  ).length;
+  const jobsAwaitingInspection = jobs.filter(
+    (j) => j.status === 'campo' || j.status === 'analise',
+  ).length;
+  const documentsPendingConference = documents.filter(
+    (d) => d.conferenceStatus === 'pendente',
+  ).length;
+  const jobsWithoutModality = jobs.filter(
+    (j) => !j.modality,
+  ).length;
 
-  const upcomingDeadlines = [...jobs]
-    .filter((j) => j.dueDate && !['emitido', 'retificado'].includes(j.status))
-    .sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''))
+  // Atividade recente - últimos jobs
+  const recentJobs = [...jobs]
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
     .slice(0, 5);
 
   const primaryMetrics = [
@@ -121,10 +117,14 @@ export function DashboardView({
       tone: 'neutral' as const,
     },
     {
-      label: 'Documentos pendentes',
-      value: pendingDocs,
-      detail: `${emittedDocs} emitido(s)`,
-      tone: pendingDocs > 0 ? ('warning' as const) : ('success' as const),
+      label: 'Pendências operacionais',
+      value:
+        propertiesWithoutClient + jobsWithoutProperty + jobsAwaitingInspection + documentsPendingConference + jobsWithoutModality,
+      detail: 'Itens exigindo atenção',
+      tone:
+        propertiesWithoutClient + jobsWithoutProperty + jobsAwaitingInspection + documentsPendingConference + jobsWithoutModality > 0
+          ? ('warning' as const)
+          : ('success' as const),
     },
   ];
 
@@ -132,40 +132,35 @@ export function DashboardView({
     <div className="space-y-8">
       <PageHeader
         title="Visão geral da empresa"
-        description={`Acompanhe clientes, imóveis, avaliações, vistorias, documentos, equipe e pendências da operação.${
-          hasDemoRecords ? ' Contém registros identificados como [DEMO].' : ''
-        }`}
+        description="Acompanhe clientes, imóveis, avaliações, vistorias, documentos, equipe e pendências da operação."
         meta={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-4 w-4" aria-hidden="true" />
               <strong className="font-semibold text-[var(--text-primary)] tabular-nums">
-                {clientsCount}
-              </strong>{' '}
-              cliente(s)
+                {clients.length}
+              </strong>{' '}cliente(s)
             </span>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5">
               <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
               <strong className="font-semibold text-[var(--text-primary)] tabular-nums">
                 {inspectionsCount}
-              </strong>{' '}
-              vistoria(s)
+              </strong>{' '}vistoria(s)
             </span>
             <span aria-hidden="true">·</span>
             <span className="inline-flex items-center gap-1.5">
               <FolderOpen className="h-4 w-4" aria-hidden="true" />
               <strong className="font-semibold text-[var(--text-primary)] tabular-nums">
                 {documents.length}
-              </strong>{' '}
-              documento(s)
+              </strong>{' '}documento(s)
             </span>
           </span>
         }
         actions={
-          <Button variant="primary" onClick={() => onCreateJob(null)}>
+          <Button variant="primary" onClick={() => onNavigate('clients')}>
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Novo trabalho técnico
+            Novo cliente
           </Button>
         }
       />
@@ -180,9 +175,7 @@ export function DashboardView({
                   {m.label}
                 </p>
                 {m.tone === 'warning' && m.value > 0 && (
-                  <StatusBadge tone="warning" showIcon>
-                    Atenção
-                  </StatusBadge>
+                  <StatusBadge tone="warning" showIcon>Atenção</StatusBadge>
                 )}
               </div>
               <div>
@@ -194,134 +187,225 @@ export function DashboardView({
         </div>
       </section>
 
-      <section aria-label="Acessos rápidos" className="space-y-3">
+      {/* Ações que exigem atenção - lista objetiva */}
+      <section aria-label="Ações que exigem atenção" className="space-y-4">
         <div className="flex items-end justify-between gap-3">
           <div>
-            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">Acessos rápidos</h2>
-            <p className="text-[13px] text-[var(--text-muted)]">Entre diretamente nas áreas de gestão da empresa.</p>
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+              Ações que exigem atenção
+            </h2>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              Itens que requerem ação imediata para manter a operação fluida.
+            </p>
           </div>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-          <button type="button" onClick={() => onNavigate?.('clients')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><Users className="h-5 w-5"/></span>
-            <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Clientes e projetos</strong><span className="text-xs text-[var(--text-muted)]">{clientsCount} cliente(s) cadastrados</span></span>
-            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
-          </button>
-          <button type="button" onClick={() => onNavigate?.('jobs')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><ClipboardCheck className="h-5 w-5"/></span>
-            <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Trabalhos técnicos</strong><span className="text-xs text-[var(--text-muted)]">{totalJobs} trabalho(s) registrados</span></span>
-            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
-          </button>
-          <button type="button" onClick={() => onNavigate?.('documents')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><FolderOpen className="h-5 w-5"/></span>
-            <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Documentos e dossiês</strong><span className="text-xs text-[var(--text-muted)]">{documents.length} documento(s) no acervo</span></span>
-            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
-          </button>
-          {canManageMembers && (
-            <button type="button" onClick={() => onNavigate?.('team')} className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors">
-              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]"><Users className="h-5 w-5"/></span>
-              <span className="min-w-0 flex-1"><strong className="block text-sm text-[var(--text-primary)]">Equipe e acessos</strong><span className="text-xs text-[var(--text-muted)]">Funcionários, convites e permissões</span></span>
-              <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]"/>
-            </button>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Projetos sem cliente cadastrado */}
+          {propertiesWithoutClient > 0 && (
+            <Card
+              key="pending-client"
+              className="p-4 flex items-center gap-3 cursor-pointer hover:bg-[var(--bg-surface-hover)] transition-colors"
+              onClick={() => onNavigate('clients')}
+            >
+              <div className="flex-shrink-0 h-8 w-8 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-medium text-[var(--text-primary)]">Imóveis sem cliente</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  {propertiesWithoutClient} imóvel(is) sem cliente cadastrado
+                </p>
+              </div>
+            </Card>
+          )}
+
+          {/* Imóveis sem identificação completa */}
+          {jobsWithoutProperty > 0 && (
+            <Card
+              key="pending-property"
+              className="p-4 flex items-center gap-3 cursor-pointer hover:bg-[var(--bg-surface-hover)] transition-colors"
+              onClick={() => onNavigate('clients')}
+            >
+              <div className="flex-shrink-0 h-8 w-8 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-medium text-[var(--text-primary)]">Trabalhos sem imóvel</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  {jobsWithoutProperty} trabalho(s) sem imóvel vinculado
+                </p>
+              </div>
+            </Card>
+          )}
+
+          {/* Trabalhos aguardando vistoria */}
+          {jobsAwaitingInspection > 0 && (
+            <Card
+              key="pending-inspection"
+              className="p-4 flex items-center gap-3 cursor-pointer hover:bg-[var(--bg-surface-hover)] transition-colors"
+              onClick={() => onNavigate('clients')}
+            >
+              <div className="flex-shrink-0 h-8 w-8 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-medium text-[var(--text-primary)]">Vistoria pendente</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  {jobsAwaitingInspection} trabalho(s) em campo ou análise
+                </p>
+              </div>
+            </Card>
+          )}
+
+          {/* Documentos pendentes de conferência */}
+          {documentsPendingConference > 0 && (
+            <Card
+              key="pending-docs"
+              className="p-4 flex items-center gap-3 cursor-pointer hover:bg-[var(--bg-surface-hover)] transition-colors"
+              onClick={() => onNavigate('clients')}
+            >
+              <div className="flex-shrink-0 h-8 w-8 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-medium text-[var(--text-primary)]">Documentos pendentes</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  {documentsPendingConference} documento(s) aguardando conferência
+                </p>
+              </div>
+            </Card>
+          )}
+
+          {/* Trabalhos sem método definido */}
+          {jobsWithoutModality > 0 && (
+            <Card
+              key="pending-method"
+              className="p-4 flex items-center gap-3 cursor-pointer hover:bg-[var(--bg-surface-hover)] transition-colors"
+              onClick={() => onNavigate('clients')}
+            >
+              <div className="flex-shrink-0 h-8 w-8 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center">
+                <AlertCircle className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <p className="font-medium text-[var(--text-primary)]">Método não definido</p>
+                <p className="text-[12px] text-[var(--text-muted)]">
+                  {jobsWithoutModality} trabalho(s) sem método de avaliação definido
+                </p>
+              </div>
+            </Card>
           )}
         </div>
       </section>
 
-      {/* Resultado da operacao global de demonstracao (quando houver) */}
-      {demoSeedResult && (
-        <Card className="p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-            <div>
-              <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
-                Resultado da carga de demonstracao
-              </h2>
-              <p className="text-[13px] text-[var(--text-muted)]">
-                Registros identificados como [DEMO], isolados dos registros reais.
-              </p>
-            </div>
-            {demoSeedResult.failures.length > 0 && (
-              <span className="inline-flex items-center gap-1 text-[var(--status-error-fg)] font-medium text-[13px]">
-                <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                {demoSeedResult.failures.length} falha(s)
-              </span>
-            )}
+      {/* Atividade recente */}
+      <section aria-label="Atividade recente" className="space-y-4">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">
+              Atividade recente
+            </h2>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              Atividades recentes da operação.
+            </p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-[13px] mb-4">
-            <div className="flex items-center gap-2">
-              <span className="text-[var(--status-success-fg)] font-mono tabular-nums">
-                {demoSeedResult.created.clients +
-                  demoSeedResult.created.properties +
-                  demoSeedResult.created.jobs}
-              </span>
-              <span className="text-[var(--text-muted)]">novos principais</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[var(--text-secondary)] font-mono tabular-nums">
-                {demoSeedResult.existing.clients +
-                  demoSeedResult.existing.properties +
-                  demoSeedResult.existing.jobs}
-              </span>
-              <span className="text-[var(--text-muted)]">principais já existiam</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[var(--text-secondary)] font-mono tabular-nums">
-                {demoSeedResult.created.documents +
-                  demoSeedResult.created.evidence +
-                  demoSeedResult.created.samples}
-                {' / '}
-                {demoSeedResult.existing.documents +
-                  demoSeedResult.existing.evidence +
-                  demoSeedResult.existing.samples}
-              </span>
-              <span className="text-[var(--text-muted)]">docs/evid/amostras (novos/exist.)</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[var(--text-muted)] font-mono tabular-nums">
-                {demoSeedResult.failures.length}
-              </span>
-              <span className="text-[var(--text-muted)]">falha(s)</span>
-            </div>
-          </div>
-          {demoSeedResult.failures.length > 0 && (
-            <div className="mb-4 rounded-lg border border-[var(--status-error-border)] bg-[var(--status-error-bg)] p-3 text-[12px] text-[var(--status-error-fg)]">
-              {demoSeedResult.failures.map((f: string, i: number) => (
-                <div key={i} className="break-words">
-                  {f}
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-            {canManageDemo && onClearDemo && (
-              <Button
-                variant="secondary"
-                disabled={loadingDemo}
-                onClick={onClearDemo}
-                className="text-[13px]"
-              >
-                {loadingDemo ? (
-                  'Limpando...'
-                ) : (
-                  <>
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    Remover dados [DEMO]
-                  </>
-                )}
-              </Button>
-            )}
-            <button
-              type="button"
-              onClick={onCloseDemoResult}
-              className="text-[12px] font-medium text-[var(--text-muted)] underline underline-offset-4 hover:text-[var(--text-primary)] cursor-pointer"
-            >
-              Fechar
-            </button>
-          </div>
-        </Card>
-      )}
+        </div>
 
-      {/* Empty state prompt with explicit opt-in demo loader */}
-      {jobs.length === 0 && (
+        {recentJobs.length === 0 ? (
+          <p className="text-[15px] text-[var(--text-muted)] py-6">
+            Nenhuma atividade recente para exibir.
+          </p>
+        ) : (
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {recentJobs.map((j) => (
+              <button
+                key={j.id}
+                type="button"
+                onClick={() => onNavigate('clients')}
+                className="w-full py-3 text-left flex items-center justify-between gap-3 hover:bg-[var(--bg-surface-hover)] -mx-2 rounded-lg transition-colors cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <p className="text-[15px] font-semibold text-[var(--text-primary)] truncate">
+                    {j.title}
+                  </p>
+                  <p className="text-[13px] text-[var(--text-muted)] mt-1">
+                    {MODALITY_LABELS[j.modality]} · {STATUS_LABELS[j.status]}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <p className="text-[13px] font-mono font-medium text-[var(--text-primary)] tabular-nums">
+                    {j.dueDate || 'Sem data'}
+                  </p>
+                  <span className="inline-flex items-center gap-1 text-[13px] font-medium text-[var(--accent-primary-fg)] mt-1">
+                    Abrir <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Acesso rápido */}
+      <section aria-label="Acesso rápido" className="space-y-3">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-semibold text-[var(--text-primary)]">Acesso rápido</h2>
+            <p className="text-[13px] text-[var(--text-muted)]">
+              Operações mais importantes.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate('clients')}
+            className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]">
+              <Users className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <strong className="block text-sm text-[var(--text-primary)]">Clientes e projetos</strong>
+              <span className="text-xs text-[var(--text-muted)]">({clients.length} cliente(s) cadastrado(s)</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('clients')}
+            className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]">
+              <Plus className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <strong className="block text-sm text-[var(--text-primary)]">Novo projeto</strong>
+            </span>
+            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('clients')}
+            className="group flex items-center gap-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 text-left hover:border-[var(--accent-primary)] hover:bg-[var(--bg-surface-hover)] transition-colors"
+          >
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[var(--accent-primary-soft)] text-[var(--accent-primary-fg)]">
+              <Folder className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <strong className="block text-sm text-[var(--text-primary)]">Continuar trabalho</strong>
+              <span className="text-xs text-[var(--text-muted)]">{totalJobs} trabalho(s) registrado(s)</span>
+            </span>
+            <ArrowRight className="h-4 w-4 text-[var(--text-muted)] group-hover:text-[var(--accent-primary-fg)]" />
+          </button>
+        </div>
+      </section>
+
+      {/* Empty state when no data */}
+      {totalJobs === 0 && clients.length === 0 && properties.length === 0 && documents.length === 0 && evidence.length === 0 && (loadingDemo === false || demoSeedResult?.failures?.length > 0) && (
         <EmptyState
           icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
           title="Sua organização está pronta para operar"
@@ -332,11 +416,6 @@ export function DashboardView({
                 <Button variant="primary" onClick={() => onCreateJob(null)}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Começar configuração
-                </Button>
-              )}
-              {canManageDemo && (
-                <Button variant="secondary" disabled={loadingDemo} onClick={onLoadDemo}>
-                  {loadingDemo ? 'Carregando...' : 'Carregar dados [DEMO]'}
                 </Button>
               )}
             </>
@@ -361,7 +440,7 @@ export function DashboardView({
             </span>
           </div>
 
-          {jobsByProfessional.length === 0 ? (
+          {jobsByProfessionalLength === 0 ? (
             <div className="flex-1 flex items-center justify-center text-[15px] text-[var(--text-muted)] py-12">
               Nenhum profissional ou trabalho distribuído até o momento.
             </div>
@@ -434,7 +513,7 @@ export function DashboardView({
                   key={j.id}
                   type="button"
                   onClick={() => onOpenJob(j)}
-                  className="w-full py-4 text-left flex items-center justify-between gap-4 hover:bg-[var(--bg-surface-hover)] -mx-3 px-3 rounded-lg transition-colors cursor-pointer"
+                  className="w-full py-4 text-left flex items-center justify-between gap-4 hover:bg-[var(--bg-surface-hover)] -mx-2 rounded-lg transition-colors cursor-pointer"
                 >
                   <div className="min-w-0">
                     <p className="text-[16px] font-semibold text-[var(--text-primary)] truncate">
@@ -493,3 +572,24 @@ export function DashboardView({
     </div>
   );
 }
+
+// Helper types and data for the dashboard - these would normally come from props or selectors
+
+type JobsByProfessionalEntry = {
+  name: string;
+  total: number;
+};
+
+const jobsByProfessional = (professionals || []).map((p) => ({
+  name: p.name.split(' ').slice(0, 2).join(' '),
+  total: (jobs || []).filter((j) => j.responsibleProfId === p.id).length,
+}));
+
+const jobsByProfessionalLength = jobsByProfessional.length;
+
+// Filter entries with total > 0
+const filteredJobsByProfessional = jobsByProfessional.filter(
+  (entry) => entry.total > 0
+);
+
+/* MODALITY_LABELS and STATUS_LABELS are imported from types/domain at top */

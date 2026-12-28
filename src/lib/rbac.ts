@@ -188,6 +188,9 @@ export function canAccessNavigation(role: MemberRole | undefined, key: string): 
     case 'dashboard':
     case 'intelligence':
     case 'tutorials': return true;
+    case 'operacao': return hasPermission(role, 'clients.read');
+    case 'configuracoes': return hasPermission(role, 'org.manage') || hasPermission(role, 'settings.manage') || hasPermission(role, 'templates.manage');
+    case 'admin': return hasPermission(role, 'org.manage');
     case 'properties': return hasPermission(role, 'properties.read');
     case 'clients': return hasPermission(role, 'clients.read');
     case 'jobs': return hasPermission(role, 'jobs.read');
