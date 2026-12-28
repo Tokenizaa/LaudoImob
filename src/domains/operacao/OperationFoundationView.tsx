@@ -83,8 +83,23 @@ export function OperationFoundationView({ orgId, clients, properties, jobs, canM
         ) : filteredClients.map((client) => {
           const clientProperties = properties.filter((property) => property.clientId === client.id);
           const clientJobs = jobs.filter((job) => job.clientId === client.id || clientProperties.some((property) => property.id === job.propertyId));
-          const projectIds = Array.from(new Set([...clientProperties.map((property) => property.projectId), ...clientJobs.map((job) => job.projectId)].filter(Boolean)));
-          const projectCount = projectIds.length || clientJobs.length;
+          const projectGroups = new Map<string, { title: string; jobs: TechnicalJob[]; properties: Property[] }>();
+          const ensureProject = (key: string, title: string) => {
+            const current = projectGroups.get(key) ?? { title, jobs: [], properties: [] };
+            if (!current.title || current.title === 'Projeto sem título') current.title = title;
+            projectGroups.set(key, current);
+            return current;
+          };
+          clientProperties.forEach((property) => {
+            const key = property.projectId || `property:${property.id}`;
+            ensureProject(key, property.title || 'Projeto sem título').properties.push(property);
+          });
+          clientJobs.forEach((job) => {
+            const property = clientProperties.find((item) => item.id === job.propertyId);
+            const key = job.projectId || (property ? property.projectId || `property:${property.id}` : `job:${job.id}`);
+            ensureProject(key, job.title || 'Projeto sem título').jobs.push(job);
+          });
+          const projectCount = projectGroups.size;
           const isExpanded = expandedId === client.id;
           return (
             <Card key={client.id} className="overflow-hidden">
@@ -119,13 +134,18 @@ export function OperationFoundationView({ orgId, clients, properties, jobs, canM
                   </section>
                   <section className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-[var(--text-primary)]">Projetos deste cliente</h3><p className="text-xs text-[var(--text-muted)]">{projectIds.length} projeto(s) identificado(s) nos registros vinculados</p></div><Button variant="primary" onClick={() => onCreateProject(client)}><Plus className="h-4 w-4" />Novo projeto</Button></div>
-                    {clientProperties.length === 0 && clientJobs.length === 0 ? <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-sm text-[var(--text-muted)]">Este cliente ainda não possui projetos ou trabalhos vinculados.</p> : (
+                    {projectGroups.size === 0 ? <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-sm text-[var(--text-muted)]">Este cliente ainda não possui projetos vinculados.</p> : (
                       <div className="grid gap-3 md:grid-cols-2">
-                        {clientJobs.map((job) => {
-                          const property = properties.find((item) => item.id === job.propertyId);
-                          return <div key={job.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="font-medium text-[var(--text-primary)]">{job.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{job.code || 'Trabalho técnico'} · {job.status}</p></div><span className="shrink-0 rounded-md bg-[var(--bg-surface-hover)] px-2 py-1 text-xs text-[var(--text-secondary)]">{job.modality.replaceAll('_', ' ')}</span></div>{property && <p className="mt-3 text-sm text-[var(--text-secondary)]">{property.title} · {[property.city, property.state].filter(Boolean).join('/')}</p>}<p className="mt-2 text-xs text-[var(--text-muted)]">Criado em {dateLabel(job.createdAt)}</p></div>;
-                        })}
-                        {clientProperties.filter((property) => !clientJobs.some((job) => job.propertyId === property.id)).map((property) => <div key={property.id} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"><p className="font-medium text-[var(--text-primary)]">{property.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">Imóvel · {[property.city, property.state].filter(Boolean).join('/')}</p></div>)}
+                        {Array.from(projectGroups.entries()).map(([projectId, project]) => (
+                          <article key={projectId} className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0"><p className="font-semibold text-[var(--text-primary)]">{project.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{project.jobs.length} trabalho(s) técnico(s) · {project.properties.length} imóvel(is)</p></div>
+                              <span className="shrink-0 rounded-md bg-[var(--bg-surface-hover)] px-2 py-1 text-xs text-[var(--text-secondary)]">Projeto</span>
+                            </div>
+                            {project.properties.map((property) => <div key={property.id} className="mt-3 border-t border-[var(--border-subtle)] pt-3"><p className="text-sm font-medium text-[var(--text-primary)]">{property.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{[property.city, property.state].filter(Boolean).join('/') || 'Localização não informada'}</p></div>)}
+                            {project.jobs.map((job) => <div key={job.id} className="mt-3 border-t border-[var(--border-subtle)] pt-3"><p className="text-sm font-medium text-[var(--text-primary)]">{job.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{job.code || 'Trabalho técnico'} · {job.status} · {job.modality.replaceAll('_', ' ')}</p></div>)}
+                          </article>
+                        ))}
                       </div>
                     )}
                   </section>
