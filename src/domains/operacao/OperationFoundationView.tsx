@@ -133,7 +133,7 @@ export function OperationFoundationView({ orgId, clients, properties, jobs, canM
                     </div>
                   </section>
                   <section className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-[var(--text-primary)]">Projetos deste cliente</h3><p className="text-xs text-[var(--text-muted)]">{projectIds.length} projeto(s) identificado(s) nos registros vinculados</p></div><Button variant="primary" onClick={() => onCreateProject(client)}><Plus className="h-4 w-4" />Novo projeto</Button></div>
+                    <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-semibold text-[var(--text-primary)]">Projetos deste cliente</h3><p className="text-xs text-[var(--text-muted)]">{projectCount} projeto(s) identificado(s) nos registros vinculados</p></div><Button variant="primary" onClick={() => onCreateProject(client)}><Plus className="h-4 w-4" />Novo projeto</Button></div>
                     {projectGroups.size === 0 ? <p className="rounded-xl border border-dashed border-[var(--border-subtle)] p-5 text-sm text-[var(--text-muted)]">Este cliente ainda não possui projetos vinculados.</p> : (
                       <div className="grid gap-3 md:grid-cols-2">
                         {Array.from(projectGroups.entries()).map(([projectId, project]) => (
