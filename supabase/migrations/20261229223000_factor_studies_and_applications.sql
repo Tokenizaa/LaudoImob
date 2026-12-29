@@ -148,6 +148,7 @@ begin
       raise exception 'A confirmação exige o profissional autenticado e sua data.';
     end if;
     if new.snapshot_sha256 !~ '^sha256:[0-9a-f]{64}$'
+    if new.snapshot_sha256 !~ '^sha256:[0-9a-f]{64}$'
       or new.study_snapshot ->> 'id' is distinct from new.id
       or new.study_snapshot ->> 'version' is distinct from new.version
       or new.study_snapshot ->> 'sourceReferenceId' is distinct from new.source_reference_id
