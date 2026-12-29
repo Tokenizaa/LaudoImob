@@ -22,6 +22,7 @@ export interface ProfessionalDecisionInput {
   context: MethodologyContext;
   evidence: readonly MethodologyEvidenceItem[];
   criteria: readonly ApplicabilityCriterion[];
+  normativeBasisAcknowledged: boolean;
   jobContextSource?: Record<string, string | null>;
   rationale: string;
   professionalId?: string;
@@ -55,7 +56,7 @@ export function validateProfessionalDecision(input: ProfessionalDecisionInput): 
       errors.push('Fingerprint não corresponde ao contexto, evidências e critérios apresentados para decisão.');
     }
   }
-  if (input.candidate.criteriaEvaluations.length === 0) errors.push('Não há avaliações de critérios aprovados para sustentar a decisão.');
+  if (input.normativeBasisAcknowledged !== true) errors.push('O responsável técnico precisa reconhecer a ressalva de revisão normativa antes de confirmar.');
   if (input.candidate.missingContext.length || input.candidate.missingEvidence.length
     || input.candidate.unknownEvidence.length || input.candidate.unverifiedEvidence.length
     || input.candidate.conflictingEvidence.length || input.candidate.pendingEvidence.length
@@ -96,6 +97,7 @@ export async function persistProfessionalMethodologyDecision(input: Professional
       context: input.context,
       evidence: input.evidence,
       criteria: input.criteria,
+      normativeBasisAcknowledged: input.normativeBasisAcknowledged,
       jobContextSource: input.jobContextSource ?? {},
     },
     supersedes_decision_id: input.supersedesDecisionId ?? null,
