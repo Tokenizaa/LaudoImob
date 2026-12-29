@@ -249,9 +249,16 @@ function decodeHtmlBuffer(buffer: Buffer): { html: string; charset: string } {
       ? 'windows-1252'
       : declared || 'utf-8';
   try {
-    return { html: new TextDecoder(charset).decode(buffer), charset };
+    const decoded = new TextDecoder(charset).decode(buffer);
+    if (charset === 'utf-8' && decoded.includes('\uFFFD')) {
+      const legacyDecoded = new TextDecoder('windows-1252').decode(buffer);
+      if (!legacyDecoded.includes('\uFFFD')) {
+        return { html: legacyDecoded, charset: 'windows-1252-fallback' };
+      }
+    }
+    return { html: decoded, charset };
   } catch {
-    return { html: new TextDecoder('utf-8').decode(buffer), charset: 'utf-8-fallback' };
+    return { html: new TextDecoder('windows-1252').decode(buffer), charset: 'windows-1252-fallback' };
   }
 }
 
