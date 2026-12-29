@@ -100,18 +100,12 @@ describe('professional methodology decision', () => {
   });
 
   it('requires explicit review of conditional eligibility', () => {
-    const conditionalCandidate = {
-      ...candidate,
-      decisionStatus: 'eligible_with_conditions' as const,
-      criteriaEvaluations: [{
-        criterionId: 'criterion-test',
-        status: 'not_satisfied' as const,
-        severity: 'condition' as const,
-        reason: 'Condição pendente.',
-        sourceIds: ['abnt-source-test'],
-        onFailure: 'eligible_with_conditions' as const,
-      }],
-    };
+    const conditionalCriteria: ApplicabilityCriterion[] = [{
+      ...criteria[0],
+      severity: 'condition',
+      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'eligible_with_conditions' },
+    }];
+    const conditionalCandidate = evaluateMethodologyCandidate('comparativo_direto', context, evidence, conditionalCriteria);
     const errors = validateProfessionalDecision({
       ...validInput,
       candidate: conditionalCandidate,
@@ -120,7 +114,7 @@ describe('professional methodology decision', () => {
     expect(validateProfessionalDecision({
       ...validInput,
       candidate: conditionalCandidate,
-      criteria: [{ ...criteria[0], severity: 'condition' }],
+      criteria: conditionalCriteria,
       conditionsReviewed: true,
     })).toEqual([]);
   });
