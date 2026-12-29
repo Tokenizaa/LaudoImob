@@ -487,6 +487,8 @@ export interface TechnicalJob {
   updatedAt?: unknown;
 }
 
+export type MarketAreaType = 'privativa' | 'util' | 'construida' | 'terreno' | 'total' | 'nao_identificada';
+
 export type MarketSampleFactorApplication =
   | { status: 'applied'; value: number; justification: string; sourceReferenceId: string }
   | { status: 'not_applicable'; reason: string };
