@@ -287,6 +287,32 @@ function isLikelyHeading(line: string): boolean {
   return false;
 }
 
+function splitOversizedBlock(block: string): string[] {
+  if (block.length <= MAX_CHUNK_CHARS) return [block];
+  const parts: string[] = [];
+  let cursor = 0;
+  while (cursor < block.length) {
+    let end = Math.min(cursor + MAX_CHUNK_CHARS, block.length);
+    if (end < block.length) {
+      const window = block.slice(cursor, end);
+      const boundary = Math.max(
+        window.lastIndexOf('. '),
+        window.lastIndexOf('; '),
+        window.lastIndexOf(': '),
+        window.lastIndexOf(' '),
+      );
+      if (boundary >= Math.floor(MAX_CHUNK_CHARS * 0.65)) {
+        end = cursor + boundary + 1;
+      }
+    }
+    const part = block.slice(cursor, end).trim();
+    if (part) parts.push(part);
+    if (end >= block.length) break;
+    cursor = end;
+  }
+  return parts;
+}
+
 function splitIntoBlocks(text: string): string[] {
   return text
     .split(/\r?\n\r?\n|\n\s*\n/)
@@ -342,7 +368,7 @@ export function chunkExtractedDocument(
         subsecaoAtual = secao.subsecao ?? null;
       }
       const texto = secao.texto || '';
-      const blocks = splitIntoBlocks(texto);
+      const blocks = splitIntoBlocks(texto).flatMap((block) => splitOversizedBlock(block));
       for (const block of blocks) {
         const hasPrevious = buffer.length > 0;
         const candidate = hasPrevious ? `${buffer}\n${block}` : block;
@@ -369,18 +395,21 @@ export function chunkExtractedDocument(
   }
 
   if (chunks.length === 0 && extracted.textoIntegral.trim()) {
-    chunks.push({
-      pagina: 1,
-      secao: undefined,
-      subsecao: undefined,
-      ordem: 0,
-      conteudo: extracted.textoIntegral.trim().slice(0, MAX_CHUNK_CHARS),
-      conteudo_estruturado: {
-        tabelas: [],
-        documento: options.documentoTitulo ?? null,
-      },
-      metadados: { metodo: extracted.metodo, arquivo: options.arquivo ?? null },
-    });
+    for (const [index, conteudo] of splitOversizedBlock(extracted.textoIntegral.trim()).entries()) {
+      chunks.push({
+        pagina: 1,
+        secao: undefined,
+        subsecao: undefined,
+        ordem: index,
+        conteudo,
+        conteudo_estruturado: {
+          tabelas: [],
+          documento: options.documentoTitulo ?? null,
+          fragmento: index + 1,
+        },
+        metadados: { metodo: extracted.metodo, arquivo: options.arquivo ?? null },
+      });
+    }
   }
 
   return chunks;

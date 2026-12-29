@@ -66,6 +66,30 @@ function extractLegalReference(block: string): {
   };
 }
 
+function splitOversizedLegalBlock(block: string, maxChars: number): string[] {
+  if (block.length <= maxChars) return [block];
+  const parts: string[] = [];
+  let cursor = 0;
+  while (cursor < block.length) {
+    let end = Math.min(cursor + maxChars, block.length);
+    if (end < block.length) {
+      const window = block.slice(cursor, end);
+      const boundary = Math.max(
+        window.lastIndexOf('. '),
+        window.lastIndexOf('; '),
+        window.lastIndexOf(': '),
+        window.lastIndexOf(' '),
+      );
+      if (boundary >= Math.floor(maxChars * 0.65)) end = cursor + boundary + 1;
+    }
+    const part = block.slice(cursor, end).trim();
+    if (part) parts.push(part);
+    if (end >= block.length) break;
+    cursor = end;
+  }
+  return parts;
+}
+
 function splitIntoLegalBlocks(text: string): string[] {
   return text
     .split(/\r?\n\r?\n|\n\s*\n/)
@@ -145,7 +169,7 @@ export function chunkLegalDocument(
 
     for (const secao of page.secoes) {
       const texto = secao.texto || '';
-      const blocks = splitIntoLegalBlocks(texto);
+      const blocks = splitIntoLegalBlocks(texto).flatMap((block) => splitOversizedLegalBlock(block, MAX_CHUNK_CHARS));
       for (const block of blocks) {
         const ref = extractLegalReference(block);
         const hasPrevious = buffer.length > 0;
@@ -177,8 +201,9 @@ export function chunkLegalDocument(
 
         const candidate = hasPrevious ? `${buffer}\n${block}` : block;
         if (candidate.length > MAX_CHUNK_CHARS && hasPrevious) {
+          const overlap = buffer.slice(-CHUNK_OVERLAP_CHARS);
           flush();
-          buffer = buffer.slice(-CHUNK_OVERLAP_CHARS);
+          buffer = overlap;
         }
         buffer = candidate ? (buffer ? `${buffer}\n${block}` : block) : buffer;
         if (buffer.length > MAX_CHUNK_CHARS * 1.5 && block.length > 0) {
@@ -191,21 +216,24 @@ export function chunkLegalDocument(
   }
 
   if (chunks.length === 0 && extracted.textoIntegral.trim()) {
-    chunks.push({
-      pagina: 1,
-      artigo: null,
-      paragrafo: null,
-      inciso: null,
-      alinea: null,
-      ordem: 0,
-      conteudo: extracted.textoIntegral.trim().slice(0, MAX_CHUNK_CHARS),
-      conteudo_estruturado: {
-        dispositivo: { artigo: null, paragrafo: null, inciso: null, alinea: null },
+    for (const [index, conteudo] of splitOversizedLegalBlock(extracted.textoIntegral.trim(), MAX_CHUNK_CHARS).entries()) {
+      chunks.push({
         pagina: 1,
-        documento: options.documentoTitulo ?? null,
-      },
-      metadados: { metodo: extracted.metodo, arquivo: options.arquivo ?? null },
-    });
+        artigo: null,
+        paragrafo: null,
+        inciso: null,
+        alinea: null,
+        ordem: index,
+        conteudo,
+        conteudo_estruturado: {
+          dispositivo: { artigo: null, paragrafo: null, inciso: null, alinea: null },
+          pagina: 1,
+          documento: options.documentoTitulo ?? null,
+          fragmento: index + 1,
+        },
+        metadados: { metodo: extracted.metodo, arquivo: options.arquivo ?? null },
+      });
+    }
   }
 
   return chunks;
