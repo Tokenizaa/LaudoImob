@@ -290,7 +290,7 @@ A fase só será declarada concluída quando:
 - Constraint valida a coerência entre metadados e JSONB; trigger impede alterar snapshot, referências, decisões, etapas e fingerprints depois da gravação.
 
 **Código**
-- `src/lib/dataService.ts`: adicionada `saveDeterministicCalculation`, com validação de versão do catálogo/decisão confirmada, método, data de referência, referências únicas, etapas ordenadas e referências cruzadas; calcula SHA-256 canônico de entrada e saída e grava o pacote completo.
+- `src/lib/dataService.ts`: adicionada `saveDeterministicCalculation`, com validação de versão do catálogo/decisão confirmada, método, data de referência, referências únicas, etapas ordenadas e referências cruzadas; calcula SHA-256 canônico de entrada e do payload completo de saída (estimativas, intervalos, métricas, graus, resultados e etapas) e grava o pacote completo.
 - `listCalculations` já lê `select('*')` e converte snake_case para camelCase, portanto passa a devolver os campos novos sem quebrar a leitura histórica.
 - `saveCalculation` permanece como caminho legado para não falsificar proveniência nem quebrar registros anteriores. Novas integrações dos motores devem chamar `saveDeterministicCalculation`.
 - `src/types/domain.ts`: `CalculationRecord` ampliado com os campos de proveniência persistida.
