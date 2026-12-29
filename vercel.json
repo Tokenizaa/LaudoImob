@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/[...path].ts": {
-      "maxDuration": 60,
+      "maxDuration": 300,
       "includeFiles": "{server.ts,src/server/**/*.ts,src/lib/**/*.ts,src/agents/**/*.ts,src/engine/**/*.ts,src/data/**/*.ts,src/types/**/*.ts,node_modules/@napi-rs/canvas/**/*,node_modules/@napi-rs/canvas-linux-x64-gnu/**/*}"
     }
   },
