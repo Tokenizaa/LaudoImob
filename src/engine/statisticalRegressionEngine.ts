@@ -21,6 +21,7 @@ export interface RegressionEngineResult {
   status: 'calculated' | 'blocked';
   inputFingerprint: string;
   estimate: number | null;
+  confidenceInterval: { level: number; min: number; max: number } | null;
   coefficients: Array<{ name: string; estimate: number; standardError: number; tStatistic: number }>;
   diagnostics: {
     observations: number;
@@ -127,7 +128,7 @@ export function runStatisticalRegressionEngine(input: RegressionEngineInput): Re
   const fingerprint = fingerprintCalculationInput({ engineVersion: STATISTICAL_ENGINE_VERSION, input });
   const blocked = (code: string, message: string): RegressionEngineResult => {
     warnings.push({ code, severity: 'blocking', message });
-    return { engineVersion: STATISTICAL_ENGINE_VERSION, status: 'blocked', inputFingerprint: fingerprint, estimate: null, coefficients: [], diagnostics: null, residuals: [], warnings };
+    return { engineVersion: STATISTICAL_ENGINE_VERSION, status: 'blocked', inputFingerprint: fingerprint, estimate: null, confidenceInterval: null, coefficients: [], diagnostics: null, residuals: [], warnings };
   };
   if (!names.length) return blocked('NO_PREDICTORS', 'Informe ao menos uma variável independente.');
   if (!input.observations.length) return blocked('NO_OBSERVATIONS', 'A amostra estatística está vazia.');
@@ -158,7 +159,6 @@ export function runStatisticalRegressionEngine(input: RegressionEngineInput): Re
   const meanSe = residualSe * Math.sqrt(Math.max(0, h0));
   const critical = studentCritical(input.confidenceLevel, df);
   const meanInterval = { min: estimate - critical * meanSe, max: estimate + critical * meanSe };
-  const predictorRanges: RegressionEngineResult['diagnostics'] extends infer D ? D extends { predictorRanges: infer R } ? R : never : never = {} as never;
   const ranges: Record<string, { min: number; max: number; subjectValue: number; extrapolated: boolean }> = {};
   for (const name of names) {
     const values = input.observations.map((observation) => observation.predictors[name]);
@@ -203,6 +203,7 @@ export function runStatisticalRegressionEngine(input: RegressionEngineInput): Re
   const mae = model.residuals.reduce((sum, value) => sum + Math.abs(value), 0) / n;
   return {
     engineVersion: STATISTICAL_ENGINE_VERSION, status: 'calculated', inputFingerprint: fingerprint, estimate,
+    confidenceInterval: { level: input.confidenceLevel, min: meanInterval.min, max: meanInterval.max },
     coefficients,
     diagnostics: { observations: n, predictors: names.length, residualDegreesOfFreedom: df, rSquared: r2, adjustedRSquared: adjusted, residualStandardError: residualSe, rmse, meanAbsoluteError: mae, maxAbsoluteStandardizedResidual: maxAbsStandardized, maxLeverage, maxCooksDistance: maxCook, vif, predictorRanges: ranges },
     residuals,
