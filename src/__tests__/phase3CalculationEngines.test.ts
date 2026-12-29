@@ -94,9 +94,9 @@ describe('Fase 3.2 — regressão estatística (baseline preservado)', () => {
 describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
   it('uses the declared aggregation rule and retains each sample calculation', () => {
     const rows = [
-      sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Padrão equivalente.' } }),
+      sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(1.05, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Padrão equivalente.' } }),
       sample('B', 110000),
-      sample('C', 120000),
+      sample('C', 120000, { location: factor(0.95, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Padrão equivalente.' } }),
     ];
     const result = runComparativeFactorEngine(input(rows));
     expect(result.status).toBe('calculated');
