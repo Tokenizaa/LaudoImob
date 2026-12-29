@@ -204,6 +204,27 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     }
   });
 
+  it('does not allow institutional or technical sources to replace a primary normative criterion', () => {
+    const institutionalCriterion = approvedCriterion({
+      kind: 'institutional',
+      sources: [{
+        ...verifiedNormativeSource,
+        authority: 'official_institutional',
+      }],
+    });
+    const result = evaluateMethodologyCandidate(
+      'comparativo_direto',
+      completeContext,
+      completeEvidence,
+      [institutionalCriterion],
+    );
+    expect(result.criteriaEvaluations[0].status).toBe('satisfied');
+    expect(result.pendingEvidence).toContain(
+      'A matriz exige ao menos um critério normativo aprovado, sustentado por fonte primária normativa com licença liberada.',
+    );
+    expect(result.decisionStatus).toBe('insufficient_evidence');
+  });
+
   it('evaluates approved criteria deterministically and produces a stable fingerprint', () => {
     const criterion = approvedCriterion();
     const first = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [criterion]);
