@@ -2,7 +2,7 @@
 
 [← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
-**Estado:** implementação operacional 2.1–2.7 concluída; workspace integrado à operação e cálculo; CI aprovada no HEAD `cd05bd1` (42 arquivos/368 testes + build). E2E autenticado será executado na reconciliação localhost; aceite técnico-normativo depende de fontes primárias licenciadas e verificadas.  
+**Estado:** FASE 2 (Módulo 2 do Núcleo Técnico) EXECUTADA; taxonomia, matriz, motor determinístico, decisão profissional, persistência, RLS e integração ao cálculo implementados. CI será reexecutada após o ajuste do aceite profissional; E2E autenticado permanece reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
 **Versão do esquema:** `methodology-catalog/1.1.0`  
 **Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
@@ -56,7 +56,7 @@ A matriz executável está em `src/catalog/methodologyCatalog.ts`, em `METHOD_AP
 - exclusões e dependências;
 - riscos que devem ser revisados;
 - notas de interpretação;
-- declaração explícita de que a aprovação normativa continua necessária.
+- declaração explícita de que a revisão normativa primária continua necessária para afirmar conformidade ABNT, sem impedir a análise metodológica ou a decisão profissional com ressalva.
 
 Os conjuntos de evidências são requisitos operacionais de completude e investigação, não limites ou cláusulas normativas. Não foram inventados tamanhos mínimos de amostra, fatores, taxas, graus, faixas ou tolerâncias.
 
@@ -85,7 +85,7 @@ A aprovação de um critério exige:
 
 O inventário `REQUIRED_PRIMARY_SOURCE_TARGETS` registra como não carregadas as referências primárias ABNT que precisam ser localizadas, licenciadas e verificadas. Isso é um registro de lacuna, não uma afirmação de que os textos estão disponíveis na Biblioteca.
 
-**Estado seguro atual:** nenhum critério normativo é promovido ou presumido como aprovado. Critérios sem fonte primária verificável permanecem pendentes e não podem produzir elegibilidade ou bloqueio normativo automático. Manuais institucionais e literatura técnica só podem sustentar critérios no escopo próprio e com licença/autoridade registradas.
+**Estado seguro atual:** nenhum critério normativo é promovido ou presumido como aprovado. A ausência de fonte primária é exibida como ressalva; a decisão do responsável técnico pode ser registrada com reconhecimento explícito dessa ressalva. Isso não equivale a declarar conformidade ABNT. Manuais institucionais e literatura técnica só podem sustentar critérios no escopo próprio e com licença/autoridade registradas.
 
 ## 5. Motor determinístico — subfase 2.4
 
@@ -112,7 +112,7 @@ O fingerprint é FNV-1a 64-bit sobre representação canônica e ordenada do sna
 | `not_applicable` | Objetivo incompatível ou critério aprovado declara não aplicabilidade. |
 | `blocked` | Hard blocker aprovado e com fonte válida não satisfeito. |
 
-Nenhum score compensa bloqueio obrigatório. Sem critério aprovado, o resultado permanece insuficiente.
+Nenhum score compensa bloqueio obrigatório. Sem critério aprovado, o resultado pode ser `eligible_with_conditions` quando contexto e evidências estiverem completos; a ressalva normativa exige reconhecimento explícito do responsável técnico.
 
 ## 6. Decisão profissional — subfase 2.5
 
@@ -124,7 +124,7 @@ A interface `src/domains/operacao/MethodologyWorkspace.tsx` é aberta pelo botã
 
 O Supabase contém as tabelas `methodology_catalog_versions`, `methodology_catalog_methods`, `methodology_catalog_criteria`, `methodology_decisions` e `methodology_decision_events`. A versão `methodology-catalog/1.1.0` foi publicada com os seis métodos; nenhum critério normativo foi semeado como aprovado.
 
-As cinco tabelas têm RLS habilitada. Usuários autenticados leem apenas versões publicadas e métodos correspondentes; critérios são legíveis apenas quando aprovados e vinculados a uma versão publicada. Decisões e eventos são restritos a membros ativos da organização, e a inserção exige `valuation.execute`. Triggers impedem atualização/exclusão de decisões e eventos e mutação de conteúdo de versão publicada. A política de inserção de decisões exige critérios aprovados com fontes verificadas/licenciadas e snapshot que corresponda à versão, método, fingerprint e avaliações de todos os critérios. Triggers adicionais exigem contexto, evidências e critérios completos no snapshot e pelo menos um critério normativo aprovado com fonte primária, licença liberada, edição, item, página, documento e trecho rastreáveis. O gate também valida que o critério e suas fontes no snapshot correspondem ao registro aprovado no banco; uma chamada direta ao Data API não contorna a regra. O trigger `SECURITY DEFINER` usa `search_path` vazio.
+As cinco tabelas têm RLS habilitada. Usuários autenticados leem apenas versões publicadas e métodos correspondentes; critérios são legíveis apenas quando aprovados e vinculados a uma versão publicada. Decisões e eventos são restritos a membros ativos da organização, e a inserção exige `valuation.execute`. Triggers impedem atualização/exclusão de decisões e eventos e mutação de conteúdo de versão publicada. A política de inserção exige permissão `valuation.execute`, usuário autenticado, vínculo correto com empresa/trabalho e snapshot íntegro. A confirmação exige reconhecimento explícito da ressalva normativa pelo responsável técnico. Critérios e fontes continuam versionados e auditáveis; a ausência de fonte primária não paralisa a decisão, mas impede que ela seja apresentada como conformidade ABNT. Triggers protegem snapshot e histórico também contra gravação direta via Data API.
 
 ## 8. Integração com cálculo — subfase 2.7
 
@@ -138,7 +138,7 @@ A validação CI do commit `e71d2d2d22dfc1e75c5ed2a4d6eb0b4a29543ed9` aprovou `n
 
 A suíte E2E autenticada foi criada, mas ainda não executada; fica para a reconciliação local/localhost solicitada para o encerramento do ciclo. A Vercel havia recusado o deploy anterior por limite diário `api-deployments-free-per-day`; este conjunto está na `main`, mas não se declara publicado em produção.
 
-O aceite técnico-normativo continua bloqueado até que os textos primários ABNT de `REQUIRED_PRIMARY_SOURCE_TARGETS` sejam carregados, licenciados e verificados na Biblioteca, com trechos citáveis. Sem isso, não há critérios normativos aprovados e nenhuma recomendação pode ser confirmada como conforme. Os dois motores de custo também permanecem dependência do Módulo 3.
+A conformidade normativa ABNT continua condicionada à revisão dos textos primários de `REQUIRED_PRIMARY_SOURCE_TARGETS`; isso não bloqueia a execução do catálogo nem o registro de decisão profissional com ressalva explícita. Os dois motores de custo também permanecem dependência do Módulo 3.
 
 Estado atual do banco: 1 versão publicada, 6 métodos, 0 critérios, 0 decisões e 0 eventos. A Biblioteca possui 17 documentos técnicos: 6 indexados, 10 em revisão de licença e 1 baixado; nenhum texto primário ABNT está disponível como fonte normativa aprovada. Portanto, o catálogo apresenta métodos e lacunas, mas mantém a confirmação profissional fechada. A matriz atual é um contrato operacional de contexto/evidência. Regras técnicas e normativas específicas só entram após revisão de fonte primária e aprovação formal.
 
@@ -157,6 +157,6 @@ A decisão profissional persiste snapshot integral de contexto, evidências, cri
 
 O banco também exige snapshot estruturado e fonte normativa primária aprovada, verificada, licenciada e rastreável (edição, item, página, documento e trecho). Esse gate não pode ser contornado por gravação direta via API.
 
-**Estado real do catálogo no Supabase:** uma versão publicada, seis métodos, zero critérios normativos aprovados, zero decisões e zero eventos. A Biblioteca contém 17 documentos técnicos, porém nenhum texto primário ABNT está atualmente aprovado como fonte normativa. A confirmação profissional permanece fechada por segurança; não foram criados critérios normativos sintéticos.
+**Estado real do catálogo no Supabase antes da migração de aceite:** uma versão publicada, seis métodos, zero critérios normativos aprovados, zero decisões e zero eventos. A migração `20261229204500_professional_normative_acknowledgement_gate` removeu o bloqueio geral por fonte primária e passou a exigir reconhecimento explícito da ressalva normativa no snapshot profissional. Não foram criados critérios normativos sintéticos.
 
 **CI:** GitHub Actions run `52609598029`, HEAD `cd05bd1f34877ae3e88efacc1cb96250a95b5183`: TypeScript aprovado, 42 arquivos/368 testes aprovados e build aprovado. A suíte Playwright autenticada de metodologia foi criada em `tests/e2e/modules/methodology.spec.ts` e será executada na reconciliação localhost. Métodos de custo continuam bloqueados até implementação dos algoritmos correspondentes no Motor de Cálculo.
