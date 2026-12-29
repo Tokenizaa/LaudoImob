@@ -193,3 +193,12 @@ GitHub Actions `52563716046`: TypeScript, 40 arquivos/342 testes e build Vite ap
 
 
 Commits de remoção verificados: `a9d8b2abe7a469ba61ef35885b0557fb01b85c61` (componentes legados) e `3078583e619653b3a1b74663b0ec17eeb6721eee` (rotas HTTP sem consumidores ativos). A suíte E2E foi realinhada no commit `d1794554f857bdadf913a6851bb23c2fd2ef15da`.
+
+
+### RLS e RPC seguro — verificação final desta etapa
+
+O RPC `get_platform_overview_secure()` está aplicado como `SECURITY DEFINER` com `search_path = ''`, referências qualificadas e guarda `auth.uid() + is_superadmin()`. A execução é negada a `anon`, usuários comuns e chamadas sem autenticação; Super Admin autenticado recebe apenas organizações, usuários, vínculos, agentes, auditoria e contagens agregadas. O teste com `SET ROLE authenticated` confirmou os totais reais e as contagens por empresa.
+
+A leitura direta das tabelas operacionais por Super Admin sem sessão de suporte retorna zero linhas para projetos, clientes, imóveis, trabalhos, laudos e documentos. Não foi criada política de SELECT global para essas tabelas. O acesso detalhado continua restrito ao contexto de suporte com tenant selecionado.
+
+Migração de endurecimento: `20261229163100_harden_secure_platform_overview_definer` (commit `80ccc2a2f2437c32cb035c3a2e4038c203b82f3c`). CI: `52564487151`, 40 arquivos e 342 testes aprovados, TypeScript e build aprovados.
