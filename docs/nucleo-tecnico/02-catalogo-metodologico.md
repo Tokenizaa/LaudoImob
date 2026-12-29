@@ -2,7 +2,7 @@
 
 [← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
-**Estado:** subfases 2.1–2.4 implementadas; aprovação normativa bloqueada até validação de fontes primárias.  
+**Estado:** subfases 2.1–2.8 implementadas; aceite de software aprovado; aceite técnico-normativo bloqueado até validação das fontes primárias e implementação dos motores de custo.  
 **Versão do esquema:** `methodology-catalog/1.1.0`  
 **Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
@@ -114,14 +114,34 @@ O fingerprint é FNV-1a 64-bit sobre representação canônica e ordenada do sna
 
 Nenhum score compensa bloqueio obrigatório. Sem critério aprovado, o resultado permanece insuficiente.
 
-## 6. Limitações e fronteiras das próximas subfases
+## 6. Decisão profissional — subfase 2.5
 
-- 2.5 ainda deverá implementar seleção/justificativa profissional persistida e reavaliação.
-- 2.6 deverá implementar persistência global do catálogo, versões imutáveis, decisões por empresa, RLS e auditoria.
-- 2.7 deverá integrar o contrato ao Motor de Cálculo e bloquear execução sem decisão confirmada.
-- 2.8 deverá executar testes E2E, RLS, regressão, CI e aceite final.
-- A matriz atual é um contrato operacional de contexto/evidência. Regras técnicas e normativas específicas só entram após revisão de fonte primária e aprovação formal.
+`src/catalog/methodologyDecision.ts` implementa a validação e persistência da decisão. O registro exige empresa, trabalho, candidato elegível, justificativa, nome do profissional, conselho e número de registro. A decisão guarda a versão do catálogo, fingerprint e snapshot integral da avaliação, usuário autenticado e timestamp.
 
-## 7. Testes
+A confirmação é recusada para candidatos bloqueados, não aplicáveis ou com evidência insuficiente. `eligible_with_conditions` exige revisão explícita das condições. Invalidação e revalidação são eventos append-only; uma nova decisão pode apontar para a anterior por `supersedes_decision_id`.
 
-Os 20 testes em `src/__tests__/methodologyCatalog.test.ts` cobrem taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, ciclo de vida e validação de aprovação, estados de evidência, hard blockers e sua precedência, conflitos e duplicidades, incompatibilidade de objetivo, fingerprint e avaliação do catálogo completo. Validação executada em sandbox isolado a partir do commit `c9ff9515dcf90de953e9169de5eb82000a4cda1c`: `npm run lint` aprovado; 113 suítes e 357 testes aprovados; `npm run build` aprovado. O build emitiu apenas aviso não bloqueante de chunk acima de 500 kB.
+## 7. Persistência, versionamento e RLS — subfase 2.6
+
+O Supabase contém as tabelas `methodology_catalog_versions`, `methodology_catalog_methods`, `methodology_catalog_criteria`, `methodology_decisions` e `methodology_decision_events`. A versão `methodology-catalog/1.1.0` foi publicada com os seis métodos; nenhum critério normativo foi semeado como aprovado.
+
+As cinco tabelas têm RLS habilitada. Usuários autenticados leem apenas versões publicadas e métodos correspondentes; critérios são legíveis apenas quando aprovados e vinculados a uma versão publicada. Decisões e eventos são restritos a membros ativos da organização, e a inserção exige `valuation.execute`. Triggers impedem atualização/exclusão de decisões e eventos e mutação de conteúdo de versão publicada.
+
+## 8. Integração com cálculo — subfase 2.7
+
+A coluna `calculations.methodology_decision_id` relaciona cada memória à decisão profissional. `saveCalculation` exige esse identificador. Antes de `calculateValuation`, a rota de agentes consulta no Supabase se a decisão está confirmada, corresponde à organização/trabalho/método e não está invalidada. O trigger PostgreSQL repete a validação no momento da gravação, como defesa adicional.
+
+O motor atual implementa Comparativo Direto, Evolutivo, Involutivo e Capitalização da Renda. Comparação Direta de Custo e Quantificação de Custo permanecem no catálogo, mas o sistema bloqueia sua execução com `METHOD_ENGINE_NOT_IMPLEMENTED`; não substitui esses métodos por cálculo comparativo.
+
+## 9. Aceite e limitações — subfase 2.8
+
+A validação final de software aprovou `npm run lint`, 41 arquivos/362 testes e `npm run build`. Um teste transacional no Supabase confirmou que uma decisão invalidada bloqueia o cálculo, um evento de revalidação restaura o uso e uma versão publicada não pode ser alterada. A transação de teste foi revertida.
+
+O aceite técnico-normativo continua bloqueado até que os textos primários ABNT de `REQUIRED_PRIMARY_SOURCE_TARGETS` sejam carregados, licenciados e verificados na Biblioteca, com trechos citáveis. Sem isso, não há critérios normativos aprovados e nenhuma recomendação pode ser confirmada como conforme. Os dois motores de custo também permanecem dependência do Módulo 3.
+
+A matriz atual é um contrato operacional de contexto/evidência. Regras técnicas e normativas específicas só entram após revisão de fonte primária e aprovação formal.
+
+## 10. Testes
+
+`src/__tests__/methodologyCatalog.test.ts` cobre taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, ciclo de vida e validação de aprovação, estados de evidência, hard blockers, conflitos, incompatibilidade de objetivo, fingerprint e avaliação completa. `src/__tests__/methodologyDecision.test.ts` cobre decisão profissional, elegibilidade, condições, identificação e compatibilidade da decisão. Os testes de agentes e rotas garantem que cálculo sem decisão seja bloqueado e que métodos sem motor não caiam em método alternativo.
+
+Validação executada em sandbox isolado após sincronização com `main`: `npm run lint` aprovado; 41 arquivos de teste e 362 testes aprovados; `npm run build` aprovado. O build emitiu apenas aviso não bloqueante de chunk acima de 500 kB.
