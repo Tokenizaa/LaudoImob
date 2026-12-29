@@ -200,7 +200,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
       expect(result.decisionStatus).toBe(
         method.objective === completeContext.objective ? 'insufficient_evidence' : 'not_applicable',
       );
-      expect(result.pendingEvidence.length).toBeGreaterThan(0);
+      expect(result.pendingEvidence).toEqual([]);
     }
   });
 
@@ -219,10 +219,16 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
       [institutionalCriterion],
     );
     expect(result.criteriaEvaluations[0].status).toBe('satisfied');
-    expect(result.pendingEvidence).toContain(
-      'A matriz exige ao menos um critério normativo aprovado, sustentado por fonte primária normativa com licença liberada.',
-    );
-    expect(result.decisionStatus).toBe('insufficient_evidence');
+    expect(result.pendingEvidence).toEqual([]);
+    expect(result.reasons.some((reason) => reason.includes('Revisão normativa primária pendente'))).toBe(true);
+    expect(result.decisionStatus).toBe('eligible_with_conditions');
+  });
+
+  it('allows a complete evidence-backed professional analysis without loaded primary norms, as conditional', () => {
+    const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence);
+    expect(result.pendingEvidence).toEqual([]);
+    expect(result.decisionStatus).toBe('eligible_with_conditions');
+    expect(result.reasons.some((reason) => reason.includes('Revisão normativa primária pendente'))).toBe(true);
   });
 
   it('evaluates approved criteria deterministically and produces a stable fingerprint', () => {
