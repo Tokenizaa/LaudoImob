@@ -43,7 +43,7 @@ function requireAdmin(): ReturnType<typeof getSupabaseAdminClient> {
 
 function buildKnowledgeTsQuery(query: string): string {
   const stopWords = new Set(['de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas', 'para', 'por', 'com', 'sem', 'uma', 'uns', 'umas', 'que', 'como', 'sobre', 'entre', 'este', 'esta', 'isso', 'esse', 'essa', 'mais', 'menos', 'muito', 'muita', 'tambem', 'qual', 'quais', 'sao']);
-  const terms = (query.toLocaleLowerCase('pt-BR').match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
+  const terms = (query.toLocaleLowerCase('pt-BR').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
     .filter((term) => !stopWords.has(term));
   return [...new Set(terms)].slice(0, 12).map((term) => `${term}:*`).join(' | ');
 }
