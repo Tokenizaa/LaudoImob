@@ -39,7 +39,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 ### 2.2 — Evidências, fontes e governança de critérios
 
 **Entregas implementadas**
-- Modelo tipado de fonte com autoridade, emissor, edição, item, página, escopo, vigência, licença, estado de verificação e vínculo a documento/trecho da Biblioteca.
+- Modelo tipado de fonte com autoridade, emissor, edição, item, página, escopo, vigência, licença, estado de verificação e vínculo obrigatório a documento/trecho da Biblioteca para aprovação normativa.
 - Validador que impede aprovação sem fonte verificada/licença liberada; critérios normativos exigem fonte primária, edição, item, página e data de verificação. Transições de ciclo de vida são explícitas e a aprovação exige revisor e timestamp.
 - Inventário explícito das fontes primárias a localizar/licenciar/verificar, sem fingir que documentos não carregados estão disponíveis.
 - Estados de ciclo de vida e validação fail-closed.
@@ -50,7 +50,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 **Entregas implementadas**
 - Contexto canônico por finalidade, objetivo, conceito de valor, classe/tipologia, urbano/rural, componente, escopo e data-base.
-- Matriz individual para cada um dos seis métodos, com contexto necessário, evidências obrigatórias/condicionais, riscos e notas de interpretação.
+- Matriz individual para cada um dos seis métodos, com contexto, pré-condições, evidências obrigatórias/condicionais, variáveis, pressupostos, exclusões, dependências, riscos e notas de interpretação.
 - Estados distintos para evidência ausente, desconhecida, conflitante e não aplicável.
 - Natureza de oferta/transação preservada; não há ajuste ou cálculo no catálogo.
 - Nenhum limite numérico ou regra normativa foi inventado.
