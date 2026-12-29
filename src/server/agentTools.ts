@@ -54,6 +54,7 @@ export interface AgentToolContextSnapshot {
   photos?: JobPhoto[];
   report?: TechnicalReport;
   hasInspectionRecord?: boolean;
+  methodologyDecisionVerified?: boolean;
 }
 
 export interface AgentToolExecutionResult {
@@ -417,6 +418,15 @@ export async function runAuthorizedAgentTool(
     }
 
     case 'calculateValuation': {
+      if (ctx.methodologyDecisionVerified !== true) {
+        return {
+          toolId, ok: false,
+          summary: 'Cálculo bloqueado: não existe decisão metodológica profissional confirmada, compatível e vigente para este trabalho.',
+          data: { blocked: true, reason: 'METHODOLOGY_DECISION_REQUIRED' },
+          sources: ['public.methodology_decisions', 'public.methodology_decision_events'],
+          limitations: ['Confirme a metodologia com o responsável técnico e reavalie se a decisão tiver sido invalidada.'],
+        };
+      }
       const method = (typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod) || 'comparativo_direto';
       const targetArea = prop?.privateArea || prop?.usefulArea || prop?.builtArea || prop?.landArea || 0;
       const validSamples = samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
