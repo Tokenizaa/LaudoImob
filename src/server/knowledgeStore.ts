@@ -410,6 +410,11 @@ export async function searchKnowledgeChunks(opts: {
       document:knowledge_documents(id, titulo, instituicao, versao, tipo_documental, url_original, sha256, status_processamento, condicoes_uso, indexado_em)`,
     );
   if (opts.sourceId) query = query.eq('document_id', opts.sourceId);
+  // Only approved, fully classified documents participate in technical RAG by default.
+  query = query.eq(
+    'document:knowledge_documents.status_processamento',
+    opts.status ?? 'indexado',
+  );
   if (opts.tema) query = query.filter('document:knowledge_documents.assunto_tecnico', 'cs', `{${opts.tema}}`);
   if (opts.metodo) {
     query = query.filter('document:knowledge_documents.metodo_avaliacao', 'cs', `{${opts.metodo}}`);

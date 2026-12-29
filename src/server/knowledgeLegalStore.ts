@@ -512,6 +512,8 @@ export async function searchKnowledgeLegalChunks(opts: {
       )`,
     );
   if (opts.sourceId) query = query.eq('document_id', opts.sourceId);
+  // Exclude duplicate captures, drafts and documents awaiting legal review.
+  query = query.eq('document:knowledge_legal_documents.status_processamento', 'indexado');
   if (opts.tipoAto) query = query.eq('document:knowledge_legal_documents.tipo_ato', opts.tipoAto);
   if (opts.juriscao) {
     query = query.eq('document:knowledge_legal_documents.juriscao', opts.juriscao);
