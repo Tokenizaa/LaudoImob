@@ -190,7 +190,12 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
       severity: 'hard_blocker',
       rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'blocked' },
     });
-    const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [blocker]);
+    const result = evaluateMethodologyCandidate(
+      'comparativo_direto',
+      { ...completeContext, objective: 'identify_cost' },
+      completeEvidence,
+      [blocker],
+    );
     expect(result.decisionStatus).toBe('blocked');
   });
 
@@ -254,6 +259,18 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     expect(first.conflictingEvidence).toContain('market_observations');
     expect(first.contextFingerprint).toBe(second.contextFingerprint);
     expect(first.decisionStatus).toBe('insufficient_evidence');
+  });
+
+  it('detects duplicate criterion identifiers instead of relying on input order', () => {
+    const first = approvedCriterion({ criterionId: 'duplicated-criterion' });
+    const second = approvedCriterion({
+      criterionId: 'duplicated-criterion',
+      version: '2.0.0',
+      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'blocked' },
+    });
+    const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [second, first]);
+    expect(result.conflicts).toContain('Identificador de critério duplicado: duplicated-criterion.');
+    expect(result.decisionStatus).toBe('insufficient_evidence');
   });
 
   it('fingerprint canonicalization ignores object key order', () => {
