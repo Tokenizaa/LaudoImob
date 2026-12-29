@@ -1,4 +1,5 @@
 import type {
+  MarketAreaType,
   MarketImage,
   MarketListingCandidate,
   MarketSample,
@@ -23,6 +24,7 @@ export interface RawMarketListing {
   limitations?: string;
   totalPrice?: number;
   area?: number;
+  areaType?: MarketAreaType;
   address?: string;
   neighborhood?: string;
   zipCode?: string;
@@ -242,6 +244,7 @@ export function normalizeAndScoreCandidate(
   if (isIndividualComparable) {
     if (!totalPrice) issues.push('Preço ausente ou inválido (≤ 0)');
     if (!area) issues.push('Área ausente ou inválida (≤ 0)');
+    if (!raw.areaType || raw.areaType === 'nao_identificada') issues.push('Tipo de área não identificado — confirmar se é privativa, útil, construída, terreno ou total.');
   }
   if (raw.listingUrl && !canonicalUrl) issues.push('URL original rejeitada por esquema inválido');
   if (!raw.listingUrl && dataNature === 'anuncio') issues.push('Anúncio sem link de origem verificável');
@@ -329,7 +332,7 @@ export function normalizeAndScoreCandidate(
   score = Math.max(0, Math.min(100, score));
 
   const isIncompatible = isIndividualComparable && !compat.compatible;
-  const isIncomplete = !isIndividualComparable || !totalPrice || !area;
+  const isIncomplete = !isIndividualComparable || !totalPrice || !area || !raw.areaType || raw.areaType === 'nao_identificada';
   const reviewStatus: MarketListingCandidate['reviewStatus'] = isIncompatible
     ? 'descartado'
     : isIncomplete
@@ -359,6 +362,7 @@ export function normalizeAndScoreCandidate(
     limitations: raw.limitations,
     totalPrice,
     area,
+    areaType: raw.areaType,
     unitPrice,
     address: raw.address,
     neighborhood: raw.neighborhood,
@@ -567,6 +571,9 @@ export function candidateToMarketSampleInput(
   if (!candidate.totalPrice || !candidate.area || candidate.totalPrice <= 0 || candidate.area <= 0) {
     throw new Error('Candidato sem preço ou área válidos não pode ser incorporado como amostra.');
   }
+  if (!candidate.areaType || candidate.areaType === 'nao_identificada') {
+    throw new Error('Confirme o tipo de área da referência antes de incorporá-la à amostra de mercado.');
+  }
   const safeUrl = canonicalizeUrl(candidate.listingUrl);
   const collectedDate = (candidate.collectedAt || new Date().toISOString()).slice(0, 10);
   const transactionType: 'oferta' | 'transacao' = candidate.transactionType === 'transacao' ? 'transacao' : 'oferta';
@@ -587,6 +594,7 @@ export function candidateToMarketSampleInput(
     transactionType,
     totalPrice: candidate.totalPrice,
     area: candidate.area,
+    areaType: candidate.areaType,
     unitPrice: candidate.totalPrice / candidate.area,
     standard: candidate.standard,
     conservation: candidate.conservation,
@@ -624,6 +632,7 @@ export function candidateToMarketSampleInput(
       usageTerms: candidate.usageTerms,
       totalPrice: candidate.totalPrice,
       area: candidate.area,
+      areaType: candidate.areaType,
       address: candidate.address,
       neighborhood: candidate.neighborhood,
       city: candidate.city,
