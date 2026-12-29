@@ -428,6 +428,15 @@ export async function runAuthorizedAgentTool(
         };
       }
       const method = (typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod) || 'comparativo_direto';
+      if (!['comparativo_direto', 'evolutivo', 'involutivo', 'capitalizacao_renda'].includes(method)) {
+        return {
+          toolId, ok: false,
+          summary: 'Cálculo bloqueado: o Motor de Cálculo ainda não implementa este método. Nenhum método alternativo será executado em substituição.',
+          data: { blocked: true, reason: 'METHOD_ENGINE_NOT_IMPLEMENTED', requestedMethod: method },
+          sources: ['src/engine/valuationEngine.ts'],
+          limitations: ['Os métodos de custo permanecem cadastrados no catálogo, mas dependem da implementação específica no Módulo 3.'],
+        };
+      }
       const targetArea = prop?.privateArea || prop?.usefulArea || prop?.builtArea || prop?.landArea || 0;
       const validSamples = samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
 
