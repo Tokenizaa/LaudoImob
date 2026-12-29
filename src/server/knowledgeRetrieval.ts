@@ -31,6 +31,8 @@ function recordFromChunk(chunk: {
   subsecao?: string | null;
   pagina?: number | null;
   ordem: number;
+  embedding?: number[] | null;
+  embedding_model?: string | null;
   document: {
     id: string;
     titulo: string;
@@ -58,6 +60,10 @@ function recordFromChunk(chunk: {
     propertyCategory: undefined,
     propertyType: undefined,
     isDemo: false,
+    // Reutiliza o vetor persistido somente quando disponível; o motor RAG
+    // regenera apenas os vetores ausentes ou incompatíveis com o modelo.
+    embeddingVector: Array.isArray(chunk.embedding) ? chunk.embedding : undefined,
+    embeddingModel: chunk.embedding_model ?? undefined,
   };
 }
 
