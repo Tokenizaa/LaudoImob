@@ -130,6 +130,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
       dataNature: 'anuncio',
       totalPrice: 480000,
       area: 45,
+      areaType: 'nao_identificada',
       city: 'São Paulo',
       state: 'SP',
       propertyType: 'Apartamento',
