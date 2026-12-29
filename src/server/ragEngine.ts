@@ -157,18 +157,24 @@ export async function embedTextsWithNvidia(params: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        Accept: 'application/json',
         Authorization: `Bearer ${params.apiKey}`,
       },
       body: JSON.stringify({
         model,
         input: params.texts.map((t) => t.slice(0, 2000)),
         input_type: params.inputType,
+        modality: 'text',
         encoding_format: 'float',
+        truncate: 'END',
       }),
       redirect: 'error',
       signal: controller.signal,
     });
-    if (!res.ok) {\n      const detail = (await res.text()).slice(0, 1200);\n      throw new Error(`HTTP ${res.status}: ${detail}`);\n    }
+    if (!res.ok) {
+      const detail = (await res.text()).slice(0, 1200);
+      throw new Error(`HTTP ${res.status}: ${detail}`);
+    }
     const data = (await res.json()) as {
       data?: Array<{ index?: number; embedding?: number[] }>;
     };
