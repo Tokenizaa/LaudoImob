@@ -9,16 +9,21 @@
 
 | Indicador | Resultado |
 |---|---:|
-| Fontes cadastradas | 9 |
-| Documentos | 17 |
-| Fragmentos persistidos | 1.085 |
-| Histórico de processamento | 33 registros |
+| Fontes da biblioteca técnica | 9 |
+| Documentos técnicos | 17 |
+| Fragmentos técnicos | 1.085 |
+| Documentos da biblioteca jurídica separada | 17 |
+| Fragmentos jurídicos | 33 |
+| Histórico de processamento técnico | 33 registros |
 | Objetos no bucket privado | 40 |
-| Objetos sem vínculo com documento | 23 |
-| Fragmentos com embedding no início da auditoria | 0 |
-| Fragmentos com embedding após as correções | 0 |
+| Objetos vinculados a documentos técnicos | 17 |
+| Objetos vinculados a documentos jurídicos | 17 |
+| Objetos realmente sem vínculo | 6 |
+| Fragmentos com embedding (técnicos + jurídicos) | 0 |
 
-Os arquivos originais foram preservados. Nenhum objeto do Storage ou fragmento foi apagado nesta auditoria.
+Os arquivos originais foram preservados. Nenhum objeto do Storage ou fragmento foi apagado nesta auditoria. A primeira contagem de 23 objetos sem vínculo foi corrigida após conciliação com as tabelas da biblioteca jurídica: 17 objetos pertencem a documentos jurídicos e somente 6 permanecem sem vínculo. Esses seis objetos têm 74 bytes cada e nomes de saída HTML; foram preservados para inspeção, sem exclusão.
+
+A biblioteca jurídica é uma área de acervo separada, com 17 documentos e 33 fragmentos. Ela também está sem embeddings persistidos. A auditoria encontrou que sua indexação tinha o mesmo defeito de duplicidade que impedia reprocessar documentos já marcados como indexados, e a recuperação jurídica também não encaminhava vetores persistidos ao motor RAG. As correções foram estendidas aos dois fluxos, sem misturar tabelas ou domínios.
 
 ## 2. Classificação e governança inicial
 
@@ -46,8 +51,11 @@ O ruído identificado inclui identificadores de assinatura digital e avisos de d
 
 ### Código
 
-- A verificação de duplicidade agora distingue documento indexado de documento com embeddings completos. Um documento sem vetores persistidos não é mais ignorado durante a reindexação.
-- A ausência de `NVIDIA_API_KEY` passa a gerar aviso explícito no histórico; a ausência de conteúdo fragmentável impede que o documento seja marcado como indexado.
+- A verificação de duplicidade técnica e jurídica agora distingue documento indexado de documento com embeddings completos. Documentos sem vetores persistidos não são mais ignorados durante a reindexação.
+- O RAG técnico e o jurídico agora encaminham os vetores persistidos ao motor de recuperação, reutilizando-os quando o modelo coincide e evitando recomputar passagens a cada consulta.
+- As respostas da NVIDIA são validadas quanto à quantidade, dimensão e finitude dos vetores antes da persistência.
+- Se a nova geração falhar e já houver vetores válidos, a versão anterior dos fragmentos é preservada; o reprocessamento não a substitui por vetores nulos.
+- A ausência de `NVIDIA_API_KEY` gera aviso explícito no histórico; a ausência de conteúdo fragmentável impede a indexação técnica e jurídica.
 - A extração DOCX preserva separação de títulos, parágrafos, listas e tabelas, em vez de achatar todo o conteúdo em uma única linha.
 - A fragmentação corrige a sobreposição entre trechos, preservando o contexto anterior ao descarte do buffer.
 
@@ -71,7 +79,7 @@ Essa verificação confirma a configuração das integrações, mas não substit
 1. Reprocessar os 6 documentos elegíveis e o DOCX de Minas Gerais pelo pipeline corrigido.
 2. Gerar e persistir embeddings NVIDIA para os 492 fragmentos elegíveis e para os novos fragmentos do DOCX, registrando modelo, dimensão, lote, resultado e falhas.
 3. Inspecionar o DOCX de Minas Gerais integralmente, incluindo hierarquia, tabelas, imagens e anexos, antes de promovê-lo a `indexado`.
-4. Investigar os 23 objetos do Storage sem vínculo com documentos. Não excluir sem conciliação de hash, origem e histórico.
+4. Inspecionar os 6 objetos HTML de 74 bytes sem vínculo. Não excluir sem conciliação de hash, origem e histórico.
 5. Revisar os 10 documentos em `revisao_licenca` individualmente. Só liberar cada um quando houver fundamento de uso documentado.
 6. Executar consultas de referência para avaliação urbana, rural, métodos comparativos, renda, evolutivo, perícia e vistoria; conferir relevância, citação, página e origem.
 7. Registrar resultados de teste e critérios de aceite antes de declarar a biblioteca pronta para alimentar os demais módulos.
@@ -80,4 +88,4 @@ Essa verificação confirma a configuração das integrações, mas não substit
 
 A Fase 1 só será considerada concluída quando os documentos elegíveis estiverem extraídos e classificados, os embeddings estiverem persistidos e testados, as fontes e condições de uso estiverem rastreáveis, os objetos órfãos estiverem conciliados e a recuperação retornar evidências corretas com citação de documento, página e seção.
 
-**Estado desta auditoria:** saneamento inicial aplicado; reprocessamento semântico e validação integral ainda pendentes.
+**Estado desta auditoria:** saneamento inicial aplicado; integração de embeddings persistidos corrigida nos dois fluxos RAG; reprocessamento semântico e validação integral ainda pendentes.
