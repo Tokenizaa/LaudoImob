@@ -74,7 +74,7 @@ Implementado no código:
 
 Evidência de validação:
 - GitHub Actions: [run 52637424502](https://github.com/Tokenizaa/LaudoImob/actions/runs/52637424502) — TypeScript, testes e build de produção aprovados.
-- 44 arquivos de teste e 396 testes aprovados.
+- 44 arquivos de teste e 397 testes aprovados.
 - Supabase: colunas `area_type`/`source_snapshot` e tabela de observações verificadas; RLS habilitado com SELECT por membro ativo e INSERT por `properties.write`.
 - Nenhum candidato existente foi promovido; a tabela `market_samples` permaneceu sem novas amostras.
 
@@ -83,5 +83,9 @@ Pendências para fechar 3.P:
 2. Confirmar candidato, snapshot e observação gravados e recuperáveis via sessão autenticada.
 3. Revisar profissionalmente a evidência e, se houver dados suficientes e tipo de área confirmado, demonstrar uma incorporação controlada e snapshot do motor.
 4. Registrar a evidência E2E e revalidar CI após eventuais correções.
+5. Publicar a correção de bootstrap ESM já commitada na main; a publicação foi bloqueada pelo limite de deploy da API Vercel (HTTP 402, `api-deployments-free-per-day`, retry após 24h). A produção ainda responde com `BOOTSTRAP_FAILED` devido a import ESM sem extensão em `methodologyDecision`; a correção (`.ts` explícito em `methodologyDecision.ts` e `supabase.ts`) está no código, mas ainda não está no deployment ativo.
+6. Depois do deploy, validar `/api/health/ready` e realizar o fluxo autenticado.
 
-Não declarar 3.P concluída até cumprir essas pendências. Não confundir aprovação de CI com comprovação de coleta real.
+Foi confirmada externamente a existência do endpoint público documentado do Chaves na Mão (`https://www.chavesnamao.com.br/.well-known/search?q=...`), que retornou resultados de ofertas com preço, localização, tipologia e características. A inspeção de uma página individual também revelou divergência entre status textual de indisponibilidade e metadado JSON-LD `InStock`, além de área sem semântica explícita. Isso valida a necessidade dos bloqueios, mas a coleta ainda precisa ser executada pelo código implantado e persistida via sessão autenticada.
+
+Não declarar 3.P concluída até cumprir essas pendências. Não confundir aprovação de CI nem inspeção externa de fonte com comprovação de coleta autenticada e persistência.
