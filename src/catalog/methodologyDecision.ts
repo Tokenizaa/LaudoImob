@@ -1,4 +1,11 @@
-import type { MethodologyCandidate, MethodologyId } from './methodologyCatalog';
+import {
+  createMethodologyCandidateFingerprint,
+  type ApplicabilityCriterion,
+  type MethodologyCandidate,
+  type MethodologyContext,
+  type MethodologyEvidenceItem,
+  type MethodologyId,
+} from './methodologyCatalog';
 import { getSupabaseClient } from '../lib/supabase';
 
 async function requireDecisionActor(): Promise<{ id: string }> {
@@ -12,6 +19,11 @@ export interface ProfessionalDecisionInput {
   jobId: string;
   appraisalId?: string;
   candidate: MethodologyCandidate;
+  context: MethodologyContext;
+  evidence: readonly MethodologyEvidenceItem[];
+  criteria: readonly ApplicabilityCriterion[];
+  jobUpdatedAt?: string;
+  propertyUpdatedAt?: string;
   rationale: string;
   professionalId?: string;
   professionalName: string;
@@ -31,6 +43,19 @@ export function validateProfessionalDecision(input: ProfessionalDecisionInput): 
   if (input.professionalName.trim().length < 3) errors.push('Informe o nome do responsável técnico.');
   if (input.professionalCouncil.trim().length < 2 || input.professionalRegistration.trim().length < 2) errors.push('Conselho e registro profissional são obrigatórios.');
   if (!input.candidate.contextFingerprint || !input.candidate.catalogVersion) errors.push('A avaliação não contém versão e fingerprint válidos.');
+  if (!input.context || typeof input.context !== 'object' || !Array.isArray(input.evidence) || !Array.isArray(input.criteria)) {
+    errors.push('Snapshot completo de contexto, evidências e critérios é obrigatório.');
+  } else {
+    const expectedFingerprint = createMethodologyCandidateFingerprint(
+      input.candidate.methodId,
+      input.context,
+      input.evidence,
+      input.criteria,
+    );
+    if (expectedFingerprint !== input.candidate.contextFingerprint) {
+      errors.push('Fingerprint não corresponde ao contexto, evidências e critérios apresentados para decisão.');
+    }
+  }
   if (input.candidate.criteriaEvaluations.length === 0) errors.push('Não há avaliações de critérios aprovados para sustentar a decisão.');
   if (input.candidate.missingContext.length || input.candidate.missingEvidence.length
     || input.candidate.unknownEvidence.length || input.candidate.unverifiedEvidence.length
@@ -67,7 +92,14 @@ export async function persistProfessionalMethodologyDecision(input: Professional
     professional_user_id: input.professionalUserId ?? null,
     confirmed_by: user.id, confirmed_at: new Date().toISOString(),
     context_fingerprint: input.candidate.contextFingerprint,
-    evaluation_snapshot: input.candidate,
+    evaluation_snapshot: {
+      ...input.candidate,
+      context: input.context,
+      evidence: input.evidence,
+      criteria: input.criteria,
+      jobUpdatedAt: input.jobUpdatedAt ?? null,
+      propertyUpdatedAt: input.propertyUpdatedAt ?? null,
+    },
     supersedes_decision_id: input.supersedesDecisionId ?? null,
   });
   if (error) throw new Error(`Não foi possível registrar a decisão metodológica: ${error.message}`);
