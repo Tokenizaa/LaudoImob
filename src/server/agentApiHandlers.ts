@@ -1,4 +1,5 @@
 import { getSupabaseAdminClient } from './supabaseAdmin.ts';
+import { isLatestMethodologyDecisionInvalidated } from '../catalog/methodologyDecision.ts';
 import {
   AGENT_TALENT_CATALOG,
   CHIEF_OF_STAFF_ID,
@@ -612,9 +613,16 @@ export async function handleAgentsExecuteTask(
           .eq('id', decisionId).eq('organization_id', orgId).eq('job_id', jobId)
           .eq('method_id', method).eq('decision_status', 'confirmed').maybeSingle();
         if (!decisionError && decision && ['eligible','eligible_with_conditions'].includes(decision.candidate_status)) {
-          const { data: events, error: eventError } = await admin.from('methodology_decision_events')
-            .select('id').eq('organization_id', orgId).eq('decision_id', decisionId).eq('event_type', 'invalidated').limit(1);
-          methodologyDecisionVerified = !eventError && (events ?? []).length === 0;
+          const { data: latestEvent, error: eventError } = await admin.from('methodology_decision_events')
+            .select('id,event_type')
+            .eq('organization_id', orgId)
+            .eq('decision_id', decisionId)
+            .in('event_type', ['invalidated', 'revalidated'])
+            .order('created_at', { ascending: false })
+            .order('id', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          methodologyDecisionVerified = !eventError && !isLatestMethodologyDecisionInvalidated(latestEvent);
         }
       } catch {
         methodologyDecisionVerified = false;
