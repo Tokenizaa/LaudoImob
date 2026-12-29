@@ -135,10 +135,6 @@ type NavKey =
 const NAV_ICONS: Record<DesktopNavKey, typeof LayoutDashboard> = {
   operacao: LayoutDashboard,
   intelligence: BrainCircuit,
-  documents: BookOpen,
-  clients: Users,
-  properties: Home,
-  jobs: FolderKanban,
   tutorials: GraduationCap,
   configuracoes: Settings,
   admin: ShieldCheck,
