@@ -509,6 +509,7 @@ export interface MarketSample {
   transactionType?: 'oferta' | 'transacao';
   totalPrice: number;
   area: number;
+  areaType?: MarketAreaType;
   unitPrice?: number;
   standard?: string;
   conservation?: string;
@@ -644,6 +645,8 @@ export interface MarketListingCandidate {
   publishedAt?: string;
   collectedAt?: string;
   snapshotSha256?: string;
+  sourceSnapshot?: Record<string, unknown>;
+  areaType?: MarketAreaType;
   images?: MarketImage[];
   comparabilityScore?: number;
   validationIssues?: string[];
