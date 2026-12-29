@@ -1,24 +1,39 @@
 import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 
-export type DesktopNavKey = 'operacao' | 'configuracoes';
+export type DesktopNavKey =
+  | 'operacao'
+  | 'intelligence'
+  | 'documents'
+  | 'clients'
+  | 'properties'
+  | 'jobs'
+  | 'tutorials'
+  | 'configuracoes'
+  | 'admin';
 
 export type SidebarKey = DesktopNavKey;
 
-export type MobileNavKey = 'operacao' | 'configuracoes';
+export type MobileNavKey = 'dashboard' | 'clients' | 'intelligence' | 'team' | 'configuracoes';
 
-export type NavKey = DesktopNavKey | MobileNavKey | 'clients' | 'projects' | 'properties' | 'jobs';
+export type NavKey = DesktopNavKey | MobileNavKey | 'projects';
 
-// A navegação principal segue a hierarquia Cliente → Projeto → Imóvel → Trabalho Técnico.
-// Documentos e trabalhos técnicos permanecem acessíveis dentro do contexto operacional,
-// sem ocupar destinos independentes no menu lateral.
-export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string }> = [
+export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string; group?: string }> = [
   { key: 'operacao', label: 'Operação' },
+  { key: 'clients', label: 'Clientes' },
+  { key: 'properties', label: 'Imóveis' },
+  { key: 'jobs', label: 'Trabalhos técnicos' },
+  { key: 'documents', label: 'Central de Documentos' },
+  { key: 'intelligence', label: 'Central de Inteligência' },
+  { key: 'tutorials', label: 'Academia' },
   { key: 'configuracoes', label: 'Configurações' },
 ];
 
 export const MOBILE_BOTTOM_ITEMS: ReadonlyArray<{ key: MobileNavKey; shortLabel: string }> = [
-  { key: 'operacao', shortLabel: 'Operação' },
-  { key: 'configuracoes', shortLabel: 'Configurações' },
+  { key: 'dashboard', shortLabel: 'Painel' },
+  { key: 'clients', shortLabel: 'Clientes' },
+  { key: 'intelligence', shortLabel: 'Inteligência' },
+  { key: 'team', shortLabel: 'Equipe' },
+  { key: 'configuracoes', shortLabel: 'Ajustes' },
 ];
 
 /**
