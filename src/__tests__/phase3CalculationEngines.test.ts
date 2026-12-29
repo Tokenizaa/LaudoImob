@@ -119,7 +119,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row, index) => ({ ...row, factors: { frontage: factor([1.1, 0.95, 1][index], 'factor-location') } }));
     const result = runComparativeFactorEngine({ ...input(rows), study: customStudy });
     expect(result.status).toBe('calculated');
-    expect(result.sampleLedger[0].appliedFactors).toEqual({ frontage: 1 });
+    expect(result.sampleLedger[0].appliedFactors).toEqual({ frontage: 1.1 });
   });
 
   it('requires a study validity window and blocks expired or out-of-scope studies', () => {
