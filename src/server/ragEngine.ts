@@ -179,12 +179,14 @@ export async function embedTextsWithNvidia(params: {
         request_id?: string;
         id?: string;
       };
+      // NVIDIA's NVCF-REQID response header is the authoritative polling ID.
+      // The JSON requestId field can identify the model function rather than this invocation.
       const requestId =
+        response.headers.get('nvcf-reqid') ||
+        response.headers.get('NVCF-REQID') ||
         pending.requestId ||
         pending.request_id ||
-        pending.id ||
-        response.headers.get('nvcf-reqid') ||
-        response.headers.get('NVCF-REQID');
+        pending.id;
       if (!requestId || !/^[0-9a-f-]{36}$/i.test(requestId)) {
         throw new Error('NVIDIA retornou processamento assíncrono sem requestId válido.');
       }
