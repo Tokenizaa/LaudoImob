@@ -202,3 +202,17 @@ O RPC `get_platform_overview_secure()` está aplicado como `SECURITY DEFINER` co
 A leitura direta das tabelas operacionais por Super Admin sem sessão de suporte retorna zero linhas para projetos, clientes, imóveis, trabalhos, laudos e documentos. Não foi criada política de SELECT global para essas tabelas. O acesso detalhado continua restrito ao contexto de suporte com tenant selecionado.
 
 Migração de endurecimento: `20261229163100_harden_secure_platform_overview_definer` (commit `80ccc2a2f2437c32cb035c3a2e4038c203b82f3c`). CI: `52564487151`, 40 arquivos e 342 testes aprovados, TypeScript e build aprovados.
+
+## Atualização — retirada do RPC global legado (29/12/2026)
+
+A observação anterior de que `get_platform_overview()` permanecia temporariamente disponível foi superada após a publicação do frontend que usa exclusivamente `get_platform_overview_secure()`.
+
+- Produção verificada: deployment `dpl_B53DhSk2Axwmptv46TRCkm53T3Qw`, commit `e20848f8e9a16d27cc03cb5e23cf9fad60872594`, estado `READY`.
+- A versão publicada de `SuperAdminWorkspace.tsx` chama somente `get_platform_overview_secure`.
+- Não havia dependências registradas em `pg_depend` para a função legada.
+- Migração aplicada e versionada: `20261229171747_drop_legacy_platform_overview_rpc.sql`.
+- Consulta pós-migração confirmou que `public.get_platform_overview()` não existe mais.
+- A função segura permanece com `SECURITY DEFINER`, `search_path = ''`, execução negada a `anon` e permitida a `authenticated`.
+- Nenhuma tabela, dado operacional, bucket ou objeto foi removido.
+
+A execução E2E autenticada do Super Admin/suporte continua pendente; os specs Playwright estão preparados, mas precisam de uma sessão e credenciais de teste autorizadas para produzir evidência real.
