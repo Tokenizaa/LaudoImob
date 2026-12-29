@@ -94,7 +94,7 @@ export async function executeNationalMarketSearch(criteria: MarketSearchCriteria
   // orchestration. Calling collectNationalMarketEvidence again here caused every
   // source to be queried twice and could create inconsistent candidate sets.
   const base = await executeMarketSearch(criteria);
-  const candidates = deduplicateCandidates(base.candidates).map(attachMarketEvidenceSnapshot);
+  const candidates = base.candidates.map(attachMarketEvidenceSnapshot);
   const counts = summarizeCandidatesCounts(candidates);
   const catalogCount = candidates.filter(
     candidate => candidate.transactionType === 'referencia' || candidate.dataNature === 'outra_referencia',
