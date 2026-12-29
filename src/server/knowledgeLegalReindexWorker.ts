@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { createHash } from 'node:crypto';
 import { getSupabaseAdminClient } from './supabaseAdmin.ts';
 import { extractDocument } from './knowledgeProcessor.ts';
 import { chunkLegalDocument } from './knowledgeLegalIndex.ts';
@@ -13,6 +14,7 @@ type ReindexResult = {
   chunks?: number;
   articleTaggedChunks?: number;
   error?: string;
+  refreshed?: boolean;
 };
 
 export async function handleKnowledgeLegalReindexWorker(req: Request, res: Response): Promise<void> {
@@ -34,6 +36,7 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
     return;
   }
   const batchSize = Math.max(1, Math.min(MAX_REINDEX_BATCH, Number(body.batch_size) || MAX_REINDEX_BATCH));
+  const refreshFromUrl = body.refresh_from_url === true;
   const selectedIds = requestedIds.slice(0, batchSize);
   const db = getSupabaseAdminClient();
   const results: ReindexResult[] = [];
@@ -70,16 +73,103 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         continue;
       }
 
-      const { data: original, error: downloadError } = await db.storage
-        .from(document.storage_bucket)
-        .download(document.storage_path);
-      if (downloadError || !original) {
-        throw new Error(downloadError?.message || 'Falha ao baixar original do Storage.');
+      let filename = String(document.storage_path).split('/').pop() || (String(documentId) + '.html');
+      let sourceMimeType = String(document.mime_type || '');
+      let sourceSha256 = String(document.sha256 || '');
+      let buffer: Buffer;
+      let refreshed = false;
+
+      if (refreshFromUrl) {
+        const sourceUrl = String(document.url_original || '');
+        const parsedUrl = new URL(sourceUrl);
+        const host = parsedUrl.hostname.toLowerCase();
+        const isOfficialHost = host === 'atos.cnj.jus.br' || host === 'planalto.gov.br' || host.endsWith('.planalto.gov.br');
+        if (parsedUrl.protocol !== 'https:' || !isOfficialHost) {
+          throw new Error('Atualização remota bloqueada: a fonte não pertence a um domínio oficial autorizado.');
+        }
+
+        const response = await fetch(sourceUrl, {
+          headers: {
+            'User-Agent': 'LaudoImob-KnowledgeIndexer/1.0',
+            Accept: 'text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8',
+          },
+          redirect: 'follow',
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) {
+          throw new Error('Falha ao atualizar fonte oficial: HTTP ' + response.status + '.');
+        }
+        buffer = Buffer.from(await response.arrayBuffer());
+        if (buffer.length < 120) throw new Error('A fonte oficial retornou um arquivo vazio ou incompleto.');
+
+        sourceMimeType = response.headers.get('content-type') || sourceMimeType || 'text/html';
+        const finalUrl = new URL(response.url || sourceUrl);
+        const urlFilename = decodeURIComponent(finalUrl.pathname.split('/').pop() || '');
+        const extension = urlFilename.match(/\.[a-z0-9]{2,5}$/i)?.[0];
+        filename = urlFilename || filename;
+        if (!extension) filename += sourceMimeType.includes('pdf') ? '.pdf' : '.html';
+        sourceSha256 = createHash('sha256').update(buffer).digest('hex');
+
+        const bucket = String(document.storage_bucket);
+        const sourceId = String(document.source_id || documentId);
+        const newStoragePath = 'legal/' + sourceId + '/' + sourceSha256 + '_' + filename;
+
+        const { error: uploadError } = await db.storage
+          .from(bucket)
+          .upload(newStoragePath, buffer, { contentType: sourceMimeType, upsert: true });
+        if (uploadError) throw new Error('Falha ao preservar original atualizado: ' + uploadError.message);
+
+        if (document.sha256 && document.storage_path) {
+          const { data: oldVersion, error: versionCheckError } = await db
+            .from('knowledge_legal_document_versions')
+            .select('id')
+            .eq('document_id', documentId)
+            .eq('sha256', document.sha256)
+            .maybeSingle();
+          if (versionCheckError) throw new Error(versionCheckError.message);
+          if (!oldVersion) {
+            const { error: versionInsertError } = await db.from('knowledge_legal_document_versions').insert({
+              document_id: documentId,
+              versao: document.versao || ('snapshot-' + String(document.sha256).slice(0, 12)),
+              texto_consolidado: Boolean(document.texto_consolidado),
+              norma_modificadora: null,
+              data_publicacao: document.data_publicacao,
+              url_original: document.url_original,
+              sha256: document.sha256,
+              storage_bucket: document.storage_bucket,
+              storage_path: document.storage_path,
+            });
+            if (versionInsertError) throw new Error('Falha ao preservar versão anterior: ' + versionInsertError.message);
+          }
+        }
+
+        const documentPatch: Record<string, unknown> = {
+          sha256: sourceSha256,
+          storage_path: newStoragePath,
+          mime_type: sourceMimeType,
+          tamanho_bytes: buffer.length,
+        };
+        if (finalUrl.pathname.toLowerCase().includes('compilada')) {
+          documentPatch.texto_consolidado = true;
+          documentPatch.versao = 'Texto oficial consolidado';
+        }
+        const { error: updateSourceError } = await db
+          .from('knowledge_legal_documents')
+          .update(documentPatch)
+          .eq('id', documentId);
+        if (updateSourceError) throw new Error('Falha ao atualizar metadados do original: ' + updateSourceError.message);
+        refreshed = true;
+      } else {
+        const { data: original, error: downloadError } = await db.storage
+          .from(document.storage_bucket)
+          .download(document.storage_path);
+        if (downloadError || !original) {
+          throw new Error(downloadError?.message || 'Falha ao baixar original do Storage.');
+        }
+        buffer = Buffer.from(await original.arrayBuffer());
       }
 
-      const filename = String(document.storage_path).split('/').pop() || (String(documentId) + '.html');
-      const buffer = Buffer.from(await original.arrayBuffer());
-      const extracted = await extractDocument(buffer, String(document.mime_type || ''), filename);
+      const extracted = await extractDocument(buffer, sourceMimeType, filename);
       const normalizedText = extracted.textoIntegral.replace(/\s+/g, ' ').trim();
 
       if (
@@ -122,7 +212,7 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         metadados: {
           ...chunk.metadados,
           chunkerVersion: 'legal-article-v2',
-          originalSha256: document.sha256,
+          originalSha256: sourceSha256,
         },
         embedding: null,
         embedding_model: null,
@@ -139,6 +229,7 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         status: 'reindexed',
         chunks: chunkInputs.length,
         articleTaggedChunks,
+        refreshed,
       });
     } catch (error) {
       results.push({
