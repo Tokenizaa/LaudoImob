@@ -372,3 +372,5 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     formulaTrace,
   };
 }
+
+// Phase 3.1: versioned study scope, provenance and professional review gates are explicit by design.
