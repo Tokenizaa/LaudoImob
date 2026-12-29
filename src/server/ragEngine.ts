@@ -6,9 +6,9 @@ import type {
 } from '../types/domain.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
-export const DEFAULT_NVIDIA_EMBED_MODEL = 'snowflake/arctic-embed-l';
+export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/llama-3.2-nv-embedqa-1b-v2';
 export const DEFAULT_NVIDIA_RERANK_MODEL = 'nvidia/nemotron-3.5-rerank-8b';
-export const DEFAULT_NVIDIA_EMBED_URL = 'https://ai.api.nvidia.com/v1/retrieval/snowflake/arctic-embed-l/embeddings';
+export const DEFAULT_NVIDIA_EMBED_URL = 'https://integrate.api.nvidia.com/v1/embeddings';
 export const DEFAULT_NVIDIA_RERANK_URL =
   'https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking';
 
@@ -157,7 +157,6 @@ export async function embedTextsWithNvidia(params: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
       Authorization: `Bearer ${params.apiKey}`,
-      'NVCF-POLL-SECONDS': '20',
     };
     let response = await fetch(url.toString(), {
       method: 'POST',
