@@ -1,6 +1,6 @@
 # Fase 3 — Plano Mestre de Execução do Motor de Cálculo
 
-**Status:** preparação técnica e auditoria preliminar concluídas; implementação ainda não iniciada por este plano.  
+**Status:** execução inicial em andamento. Contrato canônico e motores isolados existem; persistência de snapshots determinísticos foi adicionada ao Supabase e à camada de serviço. Onda 3.0 permanece aberta até validação transacional, teste de integridade e integração comprovada do chamador real.  
 **Repositório:** `Tokenizaa/LaudoImob`, branch `main`.  
 **Módulo:** 3 de 5 do Núcleo Técnico Determinístico.  
 **Dependências:** Biblioteca de Conhecimento (Fase 1), Catálogo Metodológico 1.2.0 (Fase 2), contratos de dados de mercado e persistência Supabase.
@@ -184,14 +184,14 @@ Não replicar automaticamente algoritmos, tabelas, dados, interfaces ou afirmaç
 
 | Onda | Entrega | Evidência de encerramento |
 |---|---|---|
-| 3.0 — Contratos e baseline | **Em andamento:** contrato canônico versionado, canonicalização determinística e SHA-256 síncrono adicionados; envelope de execução e ledger de etapas tipados. Falta mapear todos os consumidores, persistência e integração histórica. | Testes SHA-256/canonicalização + inventário completo de consumidores, schema e persistência |
+| 3.0 — Contratos e baseline | **Em andamento:** contrato canônico, canonicalização e SHA-256; mapeamento dos pontos centrais (motor legado, `CalculationRecord`, `listCalculations`/`saveCalculation`, decisão metodológica e gate de emissão); colunas de snapshot e API `saveDeterministicCalculation` aplicadas ao Supabase. Legado preservado. Falta prova transacional de gravação/leitura/fingerprint e confirmar o consumidor operacional que deve chamar a nova API. | Inventário de consumidores fechado, teste de round-trip no Supabase, integridade SHA-256, imutabilidade e compatibilidade histórica demonstradas |
 | 3.1 — Comparativo por fatores | **Primeira implementação isolada:** exige fatores explícitos, justificativa, fonte e aplicabilidade; bloqueia defaults silenciosos; preserva ledger e exclusões humanas sem descarte estatístico automático. Ainda falta integração com amostras reais, critérios normativos verificados e validação profissional. | Fixtures independentes, matriz de cenários, revisão normativa e E2E integrado |
 | 3.2 — Inferência estatística | **Primeira implementação isolada:** OLS por QR Householder, bloqueio de posto deficiente, coeficientes/erros-padrão, R², R² ajustado, RMSE/MAE, resíduos, alavancagem, Cook, VIF, faixa observada e intervalo da média. Ainda falta diagnóstico completo de pressupostos, validação independente ampla, regra normativa e integração. | Fixtures independentes ampliadas, comparação com software estatístico, diagnóstico de pressupostos, revisão profissional e E2E |
 | 3.3 — Evolutivo | Terreno, custos, componentes, depreciação e comercialização | Casos de referência com cada parcela auditável |
 | 3.4 — Involutivo | Aproveitamento eficiente e fluxo de caixa por período | Fluxos reconciliados, cenários e sensibilidade |
 | 3.5 — Renda | Capitalização direta e FCD com fluxo, taxas e valor terminal | Casos independentes e reconciliação de taxas/períodos |
 | 3.6 — Custo | Comparação direta e quantificação de custo | Composições, fontes, unidades e memórias testadas |
-| 3.7 — Persistência e memória | Snapshots imutáveis, hashes, versionamento, auditoria e RLS | Testes transacionais, isolamento e reprodução de versão histórica |
+| 3.7 — Persistência e memória | Complementar a fundação criada em 3.0: round-trip completo, histórico reproduzível, auditoria, RLS, isolamento e reconciliação com documentos | Testes transacionais, isolamento e reprodução de versão histórica |
 | 3.8 — Integração e UX | Workspace de cálculo dentro do trabalho, gráficos, memória e revisão profissional | E2E dos métodos, fluxo real e dossiê/relatório coerentes |
 | 3.9 — Gate final | Regras de bloqueio e reconciliação com Catálogo, Motor Documental e Quality Gate | CI, testes matemáticos independentes, E2E autenticado e aceite profissional |
 
@@ -278,3 +278,37 @@ A fase só será declarada concluída quando:
 - O hash SHA-256 foi implementado em código puro síncrono para compatibilidade do contrato atual; deve ser confrontado com vetores oficiais adicionais e implementação independente.
 - **CI validada para o commit de código `8e51d98e38606bcfc88a33b23d093ad76a742c51`:** TypeScript aprovado; 43 arquivos de teste e 380 testes aprovados; build de produção aprovado. Run GitHub Actions `52623081745`. Isso valida compilação e fixtures da primeira entrega, não certifica aderência normativa nem encerra as ondas 3.0–3.2. Nenhuma destas ondas está declarada concluída.
 
+
+
+## 14. Diário de execução — fechamento técnico parcial da onda 3.0
+
+**Schema Supabase aplicado**
+- Migração `20261229220828_deterministic_calculation_snapshot_persistence`.
+- Migração `20261229220829_harden_deterministic_calculation_snapshot_constraints`.
+- A tabela `public.calculations` agora comporta contrato/canonicalização/hash, motor e versão, modelo e versão, catálogo metodológico, data de referência, instante de execução, estado, fingerprints SHA-256, snapshot de entrada, referências, decisões humanas e etapas.
+- As linhas históricas permanecem intactas: colunas novas aceitam `NULL` no legado e não foi fabricado snapshot retroativo.
+- Constraint valida a coerência entre metadados e JSONB; trigger impede alterar snapshot, referências, decisões, etapas e fingerprints depois da gravação.
+
+**Código**
+- `src/lib/dataService.ts`: adicionada `saveDeterministicCalculation`, com validação de versão do catálogo/decisão confirmada, método, data de referência, referências únicas, etapas ordenadas e referências cruzadas; calcula SHA-256 canônico de entrada e saída e grava o pacote completo.
+- `listCalculations` já lê `select('*')` e converte snake_case para camelCase, portanto passa a devolver os campos novos sem quebrar a leitura histórica.
+- `saveCalculation` permanece como caminho legado para não falsificar proveniência nem quebrar registros anteriores. Novas integrações dos motores devem chamar `saveDeterministicCalculation`.
+- `src/types/domain.ts`: `CalculationRecord` ampliado com os campos de proveniência persistida.
+
+**Mapa confirmado dos consumidores e contratos**
+- `src/engine/valuationEngine.ts`: motor legado; resultados têm `inputHash` FNV-1a, `calculatedAt`, `formulaTrace` e métricas por método. Não foi alterado nem declarado substituído.
+- `src/engine/calculationCore.ts`: contrato do snapshot, referência de entrada, etapa de cálculo e envelope de execução.
+- `src/types/domain.ts`: `CalculationRecord`, representação de domínio consumida pela persistência.
+- `src/lib/dataService.ts`: `listCalculations` e `saveCalculation` são a fronteira atual de leitura/gravação; a nova API determinística foi adicionada ao lado do legado.
+- `src/catalog/methodologyDecision.ts` e `src/domains/operacao/MethodologyWorkspace.tsx`: decisão profissional confirmada e vinculada ao trabalho/método; a nova persistência confere também a versão do catálogo.
+- `src/App.tsx` e `src/domains/operacao/OperationFoundationView.tsx`: roteamento e workspace operacional; o workspace metodológico é visível, mas não se deve confundi-lo com um workspace de cálculo integrado.
+- `supabase/migrations/20261227183000_require_current_calculation_snapshot_before_issue.sql` e gates subsequentes: emissão consulta a memória salva e compara amostras/fatores atuais com o snapshot existente em resultados. A nova estrutura não remove nem enfraquece esse gate.
+
+**Pendências que mantêm 3.0 aberta**
+1. Executar teste transacional real de insert/read/hash e tentativa de mutação com rollback, usando contexto de decisão metodológica válido.
+2. Provar round-trip de `CalculationSnapshot` e `CalculationStep[]` pela camada TypeScript/Supabase.
+3. Fechar o inventário de todos os call sites operacionais de gravação e conectar o chamador efetivo à nova API sem migrar automaticamente resultados legados.
+4. Validar a compatibilidade com o gate de emissão e com os cálculos já registrados.
+5. CI do commit `ff7efb73701c5e7777ff67eec70ff17c5cfeabb5` foi disparada; resultado ainda pendente no momento desta atualização.
+
+**Regra:** existência de colunas e função de persistência não equivale a integração de ponta a ponta. A onda 3.0 só fecha após evidência de gravação, leitura, integridade e consumo operacional.
