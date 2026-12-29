@@ -179,5 +179,6 @@ A migração `20261229172705_methodology_decision_fail_closed_and_calculation_up
 - a rota de agentes consulta o evento mais recente, ordenado por `created_at` e `id`, para que uma revalidação válida volte a permitir o cálculo;
 - o trigger de cálculo agora roda em todo `UPDATE`, além de `INSERT`, impedindo alterações em campos não metodológicos que contornassem a validação;
 - a restrição de severidade do banco foi alinhada aos valores reais do contrato TypeScript (`requirement`, `preference`, `condition`, `hard_blocker` e `informational`).
+- a migração `20261229173025_validate_methodology_decision_snapshot_shape.sql` acrescenta trigger que exige snapshot objeto, objetivo compatível com o catálogo, campos/fingerprint correspondentes e arrays explícitos vazios para lacunas, conflitos e pendências.
 
-**Validação no Supabase:** migração aplicada como `20261229172705`; política e trigger consultados no catálogo PostgreSQL; tentativa autenticada de inserir decisão elegível com snapshot forjado foi recusada; contagem de decisões permaneceu zero após rollback.
+**Validação no Supabase:** migração aplicada como `20261229172705`; política e trigger consultados no catálogo PostgreSQL; tentativas transacionais com snapshot incompleto e decisão forjada foram recusadas; invalidação bloqueou cálculo, revalidação restaurou o fluxo, atualização não metodológica foi validada pelo trigger e todos os fixtures foram revertidos (zero registros de teste remanescentes).
