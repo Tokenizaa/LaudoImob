@@ -358,7 +358,7 @@ export function chunkExtractedDocument(
           flush();
           buffer = overlap;
         }
-        buffer = block ? (buffer ? `${buffer}\\n${block}` : block) : buffer;
+        buffer = block ? (buffer ? `${buffer}\n${block}` : block) : buffer;
         if (buffer.length > MAX_CHUNK_CHARS * 1.5 && block.length > 0) {
           flush();
           buffer = block;
