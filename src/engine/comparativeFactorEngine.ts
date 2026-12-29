@@ -234,7 +234,7 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   const aggregateFactors: number[] = [];
 
   for (const sample of input.samples) {
-    const before = warnings.length;
+    const blockingWarningsBefore = warnings.filter((warning) => warning.severity === 'blocking').length;
     const sampleRefs = new Set(sample.sourceReferenceIds ?? []);
     if (!sample.id?.trim() || !sample.code?.trim()) {
       warnings.push({ code: 'SAMPLE_IDENTITY_INVALID', severity: 'blocking', message: 'Toda amostra precisa de identificador e código únicos.', sampleId: sample.id });
@@ -300,7 +300,7 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     if (exclusion && (!exclusion.reason.trim() || !exclusion.actorId.trim())) {
       warnings.push({ code: 'EXCLUSION_NOT_APPROVED', severity: 'blocking', message: `Amostra ${sample.id}: decisão de exclusão incompleta.`, sampleId: sample.id });
     }
-    if (warnings.length > before) continue;
+    if (warnings.filter((warning) => warning.severity === 'blocking').length > blockingWarningsBefore) continue;
 
     const rawUnitValue = sample.totalPrice / sample.area;
     const offerAdjustedUnitValue = sample.transactionType === 'oferta'

@@ -180,6 +180,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     ];
     const result = runComparativeFactorEngine({ ...input(rows), study: { ...study, similarityRange: { minimum: 0.5, maximum: 2, sourceReferenceId: 'study-1' } } });
     expect(result.status).toBe('pending_review');
+    expect(result.sampleLedger).toHaveLength(3);
     expect(result.warnings.some((warning) => warning.code === 'FACTOR_OUTSIDE_SIMILARITY_RANGE')).toBe(true);
     expect(result.estimateUnitValue).toBeNull();
   });
