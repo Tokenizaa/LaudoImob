@@ -91,3 +91,24 @@ Um resultado só pode ser usado no laudo quando sua execução é reproduzível,
 ## Fora de escopo
 
 O motor não pesquisa mercado, não decide o método sozinho, não escreve laudo, não atribui grau normativo automaticamente e não libera emissão.
+
+
+## Auditoria preliminar — preparação da Fase 3
+
+A auditoria estática inicial do arquivo `src/engine/valuationEngine.ts` (1.165 linhas) e de `src/__tests__/valuationEngine.test.ts` identificou pontos que precisam ser resolvidos antes de habilitar resultados para emissão:
+
+- o hash atual é FNV-1a de 32 bits sobre `JSON.stringify`, e não hash criptográfico de snapshot canônico;
+- o resultado matemático incorpora `calculatedAt`, misturando cálculo puro com metadados de execução;
+- o tratamento por fatores preenche fatores ausentes com 1,0 e aplica saneamento fixo de ±30%;
+- a quantidade mínima genérica de três amostras não substitui o enquadramento por tratamento, tipologia e grau;
+- a regressão usa inversão de matriz normal e não expõe o conjunto completo de diagnósticos estatísticos;
+- o enquadramento de fundamentação usa heurísticas de quantidade e R², não uma tabela normativa integral verificada;
+- o evolutivo usa uma tabela de depreciação fixa e um conjunto limitado de premissas;
+- o involutivo calcula residual estático e o desconta em um único ponto temporal, sem fluxo por período;
+- a capitalização de renda presume NOI constante e oferece FCD simplificado;
+- comparação direta de custo e quantificação de custo ainda não têm motores;
+- a memória é predominantemente uma lista de textos `formulaTrace`, insuficiente como ledger matemático estruturado.
+
+Esses pontos são achados de revisão de código, não declaração de que todo resultado atual esteja incorreto. Até a revisão matemática e normativa, os modelos devem ser tratados como implementação preliminar/experimental e não receber certificação automática.
+
+O documento [Plano Mestre de Execução da Fase 3](03-PLANO-EXECUCAO-MOTOR-CALCULO.md) especifica escopo, arquitetura, referências, benchmarking, ondas 3.0–3.9 e critérios de encerramento. A implementação deverá começar pelo baseline dos contratos e pela validação independente, sem refatoração cega do motor atual.
