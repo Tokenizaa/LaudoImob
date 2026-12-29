@@ -6,6 +6,9 @@ import {
   type FactorStudyDefinition,
 } from '../engine/comparativeFactorEngine.ts';
 import {
+  CALCULATION_CONTRACT_VERSION,
+  CANONICALIZATION_VERSION,
+  HASH_ALGORITHM,
   fingerprintCalculationInput,
   type CalculationInputReference,
   type CalculationSnapshot,
@@ -100,7 +103,7 @@ export async function saveFactorStudyDraft(
 
   if (existing) {
     if (existing.status !== 'draft') throw new Error('Estudo confirmado é imutável. Crie uma nova versão.');
-    const { error } = await client
+    const { data, error } = await client
       .from('valuation_factor_studies')
       .update({
         version: payload.version,
@@ -348,9 +351,9 @@ export async function executeComparativeFactorCalculation(
   ];
 
   const snapshot: CalculationSnapshot = {
-    contractVersion: 'calculation-contract/1.0.0',
-    canonicalizationVersion: 'canonical-json/1.0.0',
-    hashAlgorithm: 'SHA-256',
+    contractVersion: CALCULATION_CONTRACT_VERSION,
+    canonicalizationVersion: CANONICALIZATION_VERSION,
+    hashAlgorithm: HASH_ALGORITHM,
     engineId: 'comparative-factor-engine',
     engineVersion: FACTOR_ENGINE_VERSION,
     modelId: study.id,
