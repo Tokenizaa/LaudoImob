@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber } from '../server/portalCollectors';
+import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown } from '../server/portalCollectors';
 import type { RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
@@ -142,6 +142,44 @@ describe('portalCollectors — utilitários de extração pura', () => {
     expect(listing?.images?.[0].isMain).toBe(true);
   });
 
+  it('parses the portal documented search endpoint without inventing area semantics', () => {
+    const markdown = [
+      '# Search results for: apartamento à venda em Porto Alegre RS',
+      'Fonte: Chaves na Mão, anúncios ativos consultados agora.',
+      '## Apartamento 2 dormitórios no Bom Fim',
+      '- URL: https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-bom-fim-RS420000/id-29955684/',
+      '- Preço: R$ 420.000',
+      '- Local: Bom Fim, Porto Alegre/RS',
+      '- Tipo: Apartamento, venda',
+      '- Características: 3 quartos · 2 banheiros · 1 vaga · 87,2 m²',
+    ].join('\n');
+    const listings = parseChavesNaMaoSearchMarkdown(markdown, {
+      propertyCategory: 'urbano',
+      propertyType: 'Apartamento',
+      city: 'Porto Alegre',
+      state: 'RS',
+      radiusKm: 5,
+      minSamples: 6,
+      transactionFilter: 'todos',
+    });
+    expect(listings).toHaveLength(1);
+    expect(listings[0]).toMatchObject({
+      providerId: 'chavesnamao',
+      dataNature: 'anuncio',
+      transactionType: 'oferta',
+      totalPrice: 420000,
+      area: 87.2,
+      areaType: 'nao_identificada',
+      neighborhood: 'Bom Fim',
+      city: 'Porto Alegre',
+      state: 'RS',
+      bedrooms: 3,
+      bathrooms: 2,
+      parkingSpaces: 1,
+      externalId: '29955684',
+    });
+  });
+
   it('collects public portal listings through Firecrawl HTTP without launching a browser', async () => {
     const criteria = {
       propertyCategory: 'urbano' as const,
@@ -164,6 +202,14 @@ describe('portalCollectors — utilitários de extração pura', () => {
         return new Response('<a class="result__a" href="https://' + host + listingPath + '">Anúncio público</a>', { status: 200 });
       }
       if (url.endsWith('/robots.txt')) return new Response('', { status: 404 });
+      if (url.includes('chavesnamao.com.br/.well-known/search')) return new Response([
+        '## Apartamento teste no Bom Fim',
+        '- URL: https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-bom-fim-RS420000/id-29955684/',
+        '- Preço: R$ 420.000',
+        '- Local: Bom Fim, Porto Alegre/RS',
+        '- Tipo: Apartamento, venda',
+        '- Características: 2 quartos · 1 banheiro · 1 vaga · 80 m²',
+      ].join('\\n'), { status: 200 });
       if (url === 'https://api.firecrawl.dev/v2/scrape') {
         const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
         requests.push({ url, body });
@@ -178,9 +224,9 @@ describe('portalCollectors — utilitários de extração pura', () => {
     try {
       const result = await collectNationalPortalListings(criteria);
       expect(result.listings).toHaveLength(3);
-      expect(result.providers.map((provider) => provider.providerId)).toEqual(['quintoandar', 'chavesnamao', 'imovelweb']);
+      expect(result.providers.map((provider) => provider.providerId)).toEqual(['chavesnamao', 'quintoandar', 'imovelweb']);
       expect(result.providers.every((provider) => provider.status === 'sucesso')).toBe(true);
-      expect(requests).toHaveLength(3);
+      expect(requests).toHaveLength(2);
       expect(requests.every((request) => request.body?.proxy === 'auto')).toBe(true);
       expect(requests.every((request) => (request.body?.location as Record<string, unknown>)?.country === 'BR')).toBe(true);
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('playwright'))).toBe(false);
