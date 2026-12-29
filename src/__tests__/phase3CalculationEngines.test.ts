@@ -116,7 +116,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
 
   it('does not require a universal location/conservation/area factor list', () => {
     const customStudy = { ...study, factors: [{ id: 'frontage', label: 'Testada', unit: 'm', required: true, applicability: 'Testada relevante para terrenos.' }] };
-    const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row) => ({ ...row, factors: { frontage: factor(1, 'factor-location') } }));
+    const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row, index) => ({ ...row, factors: { frontage: factor([1.1, 0.95, 1][index], 'factor-location') } }));
     const result = runComparativeFactorEngine({ ...input(rows), study: customStudy });
     expect(result.status).toBe('calculated');
     expect(result.sampleLedger[0].appliedFactors).toEqual({ frontage: 1 });
@@ -133,7 +133,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     rows[0] = { ...rows[0], transactionType: 'oferta' };
     expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
     rows[0] = { ...rows[0], offerAdjustment: { value: 0.9, justification: 'Pesquisa de negociação local.', sourceReferenceId: 'factor-location' } };
-    expect(runComparativeFactorEngine(input(rows)).status).toBe('calculated');
+    expect(runComparativeFactorEngine({ ...input(rows), homogenizationReview: { accepted: true, reason: 'Estudo comparativo revisado e justificado.', actorId: 'professional-1' } }).status).toBe('calculated');
     rows[1] = { ...rows[1], offerAdjustment: { value: 0.95, justification: 'Não permitido.', sourceReferenceId: 'factor-location' } };
     expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
   });
