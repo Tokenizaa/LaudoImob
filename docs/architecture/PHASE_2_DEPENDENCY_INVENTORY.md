@@ -190,3 +190,6 @@ O RPC não retorna linhas operacionais de clientes, imóveis, projetos, trabalho
 ### Validação
 
 GitHub Actions `52563716046`: TypeScript, 40 arquivos/342 testes e build Vite aprovados. Os testes Playwright foram atualizados para a navegação atual, mas ainda não foram executados com autenticação real. A produção não recebeu a versão atual porque a Vercel recusou novo deployment por limite diário de API no plano Free.
+
+
+Commits de remoção verificados: `a9d8b2abe7a469ba61ef35885b0557fb01b85c61` (componentes legados) e `3078583e619653b3a1b74663b0ec17eeb6721eee` (rotas HTTP sem consumidores ativos). A suíte E2E foi realinhada no commit `d1794554f857bdadf913a6851bb23c2fd2ef15da`.
