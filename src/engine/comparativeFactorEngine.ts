@@ -191,7 +191,14 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 2) {
     warnings.push({ code: 'SAMPLE_POLICY_INVALID', severity: 'blocking', message: 'O estudo deve declarar um mínimo operacional de amostras de pelo menos duas observações, com referência de suporte. Esse mínimo não equivale a grau de fundamentação.' });
   }
-  if (!Array.isArray(study.factors) || study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length) {
+  if (!['multiplicative', 'sum_of_deviations'].includes(study.aggregationRule)) {
+    warnings.push({ code: 'FACTOR_AGGREGATION_RULE_INVALID', severity: 'blocking', message: 'A regra de agregação precisa ser explicitamente definida pelo estudo.' });
+  }
+  if (!['arithmetic_mean', 'median'].includes(study.centralTendency)) {
+    warnings.push({ code: 'CENTRAL_TENDENCY_INVALID', severity: 'blocking', message: 'A medida de tendência central precisa ser explicitamente definida pelo estudo.' });
+  }
+  if (!Array.isArray(study.factors) || study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length
+    || study.factors.some((factor) => !factor.id.trim() || !factor.label.trim() || !factor.unit.trim() || !factor.applicability.trim())) {
     warnings.push({ code: 'FACTOR_DEFINITIONS_INVALID', severity: 'blocking', message: 'O estudo deve definir ao menos um fator, com identificadores únicos.' });
   }
   if (!Array.isArray(input.samples) || input.samples.length === 0) {
@@ -326,8 +333,6 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     if (!review?.accepted || !review.reason.trim() || !review.actorId.trim()) {
       status = 'pending_review';
       warnings.push({ code: 'HOMOGENIZATION_NOT_DEMONSTRATED', severity: 'review', message: 'O conjunto de fatores não reduziu o coeficiente de variação frente à base anterior aos fatores. A execução exige análise e decisão profissional; o motor não escolhe outro conjunto automaticamente.' });
-    } else {
-      warnings.push({ code: 'HOMOGENIZATION_EXCEPTION_ACCEPTED', severity: 'info', message: `A não redução da dispersão foi aceita pelo responsável: ${review.reason}` });
     }
   }
 
