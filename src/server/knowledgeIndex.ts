@@ -61,15 +61,8 @@ export async function indexDocumentFile(
     const existing = await getKnowledgeDocument(existingId);
     if (existing?.status_processamento === 'indexado') {
       const persistedChunks = await listKnowledgeChunksByDocument(existingId);
-      const embeddingsComplete =
-        persistedChunks.length > 0 &&
-        persistedChunks.every((chunk) =>
-          Array.isArray(chunk.embedding) &&
-          chunk.embedding.length > 0 &&
-          Boolean(chunk.embeddingModel),
-        );
-
-      if (embeddingsComplete) {
+      // Embeddings são opcionais: chunks existentes já tornam o documento pesquisável.
+      if (persistedChunks.length > 0) {
         await recordProcessingHistory({
           execution_id: executionId,
           source_id: source.id,
@@ -80,13 +73,12 @@ export async function indexDocumentFile(
           tempo_processamento_ms: Date.now() - t0,
           metadados: {
             url: file.url,
-            motivo: 'sha256_ja_indexado_com_embeddings',
+            motivo: 'sha256_ja_indexado_com_chunks_pesquisaveis',
             chunks: persistedChunks.length,
           },
         });
         return { chunksIndexed: 0, skippedDuplicate: true };
       }
-
       await recordProcessingHistory({
         execution_id: executionId,
         source_id: source.id,
@@ -171,7 +163,7 @@ export async function indexDocumentFile(
   const documentId = documentRow.id;
 
   // 5. Embeddings (opcional: depende de NVIDIA_API_KEY real)
-  const apiKey = apiKeyFromEnv();
+  const apiKey = process.env.KNOWLEDGE_ENABLE_EMBEDDINGS === 'true' ? apiKeyFromEnv() : undefined;
   let embeddingModel: string | null = null;
   let vectors: number[][] | null = null;
 
