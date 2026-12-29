@@ -15,7 +15,6 @@ import {
   Settings,
   ShieldCheck,
   Users,
-  BrainCircuit,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
