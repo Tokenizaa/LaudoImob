@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isLatestMethodologyDecisionInvalidated,
   isMethodologyDecisionCompatible,
   validateProfessionalDecision,
   type ProfessionalDecisionInput,
@@ -27,6 +28,11 @@ const validInput: ProfessionalDecisionInput = {
 };
 
 describe('professional methodology decision', () => {
+  it('uses the latest event so revalidation restores a previously invalidated decision', () => {
+    expect(isLatestMethodologyDecisionInvalidated({ event_type: 'invalidated' })).toBe(true);
+    expect(isLatestMethodologyDecisionInvalidated({ event_type: 'revalidated' })).toBe(false);
+    expect(isLatestMethodologyDecisionInvalidated(null)).toBe(false);
+  });
   it('accepts a complete eligible decision with professional identification', () => {
     expect(validateProfessionalDecision(validInput)).toEqual([]);
   });
