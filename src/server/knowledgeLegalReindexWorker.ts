@@ -224,7 +224,7 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         embedding_model: null,
       }));
 
-      if (refreshFromUrl && (document as Record<string, unknown>).__pendingVersionSnapshot) {
+      if (refreshed && (document as Record<string, unknown>).__pendingVersionSnapshot) {
         const { data: oldVersion, error: versionCheckError } = await db
           .from('knowledge_legal_document_versions')
           .select('id')
@@ -253,7 +253,7 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
       await replaceLegalDocumentChunks(documentId, chunkInputs);
 
       const pendingPatch = (document as Record<string, unknown>).__pendingDocumentPatch as Record<string, unknown> | undefined;
-      if (refreshFromUrl && pendingPatch) {
+      if (refreshed && pendingPatch) {
         const { error: updateSourceError } = await db
           .from('knowledge_legal_documents')
           .update(pendingPatch)
