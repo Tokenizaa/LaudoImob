@@ -433,3 +433,5 @@ export async function executeComparativeFactorCalculation(
     result,
   };
 }
+
+// Phase 3.1 integration: confirmed factor study + explicit market sample set -> deterministic calculation snapshot.
