@@ -1,13 +1,36 @@
 import { fingerprintCalculationInput } from './calculationCore';
 
-export const FACTOR_ENGINE_VERSION = 'comparative-factors/1.0.0';
+export const FACTOR_ENGINE_VERSION = 'comparative-factors/2.0.0';
 
-export interface ExplicitFactor {
-  value: number;
-  justification: string;
+export type FactorAggregationRule = 'multiplicative' | 'sum_of_deviations';
+export type CentralTendencyRule = 'arithmetic_mean' | 'median';
+
+export interface FactorStudyDefinition {
+  id: string;
+  version: string;
   sourceReferenceId: string;
-  applicability: string;
+  sourceLabel: string;
+  policyReferenceId: string;
+  propertyCategory: 'urbano' | 'rural';
+  propertyType: string;
+  regionCodes: string[];
+  validFrom: string;
+  validUntil: string;
+  aggregationRule: FactorAggregationRule;
+  centralTendency: CentralTendencyRule;
+  minimumIncludedSamples: number;
+  factors: Array<{
+    id: string;
+    label: string;
+    unit: string;
+    required: boolean;
+    applicability: string;
+  }>;
 }
+
+export type FactorApplication =
+  | { status: 'applied'; value: number; justification: string; sourceReferenceId: string }
+  | { status: 'not_applicable'; reason: string };
 
 export interface FactorSampleInput {
   id: string;
@@ -15,26 +38,37 @@ export interface FactorSampleInput {
   totalPrice: number;
   area: number;
   transactionType: 'oferta' | 'transacao';
-  factors: {
-    offer?: ExplicitFactor;
-    location: ExplicitFactor;
-    conservation: ExplicitFactor;
-    area: ExplicitFactor;
+  collectionDate: string;
+  propertyCategory: 'urbano' | 'rural';
+  propertyType: string;
+  regionCode: string;
+  factors: Record<string, FactorApplication>;
+  offerAdjustment?: {
+    value: number;
+    justification: string;
+    sourceReferenceId: string;
   };
   excluded?: boolean;
-  exclusionReason?: string;
   sourceReferenceIds: string[];
 }
 
 export interface FactorEngineInput {
-  subjectArea: number;
+  study: FactorStudyDefinition;
+  subject: {
+    area: number;
+    propertyCategory: 'urbano' | 'rural';
+    propertyType: string;
+    regionCode: string;
+    referenceDate: string;
+  };
   samples: FactorSampleInput[];
   approvedExclusions?: Array<{ sampleId: string; reason: string; actorId: string }>;
+  homogenizationReview?: { accepted: boolean; reason: string; actorId: string };
 }
 
 export interface FactorEngineResult {
   engineVersion: typeof FACTOR_ENGINE_VERSION;
-  status: 'calculated' | 'blocked';
+  status: 'calculated' | 'pending_review' | 'blocked';
   inputFingerprint: string;
   estimateUnitValue: number | null;
   estimateTotalValue: number | null;
@@ -42,99 +76,286 @@ export interface FactorEngineResult {
     id: string;
     code: string;
     rawUnitValue: number;
+    offerAdjustedUnitValue: number;
     appliedFactors: Record<string, number>;
-    totalFactor: number;
+    aggregateFactor: number;
     homogenizedUnitValue: number;
     included: boolean;
     exclusionReason?: string;
     sourceReferenceIds: string[];
   }>;
-  estimateStatistics: { count: number; mean: number; standardDeviation: number; coefficientOfVariationPct: number } | null;
+  estimateStatistics: {
+    count: number;
+    mean: number;
+    median: number;
+    standardDeviation: number;
+    coefficientOfVariationPct: number;
+    originalCoefficientOfVariationPct: number;
+    homogenizationCoefficientOfVariationPct: number;
+    dispersionReductionPct: number;
+    centralTendency: CentralTendencyRule;
+  } | null;
   warnings: Array<{ code: string; severity: 'info' | 'review' | 'blocking'; message: string; sampleId?: string }>;
-  formulaTrace: Array<{ sequence: number; expression: string; result: number; unit: string }>;
+  formulaTrace: Array<{ sequence: number; expression: string; result: number; unit: string; sourceReferenceIds: string[] }>;
 }
 
-function validFactor(name: string, factor: ExplicitFactor | undefined, sampleId: string): string | null {
-  if (!factor) return `Amostra ${sampleId}: fator ${name} ausente; não será presumido como 1,00.`;
-  if (!Number.isFinite(factor.value) || factor.value <= 0) return `Amostra ${sampleId}: fator ${name} deve ser positivo e finito.`;
-  if (!factor.justification.trim()) return `Amostra ${sampleId}: justificativa do fator ${name} ausente.`;
-  if (!factor.sourceReferenceId.trim()) return `Amostra ${sampleId}: fonte do fator ${name} ausente.`;
-  if (!factor.applicability.trim()) return `Amostra ${sampleId}: campo de aplicação do fator ${name} ausente.`;
-  return null;
+function isIsoDate(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00.000Z`));
+}
+
+function coefficientOfVariation(values: number[]): { mean: number; standardDeviation: number; cv: number } | null {
+  if (values.length < 2) return null;
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  if (!Number.isFinite(mean) || mean <= 0) return null;
+  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
+  const standardDeviation = Math.sqrt(variance);
+  return { mean, standardDeviation, cv: standardDeviation / mean * 100 };
+}
+
+function median(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 0
+    ? (sorted[middle - 1] + sorted[middle]) / 2
+    : sorted[middle];
+}
+
+function blockResult(
+  inputFingerprint: string,
+  ledger: FactorEngineResult['sampleLedger'],
+  warnings: FactorEngineResult['warnings'],
+): FactorEngineResult {
+  return {
+    engineVersion: FACTOR_ENGINE_VERSION,
+    status: 'blocked',
+    inputFingerprint,
+    estimateUnitValue: null,
+    estimateTotalValue: null,
+    sampleLedger: ledger,
+    estimateStatistics: null,
+    warnings,
+    formulaTrace: [],
+  };
+}
+
+function validateApplication(
+  application: FactorApplication | undefined,
+  factor: FactorStudyDefinition['factors'][number],
+  sampleId: string,
+  warnings: FactorEngineResult['warnings'],
+): number | null {
+  if (!application) {
+    warnings.push({ code: 'FACTOR_APPLICATION_MISSING', severity: 'blocking', message: `Amostra ${sampleId}: aplicação do fator "${factor.id}" não foi informada.`, sampleId });
+    return null;
+  }
+  if (application.status === 'not_applicable') {
+    if (factor.required || !application.reason.trim()) {
+      warnings.push({ code: 'FACTOR_NOT_APPLICABLE_INVALID', severity: 'blocking', message: `Amostra ${sampleId}: fator "${factor.id}" não pode ser marcado como não aplicável sem justificativa ou quando o estudo o define como obrigatório.`, sampleId });
+    }
+    return null;
+  }
+  if (!Number.isFinite(application.value) || application.value <= 0 || !application.justification.trim() || !application.sourceReferenceId.trim()) {
+    warnings.push({ code: 'FACTOR_APPLICATION_INVALID', severity: 'blocking', message: `Amostra ${sampleId}: fator "${factor.id}" exige valor positivo, justificativa e referência.`, sampleId });
+    return null;
+  }
+  return application.value;
 }
 
 export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngineResult {
+  const inputFingerprint = fingerprintCalculationInput({ engineVersion: FACTOR_ENGINE_VERSION, input });
   const warnings: FactorEngineResult['warnings'] = [];
-  const fingerprint = fingerprintCalculationInput({ engineVersion: FACTOR_ENGINE_VERSION, input });
-  if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) {
+  const ledger: FactorEngineResult['sampleLedger'] = [];
+  const { study, subject } = input;
+
+  if (!study?.id?.trim() || !study.version?.trim() || !study.sourceReferenceId?.trim() || !study.policyReferenceId?.trim()) {
+    warnings.push({ code: 'FACTOR_STUDY_PROVENANCE_MISSING', severity: 'blocking', message: 'O estudo de fatores e sua referência metodológica são obrigatórios.' });
+  }
+  if (!study?.sourceLabel?.trim() || !study?.propertyType?.trim() || !Array.isArray(study.regionCodes) || study.regionCodes.length === 0) {
+    warnings.push({ code: 'FACTOR_STUDY_SCOPE_INCOMPLETE', severity: 'blocking', message: 'O estudo precisa identificar fonte, tipologia e abrangência regional.' });
+  }
+  if (!isIsoDate(study.validFrom) || !isIsoDate(study.validUntil) || study.validFrom > study.validUntil) {
+    warnings.push({ code: 'FACTOR_STUDY_VALIDITY_INVALID', severity: 'blocking', message: 'O período de validade do estudo de fatores é inválido.' });
+  }
+  if (!isIsoDate(subject.referenceDate) || !isIsoDate(study.validFrom) || !isIsoDate(study.validUntil)
+    || subject.referenceDate < study.validFrom || subject.referenceDate > study.validUntil) {
+    warnings.push({ code: 'FACTOR_STUDY_OUT_OF_DATE', severity: 'blocking', message: 'O estudo de fatores não está válido na data de referência da avaliação.' });
+  }
+  if (!Number.isFinite(subject.area) || subject.area <= 0) {
     warnings.push({ code: 'INVALID_SUBJECT_AREA', severity: 'blocking', message: 'Área do imóvel avaliando deve ser positiva e finita.' });
+  }
+  if (subject.propertyCategory !== study.propertyCategory || subject.propertyType !== study.propertyType || !study.regionCodes.includes(subject.regionCode)) {
+    warnings.push({ code: 'SUBJECT_OUTSIDE_FACTOR_STUDY_SCOPE', severity: 'blocking', message: 'O imóvel avaliando está fora da tipologia ou abrangência regional do estudo de fatores.' });
+  }
+  if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 2) {
+    warnings.push({ code: 'SAMPLE_POLICY_INVALID', severity: 'blocking', message: 'O estudo deve declarar um mínimo operacional de amostras de pelo menos duas observações, com referência de suporte. Esse mínimo não equivale a grau de fundamentação.' });
+  }
+  if (!Array.isArray(study.factors) || study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length) {
+    warnings.push({ code: 'FACTOR_DEFINITIONS_INVALID', severity: 'blocking', message: 'O estudo deve definir ao menos um fator, com identificadores únicos.' });
   }
   if (!Array.isArray(input.samples) || input.samples.length === 0) {
     warnings.push({ code: 'EMPTY_SAMPLE', severity: 'blocking', message: 'Nenhuma amostra foi fornecida.' });
   }
+  if (warnings.some((warning) => warning.severity === 'blocking')) return blockResult(inputFingerprint, ledger, warnings);
+
   const approved = new Map((input.approvedExclusions ?? []).map((entry) => [entry.sampleId, entry]));
-  const ledger: FactorEngineResult['sampleLedger'] = [];
-  for (const sample of input.samples ?? []) {
-    const errors: string[] = [];
-    if (!Number.isFinite(sample.totalPrice) || sample.totalPrice <= 0) errors.push('preço total deve ser positivo e finito');
-    if (!Number.isFinite(sample.area) || sample.area <= 0) errors.push('área deve ser positiva e finita');
-    if (!sample.sourceReferenceIds.length) errors.push('fonte da amostra ausente');
-    const factorNames: Array<keyof FactorSampleInput['factors']> = ['location', 'conservation', 'area'];
-    for (const name of factorNames) {
-      const error = validFactor(name, sample.factors[name], sample.id);
-      if (error) errors.push(error);
+  const factorIds = new Set(study.factors.map((factor) => factor.id));
+  const originalValues: number[] = [];
+  const homogenizedValues: number[] = [];
+
+  for (const sample of input.samples) {
+    const before = warnings.length;
+    const sampleRefs = new Set(sample.sourceReferenceIds ?? []);
+    if (!sample.id?.trim() || !sample.code?.trim()) {
+      warnings.push({ code: 'SAMPLE_IDENTITY_INVALID', severity: 'blocking', message: 'Toda amostra precisa de identificador e código únicos.', sampleId: sample.id });
     }
+    if (!Number.isFinite(sample.totalPrice) || sample.totalPrice <= 0 || !Number.isFinite(sample.area) || sample.area <= 0) {
+      warnings.push({ code: 'SAMPLE_PRICE_OR_AREA_INVALID', severity: 'blocking', message: `Amostra ${sample.id}: preço total e área devem ser positivos e finitos.`, sampleId: sample.id });
+    }
+    if (!isIsoDate(sample.collectionDate) || sample.collectionDate > subject.referenceDate) {
+      warnings.push({ code: 'SAMPLE_DATE_INVALID', severity: 'blocking', message: `Amostra ${sample.id}: data de coleta inválida ou posterior à data de referência.`, sampleId: sample.id });
+    }
+    if (sample.propertyCategory !== study.propertyCategory || sample.propertyType !== study.propertyType || !study.regionCodes.includes(sample.regionCode)) {
+      warnings.push({ code: 'SAMPLE_OUTSIDE_FACTOR_STUDY_SCOPE', severity: 'blocking', message: `Amostra ${sample.id}: tipologia ou região fora do campo de aplicação do estudo.`, sampleId: sample.id });
+    }
+    if (sampleRefs.size === 0 || !sampleRefs.has(study.sourceReferenceId) || !sampleRefs.has(study.policyReferenceId)) {
+      warnings.push({ code: 'SAMPLE_PROVENANCE_INCOMPLETE', severity: 'blocking', message: `Amostra ${sample.id}: faltam referências da amostra, do estudo ou da política de amostragem.`, sampleId: sample.id });
+    }
+    if (Object.keys(sample.factors ?? {}).some((factorId) => !factorIds.has(factorId))) {
+      warnings.push({ code: 'UNDECLARED_FACTOR', severity: 'blocking', message: `Amostra ${sample.id}: há aplicação de fator não definido no estudo.`, sampleId: sample.id });
+    }
+
+    const appliedFactors: Record<string, number> = {};
+    for (const definition of study.factors) {
+      const value = validateApplication(sample.factors?.[definition.id], definition, sample.id, warnings);
+      if (value !== null) {
+        const application = sample.factors[definition.id] as Extract<FactorApplication, { status: 'applied' }>;
+        appliedFactors[definition.id] = value;
+        if (!sampleRefs.has(application.sourceReferenceId)) {
+          warnings.push({ code: 'FACTOR_SOURCE_NOT_LINKED', severity: 'blocking', message: `Amostra ${sample.id}: a fonte do fator "${definition.id}" não está vinculada às referências da amostra.`, sampleId: sample.id });
+        }
+      }
+    }
+
     if (sample.transactionType === 'oferta') {
-      const error = validFactor('offer', sample.factors.offer, sample.id);
-      if (error) errors.push(error);
-    } else if (sample.factors.offer && Math.abs(sample.factors.offer.value - 1) > 1e-10) {
-      errors.push(`Amostra ${sample.id}: transação confirmada não pode receber fator de oferta diferente de 1,00.`);
+      const offer = sample.offerAdjustment;
+      if (!offer || !Number.isFinite(offer.value) || offer.value <= 0 || !offer.justification.trim() || !offer.sourceReferenceId.trim()) {
+        warnings.push({ code: 'OFFER_ADJUSTMENT_REQUIRED', severity: 'blocking', message: `Oferta ${sample.id}: fator de oferta positivo, justificativa e fonte são obrigatórios.`, sampleId: sample.id });
+      } else if (!sampleRefs.has(offer.sourceReferenceId)) {
+        warnings.push({ code: 'OFFER_SOURCE_NOT_LINKED', severity: 'blocking', message: `Oferta ${sample.id}: a fonte do fator de oferta não está vinculada às referências.`, sampleId: sample.id });
+      }
+    } else if (sample.transactionType === 'transacao') {
+      if (sample.offerAdjustment) {
+        warnings.push({ code: 'TRANSACTION_HAS_OFFER_ADJUSTMENT', severity: 'blocking', message: `Transação ${sample.id}: transação confirmada não recebe fator de oferta.`, sampleId: sample.id });
+      }
+    } else {
+      warnings.push({ code: 'TRANSACTION_TYPE_INVALID', severity: 'blocking', message: `Amostra ${sample.id}: natureza deve ser oferta ou transação confirmada.`, sampleId: sample.id });
     }
-    if (errors.length) {
-      for (const message of errors) warnings.push({ code: 'INVALID_SAMPLE_INPUT', severity: 'blocking', message, sampleId: sample.id });
+
+    const exclusion = approved.get(sample.id);
+    if (sample.excluded && (!exclusion || !exclusion.reason.trim() || !exclusion.actorId.trim())) {
+      warnings.push({ code: 'EXCLUSION_NOT_APPROVED', severity: 'blocking', message: `Amostra ${sample.id}: exclusão exige decisão profissional identificada e justificada.`, sampleId: sample.id });
+    }
+    if (exclusion && (!exclusion.reason.trim() || !exclusion.actorId.trim())) {
+      warnings.push({ code: 'EXCLUSION_NOT_APPROVED', severity: 'blocking', message: `Amostra ${sample.id}: decisão de exclusão incompleta.`, sampleId: sample.id });
+    }
+    if (warnings.length > before) continue;
+
+    const rawUnitValue = sample.totalPrice / sample.area;
+    const offerAdjustedUnitValue = sample.transactionType === 'oferta'
+      ? rawUnitValue * sample.offerAdjustment!.value
+      : rawUnitValue;
+    const factorValues = Object.values(appliedFactors);
+    const aggregateFactor = study.aggregationRule === 'multiplicative'
+      ? factorValues.reduce((product, value) => product * value, 1)
+      : 1 + factorValues.reduce((sum, value) => sum + value - 1, 0);
+    if (!Number.isFinite(aggregateFactor) || aggregateFactor <= 0) {
+      warnings.push({ code: 'AGGREGATE_FACTOR_INVALID', severity: 'blocking', message: `Amostra ${sample.id}: o conjunto de fatores produziu ajuste não positivo.`, sampleId: sample.id });
       continue;
     }
-    const appliedFactors: Record<string, number> = {
-      location: sample.factors.location.value,
-      conservation: sample.factors.conservation.value,
-      area: sample.factors.area.value,
-    };
-    if (sample.transactionType === 'oferta') appliedFactors.offer = sample.factors.offer!.value;
-    const rawUnitValue = sample.totalPrice / sample.area;
-    const totalFactor = Object.values(appliedFactors).reduce((product, value) => product * value, 1);
-    const homogenizedUnitValue = rawUnitValue * totalFactor;
-    const approvedExclusion = approved.get(sample.id);
-    const manuallyExcluded = Boolean(sample.excluded || approvedExclusion);
-    const exclusionReason = approvedExclusion?.reason ?? sample.exclusionReason;
-    if (manuallyExcluded && !exclusionReason?.trim()) {
-      warnings.push({ code: 'EXCLUSION_WITHOUT_REASON', severity: 'blocking', message: `Amostra ${sample.id}: exclusão sem justificativa registrada.`, sampleId: sample.id });
-    }
+    const homogenizedUnitValue = offerAdjustedUnitValue * aggregateFactor;
+    const isExcluded = Boolean(exclusion);
     ledger.push({
-      id: sample.id, code: sample.code, rawUnitValue, appliedFactors, totalFactor, homogenizedUnitValue,
-      included: !manuallyExcluded, exclusionReason, sourceReferenceIds: [...sample.sourceReferenceIds],
+      id: sample.id,
+      code: sample.code,
+      rawUnitValue,
+      offerAdjustedUnitValue,
+      appliedFactors,
+      aggregateFactor,
+      homogenizedUnitValue,
+      included: !isExcluded,
+      exclusionReason: exclusion?.reason,
+      sourceReferenceIds: [...sampleRefs].sort(),
     });
+    if (!isExcluded) {
+      originalValues.push(offerAdjustedUnitValue);
+      homogenizedValues.push(homogenizedUnitValue);
+    }
   }
-  const included = ledger.filter((entry) => entry.included);
-  const invalidIncluded = warnings.some((warning) => warning.severity === 'blocking');
-  if (included.length < 3) warnings.push({ code: 'INSUFFICIENT_SAMPLE', severity: 'blocking', message: 'Menos de três amostras válidas incluídas. O motor não produz estimativa central; o enquadramento normativo depende dos requisitos aplicáveis e não é inferido por este mínimo operacional.' });
-  if (invalidIncluded || included.length < 3) {
-    return { engineVersion: FACTOR_ENGINE_VERSION, status: 'blocked', inputFingerprint: fingerprint, estimateUnitValue: null, estimateTotalValue: null, sampleLedger: ledger, estimateStatistics: null, warnings, formulaTrace: [] };
+
+  if (warnings.some((warning) => warning.severity === 'blocking')) return blockResult(inputFingerprint, ledger, warnings);
+  if (new Set(input.samples.map((sample) => sample.id)).size !== input.samples.length) {
+    warnings.push({ code: 'DUPLICATE_SAMPLE_ID', severity: 'blocking', message: 'A lista contém identificadores de amostra duplicados.' });
+    return blockResult(inputFingerprint, ledger, warnings);
   }
-  const values = included.map((entry) => entry.homogenizedUnitValue);
-  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
-  const sd = Math.sqrt(variance);
-  const cv = mean === 0 ? 0 : (sd / mean) * 100;
+  if (homogenizedValues.length < study.minimumIncludedSamples) {
+    warnings.push({ code: 'SAMPLE_COUNT_BELOW_DECLARED_POLICY', severity: 'blocking', message: `Amostras incluídas (${homogenizedValues.length}) abaixo do mínimo operacional declarado (${study.minimumIncludedSamples}); isso não determina, por si só, grau normativo.` });
+    return blockResult(inputFingerprint, ledger, warnings);
+  }
+
+  const original = coefficientOfVariation(originalValues);
+  const adjusted = coefficientOfVariation(homogenizedValues);
+  if (!original || !adjusted) {
+    warnings.push({ code: 'SAMPLE_STATISTICS_UNAVAILABLE', severity: 'blocking', message: 'Não foi possível calcular estatísticas amostrais estáveis.' });
+    return blockResult(inputFingerprint, ledger, warnings);
+  }
+  const mean = adjusted.mean;
+  const medianValue = median(homogenizedValues);
+  const estimateUnitValue = study.centralTendency === 'arithmetic_mean' ? mean : medianValue;
+  const dispersionReductionPct = original.cv === 0 ? 0 : (original.cv - adjusted.cv) / original.cv * 100;
+  let status: FactorEngineResult['status'] = 'calculated';
+  if (adjusted.cv >= original.cv) {
+    const review = input.homogenizationReview;
+    if (!review?.accepted || !review.reason.trim() || !review.actorId.trim()) {
+      status = 'pending_review';
+      warnings.push({ code: 'HOMOGENIZATION_NOT_DEMONSTRATED', severity: 'review', message: 'O conjunto de fatores não reduziu o coeficiente de variação frente à base anterior aos fatores. A execução exige análise e decisão profissional; o motor não escolhe outro conjunto automaticamente.' });
+    } else {
+      warnings.push({ code: 'HOMOGENIZATION_EXCEPTION_ACCEPTED', severity: 'info', message: `A não redução da dispersão foi aceita pelo responsável: ${review.reason}` });
+    }
+  }
+
+  const sourceReferenceIds = [...new Set([
+    study.sourceReferenceId,
+    study.policyReferenceId,
+    ...input.samples.flatMap((sample) => sample.sourceReferenceIds),
+  ])].sort();
+  const formulaTrace = [
+    { sequence: 1, expression: 'PUᵢ = preço totalᵢ / áreaᵢ', result: original.mean, unit: 'R$/m² (média antes dos fatores)', sourceReferenceIds },
+    { sequence: 2, expression: 'PUofertaᵢ = PUᵢ × fator de oferta; transação confirmada permanece sem ajuste de oferta', result: original.mean, unit: 'R$/m² (média após ajuste de oferta)', sourceReferenceIds },
+    { sequence: 3, expression: study.aggregationRule === 'multiplicative' ? 'Fconjuntoᵢ = produto dos fatores aplicáveis' : 'Fconjuntoᵢ = 1 + soma(Fⱼ − 1) dos fatores aplicáveis', result: adjusted.mean / original.mean, unit: 'razão entre médias homogeneizada e pré-fatores', sourceReferenceIds },
+    { sequence: 4, expression: 'PUhomᵢ = PUofertaᵢ × Fconjuntoᵢ; avaliar CV antes/depois do conjunto', result: adjusted.cv, unit: '% de coeficiente de variação homogeneizado', sourceReferenceIds },
+    { sequence: 5, expression: study.centralTendency === 'arithmetic_mean' ? 'Valor unitário = média aritmética dos PU homogeneizados' : 'Valor unitário = mediana dos PU homogeneizados', result: estimateUnitValue, unit: 'R$/m²', sourceReferenceIds },
+    { sequence: 6, expression: 'Valor total = valor unitário × área do imóvel avaliando', result: estimateUnitValue * subject.area, unit: 'BRL', sourceReferenceIds },
+  ];
+
   return {
-    engineVersion: FACTOR_ENGINE_VERSION, status: 'calculated', inputFingerprint: fingerprint,
-    estimateUnitValue: mean, estimateTotalValue: mean * input.subjectArea, sampleLedger: ledger,
-    estimateStatistics: { count: values.length, mean, standardDeviation: sd, coefficientOfVariationPct: cv },
+    engineVersion: FACTOR_ENGINE_VERSION,
+    status,
+    inputFingerprint,
+    estimateUnitValue,
+    estimateTotalValue: estimateUnitValue * subject.area,
+    sampleLedger: ledger,
+    estimateStatistics: {
+      count: homogenizedValues.length,
+      mean,
+      median: medianValue,
+      standardDeviation: adjusted.standardDeviation,
+      coefficientOfVariationPct: adjusted.cv,
+      originalCoefficientOfVariationPct: original.cv,
+      homogenizationCoefficientOfVariationPct: adjusted.cv,
+      dispersionReductionPct,
+      centralTendency: study.centralTendency,
+    },
     warnings,
-    formulaTrace: [
-      { sequence: 1, expression: 'PUᵢ = preço totalᵢ / áreaᵢ', result: included.reduce((sum, entry) => sum + entry.rawUnitValue, 0), unit: 'R$/m² (soma dos PU originais)' },
-      { sequence: 2, expression: 'Ftotalᵢ = produto dos fatores explicitamente informados', result: included.reduce((sum, entry) => sum + entry.totalFactor, 0), unit: 'soma dos fatores totais' },
-      { sequence: 3, expression: 'PUhomᵢ = PUᵢ × Ftotalᵢ', result: mean, unit: 'R$/m² (média homogeneizada)' },
-      { sequence: 4, expression: 'Valor estimado = média dos PU homogeneizados × área do avaliando', result: mean * input.subjectArea, unit: 'BRL' },
-    ],
+    formulaTrace,
   };
 }

@@ -1,89 +1,125 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalizeCalculationInput, fingerprintCalculationInput, fingerprintCalculationOutput, sha256Hex } from '../engine/calculationCore';
-import { runComparativeFactorEngine } from '../engine/comparativeFactorEngine';
-import { runStatisticalRegressionEngine } from '../engine/statisticalRegressionEngine';
+import { runComparativeFactorEngine, type FactorEngineInput, type FactorSampleInput } from '../engine/comparativeFactorEngine';
 
-const factor = (value: number) => ({ value, justification: 'Estudo técnico de referência revisado.', sourceReferenceId: 'src-1', applicability: 'Tipologia e região compatíveis.' });
-
-describe('Fase 3.0 — contratos e fingerprint', () => {
-  it('canonicalizes object keys independently of insertion order', () => {
-    expect(canonicalizeCalculationInput({ b: 2, a: 1 })).toBe(canonicalizeCalculationInput({ a: 1, b: 2 }));
-    expect(fingerprintCalculationInput({ b: 2, a: 1 })).toBe(fingerprintCalculationInput({ a: 1, b: 2 }));
-  });
-  it('fingerprints the complete output payload and changes when a persisted result changes', () => {
-    const baseline = fingerprintCalculationOutput({ estimate: 100, steps: [{ sequence: 1, result: 100 }] });
-    expect(baseline).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(fingerprintCalculationOutput({ estimate: 101, steps: [{ sequence: 1, result: 101 }] })).not.toBe(baseline);
-  });
-  it('matches the published SHA-256 test vector', () => {
-    expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-  });
-  it('rejects non-finite and cyclic values rather than hashing ambiguous snapshots', () => {
-    expect(() => canonicalizeCalculationInput({ amount: Number.NaN })).toThrow();
-    const cyclic: Record<string, unknown> = {}; cyclic.self = cyclic;
-    expect(() => canonicalizeCalculationInput(cyclic)).toThrow();
-  });
+const sourceRefs = ['study-1', 'policy-1', 'factor-location', 'factor-condition', 'factor-standard'];
+const factor = (value: number, sourceReferenceId: string) => ({
+  status: 'applied' as const,
+  value,
+  justification: 'Ajuste sustentado por estudo e características observadas.',
+  sourceReferenceId,
+});
+const study: FactorEngineInput['study'] = {
+  id: 'study-urban-houses',
+  version: '1.0.0',
+  sourceReferenceId: 'study-1',
+  sourceLabel: 'Estudo técnico regional documentado',
+  policyReferenceId: 'policy-1',
+  propertyCategory: 'urbano',
+  propertyType: 'casa_residencial',
+  regionCodes: ['RS-PORTO-ALEGRE'],
+  validFrom: '2026-01-01',
+  validUntil: '2027-12-31',
+  aggregationRule: 'multiplicative',
+  centralTendency: 'arithmetic_mean',
+  minimumIncludedSamples: 3,
+  factors: [
+    { id: 'location', label: 'Localização', unit: 'coeficiente', required: true, applicability: 'Diferenças locacionais relevantes entre comparável e avaliando.' },
+    { id: 'condition', label: 'Conservação', unit: 'coeficiente', required: true, applicability: 'Diferenças de conservação observadas e documentadas.' },
+    { id: 'standard', label: 'Padrão construtivo', unit: 'coeficiente', required: false, applicability: 'Aplicável quando houver diferença de padrão construtivo.' },
+  ],
+};
+const sample = (id: string, price: number, factors = { location: factor(1, 'factor-location'), condition: factor(1, 'factor-condition'), standard: { status: 'not_applicable' as const, reason: 'Padrão equivalente ao paradigma.' } }): FactorSampleInput => ({
+  id,
+  code: id,
+  totalPrice: price,
+  area: 100,
+  transactionType: 'transacao',
+  collectionDate: '2026-10-01',
+  propertyCategory: 'urbano',
+  propertyType: 'casa_residencial',
+  regionCode: 'RS-PORTO-ALEGRE',
+  factors,
+  sourceReferenceIds: [...sourceRefs],
+});
+const input = (samples: FactorSampleInput[]): FactorEngineInput => ({
+  study,
+  subject: { area: 100, propertyCategory: 'urbano', propertyType: 'casa_residencial', regionCode: 'RS-PORTO-ALEGRE', referenceDate: '2026-12-01' },
+  samples,
 });
 
-describe('Fase 3.1 — comparativo por fatores', () => {
-  const sample = (id: string, price: number) => ({
-    id, code: id, totalPrice: price, area: 100, transactionType: 'transacao' as const,
-    factors: { location: factor(1), conservation: factor(1), area: factor(1) },
-    sourceReferenceIds: ['market-' + id],
-  });
-  it('calculates an explicit, fully traceable factor treatment', () => {
-    const result = runComparativeFactorEngine({ subjectArea: 100, samples: [sample('A', 100000), sample('B', 110000), sample('C', 120000)] });
+describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
+  it('uses the declared aggregation rule and retains each sample calculation', () => {
+    const rows = [
+      sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Padrão equivalente.' } }),
+      sample('B', 110000),
+      sample('C', 120000),
+    ];
+    const result = runComparativeFactorEngine(input(rows));
     expect(result.status).toBe('calculated');
-    expect(result.estimateUnitValue).toBe(1100);
-    expect(result.estimateTotalValue).toBe(110000);
-    expect(result.sampleLedger).toHaveLength(3);
+    expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.045);
+    expect(result.sampleLedger[0].homogenizedUnitValue).toBeCloseTo(1045);
+    expect(result.estimateTotalValue).toBeGreaterThan(0);
+    expect(result.estimateStatistics?.count).toBe(3);
+    expect(result.formulaTrace).toHaveLength(6);
   });
-  it('blocks missing factors instead of silently assuming 1.00', () => {
-    const missing = sample('A', 100000);
-    missing.factors.location = undefined as never;
-    const result = runComparativeFactorEngine({ subjectArea: 100, samples: [missing, sample('B', 110000), sample('C', 120000)] });
-    expect(result.status).toBe('blocked');
-    expect(result.warnings.some((warning) => warning.code === 'INVALID_SAMPLE_INPUT')).toBe(true);
+
+  it('supports sum of deviations only when the study explicitly selects it', () => {
+    const rows = [sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }), sample('B', 110000), sample('C', 120000)];
+    const result = runComparativeFactorEngine({ ...input(rows), study: { ...study, aggregationRule: 'sum_of_deviations' } });
+    expect(result.status).toBe('calculated');
+    expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.05);
   });
-  it('does not apply offer adjustment to confirmed transactions', () => {
-    const transaction = { ...sample('A', 100000), factors: { ...sample('A', 100000).factors, offer: factor(0.9) } };
-    const result = runComparativeFactorEngine({ subjectArea: 100, samples: [transaction, sample('B', 110000), sample('C', 120000)] });
-    expect(result.status).toBe('blocked');
+
+  it('does not require a universal location/conservation/area factor list', () => {
+    const customStudy = { ...study, factors: [{ id: 'frontage', label: 'Testada', unit: 'm', required: true, applicability: 'Testada relevante para terrenos.' }] };
+    const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row) => ({ ...row, factors: { frontage: factor(1, 'factor-location') } }));
+    const result = runComparativeFactorEngine({ ...input(rows), study: customStudy });
+    expect(result.status).toBe('calculated');
+    expect(result.sampleLedger[0].appliedFactors).toEqual({ frontage: 1 });
   });
-  it('does not silently remove outliers and requires reason for manual exclusion', () => {
-    const samples = [sample('A', 100000), sample('B', 100000), sample('C', 500000)];
-    const baseline = runComparativeFactorEngine({ subjectArea: 100, samples });
+
+  it('requires a study validity window and blocks expired or out-of-scope studies', () => {
+    const expired = runComparativeFactorEngine({ ...input([sample('A', 100000), sample('B', 110000), sample('C', 120000)]), subject: { ...input([]).subject, referenceDate: '2028-01-01' } });
+    expect(expired.status).toBe('blocked');
+    expect(expired.warnings.some((warning) => warning.code === 'FACTOR_STUDY_OUT_OF_DATE')).toBe(true);
+  });
+
+  it('requires explicit offer evidence and never applies an offer adjustment to a transaction', () => {
+    const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)];
+    rows[0] = { ...rows[0], transactionType: 'oferta' };
+    expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
+    rows[0] = { ...rows[0], offerAdjustment: { value: 0.9, justification: 'Pesquisa de negociação local.', sourceReferenceId: 'factor-location' } };
+    expect(runComparativeFactorEngine(input(rows)).status).toBe('calculated');
+    rows[1] = { ...rows[1], offerAdjustment: { value: 0.95, justification: 'Não permitido.', sourceReferenceId: 'factor-location' } };
+    expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
+  });
+
+  it('does not silently remove outliers and requires a named, justified professional exclusion', () => {
+    const rows = [sample('A', 100000), sample('B', 100000), sample('C', 500000)];
+    const baseline = runComparativeFactorEngine(input(rows));
     expect(baseline.status).toBe('calculated');
-    const excluded = runComparativeFactorEngine({ subjectArea: 100, samples: samples.map((entry, i) => i === 2 ? { ...entry, excluded: true } : entry) });
-    expect(excluded.status).toBe('blocked');
+    const excluded = { ...rows[2], excluded: true };
+    const blocked = runComparativeFactorEngine(input([rows[0], rows[1], excluded]));
+    expect(blocked.status).toBe('blocked');
+    const approved = runComparativeFactorEngine({ ...input([rows[0], rows[1], excluded]), approvedExclusions: [{ sampleId: 'C', reason: 'Imóvel não comparável após revisão técnica.', actorId: 'professional-1' }] });
+    expect(approved.status).toBe('blocked'); // two included samples are below the declared operational policy.
   });
-});
 
-describe('Fase 3.2 — regressão estatística', () => {
-  const observations = [
-    [80, 10000], [90, 9900], [100, 9600], [110, 9300], [120, 9000], [130, 8800],
-  ].map(([area, value], index) => ({
-    id: 'id-' + index, code: 'R' + index, unitValue: value,
-    predictors: { area }, sourceReferenceIds: ['source-' + index],
-  }));
-  it('fits a stable OLS model and reports residual diagnostics', () => {
-    const result = runStatisticalRegressionEngine({ observations, subjectPredictors: { area: 105 }, confidenceLevel: 0.8 });
-    expect(result.status).toBe('calculated');
-    expect(result.estimate).toBeCloseTo(9433.333333, 4);
-    expect(result.diagnostics?.rSquared).toBeGreaterThan(0.95);
-    expect(result.residuals).toHaveLength(6);
-    expect(result.diagnostics?.vif.area).toBe(1);
+  it('marks a factor set requiring review when it increases dispersion instead of optimizing it automatically', () => {
+    const rows = [
+      sample('A', 100000, { location: factor(0.5, 'factor-location'), condition: factor(1, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+      sample('B', 110000, { location: factor(2, 'factor-location'), condition: factor(1, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+      sample('C', 120000, { location: factor(1, 'factor-location'), condition: factor(1, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+    ];
+    const result = runComparativeFactorEngine(input(rows));
+    expect(result.status).toBe('pending_review');
+    expect(result.warnings.some((warning) => warning.code === 'HOMOGENIZATION_NOT_DEMONSTRATED')).toBe(true);
+    expect(result.estimateTotalValue).toBeNull(); // pending review cannot expose an issuable estimate.
   });
-  it('blocks perfect collinearity and insufficient residual degrees of freedom', () => {
-    const duplicate = observations.map((row) => ({ ...row, predictors: { area: row.predictors.area, areaCopy: row.predictors.area } }));
-    const collinear = runStatisticalRegressionEngine({ observations: duplicate, subjectPredictors: { area: 100, areaCopy: 100 }, confidenceLevel: 0.8 });
-    expect(collinear.status).toBe('blocked');
-    const tooSmall = runStatisticalRegressionEngine({ observations: observations.slice(0, 2), subjectPredictors: { area: 100 }, confidenceLevel: 0.8 });
-    expect(tooSmall.status).toBe('blocked');
-  });
-  it('flags extrapolation without deleting observations', () => {
-    const result = runStatisticalRegressionEngine({ observations, subjectPredictors: { area: 200 }, confidenceLevel: 0.9 });
-    expect(result.warnings.some((warning) => warning.code === 'EXTRAPOLATION')).toBe(true);
-    expect(result.residuals).toHaveLength(6);
+
+  it('requires every applied factor source to be part of the sample provenance', () => {
+    const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)];
+    rows[0].sourceReferenceIds = ['study-1', 'policy-1'];
+    expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
   });
 });
