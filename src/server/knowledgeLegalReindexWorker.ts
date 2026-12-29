@@ -42,6 +42,7 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
   const results: ReindexResult[] = [];
 
   for (const documentId of selectedIds) {
+    let processingStarted = false;
     try {
       const { data: document, error: documentError } = await db
         .from('knowledge_legal_documents')
@@ -119,45 +120,18 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
           .upload(newStoragePath, buffer, { contentType: sourceMimeType, upsert: true });
         if (uploadError) throw new Error('Falha ao preservar original atualizado: ' + uploadError.message);
 
-        if (document.sha256 && document.storage_path) {
-          const { data: oldVersion, error: versionCheckError } = await db
-            .from('knowledge_legal_document_versions')
-            .select('id')
-            .eq('document_id', documentId)
-            .eq('sha256', document.sha256)
-            .maybeSingle();
-          if (versionCheckError) throw new Error(versionCheckError.message);
-          if (!oldVersion) {
-            const { error: versionInsertError } = await db.from('knowledge_legal_document_versions').insert({
-              document_id: documentId,
-              versao: document.versao || ('snapshot-' + String(document.sha256).slice(0, 12)),
-              texto_consolidado: Boolean(document.texto_consolidado),
-              norma_modificadora: null,
-              data_publicacao: document.data_publicacao,
-              url_original: document.url_original,
-              sha256: document.sha256,
-              storage_bucket: document.storage_bucket,
-              storage_path: document.storage_path,
-            });
-            if (versionInsertError) throw new Error('Falha ao preservar versão anterior: ' + versionInsertError.message);
-          }
-        }
-
-        const documentPatch: Record<string, unknown> = {
+        const patch: Record<string, unknown> = {
           sha256: sourceSha256,
           storage_path: newStoragePath,
           mime_type: sourceMimeType,
           tamanho_bytes: buffer.length,
         };
         if (finalUrl.pathname.toLowerCase().includes('compilada')) {
-          documentPatch.texto_consolidado = true;
-          documentPatch.versao = 'Texto oficial consolidado';
+          patch.texto_consolidado = true;
+          patch.versao = 'Texto oficial consolidado';
         }
-        const { error: updateSourceError } = await db
-          .from('knowledge_legal_documents')
-          .update(documentPatch)
-          .eq('id', documentId);
-        if (updateSourceError) throw new Error('Falha ao atualizar metadados do original: ' + updateSourceError.message);
+        (document as Record<string, unknown>).__pendingVersionSnapshot = Boolean(document.sha256 && document.storage_path);
+        (document as Record<string, unknown>).__pendingDocumentPatch = patch;
         refreshed = true;
       } else {
         const { data: original, error: downloadError } = await db.storage
@@ -218,7 +192,43 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         embedding_model: null,
       }));
 
+      if (refreshFromUrl && (document as Record<string, unknown>).__pendingVersionSnapshot) {
+        const { data: oldVersion, error: versionCheckError } = await db
+          .from('knowledge_legal_document_versions')
+          .select('id')
+          .eq('document_id', documentId)
+          .eq('sha256', document.sha256)
+          .maybeSingle();
+        if (versionCheckError) throw new Error(versionCheckError.message);
+        if (!oldVersion) {
+          const { error: versionInsertError } = await db.from('knowledge_legal_document_versions').insert({
+            document_id: documentId,
+            versao: document.versao || ('snapshot-' + String(document.sha256).slice(0, 12)),
+            texto_consolidado: Boolean(document.texto_consolidado),
+            norma_modificadora: null,
+            data_publicacao: document.data_publicacao,
+            url_original: document.url_original,
+            sha256: document.sha256,
+            storage_bucket: document.storage_bucket,
+            storage_path: document.storage_path,
+          });
+          if (versionInsertError) throw new Error('Falha ao preservar versão anterior: ' + versionInsertError.message);
+        }
+      }
+
+      await updateLegalDocumentProcessing(documentId, { status_processamento: 'processado' });
+      processingStarted = true;
       await replaceLegalDocumentChunks(documentId, chunkInputs);
+
+      const pendingPatch = (document as Record<string, unknown>).__pendingDocumentPatch as Record<string, unknown> | undefined;
+      if (refreshFromUrl && pendingPatch) {
+        const { error: updateSourceError } = await db
+          .from('knowledge_legal_documents')
+          .update(pendingPatch)
+          .eq('id', documentId);
+        if (updateSourceError) throw new Error('Falha ao atualizar metadados do original: ' + updateSourceError.message);
+      }
+
       await updateLegalDocumentProcessing(documentId, {
         status_processamento: 'indexado',
         paginas: extracted.paginas,
@@ -232,6 +242,9 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         refreshed,
       });
     } catch (error) {
+      if (processingStarted) {
+        try { await updateLegalDocumentProcessing(documentId, { status_processamento: 'erro' }); } catch { /* preserve original failure */ }
+      }
       results.push({
         documentId,
         status: 'failed',
