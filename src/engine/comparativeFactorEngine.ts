@@ -104,7 +104,7 @@ export interface FactorEngineResult {
     centralTendency: CentralTendencyRule;
   } | null;
   warnings: Array<{ code: string; severity: 'info' | 'review' | 'blocking'; message: string; sampleId?: string }>;
-  outlierReview: { method: 'distance_from_mean_sequential_review'; orderedExclusionIds: string[]; candidateDistances: Array<{ sampleId: string; absoluteDistanceFromMean: number; rank: number }> };
+  outlierReview: { method: 'distance_from_mean_sequential_review'; orderedExclusionIds: string[]; candidateDistances: Array<{ iteration: number; sampleId: string; absoluteDistanceFromMean: number; rank: number }> };
   formulaTrace: Array<{ sequence: number; expression: string; result: number; unit: string; sourceReferenceIds: string[] }>;
 }
 
@@ -350,12 +350,14 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   const remainingForReview = ledger.map((row) => ({ id: row.id, value: row.homogenizedUnitValue }));
   const candidateDistances: FactorEngineResult['outlierReview']['candidateDistances'] = [];
   const orderedExclusionIds: string[] = [];
-  for (const decision of approvedOrder) {
+  for (let iteration = 0; iteration <= approvedOrder.length; iteration += 1) {
     const currentMean = remainingForReview.reduce((sum, row) => sum + row.value, 0) / remainingForReview.length;
     const ranked = remainingForReview
       .map((row) => ({ sampleId: row.id, absoluteDistanceFromMean: Math.abs(row.value - currentMean) }))
       .sort((a, b) => b.absoluteDistanceFromMean - a.absoluteDistanceFromMean || a.sampleId.localeCompare(b.sampleId));
-    ranked.forEach((row, index) => candidateDistances.push({ ...row, rank: index + 1 }));
+    ranked.forEach((row, index) => candidateDistances.push({ ...row, rank: index + 1, iteration: iteration + 1 }));
+    if (iteration === approvedOrder.length) break;
+    const decision = approvedOrder[iteration];
     const mostDistant = ranked[0];
     if (!mostDistant || mostDistant.sampleId !== decision.sampleId) {
       warnings.push({ code: 'EXCLUSION_ORDER_INVALID', severity: 'blocking', message: `A exclusão de ${decision.sampleId} não segue a ordem sequencial da observação mais distante da média atual.`, sampleId: decision.sampleId });
