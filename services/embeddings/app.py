@@ -4,14 +4,16 @@ from typing import Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from fastembed import TextEmbedding
-from pydantic import BaseModel, Field
+from fastembed.common.model_description import ModelSource, PoolingType
+from pydantic import BaseModel
 
 MODEL_NAME = "intfloat/multilingual-e5-small"
 MODEL_DIMENSIONS = 384
+MODEL_FILE = "onnx/model_O4.onnx"
 CACHE_DIR = os.getenv("FASTEMBED_CACHE_PATH", "/tmp/fastembed")
 API_KEY = os.getenv("EMBEDDING_API_KEY", "")
 
-app = FastAPI(title="LaudoImob Embedding Service", version="1.0.0")
+app = FastAPI(title="LaudoImob Embedding Service", version="1.0.1")
 
 
 class EmbeddingRequest(BaseModel):
@@ -20,9 +22,26 @@ class EmbeddingRequest(BaseModel):
     model: str | None = None
 
 
+def register_model() -> None:
+    supported = {item["model"] for item in TextEmbedding.list_supported_models()}
+    if MODEL_NAME not in supported:
+        TextEmbedding.add_custom_model(
+            model=MODEL_NAME,
+            pooling=PoolingType.MEAN,
+            normalization=True,
+            sources=ModelSource(hf=MODEL_NAME),
+            dim=MODEL_DIMENSIONS,
+            model_file=MODEL_FILE,
+            description="Multilingual E5 small embeddings for Portuguese and multilingual technical knowledge retrieval.",
+            license="mit",
+            size_in_gb=0.24,
+        )
+
+
 @lru_cache(maxsize=1)
 def get_model() -> TextEmbedding:
     os.makedirs(CACHE_DIR, exist_ok=True)
+    register_model()
     return TextEmbedding(
         model_name=MODEL_NAME,
         threads=int(os.getenv("OMP_NUM_THREADS", "2")),
@@ -63,6 +82,7 @@ def create_embeddings(
     try:
         vectors = list(get_model().embed(prepared, batch_size=8))
     except Exception as error:
+        print(f"Embedding model failure: {type(error).__name__}: {str(error)[:500]}", flush=True)
         raise HTTPException(status_code=503, detail=f"Embedding model unavailable: {type(error).__name__}") from error
 
     if len(vectors) != len(texts):
