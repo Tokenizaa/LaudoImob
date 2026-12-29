@@ -1,3 +1,4 @@
+import { getSupabaseAdminClient } from './supabaseAdmin.ts';
 import {
   AGENT_TALENT_CATALOG,
   CHIEF_OF_STAFF_ID,
@@ -598,7 +599,31 @@ export async function handleAgentsExecuteTask(
   }
 
   const ctxRaw = isPlainObject(body.context) ? body.context : {};
+  let methodologyDecisionVerified = false;
+  if (toolsPlanned.includes('calculateValuation')) {
+    const jobId = isPlainObject(ctxRaw.job) && typeof ctxRaw.job.id === 'string' ? ctxRaw.job.id : '';
+    const method = typeof input.method === 'string' ? input.method : (isPlainObject(ctxRaw.job) && typeof ctxRaw.job.valuationMethod === 'string' ? ctxRaw.job.valuationMethod : 'comparativo_direto');
+    const decisionId = typeof input.methodologyDecisionId === 'string' ? input.methodologyDecisionId.trim() : '';
+    if (jobId && decisionId) {
+      try {
+        const admin = getSupabaseAdminClient();
+        const { data: decision, error: decisionError } = await admin.from('methodology_decisions')
+          .select('id,organization_id,job_id,method_id,decision_status,candidate_status')
+          .eq('id', decisionId).eq('organization_id', orgId).eq('job_id', jobId)
+          .eq('method_id', method).eq('decision_status', 'confirmed').maybeSingle();
+        if (!decisionError && decision && ['eligible','eligible_with_conditions'].includes(decision.candidate_status)) {
+          const { data: events, error: eventError } = await admin.from('methodology_decision_events')
+            .select('id').eq('organization_id', orgId).eq('decision_id', decisionId).eq('event_type', 'invalidated').limit(1);
+          methodologyDecisionVerified = !eventError && (events ?? []).length === 0;
+        }
+      } catch {
+        methodologyDecisionVerified = false;
+      }
+    }
+  }
+
   const contextSnapshot: AgentToolContextSnapshot = {
+    methodologyDecisionVerified,
     property: isPlainObject(ctxRaw.property) ? (ctxRaw.property as unknown as AgentToolContextSnapshot['property']) : undefined,
     job: isPlainObject(ctxRaw.job) ? (ctxRaw.job as unknown as AgentToolContextSnapshot['job']) : undefined,
     documents: Array.isArray(ctxRaw.documents) ? (ctxRaw.documents as AgentToolContextSnapshot['documents']) : [],
