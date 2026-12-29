@@ -2,7 +2,7 @@
 
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
-**Estado:** 2.1–2.7 IMPLEMENTADAS; 2.8 COM ACEITE AUTOMATIZADO PARCIAL; E2E INTEGRAL E ACEITE TÉCNICO-NORMATIVO PENDENTES  
+**Estado:** implementação operacional 2.1–2.7 concluída; CI integral aprovada no HEAD atual; E2E autenticado reservado à reconciliação localhost; aceite técnico-normativo pendente por ausência de fontes primárias licenciadas/verificadas  
 **Versão do contrato:** `methodology-catalog/1.1.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
@@ -71,7 +71,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 ### 2.5 — Recomendação explicável e decisão profissional
 
-**Estado:** IMPLEMENTADA; confirmação operacional condicionada a candidato elegível.  
+**Estado:** IMPLEMENTADA E INTEGRADA À OPERAÇÃO; confirmação condicionada a candidato elegível e fonte primária aprovada.  
 **Entregas**
 - `src/catalog/methodologyDecision.ts` valida decisão profissional, justificativa, conselho/registro, versão do catálogo e fingerprint da avaliação.
 - Só permite confirmação de candidato `eligible` ou `eligible_with_conditions`; condições exigem revisão explícita. Estados `blocked`, `not_applicable` e `insufficient_evidence` não podem ser confirmados.
@@ -107,7 +107,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 ### 2.8 — Testes ponta a ponta, aceite e encerramento
 
-**Estado:** ACEITE UNITÁRIO/INTEGRAÇÃO E E2E PÚBLICO APROVADOS; E2E INTEGRAL E ACEITE TÉCNICO-NORMATIVO PENDENTES.  
+**Estado:** CI UNITÁRIA/INTEGRAÇÃO APROVADA NO HEAD ATUAL; E2E AUTENTICADO PREPARADO PARA LOCAL; ACEITE TÉCNICO-NORMATIVO PENDENTE.  
 **Entregas**
 - Testes de decisão profissional, condições, identidade, compatibilidade e bloqueio de cálculo.
 - Auditoria das rotas de agentes atualizada para exigir decisão confirmada.
@@ -157,15 +157,14 @@ Validação executada em sandbox Vercel isolado, com `git pull --ff-only origin 
 
 | Verificação | Resultado |
 |---|---|
-| `npm run lint` (`tsc --noEmit`) | APROVADO |
-| `npm test -- --reporter=dot` | 41 arquivos; 363 testes aprovados; 0 falhas |
-| `npx playwright test tests/e2e/public-routes.spec.ts --workers=1` | 10 E2E públicos aprovados |
-| Suíte Playwright completa | PENDENTE: testes autenticados de operação falham no `beforeEach` ao procurar botão `Operação` ausente; execução integral excedeu 90 s do sandbox |
+| `npm run lint` (`tsc --noEmit`) | APROVADO no HEAD `cd05bd1f34877ae3e88efacc1cb96250a95b5183` |
+| `npm test` | 42 arquivos; 368 testes aprovados; 0 falhas |
 | `npm run build` | APROVADO |
-| Teste transacional no Supabase | APROVADO: bloqueio de decisão invalidada, revalidação e imutabilidade do catálogo |
-| RLS | cinco tabelas com RLS habilitada; políticas de leitura/escrita por empresa verificadas no catálogo do PostgreSQL |
+| E2E autenticado do Catálogo | Criado em `tests/e2e/modules/methodology.spec.ts`; será executado em localhost na reconciliação final |
+| Teste transacional no Supabase | APROVADO: tentativa de decisão sem fonte normativa primária recusada; rollback confirmado; zero fixture remanescente |
+| RLS | cinco tabelas com RLS habilitada e políticas de isolamento verificadas |
 
-O build reportou aviso não bloqueante de chunk acima de 500 kB. GitHub Actions: https://github.com/Tokenizaa/LaudoImob/actions/runs/52575056211 (sucesso no commit `e266e087638dd137e9615a6014486a748f68bac8`). O check Vercel falhou por `build-rate-limit`; não foi realizado deploy de produção deste conjunto de alterações.
+GitHub Actions: https://github.com/Tokenizaa/LaudoImob/actions/runs/52609598029 (sucesso no HEAD atual). O deploy de produção permanece fora deste aceite e será feito após a reconciliação local solicitada.
 
 **Limitações externas ainda abertas**
 - Os textos primários ABNT listados em `REQUIRED_PRIMARY_SOURCE_TARGETS` não foram carregados/licenciados/verificados; por isso não existe critério normativo aprovado e nenhum candidato pode ser confirmado apenas com o catálogo atual.
@@ -187,3 +186,18 @@ A migração `20261229172705_methodology_decision_fail_closed_and_calculation_up
 - a migração `20261229173025_validate_methodology_decision_snapshot_shape.sql` acrescenta trigger que exige snapshot objeto, objetivo compatível com o catálogo, campos/fingerprint correspondentes e arrays explícitos vazios para lacunas, conflitos e pendências.
 
 **Validação no Supabase:** migração aplicada como `20261229172705`; política e trigger consultados no catálogo PostgreSQL; tentativas transacionais com snapshot incompleto e decisão forjada foram recusadas; invalidação bloqueou cálculo, revalidação restaurou o fluxo, atualização não metodológica foi validada pelo trigger e todos os fixtures foram revertidos (zero registros de teste remanescentes).
+
+## 10. Complemento de execução — integração operacional e hardening (29/12/2026)
+
+A execução posterior à auditoria fechou as seguintes lacunas de implementação:
+
+1. **Workspace na operação:** `MethodologyWorkspace` está ligado ao trabalho de avaliação pela ação **Análise metodológica**. O profissional vê os seis métodos, contexto, evidências, lacunas, riscos, pré-condições e estados de aplicabilidade. A interface exige permissão, identificação profissional e justificativa antes de permitir confirmação.
+2. **Snapshot reprodutível:** a decisão guarda contexto, evidências, critérios aplicados, avaliações e fingerprint. O fingerprint é recalculado antes de persistir; a decisão restaurada é comparada ao contexto atual. O registro preserva a origem dos campos relevantes do trabalho.
+3. **Integração do cálculo:** `saveCalculation` resolve a decisão profissional confirmada mais recente para o trabalho e método. A rota de agentes consulta a decisão mais recente, verifica organização, trabalho, método, versão publicada e invalidação, e injeta o vínculo no cálculo.
+4. **Gate no banco:** triggers exigem snapshot completo e pelo menos um critério normativo aprovado com fonte primária verificada, licença liberada e referência rastreável a edição, item, página, documento e trecho. A checagem é aplicada no banco, não apenas na interface.
+
+**Estado real dos dados:** o catálogo tem uma versão publicada e seis métodos. Ainda não existem critérios normativos aprovados, decisões ou eventos. A Biblioteca contém 17 documentos técnicos, mas nenhum texto primário ABNT está atualmente aprovado como fonte normativa. Portanto, o fluxo mantém a confirmação profissional fechada até que fontes oficiais sejam disponibilizadas, licenciadas e verificadas. Não foram inventadas cláusulas ou critérios.
+
+**Aceite automatizado:** GitHub Actions run `52609598029`, no HEAD `cd05bd1f34877ae3e88efacc1cb96250a95b5183`, aprovou TypeScript, 42 arquivos/368 testes e build de produção. A suíte Playwright autenticada está escrita, mas sua execução fica para a reconciliação localhost no encerramento do ciclo.
+
+**Pendências externas para fechar o aceite integral:** (a) obter e registrar fontes primárias ABNT com licença e verificação; (b) executar E2E autenticado em localhost com conta e trabalho de teste; (c) só então aceitar confirmação profissional real. Os métodos de custo permanecem bloqueados no cálculo até o Motor de Cálculo implementar seus algoritmos específicos.
