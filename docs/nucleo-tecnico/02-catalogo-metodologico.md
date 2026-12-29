@@ -72,7 +72,7 @@ Oferta, transação, referência de custo e evidência documental são naturezas
 
 ## 4. Fontes e governança — subfase 2.2
 
-O modelo `CatalogSourceReference` registra autoridade, emissor, edição, item/cláusula, página, escopo, vigência, estado de verificação, licença, documento e trecho de origem.
+O modelo `CatalogSourceReference` registra autoridade, emissor, edição, item/cláusula, página, escopo, vigência, estado de verificação, licença, documento e trecho de origem. O ciclo de vida `draft → needs_source_validation → reviewed → approved → deprecated` é controlado por transições explícitas; a promoção para `approved` exige revisor, data e fonte validada.
 
 A aprovação de um critério exige:
 - ciclo de vida `approved`;
@@ -121,4 +121,4 @@ Nenhum score compensa bloqueio obrigatório. Sem critério aprovado, o resultado
 
 ## 7. Testes
 
-Os testes em `src/__tests__/methodologyCatalog.test.ts` cobrem taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, validação de aprovação, estados de evidência, hard blockers, conflitos, incompatibilidade de objetivo, fingerprint e avaliação do catálogo completo.
+Os 18 testes em `src/__tests__/methodologyCatalog.test.ts` cobrem taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, ciclo de vida e validação de aprovação, estados de evidência, hard blockers e sua precedência, conflitos e duplicidades, incompatibilidade de objetivo, fingerprint e avaliação do catálogo completo. A validação CI do commit final ainda precisa ser observada antes de declarar os gates de teste aprovados.
