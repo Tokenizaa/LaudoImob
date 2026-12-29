@@ -2,7 +2,7 @@
 
 > Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos cinco módulos técnicos do produto.
 
-- **Status:** Fase 1 concluída tecnicamente; Módulo 2 concluído e executado no código, Supabase e CI; reconciliação E2E localhost reservada ao encerramento do ciclo; Módulos 3–5 aguardam execução.
+- **Status:** Fase 1 concluída tecnicamente; Módulo 2 executado no código, Supabase e CI; Módulo 3 em preparação técnica, com auditoria preliminar e plano mestre publicados; implementação do motor ainda não iniciada; Módulos 4–5 aguardam execução.
 - **Repositório:** `Tokenizaa/LaudoImob`
 - **Escopo:** cinco módulos integrados, com IA como camada transversal de assistência.
 - **Documento-mãe complementar:** [Núcleo Técnico Determinístico](../NUCLEO_TECNICO_DETERMINISTICO.md)
@@ -15,7 +15,7 @@ Não são cinco produtos ou áreas isoladas. São cinco responsabilidades conect
 
 1. [Biblioteca de Conhecimento](01-biblioteca-conhecimento.md)
 2. [Catálogo Metodológico](02-catalogo-metodologico.md) — [plano fechado de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
-3. [Motor de Cálculo](03-motor-calculo.md)
+3. [Motor de Cálculo](03-motor-calculo.md) — [plano mestre de execução 3.0–3.9](03-PLANO-EXECUCAO-MOTOR-CALCULO.md)
 4. [Motor Documental](04-motor-documental.md)
 5. [Quality Gate](05-quality-gate.md)
 
@@ -123,4 +123,4 @@ Cada fase deve terminar com evidências de execução, testes, limitações conh
 
 ## Estado atual
 
-A Fase 1 (Biblioteca de Conhecimento) foi encerrada tecnicamente com busca textual PostgreSQL e fallback por similaridade, sem dependência obrigatória de embeddings. O Módulo 2 (Catálogo Metodológico) já possui taxonomia, seis métodos, matriz determinística, persistência versionada, decisão profissional, integração com o cálculo e interface por trabalho de avaliação. A CI atual aprovou TypeScript, 368 testes unitários e build. O E2E autenticado será executado na reconciliação local/localhost ao final do ciclo. O aceite técnico-normativo do Módulo 2 depende da carga/licença/verificação das fontes primárias ABNT: atualmente não há critérios normativos aprovados. Consulte `02-PLANO-EXECUCAO-CATALOGO.md` para o estado detalhado e os bloqueios.
+A Fase 1 (Biblioteca de Conhecimento) foi encerrada tecnicamente. O Módulo 2 (Catálogo Metodológico) possui seis métodos, matriz determinística, persistência versionada, decisão profissional, integração com o cálculo e CI aprovada. A decisão profissional registra a ressalva quando não há fonte primária ABNT verificada; isso não declara conformidade normativa. O E2E autenticado permanece reservado à reconciliação local/localhost final. A Fase 3 está em preparação: o código atual foi auditado preliminarmente e o plano mestre define as ondas, correções prioritárias e critérios de aceite. Consulte `03-PLANO-EXECUCAO-MOTOR-CALCULO.md` antes de iniciar alterações no motor.
