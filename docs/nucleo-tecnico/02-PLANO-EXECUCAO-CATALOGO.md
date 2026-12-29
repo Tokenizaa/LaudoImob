@@ -2,7 +2,7 @@
 
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
-**Estado:** FASE 2 EXECUTADA no código e no Supabase; ajuste do aceite profissional aplicado; CI pós-ajuste em validação; E2E autenticado reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
+**Estado:** FASE 2 EXECUTADA no código e no Supabase; CI pós-ajuste aprovada (42 arquivos/370 testes + build); E2E autenticado reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
 **Versão do contrato:** `methodology-catalog/1.1.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
@@ -71,7 +71,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 ### 2.5 — Recomendação explicável e decisão profissional
 
-**Estado:** IMPLEMENTADA E INTEGRADA À OPERAÇÃO; confirmação condicionada a candidato elegível e fonte primária aprovada.  
+**Estado:** IMPLEMENTADA E INTEGRADA À OPERAÇÃO; confirmação condicionada à elegibilidade operacional, revisão das condições e reconhecimento da ressalva normativa pelo responsável técnico.  
 **Entregas**
 - `src/catalog/methodologyDecision.ts` valida decisão profissional, justificativa, conselho/registro, versão do catálogo e fingerprint da avaliação.
 - Só permite confirmação de candidato `eligible` ou `eligible_with_conditions`; condições exigem revisão explícita. Estados `blocked`, `not_applicable` e `insufficient_evidence` não podem ser confirmados.
@@ -107,7 +107,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 ### 2.8 — Testes ponta a ponta, aceite e encerramento
 
-**Estado:** CI UNITÁRIA/INTEGRAÇÃO APROVADA NO HEAD ATUAL; E2E AUTENTICADO PREPARADO PARA LOCAL; ACEITE TÉCNICO-NORMATIVO PENDENTE.  
+**Estado:** EXECUÇÃO CONCLUÍDA; CI pós-ajuste aprovada; E2E autenticado preparado para localhost na reconciliação final.  
 **Entregas**
 - Testes de decisão profissional, condições, identidade, compatibilidade e bloqueio de cálculo.
 - Auditoria das rotas de agentes atualizada para exigir decisão confirmada.
@@ -117,7 +117,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 - A suíte E2E completa não foi aceita: a execução foi interrompida pelo limite de 90 s do sandbox e os testes de operação falharam no `beforeEach` ao procurar o botão `Operação`, ausente na interface atual. A cobertura autenticada de decisão/cálculo ainda precisa de E2E dedicado.
 - O check Vercel do commit final falhou por `build-rate-limit`; não há deploy de produção desse conjunto de commits.
 
-**Gate 2.8:** execução do módulo concluída; CI pós-ajuste em validação e E2E autenticado reservado à reconciliação localhost. A conferência das fontes primárias ABNT permanece atividade de conformidade, sem bloquear o uso do catálogo.
+**Gate 2.8:** execução do módulo concluída; GitHub Actions run `52617500380`: TypeScript, 42 arquivos/370 testes e build aprovados; E2E autenticado reservado à reconciliação localhost. A conferência das fontes primárias ABNT permanece atividade de conformidade, sem bloquear o uso do catálogo.
 
 ## 4. Matriz de rastreabilidade
 
@@ -140,7 +140,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 | 2.5 Decisão profissional | CONCLUÍDA COM RESSALVA EXPLÍCITA | `src/catalog/methodologyDecision.ts`; snapshot, identificação, confirmação, reconhecimento normativo e eventos append-only | confirmação exige contexto/evidências completos, condições revistas e ressalva reconhecida |
 | 2.6 Persistência/RLS | CONCLUÍDA | cinco tabelas, catálogo global publicado, decisões/eventos append-only, RLS e triggers de imutabilidade | seis métodos persistidos; zero critério normativo aprovado |
 | 2.7 Integração Cálculo | CONCLUÍDA COM LIMITES EXPLÍCITOS | `methodology_decision_id`, verificação server-side e trigger PostgreSQL | quatro métodos integrados; métodos de custo recusados até existir motor |
-| 2.8 Aceite final | EXECUÇÃO CONCLUÍDA; E2E LOCAL RESERVADO | CI pós-ajuste em execução; teste transacional Supabase e E2E autenticado na reconciliação final | a ausência de fonte primária gera ressalva de conformidade, não bloqueio de execução |
+| 2.8 Aceite final | EXECUÇÃO CONCLUÍDA; E2E LOCAL RESERVADO | GitHub Actions run `52617500380`: TypeScript, 42 arquivos/370 testes e build aprovados | a ausência de fonte primária gera ressalva de conformidade, não bloqueio de execução |
 
 ## 6. Critério de atualização
 
@@ -230,3 +230,14 @@ A migração `20261229204500_professional_normative_acknowledgement_gate` e as a
 - nenhum registro pode declarar conformidade ABNT sem a correspondente fonte primária efetivamente verificada.
 
 **Estado da Fase 2:** EXECUTADA. A implementação, persistência Supabase, integração com o cálculo, controles multiempresa, histórico append-only e novo fluxo de decisão com ressalva profissional estão entregues. O E2E autenticado fica para a reconciliação localhost final, por decisão de sequência já acordada. A conferência aprofundada de fontes ABNT é uma melhoria de conformidade contínua, não um aceite adicional a ser solicitado ao usuário.
+
+
+## 13. Evidência final da execução — CI e Supabase
+
+- **CI:** GitHub Actions run [52617500380](https://github.com/Tokenizaa/LaudoImob/actions/runs/52617500380), commit `bb0ab2a4705c794386933fcc58da66af6acdf4be`, conclusão `success`; TypeScript, 42 arquivos de teste, 370 testes e build aprovados.
+- **Banco:** migração `20261229204500_professional_normative_acknowledgement_gate` aplicada no projeto Supabase `feokrnmcqfgumlhqdaov`; policy e triggers conferidos após aplicação.
+- **Catálogo persistido:** 1 versão publicada, 6 métodos, 0 critérios, 0 decisões e 0 eventos de negócio. A ausência de critérios foi preservada com transparência, sem seed fictício.
+- **Fluxo profissional:** reconhecimento da ressalva normativa registrado no snapshot; contexto, evidências, conflitos, condições, identidade, empresa/trabalho e estado da decisão continuam validados.
+- **E2E autenticado:** preparado e reservado para localhost na reconciliação final do ciclo, conforme orientação do responsável pelo produto.
+
+**Declaração:** Fase 2 — Catálogo Metodológico — EXECUTADA. O Módulo 2 está implementado, persistido, integrado e coberto pela CI. A revisão de fontes primárias para declarações formais de conformidade ABNT e a execução E2E localhost são atividades posteriores de validação contínua/reconciliação, não bloqueios de execução nem novo aceite do usuário.
