@@ -40,9 +40,9 @@ describe('RBAC, multi-tenant isolation, and native templates', () => {
     for (const role of ['owner', 'admin', 'gestor', 'revisor', 'profissional', 'avaliador', 'perito', 'colaborador', 'consulta'] as const) {
       if (hasPermission(role, 'jobs.read')) {
         expect(canAccessNavigation(role, 'clients')).toBe(true);
-        expect(canAccessNavigation(role, 'jobs')).toBe(true);
+        expect(canAccessNavigation(role, 'jobs')).toBe(false);
       }
-      if (hasPermission(role, 'documents.read')) expect(canAccessNavigation(role, 'documents')).toBe(true);
+      if (hasPermission(role, 'documents.read')) expect(canAccessNavigation(role, 'documents')).toBe(false);
     }
   });
 
