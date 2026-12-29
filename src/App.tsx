@@ -577,6 +577,16 @@ export default function App() {
     setNav(key);
   };
 
+  const navigateToTutorialSection = (target: string) => {
+    const destination: NavKey =
+      target === 'dashboard' ? 'dashboard'
+      : target === 'intelligence' ? 'intelligence'
+      : target === 'team' ? 'team'
+      : target === 'settings' ? 'configuracoes'
+      : 'clients';
+    navigateTo(destination);
+  };
+
   const enterCompanySupport = async (organizationRow: Record<string, any>) => {
     if (!isSuperadmin || !user || !organizationRow?.id || supportSession) return;
     setSupportError('');
@@ -1457,7 +1467,7 @@ export default function App() {
                 userId={user.uid}
                 initialCategory={tutorialCategory}
                 onSelectCategory={setTutorialCategory}
-                onNavigateToSection={(target) => navigateTo(target)}
+                onNavigateToSection={navigateToTutorialSection}
               />
             ) : nav === 'team' ? (
               <TeamAndAuditView
