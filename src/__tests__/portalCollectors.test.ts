@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown } from '../server/portalCollectors';
+import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown, robotsAllows } from '../server/portalCollectors';
 import type { RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
@@ -140,6 +140,25 @@ describe('portalCollectors — utilitários de extração pura', () => {
     });
     expect(listing?.images?.length).toBeGreaterThanOrEqual(2);
     expect(listing?.images?.[0].isMain).toBe(true);
+  });
+
+  it('respects the most specific robots Allow/Disallow rule including query strings', async () => {
+    const robots = [
+      'User-agent: *',
+      'Disallow: /*?*',
+      'Allow: /.well-known/',
+      'Disallow: /private',
+      'Allow: /private/public',
+    ].join('\n');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(robots, { status: 200 })));
+    try {
+      expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/.well-known/search?q=apartamento'))).toBe(true);
+      expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/listings?q=apartamento'))).toBe(false);
+      expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/private/public/'))).toBe(true);
+      expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/private/'))).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('parses the portal documented search endpoint without inventing area semantics', () => {
