@@ -26,6 +26,10 @@ O objetivo não é maximizar a quantidade de anúncios. É produzir amostras tec
 11. A indisponibilidade de uma fonte não deve impedir consulta às demais; a cobertura efetiva deve ser reportada sem promessas de disponibilidade nacional uniforme.
 12. Reutilizar e evoluir `property_research_candidates` e `market_samples` existentes após auditoria de schema. Não criar cadastros paralelos sem justificativa arquitetural.
 
+## 2.1. Documentação histórica e reaproveitamento
+
+Os documentos `docs/PESQUISA_MERCADO_E_CORRECOES.md` e `RELATORIO_COLETORES_PORTAIS.md` registram trabalho e arquitetura de uma geração anterior do produto, incluindo referências a Firestore e coletores antigos. Devem ser tratados como material histórico para auditoria, não como prova de que os conectores ou fluxos estejam ativos no LaudoImob atual. Na fase 6.0, cada componente será localizado no repositório, testado e classificado como reutilizável, adaptável, obsoleto ou inexistente. Nenhuma dependência Firebase/Firestore será reintroduzida. O arquivo `docs/market-research-sources.md` é referência conceitual complementar e também deverá ser conferido contra as fontes e permissões atuais.
+
 ## 3. Naturezas de dados
 
 | Código conceitual | Natureza | Uso permitido |
