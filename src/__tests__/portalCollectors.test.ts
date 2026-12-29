@@ -209,7 +209,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
         '- Local: Bom Fim, Porto Alegre/RS',
         '- Tipo: Apartamento, venda',
         '- Características: 2 quartos · 1 banheiro · 1 vaga · 80 m²',
-      ].join('\\n'), { status: 200 });
+      ].join('\n'), { status: 200 });
       if (url === 'https://api.firecrawl.dev/v2/scrape') {
         const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
         requests.push({ url, body });
