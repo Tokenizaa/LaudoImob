@@ -284,7 +284,7 @@ A fase só será declarada concluída quando:
 
 **Schema Supabase aplicado**
 - Migração `20261229220828_deterministic_calculation_snapshot_persistence`.
-- Migração `20261229220829_harden_deterministic_calculation_snapshot_constraints`.
+- Migração `20261229221024_harden_deterministic_calculation_snapshot_constraints`.
 - A tabela `public.calculations` agora comporta contrato/canonicalização/hash, motor e versão, modelo e versão, catálogo metodológico, data de referência, instante de execução, estado, fingerprints SHA-256, snapshot de entrada, referências, decisões humanas e etapas.
 - As linhas históricas permanecem intactas: colunas novas aceitam `NULL` no legado e não foi fabricado snapshot retroativo.
 - Constraint valida a coerência entre metadados e JSONB; trigger impede alterar snapshot, referências, decisões, etapas e fingerprints depois da gravação.
