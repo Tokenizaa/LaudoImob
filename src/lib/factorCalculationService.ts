@@ -85,12 +85,16 @@ export async function saveFactorStudyDraft(
 ): Promise<{ id: string; snapshotSha256: string }> {
   const userId = await authenticatedUserId();
   if (!study.id.trim() || !study.version.trim()) throw new Error('Estudo de fatores exige identificador e versão.');
-  if (!study.sourceReferenceId.trim() || !study.policyReferenceId.trim()) throw new Error('Estudo exige referência de origem e política de amostragem.');
-  if (!study.propertyType.trim() || study.regionCodes.length === 0) throw new Error('Escopo tipológico e regional do estudo é obrigatório.');
-  if (study.validFrom > study.validUntil) throw new Error('Período de validade do estudo é inválido.');
+  if (!study.sourceReferenceId.trim() || !study.sourceLabel.trim() || !study.policyReferenceId.trim()) throw new Error('Estudo exige rótulo de fonte, referência de origem e política de amostragem.');
+  if (!study.propertyType.trim() || study.regionCodes.length === 0 || study.regionCodes.some((code) => !code.trim()) || new Set(study.regionCodes).size !== study.regionCodes.length) throw new Error('Escopo tipológico e regional do estudo é obrigatório e não pode conter códigos duplicados.');
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(study.validFrom) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(study.validUntil) || study.validFrom > study.validUntil) throw new Error('Período de validade do estudo é inválido.');
+  if (!['multiplicative', 'sum_of_deviations'].includes(study.aggregationRule) || !['arithmetic_mean', 'median'].includes(study.centralTendency)) throw new Error('Regra de agregação e tendência central devem ser declaradas explicitamente.');
   if (study.offerAdjustmentOrder !== 'before_factor_aggregation') throw new Error('A ordem do fator de oferta precisa estar explicitamente declarada antes da agregação dos demais fatores.');
   if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 2) throw new Error('Declare um mínimo operacional de amostras igual ou superior a duas observações. Esse número não define grau normativo.');
-  if (study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length) throw new Error('O estudo deve conter fatores com identificadores únicos.');
+  if (study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length
+    || study.factors.some((factor) => !factor.id.trim() || !factor.label.trim() || !factor.unit.trim() || !factor.applicability.trim() || !['sample_to_subject', 'subject_to_sample'].includes(factor.applicationDirection))) {
+    throw new Error('O estudo deve conter fatores únicos, descritos, com unidade, aplicabilidade e direção explícita.');
+  }
 
   const client = getSupabaseClient();
   const payload = factorStudyRow(study, organizationId, jobId, userId);
@@ -143,6 +147,18 @@ export async function saveFactorStudyDraft(
 export async function confirmFactorStudy(organizationId: string, jobId: string, studyId: string): Promise<void> {
   const userId = await authenticatedUserId();
   const client = getSupabaseClient();
+  const { data: draft, error: draftError } = await client
+    .from('valuation_factor_studies')
+    .select('study_snapshot,snapshot_sha256')
+    .eq('id', studyId)
+    .eq('organization_id', organizationId)
+    .eq('job_id', jobId)
+    .eq('status', 'draft')
+    .maybeSingle();
+  if (draftError) throw draftError;
+  if (!draft || fingerprintCalculationInput(draft.study_snapshot) !== draft.snapshot_sha256) {
+    throw new Error('Snapshot do estudo não confere com seu fingerprint; a confirmação foi impedida.');
+  }
   const { data, error } = await client
     .from('valuation_factor_studies')
     .update({ status: 'confirmed', confirmed_by: userId, confirmed_at: new Date().toISOString() })

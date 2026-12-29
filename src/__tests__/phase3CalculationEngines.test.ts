@@ -142,7 +142,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
   });
 
   it('does not require a universal location/conservation/area factor list', () => {
-    const customStudy = { ...study, factors: [{ id: 'frontage', label: 'Testada', unit: 'm', required: true, applicability: 'Testada relevante para terrenos.', applicationDirection: 'sample_to_subject' }] };
+    const customStudy = { ...study, factors: [{ id: 'frontage', label: 'Testada', unit: 'm', required: true, applicability: 'Testada relevante para terrenos.', applicationDirection: 'sample_to_subject' as const }] };
     const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row, index) => ({ ...row, factors: { frontage: factor([1.1, 0.95, 1][index], 'factor-location') } }));
     const result = runComparativeFactorEngine({ ...input(rows), study: customStudy });
     expect(result.status).toBe('calculated');
