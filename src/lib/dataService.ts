@@ -1168,9 +1168,6 @@ export async function saveMarketCandidatesBatch(
   try {
     const client = getSupabaseClient();
     const rows = candidates.map((c) => {
-      return c;
-    });
-    const rows = reconciledCandidates.map((c) => {
       const base = camelToRow(c as unknown as Record<string, unknown>);
       return {
         ...base,
@@ -3084,12 +3081,14 @@ export async function savePropertyResearchCandidatesBatch(
     const existingByCanonicalUrl = new Map(existingRows.map((row) => [row.canonical_url, row]));
     const reconciledCandidates = candidates.map((incoming) => {
       const existing = incoming.canonicalUrl ? existingByCanonicalUrl.get(incoming.canonicalUrl) : undefined;
-      const c = reconcilePersistedResearchCandidate(incoming, existing ? {
+      return reconcilePersistedResearchCandidate(incoming, existing ? {
         id: existing.id,
         reviewStatus: existing.review_status,
         exclusionReason: existing.exclusion_reason || undefined,
         incorporatedSampleId: existing.incorporated_sample_id || undefined,
       } : undefined);
+    });
+    const rows = reconciledCandidates.map((c) => {
       const base = camelToRow(c as unknown as Record<string, unknown>);
       return {
         ...base,
