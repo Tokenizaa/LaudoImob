@@ -552,7 +552,25 @@ export async function searchKnowledgeLegalChunks(opts: {
   }
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => {
+  let rows = (data ?? []) as Array<Record<string, unknown>>;
+  if (rows.length === 0 && opts.query?.trim()) {
+    const { data: fuzzyData, error: fuzzyError } = await db.rpc('search_knowledge_legal_chunks_fuzzy', {
+      p_query: opts.query,
+      p_limit: opts.limit ?? 200,
+      p_tipo_ato: opts.tipoAto ?? null,
+      p_juriscao: opts.juriscao ?? null,
+      p_uf: opts.uf ?? null,
+      p_tribunal: opts.tribunal ?? null,
+      p_assunto_juridico: opts.assuntoJuridico ?? null,
+      p_ramo_direito: opts.ramoDireito ?? null,
+      p_situacao: opts.situacao ?? null,
+      p_texto_consolidado: opts.textoConsolidado ?? null,
+      p_document_id: opts.sourceId ?? null,
+    });
+    if (fuzzyError) throw new Error(fuzzyError.message);
+    rows = (fuzzyData ?? []) as Array<Record<string, unknown>>;
+  }
+  return rows.map((row) => {
     const mapped = rowToCamel<KnowledgeLegalChunk & { document?: unknown }>(
       row as Record<string, unknown>,
     );
