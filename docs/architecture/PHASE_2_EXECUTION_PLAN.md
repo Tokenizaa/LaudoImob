@@ -301,3 +301,11 @@ A migração está aplicada no Supabase e registrada no repositório. A publica�
 **Validação de código:** o commit `ff6f87be8755d0a0bd05efde4a7334b6f0f1d5b2` passou no GitHub Actions `52572568957`: TypeScript, testes unitários e build de produção aprovados. A alteração desta seção e a migração de retirada do RPC foram feitas depois desse run; o CI precisa ser confirmado novamente no HEAD atual.
 
 **Pendências para encerramento:** E2E autenticado do Super Admin/suporte ainda não executado; a verificação automatizada da Vercel continua sinalizando limite de deployments via API no plano Free; falta a contraprova final dos fluxos preservados e a confirmação do CI no HEAD atual. A Fase 2 permanece EM EXECUÇÃO até essas evidências existirem.
+
+### 10.8. Reclassificação do bloqueio Vercel — 29/12/2026
+
+A verificação de deployment da Vercel continua falhando por limite de criação de deployments via API no plano Free para commits mais recentes de `main`. Entretanto, a release arquitetural da Fase 2 já está publicada no deployment de produção `dpl_B53DhSk2Axwmptv46TRCkm53T3Qw`, commit `e20848f8e9a16d27cc03cb5e23cf9fad60872594`, estado `READY`. A versão publicada já usa `get_platform_overview_secure()`, e o RPC legado foi removido do banco após a confirmação dessa versão.
+
+Os commits posteriores de `main` incluem evolução separada do Módulo 2 — Catálogo Metodológico; a recusa de deployment desses commits não deve ser registrada como se a release arquitetural da Fase 2 estivesse ausente. GitHub Actions do HEAD consultado `e8c3a974629190edd8892f3ab692798af72a67fc` concluiu com sucesso no run `52573281424`.
+
+**Bloqueio de aceite ainda aberto:** E2E autenticado real do Super Admin e do acesso de suporte, com conta de teste válida e navegador autorizado. Os specs Playwright existem e cobrem entrada no suporte, banner, retorno à gestão global e restauração após reload, mas não foram executados. Não declarar a Fase 2 concluída até registrar a execução e os resultados desses cenários.
