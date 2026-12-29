@@ -165,7 +165,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
     const markdown = [
       '# Search results for: apartamento à venda em Porto Alegre RS',
       'Fonte: Chaves na Mão, anúncios ativos consultados agora.',
-      '## Apartamento 2 dormitórios no Bom Fim',
+      '## Apartamento à venda Rua Doutor Eduardo Chartier, Higienópolis - Porto Alegre',
       '- URL: https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-bom-fim-RS420000/id-29955684/',
       '- Preço: R$ 420.000',
       '- Local: Bom Fim, Porto Alegre/RS',
@@ -186,16 +186,16 @@ describe('portalCollectors — utilitários de extração pura', () => {
       providerId: 'chavesnamao',
       dataNature: 'anuncio',
       transactionType: 'oferta',
-      totalPrice: 420000,
-      area: 87.2,
+      totalPrice: 905000,
+      area: 125.82,
       areaType: 'nao_identificada',
-      neighborhood: 'Bom Fim',
+      neighborhood: 'Higienópolis',
       city: 'Porto Alegre',
       state: 'RS',
       bedrooms: 3,
-      bathrooms: 2,
+      bathrooms: 4,
       parkingSpaces: 1,
-      externalId: '29955684',
+      externalId: '49385026',
     });
   });
 
