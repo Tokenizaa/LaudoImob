@@ -126,7 +126,7 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
     const db = getSupabaseClient();
     try {
       const [global, subs, pays, invites] = await Promise.all([
-        db.rpc('get_platform_overview'),
+        db.rpc('get_platform_overview_secure'),
         db.from('platform_subscriptions').select('*').order('created_at', { ascending: false }),
         db.from('platform_payment_records').select('*').order('created_at', { ascending: false }).limit(100),
         db.from('platform_global_invitations').select('*').order('created_at', { ascending: false }).limit(100),
