@@ -490,6 +490,30 @@ function stableSerialize(value: unknown): string {
   return JSON.stringify(canonicalize(value));
 }
 
+/** Fingerprint canônico de uma avaliação individual, compartilhado pelo motor e pela decisão profissional. */
+export function createMethodologyCandidateFingerprint(
+  methodId: MethodologyId,
+  context: MethodologyContext,
+  evidence: readonly MethodologyEvidenceItem[],
+  criteria: readonly ApplicabilityCriterion[],
+): string {
+  const sortedEvidence = evidence.slice().sort((a, b) =>
+    a.key.localeCompare(b.key) || a.status.localeCompare(b.status),
+  );
+  const sortedCriteria = criteria.slice().sort((a, b) =>
+    a.criterionId.localeCompare(b.criterionId) ||
+    a.version.localeCompare(b.version) ||
+    stableSerialize(a).localeCompare(stableSerialize(b)),
+  );
+  return createMethodologyFingerprint({
+    catalogVersion: METHODOLOGY_CATALOG_VERSION,
+    methodId,
+    context,
+    evidence: sortedEvidence,
+    criteria: sortedCriteria,
+  });
+}
+
 /** FNV-1a 64-bit determinístico para identificação de snapshot; não é assinatura criptográfica. */
 export function createMethodologyFingerprint(value: unknown): string {
   const input = stableSerialize(value);
@@ -701,13 +725,12 @@ export function evaluateMethodologyCandidate(
     decisionStatus = 'insufficient_evidence';
   }
 
-  const fingerprint = createMethodologyFingerprint({
-    catalogVersion: METHODOLOGY_CATALOG_VERSION,
+  const fingerprint = createMethodologyCandidateFingerprint(
     methodId,
     context,
-    evidence: sortedEvidence,
-    criteria: sortedCriteria,
-  });
+    sortedEvidence,
+    sortedCriteria,
+  );
 
   return {
     methodId,
