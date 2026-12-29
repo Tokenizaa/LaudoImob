@@ -219,7 +219,7 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
   const reloadDecision = async () => {
     const client = getSupabaseClient();
     const { data, error: decisionError } = await client.from('methodology_decisions')
-      .select('id,organization_id,job_id,method_id,catalog_version,candidate_status,decision_status,rationale,professional_name,professional_council,professional_registration,context_fingerprint,created_at')
+      .select('id,organization_id,job_id,method_id,catalog_version,candidate_status,decision_status,rationale,professional_name,professional_council,professional_registration,context_fingerprint,evaluation_snapshot,created_at')
       .eq('organization_id', orgId)
       .eq('job_id', job.id)
       .order('created_at', { ascending: false })
