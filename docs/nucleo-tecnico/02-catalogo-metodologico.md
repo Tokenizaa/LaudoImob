@@ -128,7 +128,7 @@ As cinco tabelas têm RLS habilitada. Usuários autenticados leem apenas versõe
 
 ## 8. Integração com cálculo — subfase 2.7
 
-A coluna `calculations.methodology_decision_id` relaciona cada memória à decisão profissional. `saveCalculation` exige esse identificador. Antes de `calculateValuation`, a rota de agentes consulta no Supabase se a decisão está confirmada, corresponde à organização/trabalho/método e não está invalidada. O trigger PostgreSQL repete a validação no momento da gravação, como defesa adicional.
+A coluna `calculations.methodology_decision_id` relaciona cada memória à decisão profissional. `saveCalculation` exige esse identificador. Antes de `calculateValuation`, a rota de agentes consulta no Supabase se a decisão está confirmada, corresponde à organização/trabalho/método e não está invalidada. O trigger PostgreSQL repete a validação no momento da gravação, como defesa adicional. A validação do agente usa o evento mais recente (`invalidated`/`revalidated`) em ordem temporal; o trigger também protege todos os `UPDATE` da tabela de cálculos, não apenas alterações de método ou vínculo.
 
 O motor atual implementa Comparativo Direto, Evolutivo, Involutivo e Capitalização da Renda. Comparação Direta de Custo e Quantificação de Custo permanecem no catálogo, mas o sistema bloqueia sua execução com `METHOD_ENGINE_NOT_IMPLEMENTED`; não substitui esses métodos por cálculo comparativo.
 
