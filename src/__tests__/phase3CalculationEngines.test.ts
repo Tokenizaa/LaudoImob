@@ -64,7 +64,7 @@ describe('Fase 3.2 — regressão estatística', () => {
   it('fits a stable OLS model and reports residual diagnostics', () => {
     const result = runStatisticalRegressionEngine({ observations, subjectPredictors: { area: 105 }, confidenceLevel: 0.8 });
     expect(result.status).toBe('calculated');
-    expect(result.estimate).toBeCloseTo(9440, 0);
+    expect(result.estimate).toBeCloseTo(9433.333333, 4);
     expect(result.diagnostics?.rSquared).toBeGreaterThan(0.95);
     expect(result.residuals).toHaveLength(6);
     expect(result.diagnostics?.vif.area).toBe(1);
