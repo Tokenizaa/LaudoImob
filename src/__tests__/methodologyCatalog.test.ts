@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   AUXILIARY_TECHNIQUES,
+  CRITERION_LIFECYCLE_TRANSITIONS,
   ECONOMIC_FEASIBILITY_TECHNIQUES,
   LEGACY_VALUATION_METHOD_COMPATIBILITY,
   METHOD_APPLICABILITY_MATRIX,
@@ -14,6 +15,7 @@ import {
   evaluateMethodologyCatalog,
   isCriterionSourceApproved,
   validateCriterionForApproval,
+  validateCriterionLifecycleTransition,
   type ApplicabilityCriterion,
   type MethodologyContext,
 } from '../catalog/methodologyCatalog';
@@ -214,6 +216,42 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     const result = evaluateMethodologyCatalog(completeContext);
     expect(result.candidates).toHaveLength(6);
     expect(result.candidates.every((candidate) => candidate.decisionStatus !== 'eligible')).toBe(true);
+  });
+
+  it('enforces a one-way criterion lifecycle and requires evidence before approval', () => {
+    const criterion = approvedCriterion({ lifecycle: 'reviewed' });
+    expect(CRITERION_LIFECYCLE_TRANSITIONS.approved).toEqual(['deprecated']);
+    expect(validateCriterionLifecycleTransition(criterion, 'approved').canTransition).toBe(true);
+    expect(validateCriterionLifecycleTransition(approvedCriterion(), 'reviewed').canTransition).toBe(false);
+    const unverified = approvedCriterion({
+      lifecycle: 'reviewed',
+      sources: [{ ...verifiedNormativeSource, verificationStatus: 'unverified' }],
+    });
+    const result = validateCriterionLifecycleTransition(unverified, 'approved');
+    expect(result.canTransition).toBe(false);
+    expect(result.reasons.some((reason) => reason.includes('verificação'))).toBe(true);
+  });
+
+  it('returns eligible_with_conditions only for an unresolved, approved condition', () => {
+    const condition = approvedCriterion({
+      criterionId: 'condition-1',
+      severity: 'condition',
+      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'eligible_with_conditions' },
+    });
+    const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [condition]);
+    expect(result.decisionStatus).toBe('eligible_with_conditions');
+  });
+
+  it('treats duplicate evidence keys as a conflict, independent of input ordering', () => {
+    const duplicated = [
+      ...completeEvidence,
+      { key: 'market_observations', status: 'unknown' as const },
+    ];
+    const first = evaluateMethodologyCandidate('comparativo_direto', completeContext, duplicated);
+    const second = evaluateMethodologyCandidate('comparativo_direto', completeContext, duplicated.slice().reverse());
+    expect(first.conflictingEvidence).toContain('market_observations');
+    expect(first.contextFingerprint).toBe(second.contextFingerprint);
+    expect(first.decisionStatus).toBe('insufficient_evidence');
   });
 
   it('fingerprint canonicalization ignores object key order', () => {
