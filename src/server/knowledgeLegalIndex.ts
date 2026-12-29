@@ -91,16 +91,57 @@ function splitOversizedLegalBlock(block: string, maxChars: number): string[] {
   return parts;
 }
 
+function splitInlineArticleBlocks(line: string): string[] {
+  const marker = /\bArt(?:igo)?\.?\s*(\d+(?:\.\d+)?(?:[ªº°])?(?:-[A-Z])?)(?=[\s.])/g;
+  const matches = [...line.matchAll(marker)];
+  if (matches.length < 2) return [line];
+
+  const boundaries: number[] = [];
+  let previousNumber: number | null = null;
+  for (const match of matches) {
+    const start = match.index ?? -1;
+    if (start < 0) continue;
+    const before = line.slice(0, start).trimEnd();
+    const after = line.slice(start + match[0].length).trimStart();
+    const number = Number(match[1].replace(/\D/g, ''));
+    const isSentenceBoundary = start === 0 || /[.;:]$/.test(before);
+    const isArticleBody =
+      after.length > 0 &&
+      !/^(?:da|do|de|desta|deste|dos|das|no|na|nos|nas|conforme|referido|referida|inciso|§)\b/i.test(after);
+    const isSequential =
+      previousNumber === null
+        ? number > 0 && (number <= 10 || /(?:RESOLVE|CAP[IÍ]TULO|T[IÍ]TULO)\s*:?$/i.test(before))
+        : number > previousNumber && number - previousNumber <= 10;
+
+    if (isSentenceBoundary && isArticleBody && isSequential) {
+      boundaries.push(start);
+      previousNumber = number;
+    }
+  }
+
+  if (boundaries.length < 2) return [line];
+  const blocks: string[] = [];
+  for (let index = 0; index < boundaries.length; index += 1) {
+    const start = boundaries[index];
+    const end = boundaries[index + 1] ?? line.length;
+    const block = line.slice(start, end).trim();
+    if (block) blocks.push(block);
+  }
+  const prefix = line.slice(0, boundaries[0]).trim();
+  if (prefix) blocks.unshift(prefix);
+  return blocks;
+}
+
 function splitIntoLegalBlocks(text: string): string[] {
-  // HTML extraction preserves paragraph/article boundaries as newlines; PDF extraction
-  // also emits line breaks. Splitting on every line lets Art. / § / inciso markers
-  // reach extractLegalReference at the beginning of a block instead of being buried
-  // in a 1,600-character generic fragment.
+  // HTML extraction preserves paragraph/article boundaries as newlines. Some
+  // government crawlers flatten HTML into a single text line, so sequential
+  // "Art. N" provisions are also separated when they form article starts.
   return text
     .replace(/\r\n?/g, '\n')
     .split(/\n+/)
     .map((block) => block.replace(/[ \t]+/g, ' ').trim())
-    .filter((block) => block.length > 0);
+    .filter((block) => block.length > 0)
+    .flatMap(splitInlineArticleBlocks);
 }
 
 /**

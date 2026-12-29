@@ -317,7 +317,9 @@ export async function extractDocument(
   const dot = ext.lastIndexOf('.');
   const extension = dot < 0 ? '' : ext.slice(dot);
   if (mimeType === 'application/pdf' || extension === '.pdf') return extractPdf(buffer);
-  if (mimeType.toLowerCase().includes('text/html') || extension === '.html' || extension === '.htm') return extractHtml(buffer);
+  const signature = buffer.subarray(0, 1024).toString('utf8').trimStart().toLowerCase();
+  const looksLikeHtml = /^(?:<!doctype html|<html|<head|<body)/i.test(signature) || /&(?:nbsp|amp|lt|gt|ordm|ordf);/i.test(signature);
+  if (mimeType.toLowerCase().includes('text/html') || extension === '.html' || extension === '.htm' || looksLikeHtml) return extractHtml(buffer);
   if (
     mimeType.includes('wordprocessingml') ||
     extension === '.docx' ||
