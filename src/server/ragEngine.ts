@@ -605,7 +605,9 @@ export async function retrieveGroundedEvidence(
   }
 
   return {
-    mode: usedEmbeddingModel ? 'semantic_hybrid' : 'lexical_spatial_fallback',
+    mode: usedEmbeddingModel
+      ? (usedEmbeddingModel.toLowerCase().includes('nvidia') ? 'nvidia_hybrid' : 'semantic_hybrid')
+      : 'lexical_spatial_fallback',
     embeddingModel: usedEmbeddingModel,
     rerankModel: usedRerankModel,
     totalConsidered,
