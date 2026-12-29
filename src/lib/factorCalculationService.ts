@@ -332,7 +332,7 @@ export async function executeComparativeFactorCalculation(
   addReference({ id: decisionReferenceId, kind: 'methodology_decision', sourceLabel: 'Decisão metodológica profissional confirmada', verificationStatus: 'verified' });
   addReference({ id: study.sourceReferenceId, kind: 'parameter', sourceLabel: study.sourceLabel, verificationStatus: 'declared' });
   addReference({ id: study.policyReferenceId, kind: 'parameter', sourceLabel: 'Política operacional de amostragem do estudo', verificationStatus: 'declared' });
-  if (input.outlierCriterion?.sourceReferenceId) addReference({ id: input.outlierCriterion.sourceReferenceId, kind: 'parameter', sourceLabel: 'Referência do critério estatístico de saneamento', verificationStatus: 'declared' });
+  if (input.outlierCriterion?.sourceReferenceId && !referencesById.has(input.outlierCriterion.sourceReferenceId)) addReference({ id: input.outlierCriterion.sourceReferenceId, kind: 'parameter', sourceLabel: 'Referência do critério estatístico de saneamento', verificationStatus: 'declared' });
 
   for (const sample of selected) {
     addReference({
