@@ -278,7 +278,394 @@ export function extractListingFromHtml(
 }
 
 function escapeRegex(value: string): string {
-  return value.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
+  const special = new Set(['.', '+', '?', '^', '
+
+export async function robotsAllows(url: URL): Promise<boolean> {
+  const robotsUrl = new URL('/robots.txt', url.origin);
+  const timeout = timeoutSignal(ROBOTS_TIMEOUT_MS);
+  try {
+    const response = await fetch(robotsUrl, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'text/plain' },
+      redirect: 'error',
+      signal: timeout.signal,
+    });
+    if (response.status === 404 || response.status === 410) return true;
+    if (!response.ok) return false;
+    const text = (await response.text()).slice(0, 256 * 1024);
+    type Rule = { kind: 'allow' | 'disallow'; pattern: string };
+    type Group = { agents: string[]; rules: Rule[] };
+    const groups: Group[] = [];
+    let current: Group = { agents: [], rules: [] };
+
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.split('#', 1)[0].trim();
+      if (!line) continue;
+      const separator = line.indexOf(':');
+      if (separator < 0) continue;
+      const key = line.slice(0, separator).trim().toLowerCase();
+      const value = line.slice(separator + 1).trim();
+      if (key === 'user-agent') {
+        if (current.agents.length && current.rules.length) {
+          groups.push(current);
+          current = { agents: [], rules: [] };
+        }
+        current.agents.push(value.toLowerCase());
+      } else if ((key === 'allow' || key === 'disallow') && current.agents.length && value) {
+        current.rules.push({ kind: key, pattern: value });
+      }
+    }
+    if (current.agents.length) groups.push(current);
+
+    const productToken = USER_AGENT.split('/')[0].toLowerCase();
+    const specificGroups = groups.filter((group) =>
+      group.agents.some((agent) => agent !== '*' && productToken.includes(agent)),
+    );
+    const matchingGroups = specificGroups.length
+      ? specificGroups
+      : groups.filter((group) => group.agents.includes('*'));
+    const target = url.pathname + url.search;
+    const matches = matchingGroups.flatMap((group) => group.rules).flatMap((rule) => {
+      const terminal = rule.pattern.endsWith('$');
+      const sourcePattern = terminal ? rule.pattern.slice(0, -1) : rule.pattern;
+      const regexSource = sourcePattern.split('*').map(escapeRegex).join('.*');
+      const regex = new RegExp('^' + regexSource + (terminal ? '$' : ''), 'i');
+      if (!regex.test(target)) return [];
+      const specificity = sourcePattern.replace(/\*/g, '').length;
+      return [{ ...rule, specificity }];
+    });
+    if (!matches.length) return true;
+    const maxSpecificity = Math.max(...matches.map((rule) => rule.specificity));
+    return matches.some((rule) => rule.specificity === maxSpecificity && rule.kind === 'allow');
+  } catch {
+    return false;
+  } finally {
+    timeout.clear();
+  }
+}
+
+async function searchProviderUrls(
+  provider: typeof PROVIDERS[number],
+  criteria: MarketSearchCriteria,
+): Promise<string[]> {
+  const query = `site:${provider.host} ${criteria.propertyType} à venda ${criteria.neighborhood || ''} ${criteria.city} ${criteria.state}`.trim();
+  const searchUrl = new URL('https://html.duckduckgo.com/html/');
+  searchUrl.searchParams.set('q', query);
+  const timeout = timeoutSignal(SEARCH_TIMEOUT_MS);
+  try {
+    const response = await fetch(searchUrl, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'text/html' },
+      redirect: 'error',
+      signal: timeout.signal,
+    });
+    if (!response.ok) throw new Error('Busca de anúncios indisponível (HTTP ' + response.status + ').');
+    const html = (await response.text()).slice(0, MAX_HTML_BYTES);
+    const links = [...html.matchAll(/<a[^>]+class=["'][^"']*result__a[^"']*["'][^>]+href=["']([^"']+)["'][^>]*>/gi)]
+      .map((match) => decodeHtml(match[1]))
+      .map((raw) => {
+        try {
+          const parsed = new URL(raw, 'https://html.duckduckgo.com');
+          return parsed.searchParams.get('uddg') || parsed.toString();
+        } catch { return ''; }
+      });
+    const unique = new Set<string>();
+    for (const raw of links) {
+      const url = safeUrl(raw, provider.domains);
+      if (!url) continue;
+      if (provider.id === 'quintoandar' && !/\/imovel\/\d{5,}/i.test(url.pathname)) continue;
+      if (provider.id === 'imovelweb' && !/\/propriedades\//i.test(url.pathname)) continue;
+      if (unique.has(url.toString())) continue;
+      unique.add(url.toString());
+      if (unique.size >= MAX_SEARCH_RESULTS) break;
+    }
+    return [...unique];
+  } finally {
+    timeout.clear();
+  }
+}
+
+async function scrapeWithFirecrawl(url: string): Promise<{ html: string; usedFirecrawl: boolean }> {
+  const timeout = timeoutSignal(SCRAPE_TIMEOUT_MS);
+  try {
+    const apiKey = process.env.FIRECRAWL_API_KEY;
+    const response = await fetch(FIRECRAWL_SCRAPE_URL, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        url,
+        formats: ['html', 'rawHtml'],
+        onlyMainContent: false,
+        maxAge: 0,
+        proxy: 'auto',
+        location: { country: 'BR', languages: ['pt-BR'] },
+        removeBase64Images: true,
+      }),
+      signal: timeout.signal,
+    });
+    if (!response.ok) throw new Error(`Firecrawl HTTP ${response.status}`);
+    const payload = await response.json() as { success?: boolean; data?: { html?: string; rawHtml?: string } };
+    const html = payload.data?.rawHtml || payload.data?.html || '';
+    if (!payload.success || !html) throw new Error('Firecrawl não retornou HTML estruturado.');
+    if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) throw new Error('Página excede o limite de extração.');
+    return { html, usedFirecrawl: true };
+  } finally {
+    timeout.clear();
+  }
+}
+
+async function scrapeDirectFallback(url: string): Promise<string> {
+  const timeout = timeoutSignal(SCRAPE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,application/xhtml+xml' },
+      redirect: 'error',
+      signal: timeout.signal,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const html = await response.text();
+    if (new TextEncoder().encode(html).byteLength > MAX_HTML_BYTES) throw new Error('Página excede o limite de extração.');
+    return html;
+  } finally {
+    timeout.clear();
+  }
+}
+
+export function parseChavesNaMaoSearchMarkdown(
+  markdown: string,
+  criteria: MarketSearchCriteria,
+): RawMarketListing[] {
+  const listings: RawMarketListing[] = [];
+  const sections = markdown.split(/^##\s+/m).slice(1);
+  for (const section of sections) {
+    const lines = section.split(/\r?\n/);
+    const title = clean(lines[0], 220);
+    const field = (name: string) => {
+      const prefix = '- ' + name.toLowerCase() + ':';
+      const line = lines.find((item) => item.trim().toLowerCase().startsWith(prefix));
+      return line ? clean(line.trim().slice(prefix.length), 500) : '';
+    };
+    const rawUrl = field('URL');
+    if (!rawUrl) continue;
+    const url = safeUrl(rawUrl, ['chavesnamao.com.br']);
+    if (!url || !/\/id-\d+\/?$/i.test(url.pathname)) continue;
+
+    const price = parsePortalNumber(field('Preço'));
+    const local = field('Local');
+    const localParts = local.split(',');
+    const cityUf = localParts.pop()?.trim() || '';
+    const cityMatch = cityUf.match(/^(.+?)\/([A-Z]{2})$/i);
+    if (!price || !cityMatch) continue;
+    const city = clean(cityMatch[1], 100);
+    const state = cityMatch[2].toUpperCase();
+    const neighborhood = clean(localParts.join(', '), 120) || undefined;
+    const type = field('Tipo').split(',')[0].trim();
+    const characteristics = field('Características');
+    const area = parsePortalNumber(characteristics.match(/([\d.,]+)\s*m²/i)?.[1]);
+    if (!area) continue;
+
+    listings.push({
+      providerId: 'chavesnamao',
+      sourceName: 'Chaves na Mão',
+      externalId: url.pathname.match(/id-(\d+)/i)?.[1],
+      listingUrl: url.toString(),
+      title: title || (type || criteria.propertyType) + ' anunciado em ' + city,
+      propertyCategory: criteria.propertyCategory,
+      propertyType: type || criteria.propertyType,
+      transactionType: 'oferta',
+      dataNature: 'anuncio',
+      usageTerms: 'Endpoint público de pesquisa documentado pelo próprio portal; confirmar termos e condições de reutilização antes de ampliar a coleta.',
+      confidenceLevel: neighborhood ? 'media' : 'baixa',
+      limitations: 'Resultado do endpoint de busca do portal. Preço é oferta, não transação. O endpoint não identifica a natureza da área nem fornece endereço completo; confirmar anúncio individual e características antes da aprovação.',
+      totalPrice: price,
+      area,
+      areaType: 'nao_identificada',
+      neighborhood,
+      city,
+      state,
+      bedrooms: parsePortalNumber(characteristics.match(/(\d+)\s+quartos?/i)?.[1]),
+      bathrooms: parsePortalNumber(characteristics.match(/(\d+)\s+banheiros?/i)?.[1]),
+      parkingSpaces: parsePortalNumber(characteristics.match(/(\d+)\s+vagas?/i)?.[1]),
+    });
+  }
+  return listings;
+}
+
+async function collectChavesNaMaoSearch(
+  criteria: MarketSearchCriteria,
+): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
+  const started = Date.now();
+  const endpoint = new URL('https://www.chavesnamao.com.br/.well-known/search');
+  const query = (criteria.propertyType + ' à venda ' + (criteria.neighborhood || '') + ' ' + criteria.city + ' ' + criteria.state).trim();
+  endpoint.searchParams.set('q', query);
+  try {
+    if (!await robotsAllows(endpoint)) {
+      throw new Error('A política robots.txt não autorizou a consulta ao endpoint público.');
+    }
+    const timeout = timeoutSignal(SEARCH_TIMEOUT_MS);
+    let markdown = '';
+    try {
+      const response = await fetch(endpoint, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'text/markdown,text/plain;q=0.9,*/*;q=0.5' },
+        redirect: 'error',
+        signal: timeout.signal,
+      });
+      if (!response.ok) throw new Error('Endpoint de busca respondeu HTTP ' + response.status + '.');
+      markdown = await response.text();
+      if (new TextEncoder().encode(markdown).byteLength > MAX_HTML_BYTES) {
+        throw new Error('Resposta do endpoint excede o limite de extração.');
+      }
+    } finally {
+      timeout.clear();
+    }
+    const listings = parseChavesNaMaoSearchMarkdown(markdown, criteria);
+    return {
+      listings,
+      result: {
+        providerId: 'chavesnamao',
+        name: 'Chaves na Mão',
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: listings.length ? 'sucesso' : 'vazio',
+        returnedCount: listings.length,
+        elapsedMs: Date.now() - started,
+        message: 'Endpoint público documentado consultado; ' + listings.length + ' anúncio(s) com preço, área e município extraídos. O tipo de área permanece não identificado e exige revisão.',
+      },
+    };
+  } catch (error) {
+    return {
+      listings: [],
+      result: {
+        providerId: 'chavesnamao',
+        name: 'Chaves na Mão',
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: 'erro',
+        returnedCount: 0,
+        elapsedMs: Date.now() - started,
+        message: error instanceof Error ? error.message : 'Falha ao consultar o endpoint público do Chaves na Mão.',
+      },
+    };
+  }
+}
+
+async function collectProvider(
+  provider: typeof PROVIDERS[number],
+  criteria: MarketSearchCriteria,
+): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
+  const started = Date.now();
+  let urls: string[];
+  try {
+    urls = await searchProviderUrls(provider, criteria);
+  } catch (error) {
+    return {
+      listings: [],
+      result: {
+        providerId: provider.id,
+        name: provider.name,
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: 'erro',
+        returnedCount: 0,
+        elapsedMs: Date.now() - started,
+        message: error instanceof Error ? error.message : 'Falha ao pesquisar anúncios neste portal.',
+      },
+    };
+  }
+  const candidates = urls.slice(0, MAX_LISTINGS_PER_PROVIDER);
+  let usedFirecrawlCount = 0;
+  let fallbackCount = 0;
+  let blockedCount = 0;
+  const results = await Promise.allSettled(candidates.map(async (url) => {
+    if (!await robotsAllows(new URL(url))) {
+      blockedCount++;
+      return null;
+    }
+    let html: string;
+    try {
+      const scraped = await scrapeWithFirecrawl(url);
+      html = scraped.html;
+      if (scraped.usedFirecrawl) usedFirecrawlCount++;
+    } catch {
+      // Fallback HTTP simples: continua compatível com Vercel e não inicia browser.
+      fallbackCount++;
+      html = await scrapeDirectFallback(url);
+    }
+    return extractListingFromHtml(html, url, provider.id, provider.name, criteria);
+  }));
+  const listings = results
+    .filter((item): item is PromiseFulfilledResult<RawMarketListing | null> => item.status === 'fulfilled')
+    .map((item) => item.value)
+    .filter((item): item is RawMarketListing => Boolean(item));
+  const failures = results.filter((item) => item.status === 'rejected').length;
+  const result: MarketProviderExecutionResult = {
+    providerId: provider.id,
+    name: provider.name,
+    kind: 'portais_imobiliarios',
+    dataNature: 'anuncio',
+    status: listings.length ? 'sucesso' : failures || blockedCount ? 'erro' : 'vazio',
+    returnedCount: listings.length,
+    elapsedMs: Date.now() - started,
+    message: `${urls.length} página(s) localizada(s), ${listings.length} anúncio(s) com preço e área estruturados. Firecrawl: ${usedFirecrawlCount}; fallback HTTP: ${fallbackCount}; bloqueadas por robots.txt: ${blockedCount}; falhas de leitura: ${failures}.`.slice(0, 700),
+  };
+  return { listings, result };
+}
+
+export async function collectNationalPortalListings(
+  criteria: MarketSearchCriteria,
+  _options?: { transacao?: string },
+): Promise<{ listings: RawMarketListing[]; providers: MarketProviderExecutionResult[] }> {
+  if (criteria.transactionFilter === 'transacao') {
+    return {
+      listings: [],
+      providers: PROVIDERS.map((provider) => ({
+        providerId: provider.id,
+        name: provider.name,
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: 'vazio',
+        returnedCount: 0,
+        elapsedMs: 0,
+        message: 'Esta fonte publica anúncios e não comprova transações efetivamente realizadas.',
+      })),
+    };
+  }
+  // Chaves na Mão publishes a documented public search endpoint; use it directly
+  // instead of scraping search-engine result pages for this provider.
+  const genericProviders = PROVIDERS.filter((provider) => provider.id !== 'chavesnamao');
+  const results = await Promise.allSettled([
+    collectChavesNaMaoSearch(criteria),
+    ...genericProviders.map((provider) => collectProvider(provider, criteria)),
+  ]);
+  const providerOrder = [
+    { id: 'chavesnamao', name: 'Chaves na Mão' },
+    ...genericProviders.map((provider) => ({ id: provider.id, name: provider.name })),
+  ];
+  const listings: RawMarketListing[] = [];
+  const providers: MarketProviderExecutionResult[] = [];
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') {
+      listings.push(...result.value.listings);
+      providers.push(result.value.result);
+    } else {
+      providers.push({
+        providerId: providerOrder[index].id,
+        name: providerOrder[index].name,
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: 'erro',
+        returnedCount: 0,
+        message: 'Falha ao consultar esta fonte pública.',
+        elapsedMs: 0,
+      });
+    }
+  });
+  return { listings, providers };
+}
+, '(', ')', '|', '[', ']', '{', '}', '\\']);
+  return Array.from(value).map((character) => special.has(character) ? '\\' + character : character).join('');
 }
 
 export async function robotsAllows(url: URL): Promise<boolean> {
