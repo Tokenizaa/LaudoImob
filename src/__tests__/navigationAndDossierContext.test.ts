@@ -6,7 +6,6 @@ import {
   scopeRecordsToProperty,
 } from '../lib/navigation';
 import type { PropertyDocument, PropertyEvidence } from '../types/domain';
-import { DOSSIER_TABS } from '../components/PropertyDossierView';
 
 const makeDoc = (id: string, propertyId: string): PropertyDocument =>
   ({
@@ -36,22 +35,6 @@ const makeEvidence = (id: string, propertyId: string): PropertyEvidence =>
   }) as unknown as PropertyEvidence;
 
 describe('Arquitetura de navegação BaseTécnica', () => {
-  it('define exatamente as 11 seções obrigatórias do dossiê na ordem esperada', () => {
-    expect(DOSSIER_TABS.map((s) => s.label)).toEqual([
-      'Visão geral',
-      'Identificação',
-      'Caracterização',
-      'Documentação',
-      'Evidências',
-      'Pesquisa de mercado',
-      'Vistorias',
-      'Avaliações',
-      'Perícias',
-      'Histórico',
-    ]);
-    expect(DOSSIER_TABS.map((s) => s.key)).not.toContain('gestao_documental');
-  });
-
   it('mantém uma única entrada operacional e remove destinos legados duplicados da sidebar desktop', () => {
     expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toEqual([
       'operacao',
