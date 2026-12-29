@@ -11,6 +11,7 @@ import {
 import {
   forwardRef,
   type ButtonHTMLAttributes,
+  type MouseEventHandler,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -50,13 +51,15 @@ export function Card({
   children,
   className = '',
   subtle = false,
+  onClick,
 }: {
   children: ReactNode;
   className?: string;
   subtle?: boolean;
+  onClick?: MouseEventHandler<HTMLDivElement>;
 }) {
   return (
-    <div className={`${subtle ? 'bt-card-subtle' : 'bt-card'} ${className}`.trim()}>
+    <div onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} className={`${subtle ? 'bt-card-subtle' : 'bt-card'} ${className}`.trim()}>
       {children}
     </div>
   );
