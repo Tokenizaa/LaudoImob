@@ -24,7 +24,6 @@ test.describe('Super Admin — Visão geral da plataforma', () => {
   test('Super Admin vê navegação de plataforma se isSuperadmin ativo, senão organização não vinculada', async ({ page }) => {
     const plataformaBtns = [
       page.getByRole('button', { name: /Empresas/ }).first(),
-      page.getByRole('button', { name: /Projetos/ }).first(),
       page.getByRole('button', { name: /Usuários e equipes/ }).first(),
       page.getByRole('button', { name: /Convites/ }).first(),
       page.getByRole('button', { name: /Auditoria/ }).first(),
@@ -63,6 +62,16 @@ test.describe('Super Admin — Empresas', () => {
 
   test('exibe lista de organizações', async ({ page }) => {
     await expect(page.getByRole('heading', { name: /Empresas/ })).toBeVisible();
+  });
+
+  test('ficha global não expõe registros operacionais e direciona ao suporte auditado', async ({ page }) => {
+    const manage = page.getByRole('button', { name: /Gerenciar empresa/ }).first();
+    if (await manage.count() === 0) test.skip();
+    await manage.click();
+    await expect(page.getByText('Dados operacionais protegidos')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Acessar painel da empresa/ })).toBeVisible();
+    await expect(page.getByText('Projetos empresariais')).toHaveCount(0);
+    await expect(page.getByText('Trabalhos técnicos')).toHaveCount(0);
   });
 
   test('tabela de empresas exibe nome, CNPJ, status, data', async ({ page }) => {
