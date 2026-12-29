@@ -8,7 +8,6 @@ import {
   evaluateMethodologyCatalog,
   type ApplicabilityCriterion,
   type CatalogDecisionStatus,
-  type MethodologyCandidate,
   type MethodologyContext,
   type MethodologyId,
 } from '../../catalog/methodologyCatalog';
