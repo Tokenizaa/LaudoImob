@@ -197,3 +197,5 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
   });
 });
+
+// Phase 3.1 regression coverage includes individual-factor and combined homogeneity review.
