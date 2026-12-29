@@ -4,7 +4,7 @@
 
 - **Status:** Fase 1 concluída tecnicamente; Módulo 2 executado no código, Supabase e CI; Módulo 3 em execução: 3.0 concluída e 3.1 parcialmente implementada (motor comparativo 2.1.0, estudos de fatores versionados, faixa de semelhança documentada, Chauvenet v1.0.0 opcional com hipótese de normalidade explícita, estatística/valor crítico iterativos e decisões profissionais no snapshot); ainda aguarda confirmação da fonte ABNT primária/licenciada, CI da revisão atual, dados reais e execução autenticada ponta a ponta; 3.2 e ondas seguintes permanecem abertas; Módulos 4–5 aguardam execução.
 - **Repositório:** `Tokenizaa/LaudoImob`
-- **Escopo:** cinco módulos integrados, com IA como camada transversal de assistência.
+- **Escopo:** seis módulos integrados, com IA como camada transversal de assistência.
 - **Documento-mãe complementar:** [Núcleo Técnico Determinístico](../NUCLEO_TECNICO_DETERMINISTICO.md)
 
 ## Objetivo
@@ -18,12 +18,16 @@ Não são cinco produtos ou áreas isoladas. São cinco responsabilidades conect
 3. [Motor de Cálculo](03-motor-calculo.md) — [plano mestre de execução 3.0–3.9](03-PLANO-EXECUCAO-MOTOR-CALCULO.md)
 4. [Motor Documental](04-motor-documental.md)
 5. [Quality Gate](05-quality-gate.md)
+6. [Pesquisa de Mercado e Evidências](06-pesquisa-mercado-evidencias.md) — módulo completo, com entrega antecipada 3.P para validação do motor.
 
 ## Visão de arquitetura
 
 ```text
                        CAMADA TRANSVERSAL DE IA
-       pesquisa | interpretação | recomendação | explicação | agentes
+       interpretação | recomendação | explicação | agentes
+                                  |
+                                  v
+[6. Pesquisa de Mercado e Evidências] ---> candidatos e amostras rastreáveis
                                   |
                                   v
 [1. Biblioteca] ---> [2. Catálogo Metodológico]
@@ -56,15 +60,16 @@ A biblioteca também alimenta diretamente o motor documental e o Quality Gate: r
 | Cálculo | validar entradas e executar modelos matemáticos | buscar/inventar dados ou redigir laudo |
 | Documental | compor blocos e versões a partir de dados/evidências | criar fatos sem origem ou liberar emissão |
 | Quality Gate | verificar regras e bloquear inconsistências | corrigir silenciosamente dados ou aceitar justificativa gerada pela IA como validação |
+| Pesquisa | descobrir fontes, coletar, preservar, normalizar, deduplicar e qualificar evidências de mercado | certificar transações sem prova, aprovar amostras sozinha ou substituir a revisão profissional |
 
 ## Fluxo operacional no domínio do produto
 
 A estrutura administrativa continua sendo **Cliente → Projeto → Imóvel → Trabalho técnico**. Os cinco módulos atuam dentro do trabalho técnico, com acesso ao mesmo contexto persistido. Não criar cadastros paralelos por módulo nem bases isoladas por agente.
 
 1. Receber dados do cliente, projeto, imóvel e escopo.
-2. Reunir documentos, fotos, evidências e dados de mercado.
-3. Pesquisar e recuperar fontes da biblioteca.
-4. Qualificar dados e verificar suficiência.
+2. Reunir documentos, fotos e evidências.
+3. Executar pesquisa de mercado pelo Módulo 6 e recuperar fontes técnicas pela Biblioteca.
+4. Qualificar, deduplicar e revisar candidatos; somente amostras aprovadas alimentam o cálculo.
 5. Recomendar método e modelo com justificativa.
 6. Responsável técnico confirma a decisão.
 7. Motor executa cálculo e registra memória.
@@ -108,6 +113,7 @@ A execução matemática, as regras de bloqueio, a composição estrutural e as 
 | 3 | motor de cálculo | fórmulas auditadas, memória reproduzível e testes independentes |
 | 4 | motor documental | blocos/templates versionados e dossiê rastreável |
 | 5 | Quality Gate e integração | bloqueios efetivos e fluxo ponta a ponta validado |
+| 6 | Pesquisa de Mercado e Evidências | fontes catalogadas, coletores permitidos, evidências preservadas, candidatos validados e integração Supabase/cálculo comprovada |
 
 Cada fase deve terminar com evidências de execução, testes, limitações conhecidas e decisão formal de aceite. Não marcar uma fase como concluída apenas porque o código foi escrito.
 
@@ -123,4 +129,4 @@ Cada fase deve terminar com evidências de execução, testes, limitações conh
 
 ## Estado atual
 
-A Fase 1 (Biblioteca de Conhecimento) foi encerrada tecnicamente. O Módulo 2 (Catálogo Metodológico) possui seis métodos, matriz determinística, persistência versionada, decisão profissional, integração com o cálculo e CI aprovada. A decisão profissional registra a ressalva quando não há fonte primária ABNT verificada; isso não declara conformidade normativa. O E2E autenticado permanece reservado à reconciliação local/localhost final. A Fase 3 está em preparação: o código atual foi auditado preliminarmente e o plano mestre define as ondas, correções prioritárias e critérios de aceite. Consulte `03-PLANO-EXECUCAO-MOTOR-CALCULO.md` antes de iniciar alterações no motor.
+A Fase 1 (Biblioteca de Conhecimento) foi encerrada tecnicamente. O Módulo 2 (Catálogo Metodológico) possui seis métodos, matriz determinística, persistência versionada, decisão profissional, integração com o cálculo e CI aprovada. A decisão profissional registra a ressalva quando não há fonte primária ABNT verificada; isso não declara conformidade normativa. O E2E autenticado permanece reservado à reconciliação local/localhost final. A Fase 3 está em execução: 3.0 concluída e 3.1 parcialmente implementada. A entrega transversal 3.P do Módulo 6 será executada antes da validação integrada final do comparativo, sem interromper o trabalho já iniciado. Consulte `03-PLANO-EXECUCAO-MOTOR-CALCULO.md` e `06-pesquisa-mercado-evidencias.md`.
