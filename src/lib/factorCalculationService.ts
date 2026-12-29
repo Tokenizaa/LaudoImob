@@ -468,3 +468,5 @@ export async function executeComparativeFactorCalculation(
 }
 
 // Phase 3.1 integration: confirmed factor study + explicit market sample set -> deterministic calculation snapshot.
+
+// Confirmed factor studies are fingerprint-checked before they become immutable.
