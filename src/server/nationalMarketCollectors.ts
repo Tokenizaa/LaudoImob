@@ -54,11 +54,21 @@ function headerIndex(headers: string[], patterns: RegExp[]): number {
 }
 
 const PRICE_HEADERS = [/^(valortransacao|valortransacaodeclarado|valortransmitido|valortransmissao|valoroperacao|precotransacao|valorvenda|valornegocio|valordeclarado|valordeclaradotransacao|precovenda|valortransferencia)$/];
-const AREA_HEADERS = [/^(areaprivativa|areautil|areaconstruida|areaunidade|areaimovel|areatotal|area(m2)?|metragem)$/];
+const AREA_HEADERS = [/^(areaprivativa|areautil|areaconstruida|areaterreno|areaunidade|areaimovel|areatotal|area(m2)?|metragem)$/];
 const ADDRESS_HEADERS = [/^(endereco|logradouro|enderecocompleto|rua|localizacao|imovelendereco)$/];
 const CITY_HEADERS = [/^(municipio|cidade|nomemunicipio)$/];
 const UF_HEADERS = [/^(uf|estado|siglauf)$/];
 const DATE_HEADERS = [/^(datatransacao|dataoperacao|datavenda|datatransmissao|dataregistro|datafato|data)$/];
+
+function classifyAreaHeader(header: string): 'privativa' | 'util' | 'construida' | 'terreno' | 'total' | 'nao_identificada' {
+  const normalized = normalizeText(header).replace(/[^a-z0-9]/g, '');
+  if (normalized.includes('privativa')) return 'privativa';
+  if (normalized.includes('util')) return 'util';
+  if (normalized.includes('construida')) return 'construida';
+  if (normalized.includes('terreno')) return 'terreno';
+  if (normalized.includes('total')) return 'total';
+  return 'nao_identificada';
+}
 
 function isExcludedPriceHeader(header: string): boolean {
   const h = normalizeText(header).replace(/[^a-z0-9]/g, '');
@@ -77,8 +87,11 @@ function rowToItbiListing(headers: string[], values: string[], criteria: MarketS
   const ufIdx = headerIndex(headers, UF_HEADERS);
   const cityValue = cityIdx >= 0 ? safeText(values[cityIdx], 100) : '';
   const ufValue = ufIdx >= 0 ? safeText(values[ufIdx], 8).toUpperCase() : '';
-  if (cityValue && normalizeText(cityValue) !== normalizeText(criteria.city)) return null;
-  if (ufValue && ufValue !== criteria.state.toUpperCase()) return null;
+  // Do not infer the municipality from the search criteria: each transaction row
+  // must identify its own municipality and UF before it can become an individual candidate.
+  if (!cityValue || !ufValue) return null;
+  if (normalizeText(cityValue) !== normalizeText(criteria.city)) return null;
+  if (ufValue !== criteria.state.toUpperCase()) return null;
   const addressIdx = headerIndex(headers, ADDRESS_HEADERS);
   const dateIdx = headerIndex(headers, DATE_HEADERS);
   const address = addressIdx >= 0 ? safeText(values[addressIdx], 240) : '';
@@ -101,6 +114,7 @@ function rowToItbiListing(headers: string[], values: string[], criteria: MarketS
     limitations: 'Registro extraído de arquivo público de ITBI. A natureza do preço e a área devem ser conferidas no dicionário de dados e na fonte original; não confundir base de cálculo ou valor venal com preço declarado.',
     totalPrice: price,
     area,
+    areaType: classifyAreaHeader(headers[areaIdx]),
     address: address || undefined,
     city: cityValue || criteria.city,
     state: ufValue || criteria.state,
