@@ -14,15 +14,10 @@ type Row = Record<string, any>;
 type Overview = {
   counts: Record<string, number>;
   organizations: Row[];
-  projects: Row[];
-  jobs: Row[];
+  businessProjectCounts: Row[];
   users: Row[];
   memberships: Row[];
   agents: Row[];
-  properties: Row[];
-  clients: Row[];
-  reports: Row[];
-  documents: Row[];
   recentActivity: Row[];
   platformActivity: Row[];
 };
@@ -31,9 +26,8 @@ type Payment = Row;
 type Invitation = Row;
 
 const EMPTY: Overview = {
-  counts: {}, organizations: [], projects: [], jobs: [], users: [], memberships: [],
-  agents: [], properties: [], clients: [], reports: [], documents: [],
-  recentActivity: [], platformActivity: [],
+  counts: {}, organizations: [], businessProjectCounts: [], users: [], memberships: [],
+  agents: [], recentActivity: [], platformActivity: [],
 };
 
 const PAGE: Record<string, { title: string; description: string; eyebrow: string }> = {
@@ -131,19 +125,17 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
     setLoading(true); setError('');
     const db = getSupabaseClient();
     try {
-      const [global, subs, pays, invites, businessProjects] = await Promise.all([
+      const [global, subs, pays, invites] = await Promise.all([
         db.rpc('get_platform_overview'),
         db.from('platform_subscriptions').select('*').order('created_at', { ascending: false }),
         db.from('platform_payment_records').select('*').order('created_at', { ascending: false }).limit(100),
         db.from('platform_global_invitations').select('*').order('created_at', { ascending: false }).limit(100),
-        db.from('business_projects').select('*').order('updated_at', { ascending: false }),
       ]);
       if (global.error) throw global.error;
       if (subs.error) throw subs.error;
       if (pays.error) throw pays.error;
       if (invites.error) throw invites.error;
-      if (businessProjects.error) throw businessProjects.error;
-      setOverview({ ...EMPTY, ...(global.data ?? {}), projects: businessProjects.data ?? [] });
+      setOverview({ ...EMPTY, ...(global.data ?? {}) });
       setSubscriptions(subs.data ?? []);
       setPayments(pays.data ?? []);
       setInvitations(invites.data ?? []);
@@ -356,9 +348,12 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
     </div>
   </header>;
 
+  const businessProjectCount = (organizationId: unknown) =>
+    Number(overview.businessProjectCounts.find((row) => String(row.organization_id) === String(organizationId))?.total ?? 0);
+
   const companyCards = (rows: Row[]) => rows.map((org) => {
     const members = overview.memberships.filter((m) => String(m.organization_id) === String(org.id));
-    const projects = overview.projects.filter((p) => String(p.organization_id) === String(org.id));
+    const projectCount = businessProjectCount(org.id);
     const sub = subscriptions.find((s) => s.organization_id === org.id);
     const selectCompany = () => {
       setSelectedOrg(org);
@@ -369,7 +364,7 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
     return <article key={org.id} className="group rounded-2xl border border-line bg-surface p-4 text-left shadow-sm transition hover:border-brand/40 hover:shadow-md">
       <div className="flex items-start justify-between gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand/10 text-sm font-bold text-brand">{initials(org.name)}</div><Badge value={org.platform_status ?? 'active'}/></div>
       <h3 className="mt-4 truncate text-base font-semibold text-ink">{org.name}</h3><p className="mt-1 truncate text-xs text-ink-muted">{[org.city,org.state].filter(Boolean).join(' · ') || 'Localização não informada'}</p>
-      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3"><div><p className="text-lg font-semibold tabular-nums text-ink">{members.length}</p><p className="text-[10px] text-ink-muted">Usuários</p></div><div><p className="text-lg font-semibold tabular-nums text-ink">{projects.length}</p><p className="text-[10px] text-ink-muted">Projetos</p></div><div><p className="text-sm font-semibold text-ink">{sub ? money(sub.amount) : '—'}</p><p className="text-[10px] text-ink-muted">Mensalidade</p></div></div>
+      <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3"><div><p className="text-lg font-semibold tabular-nums text-ink">{members.length}</p><p className="text-[10px] text-ink-muted">Usuários</p></div><div><p className="text-lg font-semibold tabular-nums text-ink">{projectCount}</p><p className="text-[10px] text-ink-muted">Projetos</p></div><div><p className="text-sm font-semibold text-ink">{sub ? money(sub.amount) : '—'}</p><p className="text-[10px] text-ink-muted">Mensalidade</p></div></div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
         <button type="button" onClick={selectCompany} className="text-xs font-semibold text-ink-muted hover:text-ink">Gerenciar empresa</button>
         <button type="button" onClick={() => void onEnterSupport(org)} className="inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90">Acessar painel da empresa <ChevronRight className="h-4 w-4"/></button>
@@ -432,7 +427,7 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
         <p className="mt-1 text-xs leading-relaxed text-ink-muted">Clientes, projetos, imóveis, trabalhos técnicos, laudos e documentos são consultados exclusivamente no painel da empresa, por meio de uma sessão de suporte autorizada e auditada.</p>
         <button type="button" onClick={() => void onEnterSupport(selectedOrg)} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-brand px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90">Acessar painel da empresa <ChevronRight className="h-4 w-4"/></button>
       </div>
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><div className="text-xs text-ink-muted">{overview.memberships.filter((m) => m.organization_id === selectedOrg.id).length} usuários · {overview.projects.filter((p) => p.organization_id === selectedOrg.id).length} projetos · {overview.jobs.filter((j) => j.organization_id === selectedOrg.id).length} trabalhos técnicos</div><div className="flex items-center gap-2"><button disabled={saving} onClick={() => setEditingCompany((v) => !v)} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink">{editingCompany ? 'Fechar edição' : 'Editar cadastro'}</button><button disabled={saving} onClick={() => void updateOrgStatus(selectedOrg)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${selectedOrg.platform_status === 'suspended' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>{selectedOrg.platform_status === 'suspended' ? 'Reativar empresa' : 'Suspender empresa'}</button></div></div></div>}
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-3"><div className="text-xs text-ink-muted">{overview.memberships.filter((m) => m.organization_id === selectedOrg.id).length} usuários · {businessProjectCount(selectedOrg.id)} projetos</div><div className="flex items-center gap-2"><button disabled={saving} onClick={() => setEditingCompany((v) => !v)} className="rounded-xl border border-line px-4 py-2.5 text-sm font-semibold text-ink">{editingCompany ? 'Fechar edição' : 'Editar cadastro'}</button><button disabled={saving} onClick={() => void updateOrgStatus(selectedOrg)} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${selectedOrg.platform_status === 'suspended' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'}`}>{selectedOrg.platform_status === 'suspended' ? 'Reativar empresa' : 'Suspender empresa'}</button></div></div></div>}
     </div>;
 
     if (section === 'platformBilling') return <div className="space-y-5"><div className="grid grid-cols-2 gap-3 xl:grid-cols-4"><Metric title="Assinaturas ativas" value={activeSubs} detail="Ativas ou em teste" icon={CreditCard} tone="green"/><Metric title="Recebido" value={money(paidTotal)} detail="Pagamentos confirmados" icon={Wallet} tone="green"/><Metric title="A receber" value={money(pendingTotal)} detail="Cobranças pendentes ou vencidas" icon={CircleDollarSign} tone="amber"/><Metric title="Empresas com plano" value={subscriptions.length} detail="Contratos cadastrados" icon={Building2}/></div><div className="grid gap-4 xl:grid-cols-2"><section className="rounded-2xl border border-line bg-surface p-5 shadow-sm"><SectionTitle title="Configurar assinatura" subtitle="Defina plano, valor e periodicidade da empresa."/><div className="grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><label className="mb-1 block text-xs font-medium text-ink-muted">Empresa</label><select value={billingOrg} onChange={(e) => setBillingOrg(e.target.value)} className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"><option value="">Selecione uma empresa</option>{overview.organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></div><div><label className="mb-1 block text-xs font-medium text-ink-muted">Plano</label><input value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="Ex.: Profissional" className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></div><div><label className="mb-1 block text-xs font-medium text-ink-muted">Valor (R$)</label><input value={planAmount} onChange={(e) => setPlanAmount(e.target.value)} type="number" min="0" step="0.01" placeholder="0,00" className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></div><div><label className="mb-1 block text-xs font-medium text-ink-muted">Ciclo</label><select value={planCycle} onChange={(e) => setPlanCycle(e.target.value)} className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"><option value="monthly">Mensal</option><option value="quarterly">Trimestral</option><option value="semiannual">Semestral</option><option value="annual">Anual</option><option value="custom">Personalizado</option></select></div><div><label className="mb-1 block text-xs font-medium text-ink-muted">Situação</label><select value={planStatus} onChange={(e) => setPlanStatus(e.target.value)} className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"><option value="trial">Teste</option><option value="active">Ativa</option><option value="past_due">Em atraso</option><option value="suspended">Suspensa</option><option value="canceled">Cancelada</option></select></div></div><button disabled={saving} onClick={() => void saveSubscription()} className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl bg-brand px-4 text-sm font-semibold text-white disabled:opacity-50"><Check className="h-4 w-4"/> Salvar assinatura</button></section><section className="rounded-2xl border border-line bg-surface p-5 shadow-sm"><SectionTitle title="Registrar cobrança" subtitle="Controle financeiro manual, sem gateway de pagamento."/><div className="grid gap-3 sm:grid-cols-2"><div className="sm:col-span-2"><label className="mb-1 block text-xs font-medium text-ink-muted">Empresa</label><select value={paymentOrg} onChange={(e) => setPaymentOrg(e.target.value)} className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"><option value="">Selecione uma empresa</option>{overview.organizations.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></div><div><label className="mb-1 block text-xs font-medium text-ink-muted">Valor (R$)</label><input value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} type="number" min="0.01" step="0.01" placeholder="0,00" className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></div><div><label className="mb-1 block text-xs font-medium text-ink-muted">Vencimento</label><input value={paymentDue} onChange={(e) => setPaymentDue(e.target.value)} type="date" className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></div><div className="sm:col-span-2"><label className="mb-1 block text-xs font-medium text-ink-muted">Referência</label><input value={paymentReference} onChange={(e) => setPaymentReference(e.target.value)} placeholder="Competência, nota ou observação" className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-ink"/></div></div><button disabled={saving} onClick={() => void savePayment()} className="mt-4 inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface-subtle px-4 text-sm font-semibold text-ink disabled:opacity-50"><Plus className="h-4 w-4"/> Registrar cobrança</button></section></div><section className="rounded-2xl border border-line bg-surface p-5 shadow-sm"><SectionTitle title="Assinaturas por empresa" subtitle="Plano contratado, situação e próximo vencimento."/><div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">{subscriptions.length ? subscriptions.map((s) => <div key={s.id} className="rounded-xl border border-line p-4"><div className="flex items-start justify-between gap-2"><div><p className="text-sm font-semibold text-ink">{orgNames.get(String(s.organization_id)) ?? 'Empresa'}</p><p className="mt-1 text-xs text-ink-muted">{s.plan_name} · {label(s.billing_cycle)}</p></div><Badge value={s.status}/></div><p className="mt-4 text-2xl font-semibold tabular-nums text-ink">{money(s.amount)}</p><p className="mt-1 text-[11px] text-ink-muted">Próximo vencimento: {date(s.next_due_at)}</p></div>) : <div className="md:col-span-2 2xl:col-span-3"><Empty title="Nenhuma assinatura cadastrada" detail="Cadastre um plano para começar a acompanhar a carteira." icon={CreditCard}/></div>}</div></section><section className="rounded-2xl border border-line bg-surface p-5 shadow-sm"><SectionTitle title="Histórico de cobranças" subtitle="Registros manuais de recebimentos e valores em aberto."/><div className="space-y-2">{payments.length ? payments.map((p) => <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3"><div><p className="text-sm font-semibold text-ink">{orgNames.get(String(p.organization_id)) ?? 'Empresa'} · {money(p.amount)}</p><p className="mt-1 text-[11px] text-ink-muted">{p.reference || 'Cobrança'} · Vencimento {date(p.due_date)} · {p.paid_at ? `Pago ${date(p.paid_at)}` : 'Sem baixa'}</p></div><div className="flex items-center gap-2"><Badge value={p.status}/>{p.status !== 'paid' && p.status !== 'canceled' && <button disabled={saving} onClick={() => void markPaymentPaid(p)} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Marcar recebido</button>}</div></div>) : <Empty title="Nenhuma cobrança registrada" detail="Os lançamentos financeiros aparecerão aqui." icon={Wallet}/>}</div></section></div>;
@@ -445,13 +440,13 @@ export function SuperAdminWorkspace({ section, onNavigate, onEnterSupport, curre
     return <div className="space-y-5">
       <div className="grid gap-3 grid-cols-2 xl:grid-cols-4">
         <Metric title="Empresas" value={overview.organizations.length} detail={`${activeCompanies} ativas · ${suspendedCompanies} suspensas`} icon={Building2} tone="blue"/>
-        <Metric title="Projetos empresariais" value={overview.projects.length} detail={`${overview.projects.filter((p) => p.status === 'active').length} ativos`} icon={FolderKanban} tone="violet"/>
-        <Metric title="Clientes" value={overview.clients.length} detail="Cadastros globais" icon={Users} tone="green"/>
-        <Metric title="Trabalhos técnicos" value={overview.jobs.length} detail="Operações cadastradas" icon={BriefcaseBusiness} tone="blue"/>
-        <Metric title="Imóveis" value={overview.properties.length} detail="Cadastros imobiliários" icon={Building2} tone="amber"/>
+        <Metric title="Projetos empresariais" value={overview.counts.businessProjects ?? 0} detail={`${overview.counts.activeBusinessProjects ?? 0} ativos`} icon={FolderKanban} tone="violet"/>
+        <Metric title="Clientes" value={overview.counts.clients ?? 0} detail="Cadastros consolidados" icon={Users} tone="green"/>
+        <Metric title="Trabalhos técnicos" value={overview.counts.jobs ?? 0} detail="Operações consolidadas" icon={BriefcaseBusiness} tone="blue"/>
+        <Metric title="Imóveis" value={overview.counts.properties ?? 0} detail="Cadastros consolidados" icon={Building2} tone="amber"/>
         <Metric title="Usuários" value={overview.users.length} detail={`${overview.users.filter((u) => u.status === 'ativo').length} contas ativas`} icon={Users} tone="green"/>
         <Metric title="Agentes IA" value={overview.agents.length} detail={`${overview.agents.filter((a) => ['available','active'].includes(a.status)).length} disponíveis`} icon={Bot} tone="violet"/>
-        <Metric title="Documentos" value={overview.documents.length} detail="Acervo documental" icon={FileText} tone="amber"/>
+        <Metric title="Documentos" value={overview.counts.documents ?? 0} detail="Registros documentais consolidados" icon={FileText} tone="amber"/>
       </div>
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         <section className="rounded-2xl border border-line bg-surface p-5 shadow-sm"><SectionTitle title="Visão do negócio" subtitle="Indicadores operacionais e financeiros consolidados."/><div className="grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-emerald-500/5 p-4"><div className="flex items-center gap-2 text-xs font-medium text-emerald-700 dark:text-emerald-400"><ArrowUpRight className="h-4 w-4"/> Recebido</div><p className="mt-3 text-xl font-semibold tabular-nums text-ink">{money(paidTotal)}</p><p className="mt-1 text-[10px] text-ink-muted">Pagamentos confirmados</p></div><div className="rounded-xl bg-amber-500/5 p-4"><div className="flex items-center gap-2 text-xs font-medium text-amber-700 dark:text-amber-400"><ArrowDownRight className="h-4 w-4"/> Em aberto</div><p className="mt-3 text-xl font-semibold tabular-nums text-ink">{money(pendingTotal)}</p><p className="mt-1 text-[10px] text-ink-muted">Pendente ou vencido</p></div><div className="rounded-xl bg-violet-500/5 p-4"><div className="flex items-center gap-2 text-xs font-medium text-violet-700 dark:text-violet-400"><CreditCard className="h-4 w-4"/> Assinaturas</div><p className="mt-3 text-xl font-semibold tabular-nums text-ink">{activeSubs}</p><p className="mt-1 text-[10px] text-ink-muted">Ativas ou em teste</p></div></div><div className="mt-5"><div className="mb-2 flex items-center justify-between text-xs"><span className="font-medium text-ink">Saúde da carteira</span><span className="text-ink-muted">{overview.organizations.length ? Math.round(activeCompanies/overview.organizations.length*100) : 0}% ativas</span></div><div className="h-2 overflow-hidden rounded-full bg-surface-subtle"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{width:`${overview.organizations.length ? activeCompanies/overview.organizations.length*100 : 0}%`}}/></div><div className="mt-2 flex flex-wrap gap-4 text-[11px] text-ink-muted"><span>{activeCompanies} ativas</span><span>{suspendedCompanies} suspensas</span><span>{overview.organizations.filter((o) => !o.onboarding_completed).length} com onboarding pendente</span></div></div></section>
