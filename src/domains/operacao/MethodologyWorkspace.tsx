@@ -50,6 +50,7 @@ interface DecisionRow {
   professional_council: string;
   professional_registration: string;
   context_fingerprint: string;
+  evaluation_snapshot: Record<string, unknown>;
   created_at: string;
 }
 
@@ -121,7 +122,7 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
             .eq('lifecycle', 'approved'),
           listSamples(orgId, job.id),
           client.from('methodology_decisions')
-            .select('id,organization_id,job_id,method_id,catalog_version,candidate_status,decision_status,rationale,professional_name,professional_council,professional_registration,context_fingerprint,created_at')
+            .select('id,organization_id,job_id,method_id,catalog_version,candidate_status,decision_status,rationale,professional_name,professional_council,professional_registration,context_fingerprint,evaluation_snapshot,created_at')
             .eq('organization_id', orgId)
             .eq('job_id', job.id)
             .order('created_at', { ascending: false })
@@ -134,6 +135,26 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
         setCriteria(mapMethodologyCriteriaRows((criteriaResult.data ?? []) as Array<Record<string, unknown>>));
         setSamples(sampleResult.filter((sample) => sample.isDemo !== true));
         setDecision((decisionResult.data ?? null) as DecisionRow | null);
+        const savedSnapshot = decisionResult.data?.evaluation_snapshot as Record<string, unknown> | undefined;
+        const savedContext = savedSnapshot?.context as Record<string, unknown> | undefined;
+        const savedJobUpdatedAt = savedSnapshot?.jobUpdatedAt ?? null;
+        const currentJobUpdatedAt = typeof job.updatedAt === 'string' ? job.updatedAt : null;
+        if (savedContext) {
+          const currentJobForm = initialMethodologyContextForm(job);
+          const restoreJobFields = savedJobUpdatedAt === currentJobUpdatedAt;
+          setForm({
+            purpose: restoreJobFields ? String(savedContext.purpose ?? '') : currentJobForm.purpose,
+            objective: restoreJobFields && ['identify_value', 'identify_cost'].includes(String(savedContext.objective))
+              ? savedContext.objective as MethodologyContextFormValues['objective']
+              : currentJobForm.objective,
+            valueConcept: String(savedContext.valueConcept ?? ''),
+            component: String(savedContext.component ?? ''),
+            scope: String(savedContext.scope ?? ''),
+            constraints: restoreJobFields
+              ? Array.isArray(savedContext.constraints) ? savedContext.constraints.map(String).join('; ') : ''
+              : currentJobForm.constraints,
+          });
+        }
         if (decisionResult.data?.id) {
           const eventResult = await client.from('methodology_decision_events')
             .select('event_type,reason,created_at')
@@ -182,10 +203,16 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
   const decisionCandidate = decision
     ? evaluation.candidates.find((candidate) => candidate.methodId === decision.method_id)
     : undefined;
+  const currentJobUpdatedAt = typeof job.updatedAt === 'string' ? job.updatedAt : null;
+  const currentPropertyUpdatedAt = typeof property?.updatedAt === 'string' ? property.updatedAt : null;
+  const decisionSnapshotJobUpdatedAt = decision?.evaluation_snapshot?.jobUpdatedAt ?? null;
+  const decisionSnapshotPropertyUpdatedAt = decision?.evaluation_snapshot?.propertyUpdatedAt ?? null;
   const decisionContextUnchanged = Boolean(
     decision && decisionCandidate &&
     decision.catalog_version === decisionCandidate.catalogVersion &&
-    decision.context_fingerprint === decisionCandidate.contextFingerprint,
+    decision.context_fingerprint === decisionCandidate.contextFingerprint &&
+    decisionSnapshotJobUpdatedAt === currentJobUpdatedAt &&
+    decisionSnapshotPropertyUpdatedAt === currentPropertyUpdatedAt,
   );
   const invalidated = isLatestMethodologyDecisionInvalidated(latestEvent);
 
@@ -227,6 +254,11 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
         organizationId: orgId,
         jobId: job.id,
         candidate: selectedCandidate,
+        context,
+        evidence,
+        criteria: criteria.filter((criterion) => criterion.methodId === selectedCandidate.methodId),
+        jobUpdatedAt: typeof job.updatedAt === 'string' ? job.updatedAt : undefined,
+        propertyUpdatedAt: typeof property?.updatedAt === 'string' ? property.updatedAt : undefined,
         rationale,
         professionalId: professionalId || undefined,
         professionalName,
