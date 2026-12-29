@@ -251,6 +251,29 @@ export async function indexDocumentFile(
     });
   }
 
+  // Não destrói uma versão semântica válida se a nova chamada NVIDIA falhar.
+  // Para primeira ingestão ou acervo ainda sem vetores, a busca lexical continua possível.
+  if (!vectors) {
+    const previousChunks = await listKnowledgeChunksByDocument(documentId);
+    const previousHasEmbeddings = previousChunks.some(
+      (chunk) => Array.isArray(chunk.embedding) && chunk.embedding.length > 0,
+    );
+    if (previousHasEmbeddings) {
+      await recordProcessingHistory({
+        execution_id: executionId,
+        source_id: source.id,
+        document_id: documentId,
+        operacao: 'reprocessamento',
+        resultado: 'falha',
+        erro: 'Reprocessamento interrompido para preservar os fragmentos e embeddings válidos existentes.',
+        tentativas: 1,
+        tempo_processamento_ms: Date.now() - t0,
+        metadados: { chunksPreservados: previousChunks.length, motivo: 'embedding_novo_indisponivel' },
+      });
+      throw new Error('Embeddings indisponíveis. A versão anterior da indexação foi preservada.');
+    }
+  }
+
   // 6. Grava trechos (substitui versão anterior em caso de reprocessamento)
   const chunkInputs = chunks.map((chunk, idx) => ({
     document_id: documentId,
