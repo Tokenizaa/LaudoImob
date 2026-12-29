@@ -745,6 +745,23 @@ export interface ReconciliationQueueItem {
 
 export interface CalculationRecord {
   id: string;
+  calculationContractVersion?: string;
+  canonicalizationVersion?: string;
+  hashAlgorithm?: string;
+  engineId?: string;
+  engineVersion?: string;
+  modelId?: string;
+  modelVersion?: string;
+  methodologyCatalogVersion?: string;
+  referenceDate?: string;
+  executedAt?: string;
+  runStatus?: 'calculated' | 'pending_review' | 'reviewed' | 'invalidated' | 'superseded';
+  inputFingerprint?: string;
+  outputFingerprint?: string;
+  inputSnapshot?: Record<string, unknown>;
+  inputReferences?: Array<Record<string, unknown>>;
+  humanDecisions?: Array<Record<string, unknown>>;
+  calculationSteps?: Array<Record<string, unknown>>;
   versionNumber: number;
   methodologyDecisionId?: string;
   method: ValuationMethod;
