@@ -14,7 +14,7 @@ const candidate = {
   decisionStatus: 'eligible',
   missingContext: [], missingEvidence: [], unknownEvidence: [],
   unverifiedEvidence: [], conflictingEvidence: [], pendingEvidence: [],
-  criteriaEvaluations: [], conflicts: [], reasons: ['Evidências verificadas.'],
+  criteriaEvaluations: [{ criterionId: 'crit-approved-test', status: 'satisfied', severity: 'requirement', reason: 'Critério satisfeito com fonte validada.', sourceIds: ['library-source-test'], onFailure: 'blocked' }], conflicts: [], reasons: ['Evidências verificadas.'],
   risksToReview: [], evidenceChecklist: ['comparáveis'],
   contextFingerprint: 'fp-test-001',
 } as unknown as ProfessionalDecisionInput['candidate'];
@@ -47,12 +47,12 @@ describe('professional methodology decision', () => {
   it('requires explicit review of conditional eligibility', () => {
     const errors = validateProfessionalDecision({
       ...validInput,
-      candidate: { ...candidate, decisionStatus: 'eligible_with_conditions' },
+      candidate: { ...candidate, decisionStatus: 'eligible_with_conditions', criteriaEvaluations: [{ criterionId: 'crit-condition', status: 'not_satisfied', severity: 'condition', reason: 'Condição pendente.', sourceIds: ['library-source-test'], onFailure: 'eligible_with_conditions' }] },
     });
     expect(errors).toContain('As condições pendentes precisam ser revisadas e aceitas explicitamente.');
     expect(validateProfessionalDecision({
       ...validInput,
-      candidate: { ...candidate, decisionStatus: 'eligible_with_conditions' },
+      candidate: { ...candidate, decisionStatus: 'eligible_with_conditions', criteriaEvaluations: [{ criterionId: 'crit-condition', status: 'not_satisfied', severity: 'condition', reason: 'Condição pendente.', sourceIds: ['library-source-test'], onFailure: 'eligible_with_conditions' }] },
       conditionsReviewed: true,
     })).toEqual([]);
   });
