@@ -124,4 +124,4 @@ Nenhum score compensa bloqueio obrigatório. Sem critério aprovado, o resultado
 
 ## 7. Testes
 
-Os 20 testes em `src/__tests__/methodologyCatalog.test.ts` cobrem taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, ciclo de vida e validação de aprovação, estados de evidência, hard blockers e sua precedência, conflitos e duplicidades, incompatibilidade de objetivo, fingerprint e avaliação do catálogo completo. A validação CI do commit final ainda precisa ser observada antes de declarar os gates de teste aprovados.
+Os 20 testes em `src/__tests__/methodologyCatalog.test.ts` cobrem taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, ciclo de vida e validação de aprovação, estados de evidência, hard blockers e sua precedência, conflitos e duplicidades, incompatibilidade de objetivo, fingerprint e avaliação do catálogo completo. Validação executada em sandbox isolado a partir do commit `c9ff9515dcf90de953e9169de5eb82000a4cda1c`: `npm run lint` aprovado; 113 suítes e 357 testes aprovados; `npm run build` aprovado. O build emitiu apenas aviso não bloqueante de chunk acima de 500 kB.
