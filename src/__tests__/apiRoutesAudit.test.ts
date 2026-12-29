@@ -195,14 +195,14 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
     expect(missingLegacy.status).toBe(404);
     expect(missingLegacy.data).toMatchObject({ code: 'API_ROUTE_NOT_FOUND' });
 
-    const wrongMethod = await reqJson('/api/ai/assist', { method: 'GET' });
+    const wrongMethod = await reqJson('/api/ai/analyze-template', { method: 'GET' });
     expect(wrongMethod.status).toBe(405);
     expect(wrongMethod.headers.get('allow')).toContain('POST');
     expect(wrongMethod.data).toMatchObject({ code: 'METHOD_NOT_ALLOWED' });
   });
 
   it('retorna 400 JSON estruturado para corpo JSON malformado', async () => {
-    const r = await reqJson('/api/ai/assist', {
+    const r = await reqJson('/api/ai/analyze-template', {
       method: 'POST',
       token: 'tok_admin',
       body: '{invalid-json',
@@ -214,14 +214,7 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
 
   it('bloqueia acesso sem autenticação (401) e com token inválido (401) em todas as rotas protegidas', async () => {
     const protectedEndpoints: Array<{ method: string; path: string; body?: Record<string, unknown> }> = [
-      { method: 'GET', path: '/api/ai/providers' },
-      { method: 'POST', path: '/api/ai/providers', body: { orgId: 'org_1' } },
-      { method: 'POST', path: '/api/ai/assist', body: { orgId: 'org_1', prompt: 'oi' } },
       { method: 'POST', path: '/api/ai/analyze-template', body: { orgId: 'org_1', rawText: 'x'.repeat(25) } },
-      { method: 'POST', path: '/api/rag/retrieve', body: { orgId: 'org_1', query: 'apto' } },
-      { method: 'GET', path: '/api/market/providers' },
-      { method: 'POST', path: '/api/market/providers', body: { orgId: 'org_1' } },
-      { method: 'POST', path: '/api/market/search', body: { orgId: 'org_1' } },
       { method: 'POST', path: '/api/demo/random-property', body: { orgId: 'org_1', criteria: { city: 'Porto Alegre', state: 'RS', propertyType: 'Apartamento' } } },
       { method: 'POST', path: '/api/market/auto-search', body: { orgId: 'org_1' } },
       { method: 'POST', path: '/api/market/auto-search/status', body: { orgId: 'org_1', runId: 'r1' } },
@@ -271,20 +264,6 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
   });
 
   it('aplica RBAC e isolamento multi-tenant (403)', async () => {
-    const colabAssist = await reqJson('/api/ai/assist', {
-      method: 'POST',
-      token: 'tok_colab',
-      body: { orgId: 'org_1', prompt: 'teste' },
-    });
-    expect(colabAssist.status).toBe(403);
-
-    const peritoMarket = await reqJson('/api/market/search', {
-      method: 'POST',
-      token: 'tok_perito',
-      body: { orgId: 'org_1', criteria: { city: 'Curitiba', propertyType: 'Apartamento' } },
-    });
-    expect(peritoMarket.status).toBe(403);
-
     const revTemplate = await reqJson('/api/ai/analyze-template', {
       method: 'POST',
       token: 'tok_revisor',
@@ -300,48 +279,22 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
     expect(otherOrg.status).toBe(403);
   });
 
-  it('executa /api/ai/providers, /api/ai/assist (sem Gemini), /api/ai/analyze-template e /api/rag/retrieve', async () => {
-    const provGet = await reqJson('/api/ai/providers?orgId=org_1', { token: 'tok_revisor' });
-    expect(provGet.status).toBe(200);
-    expect(provGet.data.geminiFallbackEnabled).toBe(false);
-    expect(JSON.stringify(provGet.data)).not.toContain('fake-key-for-unit-test');
-    expect(JSON.stringify(provGet.data)).not.toContain('should-never-be-called');
-
-    const provPost = await reqJson('/api/ai/providers', {
-      method: 'POST',
-      token: 'tok_revisor',
-      body: { orgId: 'org_1' },
-    });
-    expect(provPost.status).toBe(200);
+  it('retira endpoints legados e mantém o analisador de modelos ativo', async () => {
+    const retired: Array<{ method: string; path: string }> = [
+      { method: 'GET', path: '/api/ai/providers' },
+      { method: 'POST', path: '/api/ai/providers' },
+      { method: 'POST', path: '/api/ai/assist' },
+      { method: 'POST', path: '/api/rag/retrieve' },
+      { method: 'GET', path: '/api/market/providers' },
+      { method: 'POST', path: '/api/market/providers' },
+      { method: 'POST', path: '/api/market/search' },
+    ];
+    for (const endpoint of retired) {
+      const response = await reqJson(endpoint.path, { method: endpoint.method, token: 'tok_admin' });
+      expect(response.status, endpoint.path).toBe(404);
+    }
 
     calledProviders.length = 0;
-    const assist = await reqJson('/api/ai/assist', {
-      method: 'POST',
-      token: 'tok_revisor',
-      body: {
-        orgId: 'org_1',
-        task: 'verificar_lacunas',
-        prompt: 'Verifique pendências deste imóvel.',
-        context: { imovel: { titulo: 'Apto Centro', cidade: 'Porto Alegre' } },
-      },
-    });
-    expect(assist.status).toBe(200);
-    expect(assist.data.text).toBeTruthy();
-    expect(assist.data.execution).toMatchObject({
-      task: 'verificar_lacunas',
-      status: 'success',
-      selectedProviderId: 'nvidia_nim_primary',
-      evidenceCount: 1,
-    });
-    expect(calledProviders).toEqual(['nvidia_nim_primary']);
-
-    const badAssist = await reqJson('/api/ai/assist', {
-      method: 'POST',
-      token: 'tok_revisor',
-      body: { orgId: 'org_1', prompt: '   ' },
-    });
-    expect(badAssist.status).toBe(400);
-
     const tpl = await reqJson('/api/ai/analyze-template', {
       method: 'POST',
       token: 'tok_admin',
@@ -349,81 +302,15 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
         orgId: 'org_1',
         documentName: 'Modelo Base',
         targetModality: 'avaliacao_urbana',
-        rawText: '1. Objeto do trabalho\n2. Metodologia avaliatória\n3. Conclusão técnica.',
+        rawText: '1. Objeto do trabalho\\n2. Metodologia avaliatória\\n3. Conclusão técnica.',
       },
     });
     expect(tpl.status).toBe(200);
     expect(Array.isArray(tpl.data.proposal?.sections)).toBe(true);
-
-    const rag = await reqJson('/api/rag/retrieve', {
-      method: 'POST',
-      token: 'tok_revisor',
-      body: {
-        orgId: 'org_1',
-        query: 'apartamento Moinhos de Vento',
-        subjectCategory: 'urbano',
-        subjectType: 'Apartamento',
-        subjectCity: 'Porto Alegre',
-        excludeDemo: true,
-        records: [
-          {
-            id: 'r1',
-            sourceType: 'research_candidate',
-            sourceName: 'Portal Teste',
-            title: 'Apartamento 3 dormitórios Moinhos de Vento',
-            content: 'Unidade reformada em Porto Alegre',
-            dataNature: 'anuncio',
-            propertyCategory: 'urbano',
-            propertyType: 'Apartamento',
-            city: 'Porto Alegre',
-            neighborhood: 'Moinhos de Vento',
-            totalPrice: 950000,
-            area: 110,
-            isDemo: false,
-          },
-          {
-            id: 'r2',
-            sourceType: 'research_candidate',
-            sourceName: 'Demo',
-            title: 'Apartamento Demo',
-            content: 'Amostra demo',
-            dataNature: 'anuncio',
-            propertyCategory: 'urbano',
-            propertyType: 'Apartamento',
-            city: 'Porto Alegre',
-            isDemo: true,
-          },
-        ],
-      },
-    });
-    expect(rag.status).toBe(200);
-    expect(rag.data.chunks).toHaveLength(1);
-    expect(rag.data.chunks[0].sourceId).toBe('r1');
-    expect(rag.data.filteredOutByComparability).toBe(1);
+    expect(calledProviders).toEqual(['nvidia_nim_primary']);
   });
 
-  it('valida rotas de pesquisa imobiliária incluindo /api/market/auto-search/status', async () => {
-    const provGet = await reqJson('/api/market/providers?orgId=org_1&city=Curitiba&state=PR', {
-      token: 'tok_revisor',
-    });
-    expect(provGet.status).toBe(200);
-    expect(Array.isArray(provGet.data.providers)).toBe(true);
-
-    const provPost = await reqJson('/api/market/providers', {
-      method: 'POST',
-      token: 'tok_revisor',
-      body: { orgId: 'org_1', city: 'Curitiba', state: 'PR' },
-    });
-    expect(provPost.status).toBe(200);
-    expect(Array.isArray(provPost.data.providers)).toBe(true);
-
-    const badSearch = await reqJson('/api/market/search', {
-      method: 'POST',
-      token: 'tok_revisor',
-      body: { orgId: 'org_1' },
-    });
-    expect(badSearch.status).toBe(400);
-
+  it('valida rotas ativas de pesquisa imobiliária e status da execução automática', async () => {
     const badAuto = await reqJson('/api/market/auto-search', {
       method: 'POST',
       token: 'tok_revisor',
