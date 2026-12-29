@@ -50,6 +50,6 @@ test.describe('Catálogo metodológico — trabalho de avaliação', () => {
   test('mostra lacunas e não usa amostras declaradas como evidência verificada', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: /Análise metodológica/ });
     await expect(dialog.getByText(/Evidência insuficiente/).first()).toBeVisible();
-    await expect(dialog.getByText(/Evidência ainda não verificada|evidências obrigatórias não verificadas/i).first()).toBeVisible();
+    await expect(dialog.getByText(/Evidência ausente:|Evidência ainda não verificada:/i).first()).toBeVisible();
   });
 });
