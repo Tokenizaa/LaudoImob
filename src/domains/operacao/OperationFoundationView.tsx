@@ -4,7 +4,8 @@ import { ClientFormFields } from '../../components/forms/ClientFormFields';
 import { Button, Card, PageHeader } from '../../components/ui/DesignSystem';
 import { EMPTY_CLIENT_FORM, clientToFormValues, validateClientForm, type ClientFormValues } from '../../forms/client';
 import { saveClient } from '../../lib/dataService';
-import type { Client, Property, TechnicalJob } from '../../types/domain';
+import type { Client, Professional, Property, TechnicalJob } from '../../types/domain';
+import { MethodologyWorkspace } from './MethodologyWorkspace';
 
 interface Props {
   orgId: string;
@@ -12,6 +13,8 @@ interface Props {
   properties: Property[];
   jobs: TechnicalJob[];
   canManageClients: boolean;
+  canConfirmMethodology: boolean;
+  professionals: Professional[];
   onRefresh: () => Promise<void>;
   onCreateProject: (client: Client) => void;
 }
@@ -22,7 +25,7 @@ function dateLabel(value: unknown) {
   return Number.isNaN(date.getTime()) ? 'Data não informada' : date.toLocaleDateString('pt-BR');
 }
 
-export function OperationFoundationView({ orgId, clients, properties, jobs, canManageClients, onRefresh, onCreateProject }: Props) {
+export function OperationFoundationView({ orgId, clients, properties, jobs, canManageClients, canConfirmMethodology, professionals, onRefresh, onCreateProject }: Props) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'todos' | 'PF' | 'PJ'>('todos');
@@ -31,6 +34,7 @@ export function OperationFoundationView({ orgId, clients, properties, jobs, canM
   const [form, setForm] = useState<ClientFormValues>(EMPTY_CLIENT_FORM);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [methodologyJob, setMethodologyJob] = useState<TechnicalJob | null>(null);
 
   const filteredClients = useMemo(() => clients.filter((client) => {
     const query = search.trim().toLocaleLowerCase('pt-BR');
@@ -143,7 +147,7 @@ export function OperationFoundationView({ orgId, clients, properties, jobs, canM
                               <span className="shrink-0 rounded-md bg-[var(--bg-surface-hover)] px-2 py-1 text-xs text-[var(--text-secondary)]">Projeto</span>
                             </div>
                             {project.properties.map((property) => <div key={property.id} className="mt-3 border-t border-[var(--border-subtle)] pt-3"><p className="text-sm font-medium text-[var(--text-primary)]">{property.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{[property.city, property.state].filter(Boolean).join('/') || 'Localização não informada'}</p></div>)}
-                            {project.jobs.map((job) => <div key={job.id} className="mt-3 border-t border-[var(--border-subtle)] pt-3"><p className="text-sm font-medium text-[var(--text-primary)]">{job.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{job.code || 'Trabalho técnico'} · {job.status} · {job.modality.replaceAll('_', ' ')}</p></div>)}
+                            {project.jobs.map((job) => <div key={job.id} className="mt-3 border-t border-[var(--border-subtle)] pt-3"><div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><p className="text-sm font-medium text-[var(--text-primary)]">{job.title}</p><p className="mt-1 text-xs text-[var(--text-muted)]">{job.code || 'Trabalho técnico'} · {job.status} · {job.modality.replaceAll('_', ' ')}</p></div>{job.modality.startsWith('avaliacao') && <Button variant="secondary" onClick={() => setMethodologyJob(job)}>Análise metodológica</Button>}</div></div>)}
                           </article>
                         ))}
                       </div>
@@ -155,6 +159,7 @@ export function OperationFoundationView({ orgId, clients, properties, jobs, canM
           );
         })}
       </div>
+      {methodologyJob && <MethodologyWorkspace orgId={orgId} job={methodologyJob} property={properties.find((item) => item.id === methodologyJob.propertyId)} professionals={professionals} canConfirm={canConfirmMethodology} onClose={() => setMethodologyJob(null)} />}
       {creating && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeForm(); }}>
           <form onSubmit={submit} className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
