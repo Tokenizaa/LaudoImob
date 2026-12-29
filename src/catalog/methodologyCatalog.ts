@@ -673,17 +673,11 @@ export function evaluateMethodologyCandidate(
   const pendingEvidence = criteriaEvaluations
     .filter((item) => item.status === 'pending_source')
     .map((item) => `Critério ${item.criterionId}: fonte/estado de aprovação pendente.`);
-  if (criteriaEvaluations.length === 0) {
-    pendingEvidence.push('Nenhum critério de aplicabilidade aprovado e versionado foi fornecido para este método.');
-  }
   const hasApprovedPrimaryNormativeCriterion = applicableCriteria.some((criterion) =>
     criterion.kind === 'normative' &&
     isCriterionSourceApproved(criterion) &&
     criterion.sources.some((source) => source.authority === 'primary_normative'),
   );
-  if (matrix.normativeApprovalRequired && !hasApprovedPrimaryNormativeCriterion) {
-    pendingEvidence.push('A matriz exige ao menos um critério normativo aprovado, sustentado por fonte primária normativa com licença liberada.');
-  }
 
   const reasons: string[] = [];
   if (context.objective && context.objective !== method.objective) {
@@ -695,7 +689,8 @@ export function evaluateMethodologyCandidate(
   if (unverifiedEvidence.length) reasons.push(`Evidências sem proveniência/qualidade confirmada: ${unverifiedEvidence.join(', ')}.`);
   if (conflictingEvidence.length || conflicts.length) reasons.push('Há evidências ou critérios conflitantes; a avaliação exige resolução documentada.');
   if (notApplicableEvidence.length) reasons.push(`Evidências marcadas como não aplicáveis: ${notApplicableEvidence.join(', ')}; justificar no contexto do trabalho.`);
-  if (pendingEvidence.length) reasons.push('Não há base de fontes e critérios aprovados suficiente para concluir conformidade normativa.');
+  if (pendingEvidence.length) reasons.push('Há critérios cadastrados cuja fonte ou aprovação ainda precisa ser validada.');
+  if (!hasApprovedPrimaryNormativeCriterion) reasons.push('Revisão normativa primária pendente: a decisão profissional exige reconhecimento explícito desta ressalva; isso não impede a análise metodológica do catálogo.');
 
   const failedBlockers = criteriaEvaluations.filter((item) =>
     item.status === 'not_satisfied' && (item.severity === 'hard_blocker' || item.onFailure === 'blocked'),
@@ -717,7 +712,7 @@ export function evaluateMethodologyCandidate(
     decisionStatus = 'not_applicable';
   } else if (conflicts.length > 0 || hasUnknownCriteria || missingContext.length > 0 || hasIncompleteEvidence || pendingEvidence.length > 0) {
     decisionStatus = 'insufficient_evidence';
-  } else if (failedConditions.length > 0) {
+  } else if (failedConditions.length > 0 || criteriaEvaluations.length === 0 || !hasApprovedPrimaryNormativeCriterion) {
     decisionStatus = 'eligible_with_conditions';
   } else if (criteriaEvaluations.length > 0 && criteriaEvaluations.every((item) => item.status === 'satisfied')) {
     decisionStatus = 'eligible';
