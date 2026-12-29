@@ -2,7 +2,7 @@
 
 > Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos cinco módulos técnicos do produto.
 
-- **Status:** Fase 1 concluída tecnicamente; Módulo 2 executado no código, Supabase e CI; Módulo 3 em execução: onda 3.0 concluída (contrato, baseline, persistência determinística e smoke test transacional); ondas 3.1–3.2 seguem abertas para integração dos motores, validação matemática/normativa e revisão profissional; Módulos 4–5 aguardam execução.
+- **Status:** Fase 1 concluída tecnicamente; Módulo 2 executado no código, Supabase e CI; Módulo 3 em execução: 3.0 concluída e 3.1 parcialmente implementada (motor comparativo 2.0.0, estudos de fatores versionados, aplicações por amostra, serviço de execução e memória determinística); 3.1 ainda aguarda dados reais, matriz normativa primária e execução autenticada ponta a ponta; 3.2 e ondas seguintes permanecem abertas; Módulos 4–5 aguardam execução.
 - **Repositório:** `Tokenizaa/LaudoImob`
 - **Escopo:** cinco módulos integrados, com IA como camada transversal de assistência.
 - **Documento-mãe complementar:** [Núcleo Técnico Determinístico](../NUCLEO_TECNICO_DETERMINISTICO.md)
