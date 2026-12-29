@@ -1,23 +1,77 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AUXILIARY_TECHNIQUES,
   ECONOMIC_FEASIBILITY_TECHNIQUES,
+  LEGACY_VALUATION_METHOD_COMPATIBILITY,
+  METHOD_APPLICABILITY_MATRIX,
   METHODOLOGY_CATALOG,
   METHODOLOGY_CATALOG_VERSION,
+  METHODOLOGY_MODELS,
+  METHODOLOGY_TREATMENTS,
+  REQUIRED_PRIMARY_SOURCE_TARGETS,
+  createMethodologyFingerprint,
   evaluateMethodologyCandidate,
+  evaluateMethodologyCatalog,
+  isCriterionSourceApproved,
+  validateCriterionForApproval,
+  type ApplicabilityCriterion,
+  type MethodologyContext,
 } from '../catalog/methodologyCatalog';
 
-const completeContext = {
+const completeContext: MethodologyContext = {
   purpose: 'identificar valor de mercado',
+  objective: 'identify_value',
   valueConcept: 'valor de mercado',
   propertyClass: 'imóvel urbano',
   typology: 'residencial',
-  urbanRuralContext: 'urban' as const,
+  urbanRuralContext: 'urban',
+  component: 'imóvel completo',
   scope: 'imóvel completo',
   referenceDate: '2026-12-29',
+  location: 'Porto Alegre/RS',
 };
 
-describe('methodology catalog', () => {
-  it('registers value and cost methods without treating statistical treatments as methods', () => {
+const completeEvidence = [
+  { key: 'market_observations', status: 'present' as const, dataNature: 'offer' as const },
+  { key: 'data_nature_classification', status: 'present' as const },
+  { key: 'comparability_analysis', status: 'present' as const },
+  { key: 'price_and_unit_basis', status: 'present' as const },
+];
+
+const verifiedNormativeSource = {
+  sourceId: 'norma-primaria-teste',
+  title: 'Fonte normativa fictícia apenas para teste unitário',
+  publisher: 'Entidade emissora de teste',
+  authority: 'primary_normative' as const,
+  edition: 'edição de teste',
+  clauseOrItem: 'item de teste',
+  page: '1',
+  scope: 'escopo sintético do teste',
+  verificationStatus: 'verified' as const,
+  licenseStatus: 'cleared' as const,
+  verifiedAt: '2026-12-29T00:00:00.000Z',
+};
+
+function approvedCriterion(overrides: Partial<ApplicabilityCriterion> = {}): ApplicabilityCriterion {
+  return {
+    criterionId: 'criterion-1',
+    version: '1.0.0',
+    methodId: 'comparativo_direto',
+    label: 'Critério sintético',
+    statement: 'O campo deve corresponder ao valor esperado.',
+    kind: 'normative',
+    severity: 'requirement',
+    lifecycle: 'approved',
+    rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'urban', onFailure: 'blocked' },
+    sources: [verifiedNormativeSource],
+    reviewedBy: 'revisor-teste',
+    reviewedAt: '2026-12-29T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('methodology catalog — subphases 2.1 to 2.4', () => {
+  it('registers six methods and preserves method/model/treatment/auxiliary taxonomy', () => {
     expect(METHODOLOGY_CATALOG.map((item) => item.id)).toEqual([
       'comparativo_direto',
       'involutivo',
@@ -26,26 +80,89 @@ describe('methodology catalog', () => {
       'comparacao_direta_custo',
       'quantificacao_custo',
     ]);
-    const comparative = METHODOLOGY_CATALOG.find((item) => item.id === 'comparativo_direto');
-    expect(comparative?.treatmentIds).toContain('inferencia_estatistica');
+    expect(METHODOLOGY_MODELS.every((model) => model.methodId in METHOD_APPLICABILITY_MATRIX)).toBe(true);
+    expect(METHODOLOGY_TREATMENTS.map((item) => item.id)).toContain('inferencia_estatistica');
     expect(METHODOLOGY_CATALOG.some((item) => item.id === ('inferencia_estatistica' as never))).toBe(false);
+    expect(AUXILIARY_TECHNIQUES.map((item) => item.id)).toContain('regressao_linear_ols');
+    expect(METHODOLOGY_CATALOG.some((item) => item.id === ('regressao_linear_ols' as never))).toBe(false);
   });
 
-  it('keeps economic feasibility techniques separate from valuation methods', () => {
-    expect(ECONOMIC_FEASIBILITY_TECHNIQUES).toContain('valor_presente_liquido');
+  it('keeps economic feasibility techniques outside the valuation method list', () => {
+    expect(ECONOMIC_FEASIBILITY_TECHNIQUES).toEqual([
+      'fluxo_caixa_descontado',
+      'valor_presente_liquido',
+      'taxa_interna_retorno',
+      'payback',
+    ]);
     expect(METHODOLOGY_CATALOG.some((item) => item.id === ('fluxo_caixa_descontado' as never))).toBe(false);
   });
 
-  it('reports missing context instead of silently filling unknown values', () => {
-    const result = evaluateMethodologyCandidate('comparativo_direto', {
-      purpose: 'identificar valor',
-      propertyClass: 'imóvel',
-    });
-    expect(result.decisionStatus).toBe('insufficient_evidence');
-    expect(result.missingContext).toEqual(['typology', 'scope', 'referenceDate']);
+  it('maps legacy valuation methods without changing the legacy union or forcing cost methods into it', () => {
+    expect(Object.keys(LEGACY_VALUATION_METHOD_COMPATIBILITY).sort()).toEqual([
+      'capitalizacao_renda',
+      'comparativo_direto',
+      'evolutivo',
+      'involutivo',
+    ]);
+    expect(METHODOLOGY_CATALOG.filter((item) => item.objective === 'identify_cost').map((item) => item.id)).toEqual([
+      'comparacao_direta_custo',
+      'quantificacao_custo',
+    ]);
   });
 
-  it('does not mark any method eligible while applicability rules lack approved sources', () => {
+  it('defines an explicit, method-specific matrix with no invented numeric thresholds', () => {
+    for (const method of METHODOLOGY_CATALOG) {
+      const matrix = METHOD_APPLICABILITY_MATRIX[method.id];
+      expect(matrix.requiredContext.length).toBeGreaterThan(0);
+      expect(matrix.requiredEvidence.length).toBeGreaterThan(0);
+      expect(matrix.normativeApprovalRequired).toBe(true);
+      expect(matrix.risksToReview.length).toBeGreaterThan(0);
+    }
+    const rural = { ...completeContext, urbanRuralContext: 'rural' as const };
+    const result = evaluateMethodologyCandidate('comparativo_direto', rural);
+    expect(result.missingContext).toEqual([]);
+    expect(result.decisionStatus).toBe('insufficient_evidence');
+  });
+
+  it('keeps primary ABNT source targets explicitly unavailable until loaded and licensed', () => {
+    expect(REQUIRED_PRIMARY_SOURCE_TARGETS.length).toBeGreaterThan(0);
+    expect(REQUIRED_PRIMARY_SOURCE_TARGETS.every((source) => source.status === 'not_loaded')).toBe(true);
+  });
+
+  it('rejects normative criterion approval without verified primary source, edition, item, page and license', () => {
+    const criterion = approvedCriterion({
+      sources: [{ ...verifiedNormativeSource, licenseStatus: 'pending', clauseOrItem: undefined }],
+    });
+    const validation = validateCriterionForApproval(criterion);
+    expect(validation.canApprove).toBe(false);
+    expect(validation.reasons.some((reason) => reason.includes('licença'))).toBe(true);
+    expect(validation.reasons.some((reason) => reason.includes('item/cláusula'))).toBe(true);
+    expect(isCriterionSourceApproved(criterion)).toBe(false);
+  });
+
+  it('reports missing context and missing, unknown and conflicting evidence separately', () => {
+    const incomplete = evaluateMethodologyCandidate('comparativo_direto', {
+      purpose: 'identificar valor',
+      objective: 'identify_value',
+      propertyClass: 'imóvel',
+    });
+    expect(incomplete.decisionStatus).toBe('insufficient_evidence');
+    expect(incomplete.missingContext).toContain('typology');
+    expect(incomplete.missingEvidence).toContain('market_observations');
+
+    const assessed = evaluateMethodologyCandidate('comparativo_direto', completeContext, [
+      { key: 'market_observations', status: 'present' },
+      { key: 'data_nature_classification', status: 'unknown' },
+      { key: 'comparability_analysis', status: 'conflicting' },
+      { key: 'price_and_unit_basis', status: 'missing' },
+    ]);
+    expect(assessed.unknownEvidence).toContain('data_nature_classification');
+    expect(assessed.conflictingEvidence).toContain('comparability_analysis');
+    expect(assessed.missingEvidence).toContain('price_and_unit_basis');
+    expect(assessed.decisionStatus).toBe('insufficient_evidence');
+  });
+
+  it('does not mark any method eligible when normative criteria and evidence are not approved', () => {
     for (const method of METHODOLOGY_CATALOG) {
       const result = evaluateMethodologyCandidate(method.id, completeContext);
       expect(result.catalogVersion).toBe(METHODOLOGY_CATALOG_VERSION);
@@ -54,8 +171,52 @@ describe('methodology catalog', () => {
     }
   });
 
-  it('exposes a method-specific evidence checklist', () => {
-    const result = evaluateMethodologyCandidate('evolutivo', completeContext);
-    expect(result.evidenceChecklist).toContain('fontes e data dos custos');
+  it('evaluates approved criteria deterministically and produces a stable fingerprint', () => {
+    const criterion = approvedCriterion();
+    const first = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [criterion]);
+    const second = evaluateMethodologyCandidate('comparativo_direto', { ...completeContext }, [...completeEvidence].reverse(), [criterion]);
+    expect(first.decisionStatus).toBe('eligible');
+    expect(first.contextFingerprint).toBe(second.contextFingerprint);
+    expect(first.criteriaEvaluations[0].status).toBe('satisfied');
+  });
+
+  it('lets an approved hard blocker prevail over otherwise satisfied criteria', () => {
+    const blocker = approvedCriterion({
+      criterionId: 'blocker-1',
+      severity: 'hard_blocker',
+      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'blocked' },
+    });
+    const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [blocker]);
+    expect(result.decisionStatus).toBe('blocked');
+  });
+
+  it('surfaces conflicting approved criteria instead of resolving them heuristically', () => {
+    const first = approvedCriterion({ criterionId: 'conflict-a', conflictGroup: 'context-rurality' });
+    const second = approvedCriterion({
+      criterionId: 'conflict-b',
+      conflictGroup: 'context-rurality',
+      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'blocked' },
+    });
+    const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [first, second]);
+    expect(result.conflicts).toContain('Critérios aprovados conflitantes no grupo context-rurality.');
+    expect(result.decisionStatus).toBe('insufficient_evidence');
+  });
+
+  it('returns not_applicable for an objective mismatch without treating it as a normative blocker', () => {
+    const result = evaluateMethodologyCandidate('comparacao_direta_custo', {
+      ...completeContext,
+      objective: 'identify_value',
+    });
+    expect(result.decisionStatus).toBe('not_applicable');
+  });
+
+  it('evaluates the whole catalog without ranking by AI or similarity score', () => {
+    const result = evaluateMethodologyCatalog(completeContext);
+    expect(result.candidates).toHaveLength(6);
+    expect(result.candidates.every((candidate) => candidate.decisionStatus !== 'eligible')).toBe(true);
+  });
+
+  it('fingerprint canonicalization ignores object key order', () => {
+    expect(createMethodologyFingerprint({ b: 2, a: 1 })).toBe(createMethodologyFingerprint({ a: 1, b: 2 }));
   });
 });
