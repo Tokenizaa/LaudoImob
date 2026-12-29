@@ -215,17 +215,19 @@ Já implementado para suportar a validação da Fase 3:
 - verificação de permissão e vínculo do imóvel no endpoint de pesquisa;
 - migration aplicada no Supabase do projeto.
 
-**Evidência automatizada:** [GitHub Actions 52638732679](https://github.com/Tokenizaa/LaudoImob/actions/runs/52638732679), com TypeScript, 44 arquivos/397 testes e build aprovados.
+**Evidência automatizada:** [GitHub Actions 52639882168](https://github.com/Tokenizaa/LaudoImob/actions/runs/52639882168), com TypeScript, 44 arquivos/398 testes e build aprovados. Uma fixture foi então ajustada para reproduzir exatamente a formatação observada na resposta real (espaço não separável no preço e área decimal); a CI dessa revisão está em execução.
 
 **Ainda pendente:** pesquisa real executada em sessão autenticada, persistência demonstrada por leitura autenticada, revisão profissional e incorporação controlada. Os 27 candidatos existentes permanecem sem promoção e nenhuma amostra foi criada automaticamente. A aprovação do CI não substitui a prova operacional.
 
 
 ### Fonte pública confirmada durante a 3.P
 
-O portal Chaves na Mão documenta, nos metadados de páginas de anúncio, o endpoint de busca `https://www.chavesnamao.com.br/.well-known/search?q={consulta}` e orienta seu uso para descobrir anúncios ativos em vez de rastrear páginas de busca. Uma consulta de teste em Porto Alegre retornou 15 ofertas com URL, preço, bairro/município, tipologia e características. O adaptador correspondente foi implementado em `src/server/portalCollectors.ts` e possui teste de parser.
+O portal Chaves na Mão disponibiliza o endpoint público `https://www.chavesnamao.com.br/.well-known/search?q={consulta}`. A resposta real consultada em 29/12/2026 retornou 15 anúncios para Porto Alegre, com URL individual, preço anunciado, bairro/município, tipologia e características. O `robots.txt` permite `/.well-known/` e declara `Content-Signal: search=yes, ai-input=yes, ai-train=no`; a regra específica `Allow: /.well-known/` prevalece sobre `Disallow: /*?*` para esse caminho. O adaptador está implementado em `src/server/portalCollectors.ts`; o parser foi testado com os campos e a formatação real (incluindo preço com espaço não separável e área decimal).
 
-A página individual consultada também mostrou uma divergência real: texto indicando imóvel indisponível e JSON-LD indicando `InStock`; além disso, a metragem não identificava a natureza da área. Por isso, o adaptador mantém `areaType = nao_identificada` e exige revisão. A existência do endpoint e seu formato foram confirmados; os termos/licença de reutilização em escala ainda precisam ser formalmente verificados.
+A natureza desses registros é **oferta anunciada**, não transação confirmada. O endpoint não identifica se a metragem é área privativa, útil ou construída; o adaptador mantém `areaType = nao_identificada`, impedindo incorporação automática. A inspeção de uma página individual também mostrou divergência entre texto de indisponibilidade e JSON-LD `InStock`. O endpoint e as regras públicas foram confirmados, mas os termos contratuais/licença de reutilização em escala ainda precisam de revisão. A execução HTTP pelo runtime Vercel, persistência autenticada e revisão profissional continuam pendentes.
 
-### Bloqueio de publicação
+### Bloqueio de publicação e prova operacional
 
-A correção de importações ESM sem extensão foi aplicada na `main` após a verificação do endpoint de prontidão retornar `BOOTSTRAP_FAILED`. O deployment de produção da revisão ainda não pôde ser criado: a API Vercel respondeu HTTP 402 com limite `api-deployments-free-per-day` e janela de 24 horas. O deployment ativo ainda precisa receber essa correção e passar pela verificação de prontidão antes de qualquer teste E2E autenticado.
+A correção de importações ESM sem extensão foi aplicada na `main` e passou pelo TypeScript/CI. Entretanto, o deployment ativo ainda aponta para o commit `30aa6e5`, anterior à correção. A API Vercel respondeu HTTP 402 com limite `api-deployments-free-per-day` e janela de 24 horas ao tentar publicar a revisão corrigida. Em nova consulta, `/api/health/ready` continua respondendo `503 BOOTSTRAP_FAILED`.
+
+O Supabase confirma 27 candidatos existentes, 0 amostras em `market_samples` e 0 observações em `property_research_candidate_observations`: nenhuma coleta do novo adaptador foi persistida. A tabela de observações tem RLS habilitado e privilégios `authenticated` limitados a `SELECT` e `INSERT` (sem `UPDATE`/`DELETE`). Portanto, 3.P continua parcial. Após a janela de deploy: publicar a revisão, validar prontidão, executar pesquisa em sessão autenticada, comprovar snapshot/observação recuperáveis, revisão profissional e incorporação controlada somente se os dados atenderem aos critérios.
