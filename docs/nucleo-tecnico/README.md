@@ -2,7 +2,7 @@
 
 > Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos cinco módulos técnicos do produto.
 
-- **Status:** arquitetura-base aprovada; implementação e validação técnica ainda pendentes por fase.
+- **Status:** Fase 1 concluída tecnicamente; Módulo 2 implementado e validado por CI, com E2E local e fontes normativas primárias pendentes; Módulos 3–5 aguardam execução.
 - **Repositório:** `Tokenizaa/LaudoImob`
 - **Escopo:** cinco módulos integrados, com IA como camada transversal de assistência.
 - **Documento-mãe complementar:** [Núcleo Técnico Determinístico](../NUCLEO_TECNICO_DETERMINISTICO.md)
@@ -123,4 +123,4 @@ Cada fase deve terminar com evidências de execução, testes, limitações conh
 
 ## Estado atual
 
-Esta documentação descreve o desenho pretendido e os critérios de construção. Os componentes já existentes no código são pontos de partida para auditoria, não evidência automática de conformidade ou conclusão. Consulte o documento de cada módulo para o escopo e critérios específicos.
+A Fase 1 (Biblioteca de Conhecimento) foi encerrada tecnicamente com busca textual PostgreSQL e fallback por similaridade, sem dependência obrigatória de embeddings. O Módulo 2 (Catálogo Metodológico) já possui taxonomia, seis métodos, matriz determinística, persistência versionada, decisão profissional, integração com o cálculo e interface por trabalho de avaliação. A CI atual aprovou TypeScript, 368 testes unitários e build. O E2E autenticado será executado na reconciliação local/localhost ao final do ciclo. O aceite técnico-normativo do Módulo 2 depende da carga/licença/verificação das fontes primárias ABNT: atualmente não há critérios normativos aprovados. Consulte `02-PLANO-EXECUCAO-CATALOGO.md` para o estado detalhado e os bloqueios.
