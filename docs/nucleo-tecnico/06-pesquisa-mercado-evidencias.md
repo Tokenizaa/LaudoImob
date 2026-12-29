@@ -215,7 +215,7 @@ Já implementado para suportar a validação da Fase 3:
 - verificação de permissão e vínculo do imóvel no endpoint de pesquisa;
 - migration aplicada no Supabase do projeto.
 
-**Evidência automatizada:** [GitHub Actions 52639882168](https://github.com/Tokenizaa/LaudoImob/actions/runs/52639882168), com TypeScript, 44 arquivos/398 testes e build aprovados. Uma fixture foi então ajustada para reproduzir exatamente a formatação observada na resposta real (espaço não separável no preço e área decimal); a CI dessa revisão está em execução.
+**Evidência automatizada:** [GitHub Actions 52640828551](https://github.com/Tokenizaa/LaudoImob/actions/runs/52640828551), com TypeScript, 44 arquivos/398 testes e build aprovados. A fixture reproduz a formatação observada na resposta real (espaço não separável no preço e área decimal).
 
 **Ainda pendente:** pesquisa real executada em sessão autenticada, persistência demonstrada por leitura autenticada, revisão profissional e incorporação controlada. Os 27 candidatos existentes permanecem sem promoção e nenhuma amostra foi criada automaticamente. A aprovação do CI não substitui a prova operacional.
 
