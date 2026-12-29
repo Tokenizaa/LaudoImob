@@ -35,6 +35,7 @@ describe('executeMarketSearch public-source orchestration', () => {
         dataNature: 'anuncio',
         totalPrice: 480000,
         area: 60,
+        areaType: 'privativa',
         neighborhood: 'Centro Histórico',
         city: 'Porto Alegre',
         state: 'RS',
