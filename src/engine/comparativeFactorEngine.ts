@@ -420,3 +420,5 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
 }
 
 // Phase 3.1: versioned study scope, provenance and professional review gates are explicit by design.
+
+// Factor direction and offer sequence are explicit inputs, never inferred defaults.
