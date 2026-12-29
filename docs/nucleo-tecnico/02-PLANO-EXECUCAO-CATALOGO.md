@@ -2,7 +2,7 @@
 
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
-**Estado:** SUBFASES 2.1–2.4 IMPLEMENTADAS E TESTADAS; aceite integral do Módulo 2 pendente  
+**Estado:** IMPLEMENTAÇÃO 2.1–2.8 E ACEITE DE SOFTWARE APROVADOS; aceite técnico-normativo pendente de fontes primárias verificadas  
 **Versão do contrato:** `methodology-catalog/1.1.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
@@ -71,23 +71,50 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 ### 2.5 — Recomendação explicável e decisão profissional
 
-**Estado:** NÃO INICIADA.  
-**Entrega futura:** seleção/justificativa do profissional, identificação e registro profissional, timestamp e invalidação/reavaliação.
+**Estado:** IMPLEMENTADA; confirmação operacional condicionada a candidato elegível.  
+**Entregas**
+- `src/catalog/methodologyDecision.ts` valida decisão profissional, justificativa, conselho/registro, versão do catálogo e fingerprint da avaliação.
+- Só permite confirmação de candidato `eligible` ou `eligible_with_conditions`; condições exigem revisão explícita. Estados `blocked`, `not_applicable` e `insufficient_evidence` não podem ser confirmados.
+- Persiste snapshot integral e identidade do responsável, usuário autenticado, timestamp e decisão escolhida.
+- Invalidação e revalidação são eventos append-only; uma nova decisão pode apontar para a decisão substituída.
+
+**Gate 2.5:** serviço de decisão, validação e persistência implementados. A confirmação permanece fechada enquanto não houver candidato elegível sustentado por critérios aprovados.
 
 ### 2.6 — Persistência, versionamento e auditoria
 
-**Estado:** NÃO INICIADA.  
-**Entrega futura:** catálogo global publicado, critérios, fontes, decisões por empresa, snapshots imutáveis, RLS, histórico e auditoria.
+**Estado:** CONCLUÍDA.  
+**Entregas**
+- `methodology_catalog_versions`, `methodology_catalog_methods` e `methodology_catalog_criteria` armazenam versões globais, métodos e critérios.
+- Versão `methodology-catalog/1.1.0` publicada com os seis métodos; nenhum critério normativo foi inventado ou aprovado.
+- `methodology_decisions` armazena decisões isoladas por empresa/trabalho, com snapshots imutáveis.
+- `methodology_decision_events` registra invalidação, revalidação e notas sem sobrescrever histórico.
+- RLS habilitada nas cinco tabelas, leitura global apenas para versões publicadas e leitura/escrita de decisões restrita a membros com `valuation.execute`.
+- Triggers impedem mutação de decisões/eventos e de conteúdo de versão publicada.
+
+**Gate 2.6:** esquema aplicado no Supabase `feokrnmcqfgumlhqdaov`; seis métodos persistidos; RLS e políticas verificadas por consulta ao catálogo do PostgreSQL.
 
 ### 2.7 — Contrato e integração com o Motor de Cálculo
 
-**Estado:** NÃO INICIADA.  
-**Entrega futura:** contrato validável e bloqueio server-side de cálculo sem decisão válida e confirmada.
+**Estado:** CONCLUÍDA PARA OS MÉTODOS COM MOTOR EXISTENTE; demais métodos bloqueados explicitamente.  
+**Entregas**
+- `calculations.methodology_decision_id` vincula a memória de cálculo à decisão profissional.
+- `saveCalculation` exige o identificador da decisão e não permite que o payload sobrescreva esse vínculo.
+- `handleAgentsExecuteTask` consulta a decisão no Supabase e verifica empresa, trabalho, método, estado e eventos de invalidação antes de autorizar `calculateValuation`.
+- Trigger PostgreSQL bloqueia gravação sem decisão confirmada e compatível, ou com decisão invalidada.
+- O motor atual suporta Comparativo Direto, Evolutivo, Involutivo e Capitalização da Renda. Comparação Direta de Custo e Quantificação de Custo permanecem cadastrados, mas são recusados com `METHOD_ENGINE_NOT_IMPLEMENTED`; nunca caem silenciosamente no cálculo comparativo.
+
+**Gate 2.7:** contrato integrado e bloqueio server-side validados. A implementação dos dois motores de custo pertence à evolução do Módulo 3 e não é simulada nesta integração.
 
 ### 2.8 — Testes ponta a ponta, aceite e encerramento
 
-**Estado:** BLOQUEADA ATÉ 2.5–2.7.  
-**Entrega futura:** testes unitários, integração, RLS, API, regressão, E2E, build, CI verde e relatório formal.
+**Estado:** ACEITE DE SOFTWARE APROVADO; aceite técnico-normativo pendente.  
+**Entregas**
+- Testes de decisão profissional, condições, identidade, compatibilidade e bloqueio de cálculo.
+- Auditoria das rotas de agentes atualizada para exigir decisão confirmada.
+- Teste transacional executado no Supabase: decisão invalidada bloqueia cálculo; evento de revalidação restaura o uso; tentativa de alterar versão publicada é recusada. A transação foi revertida após o teste.
+- `npm run lint`, suíte completa e `npm run build` aprovados.
+
+**Gate 2.8:** aceite de software concluído. O aceite técnico-normativo final permanece condicionado à carga, licença e verificação das fontes primárias ABNT listadas em `REQUIRED_PRIMARY_SOURCE_TARGETS`, e à futura implementação dos métodos de custo no Módulo 3.
 
 ## 4. Matriz de rastreabilidade
 
@@ -107,10 +134,10 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 | 2.2 Fontes/governança | CONCLUÍDA COMO GOVERNANÇA FAIL-CLOSED | `CatalogSourceReference`, ciclo de vida, `validateCriterionForApproval`, `REQUIRED_PRIMARY_SOURCE_TARGETS` | fontes primárias ainda não carregadas/licenciadas; nenhum critério normativo aprovado |
 | 2.3 Matriz | CONCLUÍDA | `METHOD_APPLICABILITY_MATRIX`, pré-condições, variáveis, pressupostos, exclusões, dependências e estados de evidência | lint/testes/build aprovados no sandbox |
 | 2.4 Motor determinístico | CONCLUÍDO | `evaluateMethodologyCandidate`, `evaluateMethodologyCatalog`, fingerprint, conflitos e precedência | lint/testes/build aprovados no sandbox |
-| 2.5 Decisão profissional | NÃO INICIADA | — | pendente |
-| 2.6 Persistência/RLS | NÃO INICIADA | — | pendente |
-| 2.7 Integração Cálculo | NÃO INICIADA | — | pendente |
-| 2.8 Aceite final | BLOQUEADA | depende de 2.5–2.7 | pendente |
+| 2.5 Decisão profissional | IMPLEMENTADA | `src/catalog/methodologyDecision.ts`; validação, snapshot, responsável, confirmação e eventos de invalidação/revalidação | confirmação bloqueada sem candidato elegível |
+| 2.6 Persistência/RLS | CONCLUÍDA | cinco tabelas, catálogo global publicado, decisões/eventos append-only, RLS e triggers de imutabilidade | seis métodos persistidos; zero critério normativo aprovado |
+| 2.7 Integração Cálculo | CONCLUÍDA COM LIMITES EXPLÍCITOS | `methodology_decision_id`, verificação server-side e trigger PostgreSQL | quatro métodos integrados; métodos de custo recusados até existir motor |
+| 2.8 Aceite final | ACEITE DE SOFTWARE APROVADO | 41 arquivos de teste; 362 testes; lint/build e teste transacional Supabase | aceite normativo pendente de fontes primárias e motores de custo |
 
 ## 6. Critério de atualização
 
@@ -119,15 +146,23 @@ Atualizar estados somente com evidência verificável. Não marcar gate como apr
 
 ## 7. Evidência de validação das subfases 2.1–2.4
 
-Validação executada em sandbox Vercel isolado, com checkout do repositório atualizado até o commit `c9ff9515dcf90de953e9169de5eb82000a4cda1c` (29/12/2026):
+Validação anterior executada em sandbox isolado: `npm run lint`, testes específicos do catálogo e build aprovados; a cobertura de regressão foi ampliada na validação integral abaixo.
+
+## 8. Evidência de validação das subfases 2.5–2.8
+
+Validação executada em sandbox Vercel isolado, com `git pull --ff-only origin main` antes dos testes:
 
 | Verificação | Resultado |
 |---|---|
-| `npm run lint` | APROVADO |
-| `npm test` | 113 suítes; 357 testes aprovados; 0 falhas |
+| `npm run lint` (`tsc --noEmit`) | APROVADO |
+| `npm test -- --reporter=dot` | 41 arquivos; 362 testes aprovados; 0 falhas |
 | `npm run build` | APROVADO |
-| Testes específicos do catálogo | 20 aprovados; 0 falhas |
+| Teste transacional no Supabase | APROVADO: bloqueio de decisão invalidada, revalidação e imutabilidade do catálogo |
+| RLS | cinco tabelas com RLS habilitada; políticas de leitura/escrita por empresa verificadas no catálogo do PostgreSQL |
 
-O build reportou aviso não bloqueante de chunk acima de 500 kB. Não foi realizado deploy de produção nesta etapa.
+O build reportou aviso não bloqueante de chunk acima de 500 kB. Não foi realizado deploy de produção nesta validação.
 
-**Limitação documental:** os textos primários ABNT listados em `REQUIRED_PRIMARY_SOURCE_TARGETS` continuam não carregados/licenciados/verificados. O catálogo permanece fechado para aprovação normativa automática até que a Biblioteca forneça os documentos e trechos com proveniência verificável. Isso não impede a conclusão da implementação de governança e do mecanismo fail-closed da subfase 2.2.
+**Limitações externas ainda abertas**
+- Os textos primários ABNT listados em `REQUIRED_PRIMARY_SOURCE_TARGETS` não foram carregados/licenciados/verificados; por isso não existe critério normativo aprovado e nenhum candidato pode ser confirmado apenas com o catálogo atual.
+- Os dois métodos de custo continuam sem motor de cálculo; a integração os bloqueia explicitamente.
+- Os avisos de segurança/performance já existentes no Supabase Advisor não foram tratados neste escopo, pois não pertencem às tabelas ou políticas criadas para o catálogo.
