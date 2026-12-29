@@ -601,28 +601,60 @@ export async function handleAgentsExecuteTask(
 
   const ctxRaw = isPlainObject(body.context) ? body.context : {};
   let methodologyDecisionVerified = false;
+  let toolInput: Record<string, unknown> = input;
   if (toolsPlanned.includes('calculateValuation')) {
     const jobId = isPlainObject(ctxRaw.job) && typeof ctxRaw.job.id === 'string' ? ctxRaw.job.id : '';
-    const method = typeof input.method === 'string' ? input.method : (isPlainObject(ctxRaw.job) && typeof ctxRaw.job.valuationMethod === 'string' ? ctxRaw.job.valuationMethod : 'comparativo_direto');
-    const decisionId = typeof input.methodologyDecisionId === 'string' ? input.methodologyDecisionId.trim() : '';
-    if (jobId && decisionId) {
+    const requestedMethod = typeof input.method === 'string' ? input.method.trim() : '';
+    const requestedDecisionId = typeof input.methodologyDecisionId === 'string'
+      ? input.methodologyDecisionId.trim()
+      : '';
+    if (jobId) {
       try {
         const admin = getSupabaseAdminClient();
-        const { data: decision, error: decisionError } = await admin.from('methodology_decisions')
-          .select('id,organization_id,job_id,method_id,decision_status,candidate_status')
-          .eq('id', decisionId).eq('organization_id', orgId).eq('job_id', jobId)
-          .eq('method_id', method).eq('decision_status', 'confirmed').maybeSingle();
-        if (!decisionError && decision && ['eligible','eligible_with_conditions'].includes(decision.candidate_status)) {
-          const { data: latestEvent, error: eventError } = await admin.from('methodology_decision_events')
-            .select('id,event_type')
-            .eq('organization_id', orgId)
-            .eq('decision_id', decisionId)
-            .in('event_type', ['invalidated', 'revalidated'])
-            .order('created_at', { ascending: false })
-            .order('id', { ascending: false })
-            .limit(1)
-            .maybeSingle();
-          methodologyDecisionVerified = !eventError && !isLatestMethodologyDecisionInvalidated(latestEvent);
+        // A decisão mais recente do trabalho é a fonte de verdade. O usuário não
+        // precisa copiar manualmente o ID salvo no Catálogo Metodológico.
+        const { data: latestDecision, error: decisionError } = await admin.from('methodology_decisions')
+          .select('id,organization_id,job_id,method_id,catalog_version,decision_status,candidate_status')
+          .eq('organization_id', orgId)
+          .eq('job_id', jobId)
+          .eq('decision_status', 'confirmed')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const decisionMatches = !decisionError && latestDecision
+          && (!requestedDecisionId || requestedDecisionId === latestDecision.id)
+          && (!requestedMethod || requestedMethod === latestDecision.method_id)
+          && ['eligible', 'eligible_with_conditions'].includes(latestDecision.candidate_status);
+
+        if (decisionMatches && latestDecision) {
+          const [versionResult, eventResult] = await Promise.all([
+            admin.from('methodology_catalog_versions')
+              .select('status')
+              .eq('version', latestDecision.catalog_version)
+              .maybeSingle(),
+            admin.from('methodology_decision_events')
+              .select('id,event_type')
+              .eq('organization_id', orgId)
+              .eq('decision_id', latestDecision.id)
+              .in('event_type', ['invalidated', 'revalidated'])
+              .order('created_at', { ascending: false })
+              .order('id', { ascending: false })
+              .limit(1)
+              .maybeSingle(),
+          ]);
+          methodologyDecisionVerified = !versionResult.error
+            && versionResult.data?.status === 'published'
+            && !eventResult.error
+            && !isLatestMethodologyDecisionInvalidated(eventResult.data);
+          if (methodologyDecisionVerified) {
+            toolInput = {
+              ...input,
+              method: latestDecision.method_id,
+              methodologyDecisionId: latestDecision.id,
+            };
+          }
         }
       } catch {
         methodologyDecisionVerified = false;
@@ -652,7 +684,7 @@ export async function handleAgentsExecuteTask(
 
   for (const toolId of toolsPlanned) {
     try {
-      const res = await runAuthorizedAgentTool(toolId, contextSnapshot, input);
+      const res = await runAuthorizedAgentTool(toolId, contextSnapshot, toolInput);
       toolResults.push(res);
       toolsUsed.push(toolId);
       for (const s of res.sources) {
