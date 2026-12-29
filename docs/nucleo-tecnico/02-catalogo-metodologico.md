@@ -49,8 +49,11 @@ O tipo legado `ValuationMethod` continua intacto. O mapa `LEGACY_VALUATION_METHO
 
 A matriz executável está em `src/catalog/methodologyCatalog.ts`, em `METHOD_APPLICABILITY_MATRIX`. Cada um dos seis métodos possui:
 - campos de contexto necessários;
-- evidências obrigatórias;
-- evidências condicionais;
+- pré-condições;
+- evidências obrigatórias e condicionais;
+- variáveis a validar;
+- pressupostos a documentar;
+- exclusões e dependências;
 - riscos que devem ser revisados;
 - notas de interpretação;
 - declaração explícita de que a aprovação normativa continua necessária.
@@ -88,7 +91,7 @@ O inventário `REQUIRED_PRIMARY_SOURCE_TARGETS` registra como não carregadas as
 
 A função pura `evaluateMethodologyCandidate` recebe método, contexto, evidências e critérios. Ela:
 1. valida campos de contexto específicos do método;
-2. diferencia evidência ausente, desconhecida, conflitante e não aplicável;
+2. diferencia evidência ausente, desconhecida, conflitante e não aplicável; exige qualidade verificada, cobertura completa e referência de origem da Biblioteca para satisfazer evidência obrigatória;
 3. considera apenas critérios aprovados com fontes válidas;
 4. aplica incompatibilidade de objetivo;
 5. dá precedência a hard blockers aprovados;
