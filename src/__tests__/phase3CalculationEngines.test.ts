@@ -100,8 +100,8 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     ];
     const result = runComparativeFactorEngine(input(rows));
     expect(result.status).toBe('calculated');
-    expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.045);
-    expect(result.sampleLedger[0].homogenizedUnitValue).toBeCloseTo(1045);
+    expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.155);
+    expect(result.sampleLedger[0].homogenizedUnitValue).toBeCloseTo(1155);
     expect(result.estimateTotalValue).toBeGreaterThan(0);
     expect(result.estimateStatistics?.count).toBe(3);
     expect(result.factorDiagnostics).toHaveLength(3);
@@ -121,10 +121,10 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
   });
 
   it('supports sum of deviations only when the study explicitly selects it', () => {
-    const rows = [sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }), sample('B', 110000), sample('C', 120000)];
+    const rows = [sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(1.05, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }), sample('B', 110000), sample('C', 120000, { location: factor(0.95, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } })];
     const result = runComparativeFactorEngine({ ...input(rows), study: { ...study, aggregationRule: 'sum_of_deviations' } });
     expect(result.status).toBe('calculated');
-    expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.05);
+    expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.15);
   });
 
   it('does not require a universal location/conservation/area factor list', () => {
