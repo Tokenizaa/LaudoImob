@@ -7,8 +7,8 @@ import {
   embedTextsWithNvidia,
 } from './ragEngine.ts';
 
-const BATCH_SIZE = 32;
-const EMBED_TIMEOUT_MS = 50_000;
+const BATCH_SIZE = 16;
+const EMBED_TIMEOUT_MS = 45_000;
 const ELIGIBLE_STATUSES = ['indexado', 'baixado', 'processado'];
 
 type PendingChunk = {
