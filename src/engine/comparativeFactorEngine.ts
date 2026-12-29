@@ -67,6 +67,7 @@ export interface FactorEngineInput {
     referenceDate: string;
   };
   samples: FactorSampleInput[];
+  outlierCriterion?: { method: 'chauvenet'; version: '1.0.0'; distribution: 'approximately_normal'; acceptedNormality: boolean; sourceReferenceId: string; justification: string; actorId: string };
   approvedExclusions?: Array<{ sampleId: string; reason: string; actorId: string }>;
   homogenizationReview?: { accepted: boolean; reason: string; actorId: string };
 }
@@ -104,7 +105,7 @@ export interface FactorEngineResult {
     centralTendency: CentralTendencyRule;
   } | null;
   warnings: Array<{ code: string; severity: 'info' | 'review' | 'blocking'; message: string; sampleId?: string }>;
-  outlierReview: { method: 'distance_from_mean_sequential_review'; orderedExclusionIds: string[]; candidateDistances: Array<{ iteration: number; sampleId: string; absoluteDistanceFromMean: number; rank: number }> };
+  outlierReview: { method: 'chauvenet' | 'not_selected'; version: string | null; sourceReferenceId: string | null; justification: string | null; actorId: string | null; acceptedNormality: boolean; orderedExclusionIds: string[]; candidateDistances: Array<{ iteration: number; sampleId: string; absoluteDistanceFromMean: number; rank: number; standardizedDistance: number | null; criticalValue: number | null; statisticallyFlagged: boolean | null; sampleCount: number; mean: number; sampleStandardDeviation: number | null }> };
   formulaTrace: Array<{ sequence: number; expression: string; result: number; unit: string; sourceReferenceIds: string[] }>;
 }
 
@@ -119,6 +120,32 @@ function coefficientOfVariation(values: number[]): { mean: number; standardDevia
   const variance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
   const standardDeviation = Math.sqrt(variance);
   return { mean, standardDeviation, cv: standardDeviation / mean * 100 };
+}
+
+
+/** Acklam inverse-normal approximation; used only to compute the Chauvenet normal-tail threshold. */
+function inverseNormalCdf(p: number): number {
+  if (!(p > 0 && p < 1)) throw new Error('Probability must be between zero and one.');
+  const a = [-3.969683028665376e+1, 2.209460984245205e+2, -2.759285104469687e+2, 1.383577518672690e+2, -3.066479806614716e+1, 2.506628277459239];
+  const b = [-5.447609879822406e+1, 1.615858368580409e+2, -1.556989798598866e+2, 6.680131188771972e+1, -1.328068155288572e+1];
+  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
+  const low = 0.02425;
+  const high = 1 - low;
+  if (p < low) {
+    const q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  if (p > high) {
+    const q = Math.sqrt(-2 * Math.log(1 - p));
+    return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+      ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  const q = p - 0.5;
+  const r = q * q;
+  return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+    (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
 }
 
 function median(values: number[]): number {
@@ -144,7 +171,7 @@ function blockResult(
     factorDiagnostics: [],
     estimateStatistics: null,
     warnings,
-    outlierReview: { method: 'distance_from_mean_sequential_review', orderedExclusionIds: [], candidateDistances: [] },
+    outlierReview: { method: 'not_selected', version: null, sourceReferenceId: null, justification: null, actorId: null, acceptedNormality: false, orderedExclusionIds: [], candidateDistances: [] },
     formulaTrace: [],
   };
 }
@@ -343,31 +370,85 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     warnings.push({ code: 'DUPLICATE_SAMPLE_ID', severity: 'blocking', message: 'A lista contém identificadores de amostra duplicados.' });
     return blockResult(inputFingerprint, ledger, warnings);
   }
-  // NBR 14653-2 Anexo B.3: discrepant observations are considered one at a time,
-  // beginning with the greatest distance from the current mean. The engine validates
-  // the professional's declared order; it never identifies or deletes outliers itself.
+  // B.3 ordering is separate from the statistical identification criterion:
+  // Chauvenet is optional, explicitly selected and professionally accepted; it is never implicit.
+  const criterion = input.outlierCriterion;
   const approvedOrder = input.approvedExclusions ?? [];
+  if (approvedOrder.length > 0 && (!criterion || criterion.method !== 'chauvenet' || criterion.version !== '1.0.0'
+    || criterion.distribution !== 'approximately_normal' || criterion.acceptedNormality !== true
+    || !criterion.sourceReferenceId?.trim() || !criterion.justification?.trim() || !criterion.actorId?.trim())) {
+    warnings.push({ code: 'OUTLIER_CRITERION_REQUIRED', severity: 'blocking', message: 'Exclusões exigem critério estatístico identificado, versão, referência, justificativa, responsável e aceitação expressa da hipótese de normalidade.' });
+  }
+  if (criterion && (criterion.method !== 'chauvenet' || criterion.version !== '1.0.0'
+    || criterion.distribution !== 'approximately_normal' || criterion.acceptedNormality !== true
+    || !criterion.sourceReferenceId?.trim() || !criterion.justification?.trim() || !criterion.actorId?.trim())) {
+    warnings.push({ code: 'OUTLIER_CRITERION_INVALID', severity: 'blocking', message: 'O critério de Chauvenet exige versão 1.0.0, hipótese de normalidade aceita, referência, justificativa e responsável.' });
+  }
   const remainingForReview = ledger.map((row) => ({ id: row.id, value: row.homogenizedUnitValue }));
   const candidateDistances: FactorEngineResult['outlierReview']['candidateDistances'] = [];
   const orderedExclusionIds: string[] = [];
-  for (let iteration = 0; iteration <= approvedOrder.length; iteration += 1) {
-    const currentMean = remainingForReview.reduce((sum, row) => sum + row.value, 0) / remainingForReview.length;
+  const reviewIterations = criterion ? Math.max(1, approvedOrder.length + 1) : approvedOrder.length + 1;
+  for (let iteration = 0; iteration < reviewIterations; iteration += 1) {
+    if (remainingForReview.length < 3) {
+      if (iteration < approvedOrder.length) warnings.push({ code: 'OUTLIER_SAMPLE_COUNT_INVALID', severity: 'blocking', message: 'O critério de Chauvenet requer ao menos três observações em cada iteração.', sampleId: approvedOrder[iteration].sampleId });
+      break;
+    }
+    const values = remainingForReview.map((row) => row.value);
+    const stats = coefficientOfVariation(values);
+    if (!stats) {
+      warnings.push({ code: 'OUTLIER_STATISTICS_UNAVAILABLE', severity: 'blocking', message: 'Não foi possível calcular o desvio-padrão amostral para o saneamento.' });
+      break;
+    }
     const ranked = remainingForReview
-      .map((row) => ({ sampleId: row.id, absoluteDistanceFromMean: Math.abs(row.value - currentMean) }))
+      .map((row) => ({ sampleId: row.id, absoluteDistanceFromMean: Math.abs(row.value - stats.mean) }))
       .sort((a, b) => b.absoluteDistanceFromMean - a.absoluteDistanceFromMean || a.sampleId.localeCompare(b.sampleId));
-    ranked.forEach((row, index) => candidateDistances.push({ ...row, rank: index + 1, iteration: iteration + 1 }));
-    if (iteration === approvedOrder.length) break;
-    const decision = approvedOrder[iteration];
     const mostDistant = ranked[0];
+    const standardizedDistance = stats.standardDeviation > 0 ? mostDistant.absoluteDistanceFromMean / stats.standardDeviation : 0;
+    const criticalValue = criterion ? inverseNormalCdf(1 - 1 / (4 * remainingForReview.length)) : null;
+    const statisticallyFlagged = criterion ? standardizedDistance > (criticalValue as number) : null;
+    ranked.forEach((row, index) => candidateDistances.push({
+      ...row, rank: index + 1, iteration: iteration + 1,
+      standardizedDistance: row.sampleId === mostDistant.sampleId ? standardizedDistance : null,
+      criticalValue: row.sampleId === mostDistant.sampleId ? criticalValue : null,
+      statisticallyFlagged: row.sampleId === mostDistant.sampleId ? statisticallyFlagged : null,
+      sampleCount: remainingForReview.length, mean: stats.mean, sampleStandardDeviation: stats.standardDeviation,
+    }));
+    if (iteration >= approvedOrder.length) {
+      if (criterion && statisticallyFlagged) warnings.push({
+        code: 'OUTLIER_CANDIDATE_REQUIRES_REVIEW', severity: 'review',
+        message: `Chauvenet sinalizou a amostra ${mostDistant.sampleId}; a exclusão depende de decisão profissional documentada.`,
+        sampleId: mostDistant.sampleId,
+      });
+      break;
+    }
+    const decision = approvedOrder[iteration];
     if (!mostDistant || mostDistant.sampleId !== decision.sampleId) {
       warnings.push({ code: 'EXCLUSION_ORDER_INVALID', severity: 'blocking', message: `A exclusão de ${decision.sampleId} não segue a ordem sequencial da observação mais distante da média atual.`, sampleId: decision.sampleId });
+      break;
+    }
+    if (!statisticallyFlagged) {
+      warnings.push({ code: 'EXCLUSION_NOT_STATISTICALLY_SUPPORTED', severity: 'blocking', message: `A amostra ${decision.sampleId} não ultrapassa o valor crítico de Chauvenet nesta iteração.`, sampleId: decision.sampleId });
+      break;
+    }
+    const approval = approvedOrder[iteration];
+    if (!approval.reason?.trim() || !approval.actorId?.trim()) {
+      warnings.push({ code: 'EXCLUSION_DECISION_INCOMPLETE', severity: 'blocking', message: 'Cada exclusão exige justificativa e responsável.', sampleId: decision.sampleId });
       break;
     }
     orderedExclusionIds.push(decision.sampleId);
     const index = remainingForReview.findIndex((row) => row.id === decision.sampleId);
     if (index >= 0) remainingForReview.splice(index, 1);
   }
-  const outlierReview = { method: 'distance_from_mean_sequential_review' as const, orderedExclusionIds, candidateDistances };
+  const outlierReview: FactorEngineResult['outlierReview'] = {
+    method: criterion ? 'chauvenet' : 'not_selected',
+    version: criterion?.version ?? null,
+    sourceReferenceId: criterion?.sourceReferenceId ?? null,
+    justification: criterion?.justification ?? null,
+    actorId: criterion?.actorId ?? null,
+    acceptedNormality: criterion?.acceptedNormality ?? false,
+    orderedExclusionIds,
+    candidateDistances,
+  };
 
   if (warnings.some((warning) => warning.severity === 'blocking')) return blockResult(inputFingerprint, ledger, warnings);
   if (homogenizedValues.length < study.minimumIncludedSamples) {
