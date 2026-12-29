@@ -5,7 +5,7 @@
  * 1. Extração de texto por formato (PDF/DOCX/XLSX/PPTX/TXT)
  * 2. Fragmentação semântica preservando página, seção e ordem
  * 3. Classificação temática (títulos/métodos do domínio de avaliações)
- * 4. Geração de embeddings via NVIDIA NIM (nemotron-3.5-embed-1b) quando a
+ * 4. Geração de embeddings via NVIDIA NIM (nemotron-3.5-embed-8b) quando a
  *    credencial estiver disponível; senão, indexa apenas lexicalmente
  * 5. Persistência de trechos em knowledge_document_chunks
  *
