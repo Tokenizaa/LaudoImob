@@ -1,0 +1,81 @@
+import type { MethodologyCandidate, MethodologyId } from './methodologyCatalog';
+import { getSupabaseClient } from '../lib/supabase';
+import { requireUser } from '../lib/dataService';
+
+export interface ProfessionalDecisionInput {
+  organizationId: string;
+  jobId: string;
+  appraisalId?: string;
+  candidate: MethodologyCandidate;
+  rationale: string;
+  professionalId?: string;
+  professionalName: string;
+  professionalCouncil: string;
+  professionalRegistration: string;
+  professionalUserId?: string;
+  conditionsReviewed?: boolean;
+  supersedesDecisionId?: string;
+}
+
+export function validateProfessionalDecision(input: ProfessionalDecisionInput): string[] {
+  const errors: string[] = [];
+  if (!input.organizationId.trim() || !input.jobId.trim()) errors.push('Empresa e trabalho são obrigatórios.');
+  if (!['eligible', 'eligible_with_conditions'].includes(input.candidate.decisionStatus)) errors.push('Somente candidatos elegíveis podem ser confirmados pelo profissional.');
+  if (input.candidate.decisionStatus === 'eligible_with_conditions' && input.conditionsReviewed !== true) errors.push('As condições pendentes precisam ser revisadas e aceitas explicitamente.');
+  if (input.rationale.trim().length < 20) errors.push('A justificativa profissional deve conter ao menos 20 caracteres.');
+  if (input.professionalName.trim().length < 3) errors.push('Informe o nome do responsável técnico.');
+  if (input.professionalCouncil.trim().length < 2 || input.professionalRegistration.trim().length < 2) errors.push('Conselho e registro profissional são obrigatórios.');
+  if (!input.candidate.contextFingerprint || !input.candidate.catalogVersion) errors.push('A avaliação não contém versão e fingerprint válidos.');
+  return errors;
+}
+
+export async function persistProfessionalMethodologyDecision(input: ProfessionalDecisionInput): Promise<string> {
+  const errors = validateProfessionalDecision(input);
+  if (errors.length) throw new Error(errors.join(' '));
+  const user = await requireUser();
+  const id = `mdc_${crypto.randomUUID().replaceAll('-', '')}`;
+  const { error } = await getSupabaseClient().from('methodology_decisions').insert({
+    id, organization_id: input.organizationId, job_id: input.jobId,
+    appraisal_id: input.appraisalId ?? null,
+    method_id: input.candidate.methodId as MethodologyId,
+    catalog_version: input.candidate.catalogVersion,
+    candidate_status: input.candidate.decisionStatus,
+    decision_status: 'confirmed', rationale: input.rationale.trim(),
+    conditions_reviewed: input.conditionsReviewed === true,
+    professional_id: input.professionalId ?? null,
+    professional_name: input.professionalName.trim(),
+    professional_council: input.professionalCouncil.trim(),
+    professional_registration: input.professionalRegistration.trim(),
+    professional_user_id: input.professionalUserId ?? null,
+    confirmed_by: user.id, confirmed_at: new Date().toISOString(),
+    context_fingerprint: input.candidate.contextFingerprint,
+    evaluation_snapshot: input.candidate,
+    supersedes_decision_id: input.supersedesDecisionId ?? null,
+  });
+  if (error) throw new Error(`Não foi possível registrar a decisão metodológica: ${error.message}`);
+  return id;
+}
+
+export async function invalidateProfessionalMethodologyDecision(input: {
+  organizationId: string; decisionId: string; reason: string; payload?: Record<string, unknown>;
+}): Promise<void> {
+  const user = await requireUser();
+  if (input.reason.trim().length < 10) throw new Error('A justificativa da invalidação deve conter ao menos 10 caracteres.');
+  const { error } = await getSupabaseClient().from('methodology_decision_events').insert({
+    organization_id: input.organizationId, decision_id: input.decisionId,
+    event_type: 'invalidated', reason: input.reason.trim(),
+    payload: input.payload ?? {}, actor_id: user.id,
+  });
+  if (error) throw new Error(`Não foi possível invalidar a decisão metodológica: ${error.message}`);
+}
+
+export function isMethodologyDecisionCompatible(input: {
+  decision: { organization_id: string; job_id: string; method_id: string; decision_status: string; candidate_status: string };
+  organizationId: string; jobId: string; method: string;
+}): boolean {
+  return input.decision.organization_id === input.organizationId
+    && input.decision.job_id === input.jobId
+    && input.decision.method_id === input.method
+    && input.decision.decision_status === 'confirmed'
+    && ['eligible', 'eligible_with_conditions'].includes(input.decision.candidate_status);
+}
