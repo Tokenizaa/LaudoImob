@@ -148,3 +148,45 @@ Alterações verificadas:
 **Validação:** GitHub Actions `52559963756` aprovado no commit `af9179e62cfab0528f330c40afdd6960afba0669`: TypeScript, 40 arquivos/343 testes e build Vite aprovados.
 
 **Não concluído:** a árvore de imports/consumidores dos componentes e endpoints legados ainda precisa de contraprova completa; E2E autenticado ainda não foi executado; produção ainda não contém o commit mais recente. Nenhuma remoção de código, dados ou serviços será classificada como segura sem essa contraprova.
+
+
+## Atualização de dependências e consumidores — 29/12/2026
+
+### Superfícies antigas comprovadamente sem consumidores ativos
+
+Após conferir imports da aplicação, componentes ativos e testes, foram removidos os seguintes componentes da operação legada:
+- `AssistantPanel.tsx`
+- `InspectionWorkspace.tsx`
+- `MarketResearchPanel.tsx`
+- `PropertyDossierView.tsx`
+- `PropertyMarketResearchSection.tsx`
+- `ReportWorkspace.tsx`
+- `ValuationWorkspace.tsx`
+
+`TemplatesLibraryView.tsx` foi preservado: `SettingsView.tsx` continua consumindo essa biblioteca. Motores e serviços compartilhados foram preservados; a remoção das telas não autoriza apagar regras determinísticas, RAG, agentes ou infraestrutura utilizada por outros domínios.
+
+### Rotas HTTP aposentadas
+
+As rotas abaixo não tinham consumidores ativos fora das telas legadas removidas e agora retornam 404:
+- `GET/POST /api/ai/providers`
+- `POST /api/ai/assist`
+- `POST /api/rag/retrieve`
+- `GET/POST /api/market/providers`
+- `POST /api/market/search`
+
+O teste `apiRoutesAudit.test.ts` verifica explicitamente o 404 dessas rotas. Permanecem ativas e protegidas as rotas de análise de modelo, pesquisa automática, geocodificação, demonstração, agentes, documentos, conhecimento e inteligência institucional. O motor RAG permanece disponível para uso interno dos agentes.
+
+### Super Admin: contrato de dados
+
+O componente `SuperAdminWorkspace.tsx` consome agora `get_platform_overview_secure()`, que retorna apenas:
+- métricas agregadas globais e por organização;
+- organizações e seus dados administrativos;
+- usuários e vínculos de equipe;
+- catálogo global de agentes;
+- auditoria global e atividade da plataforma.
+
+O RPC não retorna linhas operacionais de clientes, imóveis, projetos, trabalhos, laudos ou documentos. A função foi verificada com identidade Super Admin, identidade comum e sem autenticação; ACL nega execução a `anon`. O RPC legado `get_platform_overview()` continua temporariamente disponível para compatibilidade com o frontend antigo até a publicação da nova versão; deve ser substituído/removido imediatamente após o deploy.
+
+### Validação
+
+GitHub Actions `52563716046`: TypeScript, 40 arquivos/342 testes e build Vite aprovados. Os testes Playwright foram atualizados para a navegação atual, mas ainda não foram executados com autenticação real. A produção não recebeu a versão atual porque a Vercel recusou novo deployment por limite diário de API no plano Free.
