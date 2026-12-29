@@ -401,39 +401,40 @@ export function parseChavesNaMaoSearchMarkdown(
   criteria: MarketSearchCriteria,
 ): RawMarketListing[] {
   const listings: RawMarketListing[] = [];
-  const sections = markdown.split(/^##\\s+/m).slice(1);
+  const sections = markdown.split(/^##\s+/m).slice(1);
   for (const section of sections) {
-    const lines = section.split(/\\r?\\n/);
+    const lines = section.split(/\r?\n/);
     const title = clean(lines[0], 220);
     const field = (name: string) => {
-      const line = lines.find((item) => new RegExp('^-\\\\s*' + name + ':', 'i').test(item.trim()));
-      return line ? clean(line.replace(new RegExp('^-\\\\s*' + name + ':', 'i'), ''), 500) : '';
+      const prefix = '- ' + name.toLowerCase() + ':';
+      const line = lines.find((item) => item.trim().toLowerCase().startsWith(prefix));
+      return line ? clean(line.trim().slice(prefix.length), 500) : '';
     };
     const rawUrl = field('URL');
     if (!rawUrl) continue;
     const url = safeUrl(rawUrl, ['chavesnamao.com.br']);
-    if (!url || !/\\/id-\\d+\\/?$/i.test(url.pathname)) continue;
+    if (!url || !/\/id-\d+\/?$/i.test(url.pathname)) continue;
 
     const price = parsePortalNumber(field('Preço'));
     const local = field('Local');
     const localParts = local.split(',');
     const cityUf = localParts.pop()?.trim() || '';
-    const cityMatch = cityUf.match(/^(.+?)\\/([A-Z]{2})$/i);
+    const cityMatch = cityUf.match(/^(.+?)\/([A-Z]{2})$/i);
     if (!price || !cityMatch) continue;
     const city = clean(cityMatch[1], 100);
     const state = cityMatch[2].toUpperCase();
     const neighborhood = clean(localParts.join(', '), 120) || undefined;
     const type = field('Tipo').split(',')[0].trim();
     const characteristics = field('Características');
-    const area = parsePortalNumber(characteristics.match(/([\\d.,]+)\\s*m²/i)?.[1]);
+    const area = parsePortalNumber(characteristics.match(/([\d.,]+)\s*m²/i)?.[1]);
     if (!area) continue;
 
     listings.push({
       providerId: 'chavesnamao',
       sourceName: 'Chaves na Mão',
-      externalId: url.pathname.match(/id-(\\d+)/i)?.[1],
+      externalId: url.pathname.match(/id-(\d+)/i)?.[1],
       listingUrl: url.toString(),
-      title: title || `${type || criteria.propertyType} anunciado em ${city}`,
+      title: title || (type || criteria.propertyType) + ' anunciado em ' + city,
       propertyCategory: criteria.propertyCategory,
       propertyType: type || criteria.propertyType,
       transactionType: 'oferta',
@@ -447,9 +448,9 @@ export function parseChavesNaMaoSearchMarkdown(
       neighborhood,
       city,
       state,
-      bedrooms: parsePortalNumber(characteristics.match(/(\\d+)\\s+quartos?/i)?.[1]),
-      bathrooms: parsePortalNumber(characteristics.match(/(\\d+)\\s+banheiros?/i)?.[1]),
-      parkingSpaces: parsePortalNumber(characteristics.match(/(\\d+)\\s+vagas?/i)?.[1]),
+      bedrooms: parsePortalNumber(characteristics.match(/(\d+)\s+quartos?/i)?.[1]),
+      bathrooms: parsePortalNumber(characteristics.match(/(\d+)\s+banheiros?/i)?.[1]),
+      parkingSpaces: parsePortalNumber(characteristics.match(/(\d+)\s+vagas?/i)?.[1]),
     });
   }
   return listings;
@@ -460,7 +461,7 @@ async function collectChavesNaMaoSearch(
 ): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
   const started = Date.now();
   const endpoint = new URL('https://www.chavesnamao.com.br/.well-known/search');
-  const query = `${criteria.propertyType} à venda ${criteria.neighborhood || ''} ${criteria.city} ${criteria.state}`.trim();
+  const query = (criteria.propertyType + ' à venda ' + (criteria.neighborhood || '') + ' ' + criteria.city + ' ' + criteria.state).trim();
   endpoint.searchParams.set('q', query);
   try {
     if (!await robotsAllows(endpoint)) {
@@ -474,7 +475,7 @@ async function collectChavesNaMaoSearch(
         redirect: 'error',
         signal: timeout.signal,
       });
-      if (!response.ok) throw new Error(`Endpoint de busca respondeu HTTP ${response.status}.`);
+      if (!response.ok) throw new Error('Endpoint de busca respondeu HTTP ' + response.status + '.');
       markdown = await response.text();
       if (new TextEncoder().encode(markdown).byteLength > MAX_HTML_BYTES) {
         throw new Error('Resposta do endpoint excede o limite de extração.');
@@ -493,7 +494,7 @@ async function collectChavesNaMaoSearch(
         status: listings.length ? 'sucesso' : 'vazio',
         returnedCount: listings.length,
         elapsedMs: Date.now() - started,
-        message: `Endpoint público documentado consultado; ${listings.length} anúncio(s) com preço, área e município extraídos. O tipo de área permanece não identificado e exige revisão.`,
+        message: 'Endpoint público documentado consultado; ' + listings.length + ' anúncio(s) com preço, área e município extraídos. O tipo de área permanece não identificado e exige revisão.',
       },
     };
   } catch (error) {
