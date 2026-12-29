@@ -123,6 +123,30 @@ describe('marketResearchEngine', () => {
     expect(mismatch.validationIssues?.some((i) => i.startsWith('Incompatível:'))).toBe(true);
   });
 
+  it('keeps candidates incomplete when the source does not identify the area type', () => {
+    const { criteria } = buildSearchCriteriaFromProperty(sampleProperty);
+    const candidate = normalizeAndScoreCandidate(
+      {
+        providerId: 'fixture',
+        sourceName: 'Fonte pública de teste',
+        transactionType: 'oferta',
+        dataNature: 'anuncio',
+        propertyCategory: 'urbano',
+        propertyType: 'Apartamento',
+        totalPrice: 500000,
+        area: 80,
+      },
+      criteria,
+      'msq_area_type',
+      '2026-12-29T12:00:00.000Z',
+    );
+    expect(candidate.reviewStatus).toBe('incompleto');
+    expect(candidate.validationIssues).toContain(
+      'Tipo de área não identificado — confirmar se é privativa, útil, construída, terreno ou total.',
+    );
+    expect(() => candidateToMarketSampleInput(candidate, 'A9')).toThrow(/tipo de área/);
+  });
+
   it('deduplicates by externalId, canonical URL, and composite attributes without discarding distinct listings with similar prices', () => {
     const { criteria } = buildSearchCriteriaFromProperty(sampleProperty);
     const rawItems: RawMarketListing[] = [
@@ -137,6 +161,7 @@ describe('marketResearchEngine', () => {
         transactionType: 'oferta',
         totalPrice: 1000000,
         area: 100,
+        areaType: 'privativa',
         bedrooms: 3,
         neighborhood: 'Jardim Paulista',
         city: 'São Paulo',
@@ -153,6 +178,7 @@ describe('marketResearchEngine', () => {
         transactionType: 'oferta',
         totalPrice: 1000000,
         area: 100,
+        areaType: 'privativa',
         bedrooms: 3,
         neighborhood: 'Jardim Paulista',
         city: 'São Paulo',
@@ -169,6 +195,7 @@ describe('marketResearchEngine', () => {
         transactionType: 'oferta',
         totalPrice: 1005000,
         area: 100,
+        areaType: 'privativa',
         bedrooms: 3,
         neighborhood: 'Jardim Paulista',
         city: 'São Paulo',
@@ -185,6 +212,7 @@ describe('marketResearchEngine', () => {
         transactionType: 'oferta',
         totalPrice: 1010000,
         area: 101,
+        areaType: 'privativa',
         bedrooms: 3,
         neighborhood: 'Jardim Paulista',
         city: 'São Paulo',
@@ -201,6 +229,7 @@ describe('marketResearchEngine', () => {
         transactionType: 'oferta',
         totalPrice: 1000000,
         area: 82,
+        areaType: 'privativa',
         bedrooms: 2,
         neighborhood: 'Pinheiros',
         city: 'São Paulo',
@@ -244,6 +273,7 @@ describe('marketResearchEngine', () => {
         dataNature: 'anuncio',
         totalPrice: 500000,
         area: 100,
+        areaType: 'privativa',
         city: 'São Paulo',
         state: 'SP',
         images: [{ url: 'https://cdn.exemplo.com/foto.jpg', position: 0, isMain: true, portal: 'exemplo', listingUrl: 'https://exemplo.com.br/imovel/42', collectedAtIso: '2026-12-27T12:00:00.000Z' }],
@@ -282,6 +312,7 @@ describe('marketResearchEngine', () => {
         transactionType: 'transacao',
         totalPrice: 950000,
         area: 95,
+        areaType: 'privativa',
         neighborhood: 'Jardim Paulista',
         city: 'São Paulo',
         state: 'SP',
