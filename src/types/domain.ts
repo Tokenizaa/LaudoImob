@@ -487,6 +487,10 @@ export interface TechnicalJob {
   updatedAt?: unknown;
 }
 
+export type MarketSampleFactorApplication =
+  | { status: 'applied'; value: number; justification: string; sourceReferenceId: string }
+  | { status: 'not_applicable'; reason: string };
+
 export interface MarketSampleUpdateEntry {
   updatedAtIso: string;
   note: string;
@@ -512,6 +516,10 @@ export interface MarketSample {
   ageYears?: number;
   factorOffer?: number;
   factorOfferJustification?: string;
+  factorOfferSourceReferenceId?: string;
+  factorStudyId?: string;
+  factorApplications?: Record<string, MarketSampleFactorApplication>;
+  regionCode?: string;
   snapshotSha256?: string;
   sourceCandidateId?: string;
   sourceSnapshot?: Record<string, unknown>;

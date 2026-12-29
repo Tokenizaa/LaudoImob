@@ -1,0 +1,427 @@
+import {
+  FACTOR_ENGINE_VERSION,
+  runComparativeFactorEngine,
+  type FactorApplication,
+  type FactorEngineInput,
+  type FactorStudyDefinition,
+} from '../engine/comparativeFactorEngine.ts';
+import {
+  fingerprintCalculationInput,
+  type CalculationInputReference,
+  type CalculationSnapshot,
+  type CalculationStep,
+} from '../engine/calculationCore.ts';
+import type { CalculationRecord, MarketSample } from '../types/domain.ts';
+import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodologyDecision.ts';
+import {
+  listCalculations,
+  listJobs,
+  listProperties,
+  listSamples,
+  saveDeterministicCalculation,
+  isDemoSample,
+} from './dataService.ts';
+import { getSupabaseClient } from './supabase.ts';
+
+export interface ExecuteComparativeFactorCalculationInput {
+  organizationId: string;
+  jobId: string;
+  factorStudyId: string;
+  sampleIds: string[];
+  subjectArea: number;
+  subjectRegionCode: string;
+  referenceDate: string;
+  approvedExclusions?: FactorEngineInput['approvedExclusions'];
+  homogenizationReview?: FactorEngineInput['homogenizationReview'];
+  methodologyDecisionId?: string;
+}
+
+export interface ExecuteComparativeFactorCalculationResult {
+  calculationId: string;
+  inputFingerprint: string;
+  outputFingerprint: string;
+  result: ReturnType<typeof runComparativeFactorEngine>;
+}
+
+async function authenticatedUserId(): Promise<string> {
+  const client = getSupabaseClient();
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) throw new Error('Usuário não autenticado.');
+  return data.user.id;
+}
+
+function factorStudyRow(study: FactorStudyDefinition, organizationId: string, jobId: string, userId: string) {
+  return {
+    id: study.id,
+    organization_id: organizationId,
+    job_id: jobId,
+    version: study.version,
+    status: 'draft',
+    study_snapshot: study,
+    source_reference_id: study.sourceReferenceId,
+    policy_reference_id: study.policyReferenceId,
+    property_category: study.propertyCategory,
+    property_type: study.propertyType,
+    region_codes: study.regionCodes,
+    valid_from: study.validFrom,
+    valid_until: study.validUntil,
+    aggregation_rule: study.aggregationRule,
+    central_tendency: study.centralTendency,
+    minimum_included_samples: study.minimumIncludedSamples,
+    snapshot_sha256: fingerprintCalculationInput(study),
+    created_by: userId,
+  };
+}
+
+/** Saves only a draft. Confirmation is a separate professional action. */
+export async function saveFactorStudyDraft(
+  organizationId: string,
+  jobId: string,
+  study: FactorStudyDefinition,
+): Promise<{ id: string; snapshotSha256: string }> {
+  const userId = await authenticatedUserId();
+  if (!study.id.trim() || !study.version.trim()) throw new Error('Estudo de fatores exige identificador e versão.');
+  if (!study.sourceReferenceId.trim() || !study.policyReferenceId.trim()) throw new Error('Estudo exige referência de origem e política de amostragem.');
+  if (!study.propertyType.trim() || study.regionCodes.length === 0) throw new Error('Escopo tipológico e regional do estudo é obrigatório.');
+  if (study.validFrom > study.validUntil) throw new Error('Período de validade do estudo é inválido.');
+  if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 2) throw new Error('Declare um mínimo operacional de amostras igual ou superior a duas observações. Esse número não define grau normativo.');
+  if (study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length) throw new Error('O estudo deve conter fatores com identificadores únicos.');
+
+  const client = getSupabaseClient();
+  const payload = factorStudyRow(study, organizationId, jobId, userId);
+  const { data: existing, error: lookupError } = await client
+    .from('valuation_factor_studies')
+    .select('id,status')
+    .eq('id', study.id)
+    .eq('organization_id', organizationId)
+    .eq('job_id', jobId)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+
+  if (existing) {
+    if (existing.status !== 'draft') throw new Error('Estudo confirmado é imutável. Crie uma nova versão.');
+    const { error } = await client
+      .from('valuation_factor_studies')
+      .update({
+        version: payload.version,
+        study_snapshot: payload.study_snapshot,
+        source_reference_id: payload.source_reference_id,
+        policy_reference_id: payload.policy_reference_id,
+        property_category: payload.property_category,
+        property_type: payload.property_type,
+        region_codes: payload.region_codes,
+        valid_from: payload.valid_from,
+        valid_until: payload.valid_until,
+        aggregation_rule: payload.aggregation_rule,
+        central_tendency: payload.central_tendency,
+        minimum_included_samples: payload.minimum_included_samples,
+        snapshot_sha256: payload.snapshot_sha256,
+      })
+      .eq('id', study.id)
+      .eq('organization_id', organizationId)
+      .eq('job_id', jobId)
+      .eq('status', 'draft');
+    if (error) throw error;
+  } else {
+    const { error } = await client.from('valuation_factor_studies').insert(payload);
+    if (error) throw error;
+  }
+
+  return { id: study.id, snapshotSha256: payload.snapshot_sha256 };
+}
+
+/** Confirmation freezes the complete study snapshot and records the confirming professional. */
+export async function confirmFactorStudy(organizationId: string, jobId: string, studyId: string): Promise<void> {
+  const userId = await authenticatedUserId();
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from('valuation_factor_studies')
+    .update({ status: 'confirmed', confirmed_by: userId, confirmed_at: new Date().toISOString() })
+    .eq('id', studyId)
+    .eq('organization_id', organizationId)
+    .eq('job_id', jobId)
+    .eq('status', 'draft')
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.id) throw new Error('Estudo não encontrado, já confirmado ou sem permissão para confirmação.');
+}
+
+export async function getConfirmedFactorStudy(
+  organizationId: string,
+  jobId: string,
+  studyId: string,
+): Promise<FactorStudyDefinition> {
+  const client = getSupabaseClient();
+  const { data, error } = await client
+    .from('valuation_factor_studies')
+    .select('study_snapshot,snapshot_sha256,status')
+    .eq('id', studyId)
+    .eq('organization_id', organizationId)
+    .eq('job_id', jobId)
+    .eq('status', 'confirmed')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Estudo de fatores confirmado não encontrado.');
+  const study = data.study_snapshot as FactorStudyDefinition;
+  if (fingerprintCalculationInput(study) !== data.snapshot_sha256) {
+    throw new Error('Fingerprint do estudo de fatores não confere com o snapshot persistido.');
+  }
+  return study;
+}
+
+function requireSampleInput(sample: MarketSample, studyId: string): FactorEngineInput['samples'][number] {
+  if (sample.factorStudyId !== studyId) throw new Error(`Amostra ${sample.code} não está vinculada ao estudo de fatores selecionado.`);
+  if (!sample.transactionType || !sample.collectionDate || !sample.propertyCategory || !sample.propertyType || !sample.regionCode) {
+    throw new Error(`Amostra ${sample.code} não possui natureza, data, tipologia ou região completos.`);
+  }
+  if (!sample.factorApplications || typeof sample.factorApplications !== 'object') {
+    throw new Error(`Amostra ${sample.code} não possui aplicações de fatores estruturadas.`);
+  }
+  if (sample.snapshotSha256 && !/^sha256:[0-9a-f]{64}$/.test(sample.snapshotSha256)) {
+    throw new Error(`Amostra ${sample.code} possui hash de origem inválido.`);
+  }
+
+  const factorSources = Object.values(sample.factorApplications)
+    .filter((application) => application.status === 'applied')
+    .map((application) => application.sourceReferenceId);
+  const sourceReferenceIds = [
+    `market-sample:${sample.id}`,
+    ...factorSources,
+    ...(sample.transactionType === 'oferta' && sample.factorOfferSourceReferenceId ? [sample.factorOfferSourceReferenceId] : []),
+  ];
+
+  return {
+    id: sample.id,
+    code: sample.code,
+    totalPrice: sample.totalPrice,
+    area: sample.area,
+    transactionType: sample.transactionType,
+    collectionDate: sample.collectionDate,
+    propertyCategory: sample.propertyCategory,
+    propertyType: sample.propertyType,
+    regionCode: sample.regionCode,
+    factors: sample.factorApplications as Record<string, FactorApplication>,
+    offerAdjustment: sample.transactionType === 'oferta'
+      ? {
+          value: sample.factorOffer ?? Number.NaN,
+          justification: sample.factorOfferJustification ?? '',
+          sourceReferenceId: sample.factorOfferSourceReferenceId ?? '',
+        }
+      : undefined,
+    excluded: sample.excluded,
+    sourceReferenceIds,
+  };
+}
+
+export async function executeComparativeFactorCalculation(
+  input: ExecuteComparativeFactorCalculationInput,
+): Promise<ExecuteComparativeFactorCalculationResult> {
+  const userId = await authenticatedUserId();
+  if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) throw new Error('Informe explicitamente a área adotada para o imóvel avaliando.');
+  if (!/^d{4}-d{2}-d{2}$/.test(input.referenceDate)) throw new Error('Informe uma data de referência ISO válida.');
+  if (!input.subjectRegionCode.trim()) throw new Error('Código regional explícito do imóvel avaliando é obrigatório.');
+  if (!Array.isArray(input.sampleIds) || input.sampleIds.length < 2 || new Set(input.sampleIds).size !== input.sampleIds.length) {
+    throw new Error('Selecione ao menos duas amostras identificadas, sem duplicidade.');
+  }
+
+  const [jobs, properties, allSamples, previousCalculations] = await Promise.all([
+    listJobs(input.organizationId),
+    listProperties(input.organizationId),
+    listSamples(input.organizationId, input.jobId),
+    listCalculations(input.organizationId, input.jobId),
+  ]);
+  const job = jobs.find((item) => item.id === input.jobId);
+  if (!job?.propertyId) throw new Error('O trabalho técnico não possui imóvel avaliando vinculado.');
+  const property = properties.find((item) => item.id === job.propertyId);
+  if (!property) throw new Error('Imóvel avaliando não encontrado na organização.');
+  if (!property.ibgeCode || property.ibgeCode !== input.subjectRegionCode) {
+    throw new Error('O código regional informado deve corresponder ao código IBGE registrado no imóvel. Não será inferida região por nome de cidade.');
+  }
+  const study = await getConfirmedFactorStudy(input.organizationId, input.jobId, input.factorStudyId);
+  if (property.category !== study.propertyCategory || property.propertyType !== study.propertyType) {
+    throw new Error('Tipologia do imóvel avaliando não corresponde ao campo de aplicação do estudo.');
+  }
+
+  const selected = input.sampleIds.map((id) => {
+    const sample = allSamples.find((item) => item.id === id);
+    if (!sample) throw new Error(`Amostra selecionada não pertence ao trabalho: ${id}`);
+    if (isDemoSample(sample)) throw new Error(`Amostra de demonstração não pode integrar cálculo real: ${sample.code}`);
+    return sample;
+  });
+  const engineSamples = selected.map((sample) => requireSampleInput(sample, study.id));
+  const subject = {
+    area: input.subjectArea,
+    propertyCategory: property.category,
+    propertyType: property.propertyType,
+    regionCode: input.subjectRegionCode,
+    referenceDate: input.referenceDate,
+  };
+
+  const engineInput: FactorEngineInput = {
+    study,
+    subject,
+    samples: engineSamples,
+    approvedExclusions: input.approvedExclusions,
+    homogenizationReview: input.homogenizationReview,
+  };
+  const result = runComparativeFactorEngine(engineInput);
+  if (result.status !== 'calculated' || result.warnings.length > 0 || result.estimateTotalValue === null || result.estimateUnitValue === null) {
+    const detail = result.warnings.map((warning) => warning.message).join(' ');
+    throw new Error(`Execução não persistida: status ${result.status}. ${detail}`);
+  }
+
+  const client = getSupabaseClient();
+  const methodologyDecisionId = await requireLatestConfirmedMethodologyDecisionId({
+    organizationId: input.organizationId,
+    jobId: input.jobId,
+    method: 'comparativo_direto',
+    decisionId: input.methodologyDecisionId,
+  });
+  const { data: decision, error: decisionError } = await client
+    .from('methodology_decisions')
+    .select('catalog_version')
+    .eq('id', methodologyDecisionId)
+    .eq('organization_id', input.organizationId)
+    .eq('job_id', input.jobId)
+    .maybeSingle();
+  if (decisionError) throw decisionError;
+  if (!decision?.catalog_version) throw new Error('Versão do catálogo metodológico não encontrada na decisão confirmada.');
+
+  const referencesById = new Map<string, CalculationInputReference>();
+  const addReference = (reference: CalculationInputReference) => {
+    const existing = referencesById.get(reference.id);
+    if (existing && existing.sourceLabel !== reference.sourceLabel) {
+      throw new Error(`Identificador de referência ambíguo: ${reference.id}`);
+    }
+    referencesById.set(reference.id, reference);
+  };
+  const propertyReferenceId = `property:${property.id}`;
+  const decisionReferenceId = `methodology-decision:${methodologyDecisionId}`;
+  addReference({ id: propertyReferenceId, kind: 'property', sourceLabel: property.title, verificationStatus: 'declared' });
+  addReference({ id: decisionReferenceId, kind: 'methodology_decision', sourceLabel: 'Decisão metodológica profissional confirmada', verificationStatus: 'verified' });
+  addReference({ id: study.sourceReferenceId, kind: 'parameter', sourceLabel: study.sourceLabel, verificationStatus: 'declared' });
+  addReference({ id: study.policyReferenceId, kind: 'parameter', sourceLabel: 'Política operacional de amostragem do estudo', verificationStatus: 'declared' });
+
+  for (const sample of selected) {
+    addReference({
+      id: `market-sample:${sample.id}`,
+      kind: 'market_sample',
+      sha256: sample.snapshotSha256,
+      sourceLabel: `${sample.code} — ${sample.source}`,
+      verificationStatus: 'declared',
+      capturedAt: sample.collectionDate,
+      unit: 'R$/m²',
+    });
+    for (const [factorId, application] of Object.entries(sample.factorApplications ?? {})) {
+      if (application.status === 'applied') {
+        addReference({ id: application.sourceReferenceId, kind: 'parameter', sourceLabel: `Fonte do fator ${factorId}`, verificationStatus: 'declared' });
+      }
+    }
+    if (sample.transactionType === 'oferta' && sample.factorOfferSourceReferenceId) {
+      addReference({ id: sample.factorOfferSourceReferenceId, kind: 'parameter', sourceLabel: 'Fundamento do fator de oferta', verificationStatus: 'declared' });
+    }
+  }
+
+  const referenceIds = [...referencesById.keys()].sort();
+  const executedAt = new Date().toISOString();
+  const humanDecisions: CalculationSnapshot['humanDecisions'] = [
+    ...(input.approvedExclusions ?? []).map((entry) => ({
+      id: `sample-exclusion:${entry.sampleId}`,
+      decision: 'exclude_sample',
+      reason: entry.reason,
+      actorId: entry.actorId,
+      decidedAt: executedAt,
+    })),
+    ...(input.homogenizationReview?.accepted ? [{
+      id: 'homogenization-review',
+      decision: 'accept_non_reduced_dispersion',
+      reason: input.homogenizationReview.reason,
+      actorId: input.homogenizationReview.actorId,
+      decidedAt: executedAt,
+    }] : []),
+  ];
+
+  const snapshot: CalculationSnapshot = {
+    contractVersion: 'calculation-contract/1.0.0',
+    canonicalizationVersion: 'canonical-json/1.0.0',
+    hashAlgorithm: 'SHA-256',
+    engineId: 'comparative-factor-engine',
+    engineVersion: FACTOR_ENGINE_VERSION,
+    modelId: study.id,
+    modelVersion: study.version,
+    methodId: 'comparativo_direto',
+    methodologyCatalogVersion: decision.catalog_version,
+    referenceDate: input.referenceDate,
+    input: {
+      study,
+      subject,
+      selectedSampleIds: input.sampleIds,
+      samples: engineSamples,
+      approvedExclusions: input.approvedExclusions ?? [],
+      homogenizationReview: input.homogenizationReview ?? null,
+    },
+    references: [...referencesById.values()].sort((a, b) => a.id.localeCompare(b.id)),
+    humanDecisions,
+  };
+
+  const steps: CalculationStep[] = result.formulaTrace.map((trace) => ({
+    stepId: `factor-step-${trace.sequence}`,
+    sequence: trace.sequence,
+    operation: ['unit_price', 'offer_adjustment', 'factor_aggregation', 'homogenization', 'central_tendency', 'total_value'][trace.sequence - 1] ?? 'factor_calculation',
+    expression: trace.expression,
+    inputRefs: referenceIds,
+    inputValues: [
+      { name: 'sample_count', value: result.estimateStatistics?.count ?? engineSamples.length, unit: 'amostras' },
+      { name: 'subject_area', value: input.subjectArea, unit: 'm²' },
+    ],
+    result: trace.result,
+    resultUnit: trace.unit,
+    ruleId: `${FACTOR_ENGINE_VERSION}:step-${trace.sequence}`,
+    sourceRefs: referenceIds,
+  }));
+
+  const versionNumber = Math.max(0, ...previousCalculations.map((calculation) => calculation.versionNumber)) + 1;
+  const calculation: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'> = {
+    versionNumber,
+    methodologyDecisionId,
+    method: 'comparativo_direto',
+    modelName: `Tratamento por fatores ${study.version}`,
+    summary: `Comparativo por fatores com ${result.estimateStatistics?.count ?? engineSamples.length} amostras e estudo ${study.id} v${study.version}.`,
+    estimatedValue: result.estimateTotalValue,
+    estimatedUnitValue: result.estimateUnitValue,
+    parameters: {
+      factorStudyId: study.id,
+      factorStudyVersion: study.version,
+      aggregationRule: study.aggregationRule,
+      centralTendency: study.centralTendency,
+      subjectArea: input.subjectArea,
+      subjectRegionCode: input.subjectRegionCode,
+      sampleIds: input.sampleIds,
+    },
+    results: result as unknown as Record<string, unknown>,
+    warnings: [],
+    runStatus: 'calculated',
+    referenceDate: input.referenceDate,
+    engineId: 'comparative-factor-engine',
+    engineVersion: FACTOR_ENGINE_VERSION,
+    modelId: study.id,
+    modelVersion: study.version,
+    methodologyCatalogVersion: decision.catalog_version,
+  };
+
+  const persisted = await saveDeterministicCalculation(
+    input.organizationId,
+    input.jobId,
+    calculation,
+    snapshot,
+    steps,
+    methodologyDecisionId,
+  );
+  return {
+    calculationId: persisted.id,
+    inputFingerprint: persisted.inputFingerprint,
+    outputFingerprint: persisted.outputFingerprint,
+    result,
+  };
+}
