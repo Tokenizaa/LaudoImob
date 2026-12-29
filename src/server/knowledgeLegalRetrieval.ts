@@ -40,6 +40,8 @@ function recordFromLegalChunk(chunk: {
   alinea?: string | null;
   pagina?: number | null;
   ordem: number;
+  embedding?: number[] | null;
+  embedding_model?: string | null;
   document: {
     id: string;
     titulo: string;
@@ -83,6 +85,8 @@ function recordFromLegalChunk(chunk: {
     propertyCategory: undefined,
     propertyType: undefined,
     isDemo: false,
+    embeddingVector: Array.isArray(chunk.embedding) ? chunk.embedding : undefined,
+    embeddingModel: chunk.embedding_model ?? undefined,
   };
 }
 
