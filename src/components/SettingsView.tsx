@@ -4,7 +4,6 @@ import { hasPermission } from '../lib/rbac';
 import { toUserFriendlyError } from '../lib/userMessages';
 import type { MemberRole, Organization, ReportTemplate } from '../types/domain';
 import { TemplatesLibraryView } from './TemplatesLibraryView';
-import { KnowledgeLibraryAdminView } from './KnowledgeLibraryAdminView';
 
 interface SettingsViewProps {
   org: Organization;
@@ -15,7 +14,7 @@ interface SettingsViewProps {
 
 export function SettingsView({ org, role, templates, onRefresh }: SettingsViewProps) {
   const canManageOrganization = hasPermission(role, 'org.manage');
-  const [subTab, setSubTab] = useState<'organizacao' | 'modelos' | 'armazenamento' | 'biblioteca'>('modelos');
+  const [subTab, setSubTab] = useState<'organizacao' | 'modelos' | 'armazenamento'>('modelos');
   const [name, setName] = useState(org.name);
   const [cnpj, setCnpj] = useState(org.cnpj || '');
   const [city, setCity] = useState(org.city || '');
@@ -64,7 +63,6 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
           {(
             [
               ['modelos', 'Modelos e normas'],
-              ...(canManageOrganization ? [['biblioteca', 'Biblioteca técnica'] as const] : []),
               ['organizacao', 'Dados da empresa'],
               ['armazenamento', 'Arquivos e segurança'],
             ] as const
@@ -92,8 +90,6 @@ export function SettingsView({ org, role, templates, onRefresh }: SettingsViewPr
           templates={templates}
           onRefresh={onRefresh}
         />
-      ) : subTab === 'biblioteca' && canManageOrganization ? (
-        <KnowledgeLibraryAdminView />
       ) : subTab === 'organizacao' ? (
         <form
           onSubmit={handleSaveOrg}
