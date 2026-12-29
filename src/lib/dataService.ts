@@ -1,6 +1,7 @@
 import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodologyDecision.ts';
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
 import { reconcilePersistedResearchCandidate } from '../engine/marketResearchEngine.ts';
+import { fingerprintCalculationInput, type CalculationSnapshot, type CalculationStep } from '../engine/calculationCore.ts';
 import type { OnboardingDraft } from './onboarding.ts';
 import {
   buildDemoScenario,
@@ -1286,6 +1287,135 @@ export async function saveCalculation(
       `Memória de cálculo v${data.versionNumber} (${data.modelName}) registrada.`,
     );
     return id;
+  } catch (err) {
+    handleSupabaseError(err, OperationType.CREATE, `calculations/${id}`);
+  }
+}
+
+
+/**
+ * Persists a deterministic calculation run as an immutable version.
+ * Legacy saveCalculation remains available for historical compatibility; new engine
+ * integrations must use this API so the complete provenance envelope is stored.
+ */
+export async function saveDeterministicCalculation(
+  orgId: string,
+  jobId: string,
+  data: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'>,
+  snapshot: CalculationSnapshot,
+  steps: CalculationStep[],
+  methodologyDecisionId?: string,
+): Promise<{ id: string; inputFingerprint: string; outputFingerprint: string }> {
+  const user = await requireUser();
+  const resolvedMethodologyDecisionId = await requireLatestConfirmedMethodologyDecisionId({
+    organizationId: orgId,
+    jobId,
+    method: data.method,
+    decisionId: methodologyDecisionId,
+  });
+
+  if (data.warnings?.length) throw new Error('A memória de cálculo contém alertas técnicos não resolvidos.');
+  if (!Number.isFinite(data.estimatedValue) || (data.estimatedValue ?? 0) <= 0) {
+    throw new Error('O valor calculado precisa ser positivo e válido antes de registrar.');
+  }
+  if (snapshot.methodId !== data.method) throw new Error('O método do snapshot não corresponde ao método do resultado.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.referenceDate) || Number.isNaN(Date.parse(`${snapshot.referenceDate}T00:00:00.000Z`))) {
+    throw new Error('A data de referência do snapshot deve ser uma data ISO válida (AAAA-MM-DD).');
+  }
+  if (!snapshot.engineId.trim() || !snapshot.engineVersion.trim() || !snapshot.modelId.trim() || !snapshot.modelVersion.trim()) {
+    throw new Error('Identificação e versão do motor e do modelo são obrigatórias.');
+  }
+  if (!Array.isArray(snapshot.references) || !Array.isArray(snapshot.humanDecisions) || !Array.isArray(steps) || steps.length === 0) {
+    throw new Error('O snapshot exige referências, decisões humanas e ao menos uma etapa rastreável.');
+  }
+
+  const referenceIds = new Set(snapshot.references.map((reference) => reference.id));
+  if (referenceIds.size !== snapshot.references.length || snapshot.references.some((reference) => !reference.id.trim() || !reference.sourceLabel.trim())) {
+    throw new Error('As referências do snapshot devem possuir identificadores únicos e rótulos de origem.');
+  }
+  const stepIds = new Set<string>();
+  steps.forEach((step, index) => {
+    if (!step.stepId.trim() || stepIds.has(step.stepId) || step.sequence !== index + 1) {
+      throw new Error('As etapas da memória devem ter identificadores únicos e sequência contínua iniciada em 1.');
+    }
+    stepIds.add(step.stepId);
+    if (!step.operation.trim() || !step.expression.trim() || !step.ruleId.trim()) {
+      throw new Error(`A etapa ${step.stepId} não possui operação, expressão ou regra identificada.`);
+    }
+    if ([...step.inputRefs, ...step.sourceRefs].some((referenceId) => !referenceIds.has(referenceId))) {
+      throw new Error(`A etapa ${step.stepId} referencia uma fonte que não existe no snapshot.`);
+    }
+    if (typeof step.result === 'number' && !Number.isFinite(step.result)) {
+      throw new Error(`A etapa ${step.stepId} contém resultado numérico não finito.`);
+    }
+    if (step.inputValues.some((entry) => typeof entry.value === 'number' && !Number.isFinite(entry.value))) {
+      throw new Error(`A etapa ${step.stepId} contém entrada numérica não finita.`);
+    }
+  });
+
+  // Canonicalization validates the complete input graph before any write.
+  const inputFingerprint = fingerprintCalculationInput(snapshot);
+  const outputFingerprint = fingerprintCalculationInput(data.results ?? {});
+  const id = makeId('calc');
+  const executedAt = new Date().toISOString();
+
+  try {
+    const client = getSupabaseClient();
+    const { data: decision, error: decisionError } = await client
+      .from('methodology_decisions')
+      .select('catalog_version,method_id,organization_id,job_id,decision_status')
+      .eq('id', resolvedMethodologyDecisionId)
+      .maybeSingle();
+    if (decisionError) throw decisionError;
+    if (
+      !decision
+      || decision.organization_id !== orgId
+      || decision.job_id !== jobId
+      || decision.method_id !== data.method
+      || decision.decision_status !== 'confirmed'
+      || decision.catalog_version !== snapshot.methodologyCatalogVersion
+    ) {
+      throw new Error('O snapshot não corresponde à decisão metodológica profissional confirmada.');
+    }
+
+    const row = camelToRow(data as Record<string, unknown>, {
+      dropKeys: new Set(['id', 'methodologyDecisionId', 'inputSnapshot', 'inputReferences', 'humanDecisions', 'calculationSteps']),
+    });
+    const { error } = await client.from('calculations').insert({
+      id,
+      organization_id: orgId,
+      job_id: jobId,
+      ...row,
+      created_by: user.id,
+      methodology_decision_id: resolvedMethodologyDecisionId,
+      calculation_contract_version: snapshot.contractVersion,
+      canonicalization_version: snapshot.canonicalizationVersion,
+      hash_algorithm: snapshot.hashAlgorithm,
+      engine_id: snapshot.engineId,
+      engine_version: snapshot.engineVersion,
+      model_id: snapshot.modelId,
+      model_version: snapshot.modelVersion,
+      methodology_catalog_version: snapshot.methodologyCatalogVersion,
+      reference_date: snapshot.referenceDate,
+      executed_at: executedAt,
+      run_status: 'calculated',
+      input_fingerprint: inputFingerprint,
+      output_fingerprint: outputFingerprint,
+      input_snapshot: snapshot,
+      input_references: snapshot.references,
+      human_decisions: snapshot.humanDecisions,
+      calculation_steps: steps,
+    });
+    if (error) throw error;
+
+    await logAudit(
+      orgId,
+      'create',
+      'calculation',
+      id,
+      `Memória determinística v${data.versionNumber} (${data.modelName}) registrada; SHA-256 ${inputFingerprint}.`,
+    );
+    return { id, inputFingerprint, outputFingerprint };
   } catch (err) {
     handleSupabaseError(err, OperationType.CREATE, `calculations/${id}`);
   }
