@@ -398,6 +398,20 @@ export async function indexLegalDocumentFile(
     arquivo: file.fileName,
   });
 
+  if (chunks.length === 0) {
+    await recordLegalProcessingHistory({
+      execution_id: executionId,
+      source_id: source.id,
+      operacao: 'fragmentacao',
+      resultado: 'falha',
+      erro: 'A extração jurídica não produziu fragmentos pesquisáveis.',
+      tentativas: 1,
+      tempo_processamento_ms: Date.now() - t0,
+      metadados: { url: file.url, metodo: extracted.metodo, paginas: extracted.paginas },
+    });
+    throw new Error('Documento jurídico sem conteúdo pesquisável após a extração.');
+  }
+
   // 3. Classificação de temas e ramos do direito
   const temas = classifyLegalThemes(file.fileName, extracted.textoIntegral);
   const ramos = classifyLegalBranches(extracted.textoIntegral);
