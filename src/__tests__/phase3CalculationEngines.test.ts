@@ -188,27 +188,30 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
   it('requires sequential outlier exclusions to follow the greatest current distance from the mean', () => {
     const rows = [sample('A', 100000), sample('B', 105000), sample('C', 110000), sample('D', 300000)];
     const bad = { ...rows[0], excluded: true };
-    const blocked = runComparativeFactorEngine({ ...input([bad, rows[1], rows[2], rows[3]]), approvedExclusions: [{ sampleId: 'A', reason: 'Discrepante.', actorId: 'professional-1' }] });
+    const blocked = runComparativeFactorEngine({ ...input([bad, rows[1], rows[2], rows[3]]), outlierCriterion: { method: 'chauvenet', version: '1.0.0', distribution: 'approximately_normal', acceptedNormality: true, sourceReferenceId: 'study-1', justification: 'Distribuição aproximadamente normal avaliada graficamente e pelo profissional.', actorId: 'professional-1' }, approvedExclusions: [{ sampleId: 'A', reason: 'Discrepante.', actorId: 'professional-1' }] });
     expect(blocked.status).toBe('blocked');
     expect(blocked.warnings.some((warning) => warning.code === 'EXCLUSION_ORDER_INVALID')).toBe(true);
     const good = { ...rows[3], excluded: true };
-    const accepted = runComparativeFactorEngine({ ...input([rows[0], rows[1], rows[2], good]), approvedExclusions: [{ sampleId: 'D', reason: 'Discrepante após critério estatístico documentado.', actorId: 'professional-1' }], homogenizationReview: { accepted: true, reason: 'Saneamento sequencial revisado e conjunto residual aceito.', actorId: 'professional-1' } });
+    const accepted = runComparativeFactorEngine({ ...input([rows[0], rows[1], rows[2], good]), outlierCriterion: { method: 'chauvenet', version: '1.0.0', distribution: 'approximately_normal', acceptedNormality: true, sourceReferenceId: 'study-1', justification: 'Distribuição aproximadamente normal avaliada graficamente e pelo profissional.', actorId: 'professional-1' }, approvedExclusions: [{ sampleId: 'D', reason: 'Discrepante após critério estatístico documentado.', actorId: 'professional-1' }], homogenizationReview: { accepted: true, reason: 'Saneamento sequencial revisado e conjunto residual aceito.', actorId: 'professional-1' } });
     expect(accepted.status).toBe('calculated');
     expect(accepted.outlierReview.orderedExclusionIds).toEqual(['D']);
     expect(accepted.outlierReview.candidateDistances[0]).toMatchObject({ iteration: 1, sampleId: 'D', rank: 1 });
   });
 
   it('does not silently remove outliers and requires a named, justified professional exclusion', () => {
-    const rows = [sample('A', 100000), sample('B', 100000), sample('C', 500000)];
+    const rows = [sample('A', 100000), sample('B', 105000), sample('C', 110000), sample('D', 300000)];
     const baseline = runComparativeFactorEngine(input(rows));
     expect(baseline.status).toBe('pending_review');
-    expect(baseline.sampleLedger).toHaveLength(3);
+    expect(baseline.sampleLedger).toHaveLength(4);
     expect(baseline.estimateUnitValue).toBeNull();
-    const excluded = { ...rows[2], excluded: true };
-    const blocked = runComparativeFactorEngine(input([rows[0], rows[1], excluded]));
+    const excluded = { ...rows[3], excluded: true };
+    const blocked = runComparativeFactorEngine({ ...input([rows[0], rows[1], rows[2], excluded]), approvedExclusions: [{ sampleId: 'D', reason: 'Amostra sinalizada pelo critério estatístico.', actorId: 'professional-1' }] });
     expect(blocked.status).toBe('blocked');
-    const approved = runComparativeFactorEngine({ ...input([rows[0], rows[1], excluded]), approvedExclusions: [{ sampleId: 'C', reason: 'Imóvel não comparável após revisão técnica.', actorId: 'professional-1' }] });
-    expect(approved.status).toBe('blocked'); // two included samples are below the declared operational policy.
+    const approved = runComparativeFactorEngine({ ...input([rows[0], rows[1], rows[2], excluded]), outlierCriterion: { method: 'chauvenet', version: '1.0.0', distribution: 'approximately_normal', acceptedNormality: true, sourceReferenceId: 'study-1', justification: 'Distribuição aproximadamente normal avaliada graficamente e pelo profissional.', actorId: 'professional-1' }, approvedExclusions: [{ sampleId: 'D', reason: 'Amostra sinalizada pelo critério estatístico e revisada.', actorId: 'professional-1' }], homogenizationReview: { accepted: true, reason: 'Revisão técnica registrada.', actorId: 'professional-1' } });
+    expect(approved.status).toBe('calculated');
+    expect(approved.outlierReview.method).toBe('chauvenet');
+    expect(approved.outlierReview.orderedExclusionIds).toEqual(['D']);
+    expect(approved.outlierReview.candidateDistances[0].statisticallyFlagged).toBe(true);
   });
 
   it('marks a factor set requiring review when it increases dispersion instead of optimizing it automatically', () => {
