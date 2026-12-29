@@ -146,4 +146,4 @@ A matriz atual é um contrato operacional de contexto/evidência. Regras técnic
 
 `src/__tests__/methodologyCatalog.test.ts` cobre taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, ciclo de vida e validação de aprovação, estados de evidência, hard blockers, conflitos, incompatibilidade de objetivo, fingerprint e avaliação completa. `src/__tests__/methodologyDecision.test.ts` cobre decisão profissional, elegibilidade, condições, identificação e compatibilidade da decisão. Os testes de agentes e rotas garantem que cálculo sem decisão seja bloqueado e que métodos sem motor não caiam em método alternativo.
 
-Validação executada em sandbox isolado após sincronização com `main`: `npm run lint` aprovado; 41 arquivos de teste e 362 testes aprovados; `npm run build` aprovado. O build emitiu apenas aviso não bloqueante de chunk acima de 500 kB.
+Validação executada em sandbox isolado após sincronização com `main`: `npm run lint` aprovado; 41 arquivos de teste e 363 testes aprovados; `npm run build` aprovado. O build emitiu apenas aviso não bloqueante de chunk acima de 500 kB.
