@@ -13,7 +13,7 @@ MODEL_FILE = "onnx/model_O4.onnx"
 CACHE_DIR = os.getenv("FASTEMBED_CACHE_PATH", "/tmp/fastembed")
 API_KEY = os.getenv("EMBEDDING_API_KEY", "")
 
-app = FastAPI(title="LaudoImob Embedding Service", version="1.0.1")
+app = FastAPI(title="LaudoImob Embedding Service", version="1.0.2")
 
 
 class EmbeddingRequest(BaseModel):
@@ -44,8 +44,9 @@ def get_model() -> TextEmbedding:
     register_model()
     return TextEmbedding(
         model_name=MODEL_NAME,
-        threads=int(os.getenv("OMP_NUM_THREADS", "2")),
+        threads=int(os.getenv("OMP_NUM_THREADS", "1")),
         cache_dir=CACHE_DIR,
+        enable_cpu_mem_arena=False,
     )
 
 
@@ -80,7 +81,7 @@ def create_embeddings(
     prepared = [prefix + text.strip() for text in texts]
 
     try:
-        vectors = list(get_model().embed(prepared, batch_size=8))
+        vectors = list(get_model().embed(prepared, batch_size=1))
     except Exception as error:
         print(f"Embedding model failure: {type(error).__name__}: {str(error)[:500]}", flush=True)
         raise HTTPException(status_code=503, detail=f"Embedding model unavailable: {type(error).__name__}") from error
