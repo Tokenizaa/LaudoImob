@@ -185,6 +185,19 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(result.estimateUnitValue).toBeNull();
   });
 
+  it('flags a Chauvenet candidate for professional review without removing it', () => {
+    const rows = [sample('A', 100000), sample('B', 105000), sample('C', 110000), sample('D', 300000)];
+    const result = runComparativeFactorEngine({
+      ...input(rows),
+      outlierCriterion: { method: 'chauvenet', version: '1.0.0', distribution: 'approximately_normal', acceptedNormality: true, sourceReferenceId: 'study-1', justification: 'Distribuição aproximadamente normal revisada.', actorId: 'professional-1' },
+      homogenizationReview: { accepted: true, reason: 'Homogeneização revisada.', actorId: 'professional-1' },
+    });
+    expect(result.status).toBe('pending_review');
+    expect(result.sampleLedger).toHaveLength(4);
+    expect(result.sampleLedger.every((row) => row.included)).toBe(true);
+    expect(result.outlierReview.candidateDistances[0]).toMatchObject({ sampleId: 'D', statisticallyFlagged: true, rank: 1 });
+  });
+
   it('requires sequential outlier exclusions to follow the greatest current distance from the mean', () => {
     const rows = [sample('A', 100000), sample('B', 105000), sample('C', 110000), sample('D', 300000)];
     const bad = { ...rows[0], excluded: true };
