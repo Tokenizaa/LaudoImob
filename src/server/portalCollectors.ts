@@ -396,6 +396,123 @@ async function scrapeDirectFallback(url: string): Promise<string> {
   }
 }
 
+export function parseChavesNaMaoSearchMarkdown(
+  markdown: string,
+  criteria: MarketSearchCriteria,
+): RawMarketListing[] {
+  const listings: RawMarketListing[] = [];
+  const sections = markdown.split(/^##\\s+/m).slice(1);
+  for (const section of sections) {
+    const lines = section.split(/\\r?\\n/);
+    const title = clean(lines[0], 220);
+    const field = (name: string) => {
+      const line = lines.find((item) => new RegExp('^-\\\\s*' + name + ':', 'i').test(item.trim()));
+      return line ? clean(line.replace(new RegExp('^-\\\\s*' + name + ':', 'i'), ''), 500) : '';
+    };
+    const rawUrl = field('URL');
+    if (!rawUrl) continue;
+    const url = safeUrl(rawUrl, ['chavesnamao.com.br']);
+    if (!url || !/\\/id-\\d+\\/?$/i.test(url.pathname)) continue;
+
+    const price = parsePortalNumber(field('Preço'));
+    const local = field('Local');
+    const localParts = local.split(',');
+    const cityUf = localParts.pop()?.trim() || '';
+    const cityMatch = cityUf.match(/^(.+?)\\/([A-Z]{2})$/i);
+    if (!price || !cityMatch) continue;
+    const city = clean(cityMatch[1], 100);
+    const state = cityMatch[2].toUpperCase();
+    const neighborhood = clean(localParts.join(', '), 120) || undefined;
+    const type = field('Tipo').split(',')[0].trim();
+    const characteristics = field('Características');
+    const area = parsePortalNumber(characteristics.match(/([\\d.,]+)\\s*m²/i)?.[1]);
+    if (!area) continue;
+
+    listings.push({
+      providerId: 'chavesnamao',
+      sourceName: 'Chaves na Mão',
+      externalId: url.pathname.match(/id-(\\d+)/i)?.[1],
+      listingUrl: url.toString(),
+      title: title || `${type || criteria.propertyType} anunciado em ${city}`,
+      propertyCategory: criteria.propertyCategory,
+      propertyType: type || criteria.propertyType,
+      transactionType: 'oferta',
+      dataNature: 'anuncio',
+      usageTerms: 'Endpoint público de pesquisa documentado pelo próprio portal; confirmar termos e condições de reutilização antes de ampliar a coleta.',
+      confidenceLevel: neighborhood ? 'media' : 'baixa',
+      limitations: 'Resultado do endpoint de busca do portal. Preço é oferta, não transação. O endpoint não identifica a natureza da área nem fornece endereço completo; confirmar anúncio individual e características antes da aprovação.',
+      totalPrice: price,
+      area,
+      areaType: 'nao_identificada',
+      neighborhood,
+      city,
+      state,
+      bedrooms: parsePortalNumber(characteristics.match(/(\\d+)\\s+quartos?/i)?.[1]),
+      bathrooms: parsePortalNumber(characteristics.match(/(\\d+)\\s+banheiros?/i)?.[1]),
+      parkingSpaces: parsePortalNumber(characteristics.match(/(\\d+)\\s+vagas?/i)?.[1]),
+    });
+  }
+  return listings;
+}
+
+async function collectChavesNaMaoSearch(
+  criteria: MarketSearchCriteria,
+): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
+  const started = Date.now();
+  const endpoint = new URL('https://www.chavesnamao.com.br/.well-known/search');
+  const query = `${criteria.propertyType} à venda ${criteria.neighborhood || ''} ${criteria.city} ${criteria.state}`.trim();
+  endpoint.searchParams.set('q', query);
+  try {
+    if (!await robotsAllows(endpoint)) {
+      throw new Error('A política robots.txt não autorizou a consulta ao endpoint público.');
+    }
+    const timeout = timeoutSignal(SEARCH_TIMEOUT_MS);
+    let markdown = '';
+    try {
+      const response = await fetch(endpoint, {
+        headers: { 'User-Agent': USER_AGENT, Accept: 'text/markdown,text/plain;q=0.9,*/*;q=0.5' },
+        redirect: 'error',
+        signal: timeout.signal,
+      });
+      if (!response.ok) throw new Error(`Endpoint de busca respondeu HTTP ${response.status}.`);
+      markdown = await response.text();
+      if (new TextEncoder().encode(markdown).byteLength > MAX_HTML_BYTES) {
+        throw new Error('Resposta do endpoint excede o limite de extração.');
+      }
+    } finally {
+      timeout.clear();
+    }
+    const listings = parseChavesNaMaoSearchMarkdown(markdown, criteria);
+    return {
+      listings,
+      result: {
+        providerId: 'chavesnamao',
+        name: 'Chaves na Mão',
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: listings.length ? 'sucesso' : 'vazio',
+        returnedCount: listings.length,
+        elapsedMs: Date.now() - started,
+        message: `Endpoint público documentado consultado; ${listings.length} anúncio(s) com preço, área e município extraídos. O tipo de área permanece não identificado e exige revisão.`,
+      },
+    };
+  } catch (error) {
+    return {
+      listings: [],
+      result: {
+        providerId: 'chavesnamao',
+        name: 'Chaves na Mão',
+        kind: 'portais_imobiliarios',
+        dataNature: 'anuncio',
+        status: 'erro',
+        returnedCount: 0,
+        elapsedMs: Date.now() - started,
+        message: error instanceof Error ? error.message : 'Falha ao consultar o endpoint público do Chaves na Mão.',
+      },
+    };
+  }
+}
+
 async function collectProvider(
   provider: typeof PROVIDERS[number],
   criteria: MarketSearchCriteria,
@@ -477,7 +594,17 @@ export async function collectNationalPortalListings(
       })),
     };
   }
-  const results = await Promise.allSettled(PROVIDERS.map((provider) => collectProvider(provider, criteria)));
+  // Chaves na Mão publishes a documented public search endpoint; use it directly
+  // instead of scraping search-engine result pages for this provider.
+  const genericProviders = PROVIDERS.filter((provider) => provider.id !== 'chavesnamao');
+  const results = await Promise.allSettled([
+    collectChavesNaMaoSearch(criteria),
+    ...genericProviders.map((provider) => collectProvider(provider, criteria)),
+  ]);
+  const providerOrder = [
+    { id: 'chavesnamao', name: 'Chaves na Mão' },
+    ...genericProviders.map((provider) => ({ id: provider.id, name: provider.name })),
+  ];
   const listings: RawMarketListing[] = [];
   const providers: MarketProviderExecutionResult[] = [];
   results.forEach((result, index) => {
@@ -486,9 +613,9 @@ export async function collectNationalPortalListings(
       providers.push(result.value.result);
     } else {
       providers.push({
-        providerId: PROVIDERS[index].id,
-        name: PROVIDERS[index].name,
-        kind: 'dados_abertos_publicos',
+        providerId: providerOrder[index].id,
+        name: providerOrder[index].name,
+        kind: 'portais_imobiliarios',
         dataNature: 'anuncio',
         status: 'erro',
         returnedCount: 0,
