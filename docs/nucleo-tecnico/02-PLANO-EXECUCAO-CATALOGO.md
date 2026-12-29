@@ -2,7 +2,7 @@
 
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
-**Estado:** EM EXECUÇÃO — subfases 2.1 a 2.4 implementadas; aceite integral pendente  
+**Estado:** SUBFASES 2.1–2.4 IMPLEMENTADAS E TESTADAS; aceite integral do Módulo 2 pendente  
 **Versão do contrato:** `methodology-catalog/1.1.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
@@ -103,10 +103,10 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 | Subfase | Estado | Evidência | Gate |
 |---|---|---|---|
-| 2.1 Taxonomia | IMPLEMENTADA | `src/catalog/methodologyCatalog.ts`, testes de taxonomia e compatibilidade | implementação concluída; CI final pendente |
-| 2.2 Fontes/governança | IMPLEMENTADA COM DEPENDÊNCIA DOCUMENTAL | `CatalogSourceReference`, ciclo de vida, `validateCriterionForApproval`, `REQUIRED_PRIMARY_SOURCE_TARGETS` | fail-closed; fontes primárias ainda não carregadas/licenciadas |
-| 2.3 Matriz | IMPLEMENTADA | `METHOD_APPLICABILITY_MATRIX`, estados de evidência e riscos | implementação concluída; CI final pendente |
-| 2.4 Motor determinístico | IMPLEMENTADO | `evaluateMethodologyCandidate`, `evaluateMethodologyCatalog`, fingerprint, conflitos e precedência | implementação concluída; CI final pendente |
+| 2.1 Taxonomia | CONCLUÍDA | `src/catalog/methodologyCatalog.ts`, testes de taxonomia, IDs disjuntos e compatibilidade | lint/testes/build aprovados no sandbox |
+| 2.2 Fontes/governança | CONCLUÍDA COMO GOVERNANÇA FAIL-CLOSED | `CatalogSourceReference`, ciclo de vida, `validateCriterionForApproval`, `REQUIRED_PRIMARY_SOURCE_TARGETS` | fontes primárias ainda não carregadas/licenciadas; nenhum critério normativo aprovado |
+| 2.3 Matriz | CONCLUÍDA | `METHOD_APPLICABILITY_MATRIX`, pré-condições, variáveis, pressupostos, exclusões, dependências e estados de evidência | lint/testes/build aprovados no sandbox |
+| 2.4 Motor determinístico | CONCLUÍDO | `evaluateMethodologyCandidate`, `evaluateMethodologyCatalog`, fingerprint, conflitos e precedência | lint/testes/build aprovados no sandbox |
 | 2.5 Decisão profissional | NÃO INICIADA | — | pendente |
 | 2.6 Persistência/RLS | NÃO INICIADA | — | pendente |
 | 2.7 Integração Cálculo | NÃO INICIADA | — | pendente |
@@ -115,3 +115,19 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 ## 6. Critério de atualização
 
 Atualizar estados somente com evidência verificável. Não marcar gate como aprovado por documentação criada, execução iniciada ou teste não executado. O Módulo 2 só será concluído depois dos gates 2.1–2.8.
+
+
+## 7. Evidência de validação das subfases 2.1–2.4
+
+Validação executada em sandbox Vercel isolado, com checkout do repositório atualizado até o commit `c9ff9515dcf90de953e9169de5eb82000a4cda1c` (29/12/2026):
+
+| Verificação | Resultado |
+|---|---|
+| `npm run lint` | APROVADO |
+| `npm test` | 113 suítes; 357 testes aprovados; 0 falhas |
+| `npm run build` | APROVADO |
+| Testes específicos do catálogo | 20 aprovados; 0 falhas |
+
+O build reportou aviso não bloqueante de chunk acima de 500 kB. Não foi realizado deploy de produção nesta etapa.
+
+**Limitação documental:** os textos primários ABNT listados em `REQUIRED_PRIMARY_SOURCE_TARGETS` continuam não carregados/licenciados/verificados. O catálogo permanece fechado para aprovação normativa automática até que a Biblioteca forneça os documentos e trechos com proveniência verificável. Isso não impede a conclusão da implementação de governança e do mecanismo fail-closed da subfase 2.2.
