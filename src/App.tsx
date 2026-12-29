@@ -1428,6 +1428,8 @@ export default function App() {
                 properties={properties}
                 jobs={jobs}
                 canManageClients={hasPermission(role, 'clients.write')}
+                canConfirmMethodology={hasPermission(role, 'valuation.execute')}
+                professionals={professionals}
                 onRefresh={refreshOrgData}
                 onCreateProject={() => { setOnboardingInitialModality(null); setShowJobOnboarding(true); }}
               />
