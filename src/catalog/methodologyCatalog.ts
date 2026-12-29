@@ -385,12 +385,23 @@ export interface CriterionApprovalValidation {
   reasons: string[];
 }
 
+export const CRITERION_LIFECYCLE_TRANSITIONS: Readonly<Record<CriterionLifecycle, readonly CriterionLifecycle[]>> = {
+  draft: ['needs_source_validation', 'deprecated'],
+  needs_source_validation: ['reviewed', 'deprecated'],
+  reviewed: ['needs_source_validation', 'approved', 'deprecated'],
+  approved: ['deprecated'],
+  deprecated: [],
+};
+
 export function validateCriterionForApproval(criterion: ApplicabilityCriterion): CriterionApprovalValidation {
   const reasons: string[] = [];
   if (!criterion.criterionId.trim() || !criterion.version.trim()) reasons.push('Critério sem identificador ou versão.');
   if (!criterion.statement.trim() || !criterion.rule) reasons.push('Enunciado ou regra verificável ausente.');
+  if (!criterion.reviewedBy?.trim()) reasons.push('Responsável pela revisão técnica não identificado.');
+  if (!criterion.reviewedAt?.trim()) reasons.push('Data da revisão técnica ausente.');
   if (criterion.sources.length === 0) reasons.push('Critério sem fonte vinculada.');
   for (const source of criterion.sources) {
+    if (!source.sourceId.trim() || !source.title.trim() || !source.publisher.trim()) reasons.push('Fonte sem identificador, título ou emissor.');
     if (source.verificationStatus !== 'verified') reasons.push(`Fonte ${source.sourceId}: verificação não concluída.`);
     if (source.licenseStatus !== 'cleared') reasons.push(`Fonte ${source.sourceId}: licença/condição de uso não liberada.`);
     if (!source.scope.trim()) reasons.push(`Fonte ${source.sourceId}: escopo não declarado.`);
@@ -404,6 +415,18 @@ export function validateCriterionForApproval(criterion: ApplicabilityCriterion):
   }
   if (criterion.lifecycle === 'deprecated') reasons.push('Critério obsoleto não pode ser aprovado.');
   return { canApprove: reasons.length === 0, reasons };
+}
+
+export function validateCriterionLifecycleTransition(
+  criterion: ApplicabilityCriterion,
+  nextLifecycle: CriterionLifecycle,
+): { canTransition: boolean; reasons: string[] } {
+  const allowed = CRITERION_LIFECYCLE_TRANSITIONS[criterion.lifecycle].includes(nextLifecycle);
+  const reasons = allowed ? [] : [`Transição não permitida: ${criterion.lifecycle} → ${nextLifecycle}.`];
+  if (allowed && nextLifecycle === 'approved') {
+    reasons.push(...validateCriterionForApproval({ ...criterion, lifecycle: 'approved' }).reasons);
+  }
+  return { canTransition: allowed && reasons.length === 0, reasons };
 }
 
 export function isCriterionSourceApproved(criterion: ApplicabilityCriterion): boolean {
@@ -498,6 +521,9 @@ function evaluateCriterionRule(
   if (item.status === 'unknown' || item.status === 'missing') {
     return { criterionId: criterion.criterionId, status: 'unknown', severity: criterion.severity, reason: `Evidência ${item.key} está ausente ou não verificada.`, sourceIds, onFailure: criterion.rule.onFailure };
   }
+  if (item.status === 'not_applicable') {
+    return { criterionId: criterion.criterionId, status: 'not_applicable', severity: criterion.severity, reason: `Evidência ${item.key} foi declarada não aplicável.`, sourceIds, onFailure: criterion.rule.onFailure };
+  }
   const matches = item.status === criterion.rule.expectedEvidenceStatus;
   return {
     criterionId: criterion.criterionId,
@@ -546,16 +572,25 @@ export function evaluateMethodologyCandidate(
       ? !Array.isArray(value) || value.length === 0
       : !hasText(value);
   });
-  const evidenceByKey = new Map(evidence.map((item) => [item.key, item]));
+  const sortedEvidence = evidence.slice().sort((a, b) => a.key.localeCompare(b.key) || a.status.localeCompare(b.status));
+  const evidenceByKey = new Map(sortedEvidence.map((item) => [item.key, item]));
+  const duplicateEvidenceKeys = [...new Set(sortedEvidence
+    .filter((item, index) => index > 0 && item.key === sortedEvidence[index - 1].key)
+    .map((item) => item.key))];
   const missingEvidence = matrix.requiredEvidence.filter((key) => !evidenceByKey.has(key) || evidenceByKey.get(key)?.status === 'missing');
   const unknownEvidence = matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'unknown');
-  const conflictingEvidence = matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'conflicting');
+  const conflictingEvidence = [...new Set([
+    ...matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'conflicting'),
+    ...duplicateEvidenceKeys,
+  ])].sort();
   const notApplicableEvidence = matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'not_applicable');
   const applicableCriteria = criteria.filter((criterion) => criterion.methodId === methodId);
-  const criteriaEvaluations = applicableCriteria
-    .slice()
-    .sort((a, b) => a.criterionId.localeCompare(b.criterionId))
-    .map((criterion) => evaluateCriterionRule(criterion, context, evidence));
+  const sortedCriteria = applicableCriteria.slice().sort((a, b) =>
+    a.criterionId.localeCompare(b.criterionId) ||
+    a.version.localeCompare(b.version) ||
+    stableSerialize(a).localeCompare(stableSerialize(b)),
+  );
+  const criteriaEvaluations = sortedCriteria.map((criterion) => evaluateCriterionRule(criterion, context, sortedEvidence));
   const conflicts = detectCriterionConflicts(criteriaEvaluations, applicableCriteria);
   const pendingEvidence = criteriaEvaluations
     .filter((item) => item.status === 'pending_source')
@@ -576,10 +611,13 @@ export function evaluateMethodologyCandidate(
   if (pendingEvidence.length) reasons.push('Não há base de fontes e critérios aprovados suficiente para concluir conformidade normativa.');
 
   const failedBlockers = criteriaEvaluations.filter((item) =>
-    item.severity === 'hard_blocker' && item.status === 'not_satisfied',
+    item.status === 'not_satisfied' && (item.severity === 'hard_blocker' || item.onFailure === 'blocked'),
+  );
+  const notApplicableCriteria = criteriaEvaluations.filter((item) =>
+    item.status === 'not_applicable' || (item.status === 'not_satisfied' && item.onFailure === 'not_applicable'),
   );
   const failedConditions = criteriaEvaluations.filter((item) =>
-    item.status === 'not_satisfied' && item.severity !== 'hard_blocker',
+    item.status === 'not_satisfied' && item.severity !== 'hard_blocker' && item.onFailure === 'eligible_with_conditions',
   );
   const hasUnknownCriteria = criteriaEvaluations.some((item) => item.status === 'unknown' || item.status === 'pending_source');
   const objectiveMismatch = Boolean(context.objective && context.objective !== method.objective);
@@ -604,8 +642,8 @@ export function evaluateMethodologyCandidate(
     catalogVersion: METHODOLOGY_CATALOG_VERSION,
     methodId,
     context,
-    evidence: evidence.slice().sort((a, b) => a.key.localeCompare(b.key)),
-    criteria: applicableCriteria.slice().sort((a, b) => a.criterionId.localeCompare(b.criterionId)),
+    evidence: sortedEvidence,
+    criteria: sortedCriteria,
   });
 
   return {
@@ -640,8 +678,8 @@ export function evaluateMethodologyCatalog(
     contextFingerprint: createMethodologyFingerprint({
       catalogVersion: METHODOLOGY_CATALOG_VERSION,
       context,
-      evidence: evidence.slice().sort((a, b) => a.key.localeCompare(b.key)),
-      criteria: criteria.slice().sort((a, b) => a.criterionId.localeCompare(b.criterionId)),
+      evidence: evidence.slice().sort((a, b) => a.key.localeCompare(b.key) || a.status.localeCompare(b.status)),
+      criteria: criteria.slice().sort((a, b) => a.criterionId.localeCompare(b.criterionId) || a.version.localeCompare(b.version) || stableSerialize(a).localeCompare(stableSerialize(b))),
     }),
     candidates,
   };
