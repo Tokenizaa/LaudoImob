@@ -66,11 +66,7 @@ import {
 import { subscribeDataChangedEvent } from './lib/businessOperations';
 import { toUserFriendlyError } from './lib/userMessages';
 import { canAccessNavigation, hasPermission } from './lib/rbac';
-import { DESKTOP_SIDEBAR_ITEMS, MOBILE_BOTTOM_ITEMS, type DesktopNavKey, type MobileNavKey, type NavKey } from './lib/navigation';
-import { TenantProvider } from './lib/tenantContext';
-import { GlobalLayout } from './components/global/Layout';
-import { AuthGuard } from './components/global/AuthGuard';
-import { RouteBreadcrumbs } from './lib/breadcrumbs';
+import { DESKTOP_SIDEBAR_ITEMS, MOBILE_BOTTOM_ITEMS, type DesktopNavKey, type MobileNavKey, type NavKey as BaseNavKey } from './lib/navigation';
 import {
   acceptOrganizationInvitation,
   clearDemoData,
@@ -119,7 +115,7 @@ import {
 } from './types/domain';
 
 type NavKey =
-  | WorkspaceNavKey
+  | BaseNavKey
   | 'platformOverview'
   | 'platformClients'
   | 'platformChat'
@@ -1438,18 +1434,14 @@ export default function App() {
                 evidence={allEvidence}
                 jobs={jobs}
                 professionals={professionals}
+                clients={clients}
                 auditLogs={auditLogs}
                 loadingDemo={loadingDemo}
-                canCreateJob={hasPermission(role, 'jobs.create')}
                 canManageDemo={hasPermission(role, 'org.manage')}
                 demoSeedResult={demoSeedResult}
                 onCloseDemoResult={() => setDemoSeedResult(null)}
-                onLoadDemo={handleLoadDemo}
-                onClearDemo={handleClearDemo}
-                clientsCount={clients.length}
                 onCreateJob={handleCreateJob}
                 onOpenJob={openJobDetail}
-                canManageMembers={hasPermission(role, 'members.manage')}
                 onNavigate={(target) => navigateTo(target)}
               />
             ) : nav === 'intelligence' ? (
