@@ -1,26 +1,40 @@
 import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 
-export type SidebarKey = 'operacao' | 'configuracoes' | 'admin' | 'intelligence';
+export type DesktopNavKey =
+  | 'operacao'
+  | 'intelligence'
+  | 'documents'
+  | 'clients'
+  | 'properties'
+  | 'jobs'
+  | 'tutorials'
+  | 'configuracoes'
+  | 'admin';
 
-export type DesktopNavKey = SidebarKey;
+export type SidebarKey = DesktopNavKey;
 
-export type MobileNavKey = SidebarKey | 'clients';
+export type MobileNavKey = 'dashboard' | 'clients' | 'intelligence' | 'team' | 'configuracoes';
 
-export type NavKey = DesktopNavKey | MobileNavKey | 'clients' | 'projects' | 'properties' | 'jobs';
+export type NavKey = DesktopNavKey | MobileNavKey | 'projects';
 
 export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string; group?: string }> = [
   { key: 'operacao', label: 'Operação' },
+  { key: 'clients', label: 'Clientes' },
+  { key: 'properties', label: 'Imóveis' },
+  { key: 'jobs', label: 'Trabalhos técnicos' },
+  { key: 'documents', label: 'Central de Documentos' },
   { key: 'intelligence', label: 'Central de Inteligência' },
+  { key: 'tutorials', label: 'Academia' },
   { key: 'configuracoes', label: 'Configurações' },
   { key: 'admin', label: 'Administração', group: 'ADMIN' },
 ];
 
-export const MOBILE_BOTTOM_ITEMS: ReadonlyArray<{ key: MobileNavKey; shortLabel: string; group?: string }> = [
-  { key: 'operacao', shortLabel: 'Operação' },
+export const MOBILE_BOTTOM_ITEMS: ReadonlyArray<{ key: MobileNavKey; shortLabel: string }> = [
+  { key: 'dashboard', shortLabel: 'Painel' },
   { key: 'clients', shortLabel: 'Clientes' },
-  { key: 'intelligence', shortLabel: 'IA' },
-  { key: 'configuracoes', shortLabel: 'Configurações' },
-  { key: 'admin', shortLabel: 'Admin', group: 'ADMIN' },
+  { key: 'intelligence', shortLabel: 'Inteligência' },
+  { key: 'team', shortLabel: 'Equipe' },
+  { key: 'configuracoes', shortLabel: 'Ajustes' },
 ];
 
 /**
