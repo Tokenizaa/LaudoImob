@@ -20,7 +20,7 @@ Construir motores matemáticos versionados, explicáveis e reproduzíveis, sem s
 | Onda | Entrega | Evidência exigida |
 |---|---|---|
 | 3.0 — Contratos e baseline | Concluída: contrato canônico, fingerprints, API de persistência determinística, constraints e imutabilidade Supabase. | CI e smoke transacional com rollback; sem E2E autenticado declarado. |
-| 3.1 — Comparativo por fatores | Em implementação: estudo de fatores tipado, escopo e validade, oferta/transação, regra de agregação explícita, dispersão antes/depois, exclusões humanas e memória. | Fixtures independentes, persistência de estudos/aplicações, adapter de amostras reais, revisão normativa/profissional, E2E. |
+| 3.1 — Comparativo por fatores | Parcial implementada: motor 2.0.0, fatores direcionais, diagnóstico individual/conjunto, estudo versionado, aplicações por amostra e serviço de execução com snapshot integral. | CI 43/390; smoke Supabase/RLS; ainda faltam amostras reais, matriz normativa primária, revisão profissional e execução autenticada de ponta a ponta. |
 | 3.2 — Inferência estatística | OLS por QR, diagnósticos, significância, pressupostos, intervalos e extrapolação. | Referências independentes, comparação com software estatístico e revisão profissional. |
 | 3.3 — Evolutivo | Terreno, custos, componentes, depreciação e comercialização. | Casos de referência com parcelas auditáveis. |
 | 3.4 — Involutivo | Aproveitamento eficiente e fluxo de caixa periódico. | Fluxos reconciliados, cenários e sensibilidade. |
