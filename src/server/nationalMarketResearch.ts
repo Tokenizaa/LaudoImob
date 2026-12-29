@@ -4,10 +4,8 @@ import {
   deduplicateCandidates,
   normalizeAndScoreCandidate,
   summarizeCandidatesCounts,
-  type RawMarketListing,
 } from '../engine/marketResearchEngine.ts';
 import { executeMarketSearch, listMarketProviderStatuses } from './marketResearch.ts';
-import { collectNationalMarketEvidence } from './nationalMarketCollectors.ts';
 
 function canonicalSnapshotValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalSnapshotValue);
@@ -30,41 +28,125 @@ function attachNormalizedSnapshotHash(candidate: MarketListingCandidate): Market
   return { ...candidate, snapshotSha256 };
 }
 
+/**
+ * Produces an auditable evidence snapshot from the single collection pass executed
+ * by executeMarketSearch. Raw HTML is deliberately not retained: source terms and
+ * copyright conditions vary. We retain the structured fields extracted from the
+ * public page, its canonical source URL, collection timestamp and content hash.
+ */
+export function attachMarketEvidenceSnapshot(candidate: MarketListingCandidate): MarketListingCandidate {
+  const sourceSnapshot = canonicalSnapshotValue({
+    schemaVersion: 'laudoimob.market-evidence/1.0.0',
+    source: {
+      providerId: candidate.providerId,
+      sourceName: candidate.sourceName,
+      externalId: candidate.externalId,
+      canonicalUrl: candidate.canonicalUrl,
+      listingUrl: candidate.listingUrl,
+      usageTerms: candidate.usageTerms,
+    },
+    classification: {
+      dataNature: candidate.dataNature,
+      transactionType: candidate.transactionType,
+      propertyCategory: candidate.propertyCategory,
+      propertyType: candidate.propertyType,
+      areaType: candidate.areaType,
+    },
+    extracted: {
+      title: candidate.title,
+      description: candidate.description,
+      totalPrice: candidate.totalPrice,
+      area: candidate.area,
+      address: candidate.address,
+      neighborhood: candidate.neighborhood,
+      city: candidate.city,
+      state: candidate.state,
+      latitude: candidate.latitude,
+      longitude: candidate.longitude,
+      bedrooms: candidate.bedrooms,
+      bathrooms: candidate.bathrooms,
+      parkingSpaces: candidate.parkingSpaces,
+      ageYears: candidate.ageYears,
+      standard: candidate.standard,
+      conservation: candidate.conservation,
+      publishedAt: candidate.publishedAt,
+      images: candidate.images ?? [],
+    },
+    collection: {
+      collectedAt: candidate.collectedAt,
+      searchId: candidate.searchId,
+    },
+    quality: {
+      confidenceLevel: candidate.confidenceLevel,
+      limitations: candidate.limitations,
+      validationIssues: candidate.validationIssues ?? [],
+      reviewStatus: candidate.reviewStatus,
+      isDuplicate: candidate.isDuplicate ?? false,
+      duplicateGroupId: candidate.duplicateGroupId,
+    },
+  }) as Record<string, unknown>;
+  const snapshotSha256 = createHash('sha256').update(JSON.stringify(sourceSnapshot)).digest('hex');
+  return { ...candidate, sourceSnapshot, snapshotSha256 };
+}
+
 export async function executeNationalMarketSearch(criteria: MarketSearchCriteria) {
+  // executeMarketSearch already performs the complete IBGE + CKAN + public listing/ITBI
+  // orchestration. Calling collectNationalMarketEvidence again here caused every
+  // source to be queried twice and could create inconsistent candidate sets.
   const base = await executeMarketSearch(criteria);
-  const collected = await collectNationalMarketEvidence(criteria);
-  const collectedCandidates = collected.listings.map((raw: RawMarketListing) =>
-    normalizeAndScoreCandidate(raw, base.criteriaUsed, base.searchId, base.executedAtIso),
-  );
-  const catalogCount = base.candidates.filter(c => c.transactionType === 'referencia' || c.dataNature === 'outra_referencia').length;
-  const existingComparables = base.candidates.filter(c => c.transactionType !== 'referencia' && c.dataNature !== 'outra_referencia');
-  const candidates = deduplicateCandidates([...existingComparables, ...collectedCandidates]);
-  const candidatesWithHashes = candidates.map(attachNormalizedSnapshotHash);
+  const candidates = deduplicateCandidates(base.candidates).map(attachMarketEvidenceSnapshot);
   const counts = summarizeCandidatesCounts(candidates);
-  const providersQueried = [...base.providersQueried, ...collected.providers];
-  const transactionCount = candidates.filter(c => c.dataNature === 'transacao' && c.totalPrice && c.area).length;
-  const listingCount = candidates.filter(c => c.dataNature === 'anuncio' && c.totalPrice && c.area).length;
-  const errors = providersQueried.filter(p => p.status === 'erro').length;
-  const hasEvidence = transactionCount + listingCount > 0;
-  const lifecycleStatus = !hasEvidence && errors === providersQueried.length
+  const catalogCount = candidates.filter(
+    candidate => candidate.transactionType === 'referencia' || candidate.dataNature === 'outra_referencia',
+  ).length;
+  const transactionCount = candidates.filter(
+    candidate => candidate.dataNature === 'transacao' && candidate.totalPrice && candidate.area,
+  ).length;
+  const listingCount = candidates.filter(
+    candidate => candidate.dataNature === 'anuncio' && candidate.totalPrice && candidate.area,
+  ).length;
+  const typedAreaCount = candidates.filter(
+    candidate => (candidate.dataNature === 'anuncio' || candidate.dataNature === 'transacao') &&
+      candidate.totalPrice && candidate.area && candidate.areaType && candidate.areaType !== 'nao_identificada',
+  ).length;
+  const evidenceProviders = base.providersQueried.filter(
+    provider => provider.providerId !== 'ibge_localidades' && provider.kind !== 'catalogo_descoberta',
+  );
+  const errors = evidenceProviders.filter(provider => provider.status === 'erro').length;
+  const hasIndividualEvidence = transactionCount + listingCount > 0;
+  const lifecycleStatus = !hasIndividualEvidence && evidenceProviders.length > 0 && errors === evidenceProviders.length
     ? 'falha_temporaria'
-    : !hasEvidence ? 'sem_referencias'
-    : errors > 0 ? 'parcial'
-    : 'concluida';
-  const warnings = [...base.warnings.filter(w => !w.startsWith('Pesquisa executada exclusivamente') && !w.startsWith('Nenhuma transação/anúncio individual gratuito foi obtido')), ...collected.warnings];
-  warnings.push('A coleta usa somente páginas e arquivos públicos acessíveis, sem autenticação ou contorno de bloqueios; a licença e os termos de cada fonte ainda devem ser observados. Preço anunciado nunca é tratado como transação realizada.');
-  if (transactionCount === 0) warnings.push('ITBI: nenhum registro individual com preço de transação e área foi validado nesta execução. Não foram tratados valor venal ou base de cálculo como preço de venda.');
-  if (listingCount === 0) warnings.push('Internet: nenhum anúncio com preço e área estruturados foi validado nesta execução.');
+    : !hasIndividualEvidence
+      ? 'sem_referencias'
+      : errors > 0
+        ? 'parcial'
+        : 'concluida';
+
+  const warnings = [...base.warnings];
+  warnings.push(
+    'Preço anunciado permanece classificado como oferta; somente registros com evidência compatível são classificados como transação. A classificação não substitui a conferência do dicionário e da fonte original.',
+  );
+  if (transactionCount === 0) {
+    warnings.push('Nenhuma transação individual com preço e área foi extraída nesta execução; bases cadastrais, valor venal e estatísticas agregadas não foram promovidos a transações.');
+  }
+  if (listingCount === 0) {
+    warnings.push('Nenhum anúncio individual com preço e área foi extraído nesta execução.');
+  }
+  if (typedAreaCount < transactionCount + listingCount) {
+    warnings.push(`${transactionCount + listingCount - typedAreaCount} candidato(s) têm preço e metragem, mas não informam claramente o tipo de área; permanecem incompletos até confirmação profissional.`);
+  }
+
   const coverageNote = [
-    `${transactionCount} transação(ões) individual(is) de ITBI`,
+    `${transactionCount} transação(ões) individual(is)`,
     `${listingCount} anúncio(s) com preço e área`,
-    `${catalogCount} referência(s) de catálogo (não utilizáveis como comparáveis)`,
-  ].join('; ') + '. A cobertura depende da publicação dos dados, da estrutura das páginas e dos termos de acesso das fontes.';
+    `${typedAreaCount} candidato(s) com tipo de área identificado`,
+    `${catalogCount} referência(s) de catálogo/contexto (não incorporáveis como comparáveis individuais)`,
+  ].join('; ') + '. A cobertura depende dos dados publicados, da estrutura das páginas e dos termos de acesso de cada fonte.';
+
   return {
     ...base,
-    candidates: candidatesWithHashes,
+    candidates,
     counts,
-    providersQueried,
     warnings: Array.from(new Set(warnings)),
     lifecycleStatus,
     coverageNote,
