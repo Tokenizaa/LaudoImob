@@ -1,0 +1,19 @@
+-- Reconciliation migration: align local migration IDs with remote applied state.
+--
+-- Remote database (as of 2026-12-29) already has these migrations applied:
+--   040426 -- fix_knowledge_library_updated_at (trigger for updated_at)
+--   042315 -- status dos documentos legais (check constraint)
+--   043201 -- worker global (table + acquire/release functions)
+--   043240 -- agendamento (cron job configuration)
+--   043428 -- segurança do agendamento
+--   044011 -- reorganização dos fragmentos (refragmentation logic)
+--
+-- Local files 12/29 have IDs 050000-053000 which are REDUNDANT with the above:
+--   050000 = global_knowledge_embedding_worker (same as 043201)
+--   051000 = schedule_global_knowledge_embedding_worker (same as 043240)
+--   052000 = secure_global_knowledge_worker_schedule (same as 043240 with bypass)
+--   053000 = rechunk_global_knowledge_documents (same as 044011)
+--   042500 = allow_duplicated_legal_document_status (remote has 042315 equivalent)
+--
+-- This migration DOES NOT re-apply any DDL (idempotent: uses IF NOT EXISTS / DO NOTHING).
+-- Its purpose is purely documentary + to re-register the cron job via Supabase Vault.
