@@ -80,7 +80,39 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
       let buffer: Buffer;
       let refreshed = false;
 
-      if (refreshFromUrl) {
+      const suppliedSourceBase64 =
+        typeof body.source_content_base64 === 'string' &&
+        String(body.source_document_id || '') === documentId
+          ? body.source_content_base64
+          : null;
+
+      if (suppliedSourceBase64) {
+        if (suppliedSourceBase64.length > 2600000) throw new Error('Snapshot de fonte excede o limite de 2 MB.');
+        buffer = Buffer.from(suppliedSourceBase64, 'base64');
+        if (buffer.length < 120) throw new Error('Snapshot da fonte está vazio ou incompleto.');
+        sourceMimeType = String(body.source_mime_type || 'text/html; charset=utf-8');
+        filename = String(body.source_filename || filename);
+        sourceSha256 = createHash('sha256').update(buffer).digest('hex');
+        const sourceId = String(document.source_id || documentId);
+        const newStoragePath = 'legal/' + sourceId + '/' + sourceSha256 + '_' + filename;
+        const { error: uploadError } = await db.storage
+          .from(String(document.storage_bucket))
+          .upload(newStoragePath, buffer, { contentType: sourceMimeType, upsert: true });
+        if (uploadError) throw new Error('Falha ao preservar snapshot da fonte: ' + uploadError.message);
+        const patch: Record<string, unknown> = {
+          sha256: sourceSha256,
+          storage_path: newStoragePath,
+          mime_type: sourceMimeType,
+          tamanho_bytes: buffer.length,
+        };
+        if (/compilad[oa]/i.test(filename)) {
+          patch.texto_consolidado = true;
+          patch.versao = 'Texto oficial consolidado';
+        }
+        (document as Record<string, unknown>).__pendingVersionSnapshot = Boolean(document.sha256 && document.storage_path);
+        (document as Record<string, unknown>).__pendingDocumentPatch = patch;
+        refreshed = true;
+      } else if (refreshFromUrl) {
         const sourceUrl = String(document.url_original || '');
         const parsedUrl = new URL(sourceUrl);
         const host = parsedUrl.hostname.toLowerCase();
