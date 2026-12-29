@@ -45,7 +45,7 @@ function buildKnowledgeTsQuery(query: string): string {
   const stopWords = new Set(['de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas', 'para', 'por', 'com', 'sem', 'uma', 'uns', 'umas', 'que', 'como', 'sobre', 'entre', 'este', 'esta', 'isso', 'esse', 'essa', 'mais', 'menos', 'muito', 'muita', 'tambem', 'qual', 'quais', 'sao']);
   const terms = (query.toLocaleLowerCase('pt-BR').match(/[\p{L}\p{N}]{2,}/gu) ?? [])
     .filter((term) => !stopWords.has(term));
-  return [...new Set(terms)].slice(0, 12).map((term) => `${term}:*`).join(' | ');
+  return [...new Set(terms)].slice(0, 12).join(' OR ');
 }
 
 function rowToCamel<T>(row: Record<string, unknown>): T {
@@ -522,7 +522,7 @@ export async function searchKnowledgeLegalChunks(opts: {
   if (opts.sourceId) query = query.eq('document_id', opts.sourceId);
   if (opts.query?.trim()) {
     const tsQuery = buildKnowledgeTsQuery(opts.query);
-    if (tsQuery) query = query.textSearch('search_vector', tsQuery, { type: 'raw', config: 'portuguese' });
+    if (tsQuery) query = query.textSearch('search_vector', tsQuery, { type: 'websearch', config: 'portuguese' });
   }
   // Exclude duplicate captures, drafts and documents awaiting legal review.
   query = query.eq('document:knowledge_legal_documents.status_processamento', 'indexado');
