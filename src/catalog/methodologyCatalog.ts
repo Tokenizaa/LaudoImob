@@ -198,6 +198,8 @@ export interface MethodologyContext {
 export interface MethodologyEvidenceItem {
   key: string;
   status: EvidenceStatus;
+  quality?: 'verified' | 'declared' | 'unverified' | 'conflicting';
+  coverage?: 'complete' | 'partial' | 'unknown';
   dataNature?: EvidenceDataNature;
   sourceIds?: string[];
   note?: string;
@@ -207,8 +209,13 @@ export interface MethodologyEvidenceItem {
 export interface MethodApplicabilityMatrix {
   methodId: MethodologyId;
   requiredContext: readonly ContextField[];
+  preconditions: readonly string[];
   requiredEvidence: readonly string[];
   conditionalEvidence: readonly string[];
+  variablesToValidate: readonly string[];
+  assumptionsToDocument: readonly string[];
+  exclusions: readonly string[];
+  dependencies: readonly string[];
   risksToReview: readonly string[];
   interpretationNotes: readonly string[];
   normativeApprovalRequired: true;
@@ -217,6 +224,11 @@ export interface MethodApplicabilityMatrix {
 export const METHOD_APPLICABILITY_MATRIX: Readonly<Record<MethodologyId, MethodApplicabilityMatrix>> = {
   comparativo_direto: {
     methodId: 'comparativo_direto',
+    preconditions: ['Objetivo do trabalho compatível com identificação de valor.', 'Observações de mercado individualizáveis e com origem rastreável.'],
+    variablesToValidate: ['preço e unidade', 'área e atributos físicos', 'localização e data', 'natureza da observação (oferta/transação)', 'variáveis de comparação'],
+    assumptionsToDocument: ['comparabilidade das observações', 'representatividade do conjunto de dados', 'confiabilidade e atualidade das fontes'],
+    exclusions: ['não converter oferta em transação', 'não aplicar ajuste de oferta a transação concluída', 'não presumir equivalência urbano/rural'],
+    dependencies: ['pesquisa de mercado do trabalho', 'metadados e proveniência das observações na Biblioteca'],
     requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
     requiredEvidence: ['market_observations', 'data_nature_classification', 'comparability_analysis', 'price_and_unit_basis'],
     conditionalEvidence: ['statistical_model_diagnostics', 'factor_adjustment_justification'],
@@ -226,6 +238,11 @@ export const METHOD_APPLICABILITY_MATRIX: Readonly<Record<MethodologyId, MethodA
   },
   involutivo: {
     methodId: 'involutivo',
+    preconditions: ['Objetivo do trabalho compatível com identificação de valor.', 'Cenário hipotético de aproveitamento passível de demonstração no caso concreto.'],
+    variablesToValidate: ['restrições legais e físicas', 'produto imobiliário hipotético', 'receitas', 'custos', 'absorção e prazo', 'riscos e taxas'],
+    assumptionsToDocument: ['premissas de aproveitamento', 'cenário de comercialização', 'premissas temporais e econômicas'],
+    exclusions: ['não presumir potencial construtivo ou uso permitido', 'não usar premissa sem fonte como fato', 'não confundir indicadores econômicos auxiliares com método'],
+    dependencies: ['documentação e condicionantes do imóvel', 'dados de mercado', 'fontes de custos e premissas econômicas'],
     requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate', 'constraints'],
     requiredEvidence: ['land_constraints', 'feasible_use_scenario', 'market_absorption', 'revenue_cost_assumptions', 'timeline_risk_rate_basis'],
     conditionalEvidence: ['sensitivity_analysis', 'scenario_alternatives'],
@@ -235,6 +252,11 @@ export const METHOD_APPLICABILITY_MATRIX: Readonly<Record<MethodologyId, MethodA
   },
   evolutivo: {
     methodId: 'evolutivo',
+    preconditions: ['Objetivo do trabalho compatível com identificação de valor.', 'Componentes terreno e benfeitorias identificáveis e tratáveis separadamente.'],
+    variablesToValidate: ['base do valor do terreno', 'inventário e quantificação das benfeitorias', 'fontes e data-base dos custos', 'idade e conservação', 'depreciação'],
+    assumptionsToDocument: ['critério de separação dos componentes', 'premissas de custo', 'fundamentação de depreciação e fatores condicionais'],
+    exclusions: ['não duplicar componentes', 'não presumir depreciação sem evidência', 'não aplicar fator de comercialização sem justificativa'],
+    dependencies: ['base metodológica para valor do terreno', 'levantamento das benfeitorias', 'fontes documentadas de custos e conservação'],
     requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
     requiredEvidence: ['land_value_basis', 'improvements_inventory', 'cost_sources_and_base_date', 'depreciation_evidence'],
     conditionalEvidence: ['commercialization_factor_basis'],
@@ -244,6 +266,11 @@ export const METHOD_APPLICABILITY_MATRIX: Readonly<Record<MethodologyId, MethodA
   },
   capitalizacao_renda: {
     methodId: 'capitalizacao_renda',
+    preconditions: ['Objetivo do trabalho compatível com identificação de valor.', 'Existência de base de renda que possa ser examinada quanto à sustentabilidade.'],
+    variablesToValidate: ['receitas', 'vacância e inadimplência', 'despesas operacionais', 'renda líquida', 'taxas e riscos', 'horizonte e valor residual quando pertinentes'],
+    assumptionsToDocument: ['sustentabilidade da renda', 'tratamento de despesas e perdas', 'premissas de projeção e taxa'],
+    exclusions: ['não tratar renda bruta como líquida', 'não aceitar taxa arbitrária', 'não presumir horizonte ou valor residual'],
+    dependencies: ['contratos e histórico de renda', 'fontes de despesas', 'dados de risco e taxa com escopo declarado'],
     requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
     requiredEvidence: ['sustainable_income', 'operating_expenses', 'vacancy_and_default_basis', 'rate_and_risk_basis'],
     conditionalEvidence: ['projection_horizon', 'residual_value_basis'],
@@ -253,6 +280,11 @@ export const METHOD_APPLICABILITY_MATRIX: Readonly<Record<MethodologyId, MethodA
   },
   comparacao_direta_custo: {
     methodId: 'comparacao_direta_custo',
+    preconditions: ['Objetivo do trabalho compatível com identificação de custo.', 'Referências de custo com escopo passível de comparação.'],
+    variablesToValidate: ['escopo e especificações', 'localidade', 'data-base', 'quantidades', 'unidades e ajustes'],
+    assumptionsToDocument: ['equivalência do escopo', 'pertinência de ajustes', 'atualidade das referências'],
+    exclusions: ['não confundir custo com preço de mercado', 'não comparar escopos incompatíveis', 'não presumir índice de atualização'],
+    dependencies: ['referências de custo rastreáveis', 'documentação do escopo e das especificações'],
     requiredContext: ['purpose', 'objective', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
     requiredEvidence: ['cost_references', 'scope_and_specifications', 'cost_base_date', 'quantity_basis'],
     conditionalEvidence: ['adjustment_justification'],
@@ -262,6 +294,11 @@ export const METHOD_APPLICABILITY_MATRIX: Readonly<Record<MethodologyId, MethodA
   },
   quantificacao_custo: {
     methodId: 'quantificacao_custo',
+    preconditions: ['Objetivo do trabalho compatível com identificação de custo.', 'Serviços e componentes passíveis de levantamento e quantificação.'],
+    variablesToValidate: ['serviços', 'quantidades medidas', 'unidades', 'composições e insumos', 'fontes e data-base', 'custos indiretos quando pertinentes'],
+    assumptionsToDocument: ['critérios de medição', 'composições selecionadas', 'itens indiretos e depreciação quando aplicáveis'],
+    exclusions: ['não preencher quantitativos ausentes por estimativa oculta', 'não duplicar serviços', 'não aplicar BDI/encargos sem justificativa'],
+    dependencies: ['levantamento técnico', 'composições e fontes de custo', 'documentos e evidências de medição'],
     requiredContext: ['purpose', 'objective', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
     requiredEvidence: ['services_inventory', 'measured_quantities', 'cost_compositions', 'cost_sources_and_base_date'],
     conditionalEvidence: ['indirect_costs_and_bdi_basis', 'depreciation_basis'],
@@ -348,6 +385,7 @@ export interface MethodologyCandidate {
   missingContext: ContextField[];
   missingEvidence: string[];
   unknownEvidence: string[];
+  unverifiedEvidence: string[];
   conflictingEvidence: string[];
   pendingEvidence: string[];
   criteriaEvaluations: CriterionEvaluation[];
@@ -411,6 +449,8 @@ export function validateCriterionForApproval(criterion: ApplicabilityCriterion):
       if (!source.clauseOrItem?.trim()) reasons.push(`Fonte ${source.sourceId}: item/cláusula não localizado.`);
       if (!source.page?.trim()) reasons.push(`Fonte ${source.sourceId}: página não localizada.`);
       if (!source.verifiedAt?.trim()) reasons.push(`Fonte ${source.sourceId}: data da verificação ausente.`);
+      if (!source.documentId?.trim()) reasons.push(`Fonte ${source.sourceId}: documento de origem da Biblioteca não vinculado.`);
+      if (!source.excerptId?.trim()) reasons.push(`Fonte ${source.sourceId}: trecho/página de origem da Biblioteca não vinculado.`);
     }
   }
   if (criterion.lifecycle === 'deprecated') reasons.push('Critério obsoleto não pode ser aprovado.');
@@ -518,8 +558,8 @@ function evaluateCriterionRule(
   if (item.status === 'conflicting') {
     return { criterionId: criterion.criterionId, status: 'conflict', severity: criterion.severity, reason: `Evidência ${item.key} possui informações conflitantes.`, sourceIds, onFailure: criterion.rule.onFailure };
   }
-  if (item.status === 'unknown' || item.status === 'missing') {
-    return { criterionId: criterion.criterionId, status: 'unknown', severity: criterion.severity, reason: `Evidência ${item.key} está ausente ou não verificada.`, sourceIds, onFailure: criterion.rule.onFailure };
+  if (item.status === 'unknown' || item.status === 'missing' || item.quality !== 'verified' || item.coverage === 'partial' || item.coverage === 'unknown' || !item.sourceIds?.length) {
+    return { criterionId: criterion.criterionId, status: 'unknown', severity: criterion.severity, reason: `Evidência ${item.key} está ausente, parcial ou sem proveniência verificada na Biblioteca.`, sourceIds, onFailure: criterion.rule.onFailure };
   }
   if (item.status === 'not_applicable') {
     return { criterionId: criterion.criterionId, status: 'not_applicable', severity: criterion.severity, reason: `Evidência ${item.key} foi declarada não aplicável.`, sourceIds, onFailure: criterion.rule.onFailure };
@@ -578,7 +618,15 @@ export function evaluateMethodologyCandidate(
     .filter((item, index) => index > 0 && item.key === sortedEvidence[index - 1].key)
     .map((item) => item.key))];
   const missingEvidence = matrix.requiredEvidence.filter((key) => !evidenceByKey.has(key) || evidenceByKey.get(key)?.status === 'missing');
-  const unknownEvidence = matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'unknown');
+  const unverifiedEvidence = matrix.requiredEvidence.filter((key) => {
+    const item = evidenceByKey.get(key);
+    return Boolean(item && item.status === 'present' && (
+      item.quality !== 'verified' || item.coverage === 'partial' || item.coverage === 'unknown' || !item.sourceIds?.length
+    ));
+  });
+  const unknownEvidence = matrix.requiredEvidence.filter((key) =>
+    evidenceByKey.get(key)?.status === 'unknown' || unverifiedEvidence.includes(key),
+  );
   const conflictingEvidence = [...new Set([
     ...matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'conflicting'),
     ...duplicateEvidenceKeys,
@@ -612,6 +660,7 @@ export function evaluateMethodologyCandidate(
   if (missingContext.length) reasons.push(`Contexto incompleto: ${missingContext.join(', ')}.`);
   if (missingEvidence.length) reasons.push(`Evidências obrigatórias ausentes: ${missingEvidence.join(', ')}.`);
   if (unknownEvidence.length) reasons.push(`Evidências obrigatórias não verificadas: ${unknownEvidence.join(', ')}.`);
+  if (unverifiedEvidence.length) reasons.push(`Evidências sem proveniência/qualidade confirmada: ${unverifiedEvidence.join(', ')}.`);
   if (conflictingEvidence.length || conflicts.length) reasons.push('Há evidências ou critérios conflitantes; a avaliação exige resolução documentada.');
   if (notApplicableEvidence.length) reasons.push(`Evidências marcadas como não aplicáveis: ${notApplicableEvidence.join(', ')}; justificar no contexto do trabalho.`);
   if (pendingEvidence.length) reasons.push('Não há base de fontes e critérios aprovados suficiente para concluir conformidade normativa.');
@@ -627,7 +676,7 @@ export function evaluateMethodologyCandidate(
   );
   const hasUnknownCriteria = criteriaEvaluations.some((item) => item.status === 'unknown' || item.status === 'pending_source');
   const objectiveMismatch = Boolean(context.objective && context.objective !== method.objective);
-  const hasIncompleteEvidence = missingEvidence.length > 0 || unknownEvidence.length > 0 || conflictingEvidence.length > 0 || notApplicableEvidence.length > 0;
+  const hasIncompleteEvidence = missingEvidence.length > 0 || unknownEvidence.length > 0 || unverifiedEvidence.length > 0 || conflictingEvidence.length > 0 || notApplicableEvidence.length > 0;
 
   let decisionStatus: CatalogDecisionStatus;
   if (failedBlockers.length > 0) {
@@ -660,6 +709,7 @@ export function evaluateMethodologyCandidate(
     missingContext,
     missingEvidence,
     unknownEvidence,
+    unverifiedEvidence,
     conflictingEvidence,
     pendingEvidence,
     criteriaEvaluations,
