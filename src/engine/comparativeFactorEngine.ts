@@ -488,6 +488,8 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     };
   });
   let status: FactorEngineResult['status'] = 'calculated';
+  const outlierNeedsReview = warnings.some((warning) => warning.code === 'OUTLIER_CANDIDATE_REQUIRES_REVIEW');
+  if (outlierNeedsReview) status = 'pending_review';
   const combinedNeedsReview = adjusted.cv > original.cv + 1e-10 || (original.cv > 1e-10 && adjusted.cv >= original.cv - 1e-10)
     || warnings.some((warning) => warning.code === 'FACTOR_OUTSIDE_SIMILARITY_RANGE');
   const individualNeedsReview = factorDiagnostics.some((diagnostic) => diagnostic.status === 'heterogenizing');
@@ -509,6 +511,7 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   const sourceReferenceIds = [...new Set([
     study.sourceReferenceId,
     study.policyReferenceId,
+    ...(criterion?.sourceReferenceId ? [criterion.sourceReferenceId] : []),
     ...input.samples.flatMap((sample) => sample.sourceReferenceIds),
   ])].sort();
   const formulaTrace = [
