@@ -746,6 +746,7 @@ export interface ReconciliationQueueItem {
 export interface CalculationRecord {
   id: string;
   versionNumber: number;
+  methodologyDecisionId?: string;
   method: ValuationMethod;
   modelName: string;
   summary?: string;
