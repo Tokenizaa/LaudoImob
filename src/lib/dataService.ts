@@ -3103,11 +3103,38 @@ export async function savePropertyResearchCandidatesBatch(
         validation_issues: (c.validationIssues ?? []).slice(0, 20),
         usage_terms: c.usageTerms?.slice(0, 300) ?? null,
         limitations: c.limitations?.slice(0, 500) ?? null,
+        source_snapshot: c.sourceSnapshot ?? null,
+        area_type: c.areaType ?? null,
         created_by: user.id,
       };
     });
     const { error } = await client.from('property_research_candidates').upsert(rows, { onConflict: 'id' });
     if (error) throw error;
+
+    // Append-only evidence history: every distinct source snapshot is preserved,
+    // while repeated identical observations are idempotent.
+    const observations = candidates
+      .filter((candidate) => Boolean(candidate.sourceSnapshot && candidate.snapshotSha256))
+      .map((candidate) => ({
+        organization_id: orgId,
+        property_id: propertyId,
+        candidate_id: candidate.id,
+        search_id: candidate.searchId,
+        snapshot_sha256: candidate.snapshotSha256,
+        source_snapshot: candidate.sourceSnapshot,
+        collected_at: candidate.collectedAt || new Date().toISOString(),
+        is_demo: Boolean(candidate.isDemo),
+        created_by: user.id,
+      }));
+    if (observations.length > 0) {
+      const { error: observationError } = await client
+        .from('property_research_candidate_observations')
+        .upsert(observations, {
+          onConflict: 'candidate_id,snapshot_sha256',
+          ignoreDuplicates: true,
+        });
+      if (observationError) throw observationError;
+    }
   } catch (err) {
     handleSupabaseError(err, OperationType.WRITE, `property_research_candidates?property=${propertyId}`);
   }
