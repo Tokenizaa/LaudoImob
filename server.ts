@@ -685,7 +685,7 @@ export async function createApp(options: CreateAppOptions = {}) {
           expectJson: true,
           requiredJsonFields: ['sections'],
           evidenceCount: 1,
-          providerOrder: LEGACY_AI_PROVIDER_ORDER,
+          providerOrder: TEMPLATE_ANALYSIS_PROVIDER_ORDER,
         },
         {
           config: options.aiRouterConfig,
