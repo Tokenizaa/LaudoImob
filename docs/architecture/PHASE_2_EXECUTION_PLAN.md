@@ -271,3 +271,18 @@ Nenhuma tabela operacional, documento, arquivo de Storage, biblioteca institucio
 5. Atualizar este plano com SHA de produção, E2E executado e evidências finais. Somente então alterar o status para CONCLUÍDA.
 
 **Integridade de dados:** nenhuma tabela, coluna, migration histórica, registro operacional, objeto ou bucket foi apagado nesta continuação.
+
+
+### 10.6. Correção e validação de RLS do RPC seguro — 29/12/2026
+
+A primeira validação simulada com papel `authenticated` mostrou que o RPC seguro, ainda como invoker, não conseguia ler metadados globais nem agregar tabelas protegidas: os totais apareciam zerados. Isso foi corrigido antes de qualquer declaração de aprovação.
+
+- Migração `20261229163100_harden_secure_platform_overview_definer` (arquivo no repositório, commit `80ccc2a2f2437c32cb035c3a2e4038c203b82f3c`) alterou `get_platform_overview_secure()` para `SECURITY DEFINER`, definiu `search_path = ''`, revogou execução de `PUBLIC/anon` e manteve execução para `authenticated/service_role`.
+- O corpo usa referências qualificadas (`public.*`, `auth.uid()`) e valida `auth.uid()` + `public.is_superadmin()` antes de consultar. Não concede SELECT global nas tabelas operacionais nem altera políticas RLS.
+- Verificação executada com `SET ROLE authenticated` e identidade Super Admin: 3 organizações, 3 projetos empresariais agregados, 4 clientes, 4 imóveis, 4 trabalhos, 2 laudos e 3 vínculos. A resposta contém somente as oito chaves administrativas/agregadas documentadas; não contém arrays de registros operacionais.
+- Verificação com identidade comum e sem autenticação: ambas negadas. ACL: `anon_can_execute=false`, `authenticated_can_execute=true`; metadados confirmam `security_definer=true` e `search_path=""`.
+- Contraprova adicional: com Super Admin autenticado e sem sessão de suporte, SELECT direto em `business_projects`, `clients`, `properties`, `jobs`, `reports` e `documents` retornou zero linhas. O acesso operacional continua condicionado à sessão de suporte/tenant.
+- O RPC legado `get_platform_overview()`, executado como `authenticated`, também retorna listas vazias sob as políticas RLS atuais; ele não substitui o RPC seguro e deixa o dashboard antigo sem metadados globais. A nova versão usa exclusivamente `get_platform_overview_secure()`.
+- GitHub Actions run `52564487151`, commit `80ccc2a2f2437c32cb035c3a2e4038c203b82f3c`: TypeScript aprovado, 40 arquivos/342 testes aprovados e build Vite aprovado.
+
+A migração está aplicada no Supabase e registrada no repositório. A publicação de produção permanece bloqueada pelo limite diário da Vercel descrito em 10.4; por isso, ainda não foi possível executar E2E autenticado na versão nova nem remover o RPC legado após o deploy.
