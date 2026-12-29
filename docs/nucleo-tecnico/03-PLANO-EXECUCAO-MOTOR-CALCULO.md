@@ -304,8 +304,10 @@ A fase só será declarada concluída quando:
 - `src/App.tsx` e `src/domains/operacao/OperationFoundationView.tsx`: roteamento e workspace operacional; o workspace metodológico é visível, mas não se deve confundi-lo com um workspace de cálculo integrado.
 - `supabase/migrations/20261227183000_require_current_calculation_snapshot_before_issue.sql` e gates subsequentes: emissão consulta a memória salva e compara amostras/fatores atuais com o snapshot existente em resultados. A nova estrutura não remove nem enfraquece esse gate.
 
+**Teste transacional realizado:** fixture temporária passou pelo gate metodológico, INSERT de snapshot, validação de shape, leitura dos JSONB e bloqueio de UPDATE; rollback confirmado sem resíduos. O smoke test não substitui o round-trip pela API TypeScript nem a verificação criptográfica independente.
+
 **Pendências que mantêm 3.0 aberta**
-1. Executar teste transacional real de insert/read/hash e tentativa de mutação com rollback, usando contexto de decisão metodológica válido.
+1. Executar round-trip pela API TypeScript autenticada e recalcular fingerprints após leitura; o smoke test SQL já cobriu constraints, triggers e rollback.
 2. Provar round-trip de `CalculationSnapshot` e `CalculationStep[]` pela camada TypeScript/Supabase.
 3. Fechar o inventário de todos os call sites operacionais de gravação e conectar o chamador efetivo à nova API sem migrar automaticamente resultados legados.
 4. Validar a compatibilidade com o gate de emissão e com os cálculos já registrados.
