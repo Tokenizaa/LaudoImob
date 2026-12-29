@@ -73,7 +73,7 @@ Implementado no código:
 - Migration `20261229230000_phase_3p_research_evidence_snapshots.sql` aplicada no Supabase `feokrnmcqfgumlhqdaov`.
 
 Evidência de validação:
-- GitHub Actions: [run 52639882168](https://github.com/Tokenizaa/LaudoImob/actions/runs/52639882168) — TypeScript, testes e build de produção aprovados.
+- GitHub Actions: [run 52640828551](https://github.com/Tokenizaa/LaudoImob/actions/runs/52640828551) — TypeScript, testes e build de produção aprovados.
 - 44 arquivos de teste e 398 testes aprovados.
 - Supabase: colunas `area_type`/`source_snapshot` e tabela de observações verificadas; RLS habilitado com SELECT por membro ativo e INSERT por `properties.write`.
 - Nenhum candidato existente foi promovido; a tabela `market_samples` permaneceu sem novas amostras.
