@@ -234,7 +234,11 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
       { id: 's3', code: 'A3', totalPrice: 780000, area: 100, unitPrice: 7800, source: 'Portal', excluded: false },
     ] as MarketSample[];
 
-    const calc = await runAuthorizedAgentTool('calculateValuation', { property, samples });
+    const blocked = await runAuthorizedAgentTool('calculateValuation', { property, samples });
+    expect(blocked.ok).toBe(false);
+    expect(blocked.data.reason).toBe('METHODOLOGY_DECISION_REQUIRED');
+
+    const calc = await runAuthorizedAgentTool('calculateValuation', { property, samples, methodologyDecisionVerified: true });
     expect(calc.ok).toBe(true);
     expect(calc.sources).toContain('src/engine/valuationEngine.ts');
   });
