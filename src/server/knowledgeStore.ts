@@ -394,6 +394,7 @@ export async function replaceDocumentChunks(
  * (com embeddings quando existirem) para pontuação híbrida feita em memória.
  */
 export async function searchKnowledgeChunks(opts: {
+  query?: string;
   tema?: string;
   metodo?: string;
   tipoDocumental?: string;
@@ -410,6 +411,7 @@ export async function searchKnowledgeChunks(opts: {
       document:knowledge_documents(id, titulo, instituicao, versao, tipo_documental, url_original, sha256, status_processamento, condicoes_uso, indexado_em)`,
     );
   if (opts.sourceId) query = query.eq('document_id', opts.sourceId);
+  if (opts.query?.trim()) query = query.textSearch('search_vector', opts.query.trim(), { type: 'websearch', config: 'portuguese' });
   // Only approved, fully classified documents participate in technical RAG by default.
   query = query.eq(
     'document:knowledge_documents.status_processamento',
