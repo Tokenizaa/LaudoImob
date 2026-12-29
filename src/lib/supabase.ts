@@ -1,5 +1,5 @@
 import { createClient, type AuthChangeEvent, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
-import { normalizeEmail } from './authValidation';
+import { normalizeEmail } from './authValidation.ts';
 
 /**
  * Normalized authenticated user model used across the React UI.
