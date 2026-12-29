@@ -50,6 +50,8 @@ export interface RagRetrieveOptions {
   pricedComparablesOnly?: boolean;
   /** Quando true, descarta amostras marcadas como [DEMO]. */
   excludeDemo?: boolean;
+  /** Desativa chamadas vetoriais nos fluxos que usam busca lexical nativa. */
+  disableEmbeddings?: boolean;
   topK?: number;
   embedFn?: (texts: string[], inputType: 'query' | 'passage') => Promise<{ model: string; vectors: number[][] }>;
   rerankFn?: (query: string, passages: string[]) => Promise<{ model: string; scores: number[] }>;
@@ -462,7 +464,7 @@ export async function retrieveGroundedEvidence(
   let vectorScores: number[] | null = null;
   let usedEmbeddingModel: string | undefined;
 
-  const canTryEmbed = Boolean(options.embedFn || localEmbeddingConfigured || apiKey);
+  const canTryEmbed = !options.disableEmbeddings && Boolean(options.embedFn || localEmbeddingConfigured || apiKey);
   if (canTryEmbed) {
     try {
       const embedder =
