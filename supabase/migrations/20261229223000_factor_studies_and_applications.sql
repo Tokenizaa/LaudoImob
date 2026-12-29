@@ -14,11 +14,11 @@ create table if not exists public.valuation_factor_studies (
     check (jsonb_typeof(study_snapshot -> 'factors') = 'array')
     check (jsonb_typeof(study_snapshot -> 'regionCodes') = 'array')
     check (study_snapshot ?& array['id','version','sourceReferenceId','policyReferenceId','propertyCategory','propertyType','regionCodes','validFrom','validUntil','aggregationRule','centralTendency','minimumIncludedSamples','factors']),
-  source_reference_id text not null,
-  policy_reference_id text not null,
+  source_reference_id text not null check (length(trim(source_reference_id)) > 0),
+  policy_reference_id text not null check (length(trim(policy_reference_id)) > 0),
   property_category text not null
     check (property_category in ('urbano', 'rural')),
-  property_type text not null,
+  property_type text not null check (length(trim(property_type)) > 0),
   region_codes text[] not null
     check (cardinality(region_codes) > 0)
     check (array_position(region_codes, '') is null),
@@ -98,7 +98,7 @@ create policy valuation_factor_studies_update
     has_org_permission(organization_id, 'valuation.execute')
     and exists (
       select 1 from public.jobs j
-      where j.id = job_id and j.organization_id = organization_id
+      where j.id = valuation_factor_studies.job_id and j.organization_id = valuation_factor_studies.organization_id
     )
   );
 
@@ -110,6 +110,8 @@ returns trigger
 language plpgsql
 set search_path = public, auth
 as $function$
+declare
+  v_factor jsonb;
 begin
   if tg_op = 'INSERT' then
     if new.status <> 'draft' then
@@ -145,7 +147,7 @@ begin
     if new.confirmed_by is distinct from auth.uid() or new.confirmed_at is null then
       raise exception 'A confirmação exige o profissional autenticado e sua data.';
     end if;
-    if new.snapshot_sha256 !~ '^sha256:[0-9a-f]{64}
+    if new.snapshot_sha256 !~ '^sha256:[0-9a-f]{64}$'
       or new.study_snapshot ->> 'id' is distinct from new.id
       or new.study_snapshot ->> 'version' is distinct from new.version
       or new.study_snapshot ->> 'sourceReferenceId' is distinct from new.source_reference_id
