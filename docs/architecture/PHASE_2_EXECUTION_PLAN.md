@@ -286,3 +286,18 @@ A primeira validação simulada com papel `authenticated` mostrou que o RPC segu
 - GitHub Actions run `52564487151`, commit `80ccc2a2f2437c32cb035c3a2e4038c203b82f3c`: TypeScript aprovado, 40 arquivos/342 testes aprovados e build Vite aprovado.
 
 A migração está aplicada no Supabase e registrada no repositório. A publicação de produção permanece bloqueada pelo limite diário da Vercel descrito em 10.4; por isso, ainda não foi possível executar E2E autenticado na versão nova nem remover o RPC legado após o deploy.
+
+### 10.7. Publicação e retirada do RPC legado — 29/12/2026
+
+**Correção do estado de publicação registrado nas seções 10.4 e 10.5:** a produção foi atualizada depois daquele registro. O domínio `laudoimob.vercel.app` está associado ao deployment Vercel `dpl_B53DhSk2Axwmptv46TRCkm53T3Qw`, estado `READY`, commit `e20848f8e9a16d27cc03cb5e23cf9fad60872594`. A versão publicada de `SuperAdminWorkspace.tsx` chama exclusivamente `get_platform_overview_secure`; não chama o RPC legado.
+
+**RPC legado removido após confirmação da versão publicada:**
+- A função `public.get_platform_overview()` não possuía dependências registradas em `pg_depend`.
+- A migração `20261229171747_drop_legacy_platform_overview_rpc` foi aplicada no projeto Supabase e versionada em `supabase/migrations/20261229171747_drop_legacy_platform_overview_rpc.sql`.
+- Consulta pós-migração em `pg_proc` confirmou que `get_platform_overview()` não existe mais.
+- `get_platform_overview_secure()` permanece como única função de overview, com `SECURITY DEFINER`, `search_path = ''`, execução negada a `anon` e permitida a `authenticated`.
+- Nenhuma tabela, coluna, registro operacional ou objeto de Storage foi removido.
+
+**Validação de código:** o commit `ff6f87be8755d0a0bd05efde4a7334b6f0f1d5b2` passou no GitHub Actions `52572568957`: TypeScript, testes unitários e build de produção aprovados. A alteração desta seção e a migração de retirada do RPC foram feitas depois desse run; o CI precisa ser confirmado novamente no HEAD atual.
+
+**Pendências para encerramento:** E2E autenticado do Super Admin/suporte ainda não executado; a verificação automatizada da Vercel continua sinalizando limite de deployments via API no plano Free; falta a contraprova final dos fluxos preservados e a confirmação do CI no HEAD atual. A Fase 2 permanece EM EXECUÇÃO até essas evidências existirem.
