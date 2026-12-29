@@ -104,7 +104,7 @@ function splitInlineArticleBlocks(line: string): string[] {
     const before = line.slice(0, start).trimEnd();
     const after = line.slice(start + match[0].length).trimStart();
     const number = Number(match[1].replace(/\D/g, ''));
-    const isSentenceBoundary = start === 0 || /[.;:]$/.test(before);
+    const isSentenceBoundary = start === 0 || /[.;:)\]]$/.test(before);
     const isArticleBody =
       after.length > 0 &&
       !/^(?:da|do|de|desta|deste|dos|das|no|na|nos|nas|conforme|referido|referida|inciso|§)\b/i.test(after);
