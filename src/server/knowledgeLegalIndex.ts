@@ -94,7 +94,7 @@ function splitOversizedLegalBlock(block: string, maxChars: number): string[] {
 function splitInlineArticleBlocks(line: string): string[] {
   const marker = /\bArt(?:igo)?\.?\s*(\d+(?:\.\d+)?(?:[ªº°])?(?:-[A-Z])?)(?=[\s.])/g;
   const matches = [...line.matchAll(marker)];
-  if (matches.length < 2) return [line];
+  if (matches.length === 0) return [line];
 
   const boundaries: number[] = [];
   let previousNumber: number | null = null;
@@ -119,7 +119,7 @@ function splitInlineArticleBlocks(line: string): string[] {
     }
   }
 
-  if (boundaries.length < 2) return [line];
+  if (boundaries.length === 0) return [line];
   const blocks: string[] = [];
   for (let index = 0; index < boundaries.length; index += 1) {
     const start = boundaries[index];
