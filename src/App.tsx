@@ -15,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   Users,
+  BrainCircuit,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
@@ -134,13 +135,14 @@ const NAV_ICONS: Record<DesktopNavKey, typeof LayoutDashboard> = {
   operacao: LayoutDashboard,
   configuracoes: Settings,
   admin: ShieldCheck,
+  intelligence: BrainCircuit,
 };
 
 const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard }> =
   DESKTOP_SIDEBAR_ITEMS.map((item) => ({ ...item, key: item.key as NavKey, icon: NAV_ICONS[item.key] }));
 
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> =
-  MOBILE_BOTTOM_ITEMS.map((item) => ({ ...item, key: item.key as MobileNavKey, icon: NAV_ICONS[item.key] as typeof LayoutDashboard }));
+  MOBILE_BOTTOM_ITEMS.map((item) => ({ ...item, key: item.key as MobileNavKey, icon: item.key === 'clients' ? Users : NAV_ICONS[item.key] as typeof LayoutDashboard }));
 
 const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard; group: string }> =
   PLATFORM_NAV_ITEMS.map((item) => ({ ...item, key: item.key as NavKey }));
