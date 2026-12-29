@@ -67,7 +67,7 @@ export function DashboardView({
   const jobsByProfessionalLength = jobsByProfessional.length;
   const upcomingDeadlines = jobs
     .filter((job) => job.dueDate && !['emitido', 'retificado', 'aprovado'].includes(job.status))
-    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .sort((a, b) => String(a.dueDate ?? '').localeCompare(String(b.dueDate ?? '')))
     .slice(0, 5);
 
   const totalJobs = jobs.length;
