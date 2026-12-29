@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { MarketListingCandidate, MarketProviderStatus, MarketSearchCriteria } from '../types/domain.ts';
 import {
-  deduplicateCandidates,
   normalizeAndScoreCandidate,
   summarizeCandidatesCounts,
 } from '../engine/marketResearchEngine.ts';
