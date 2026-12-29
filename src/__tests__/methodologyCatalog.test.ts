@@ -85,6 +85,9 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
       'quantificacao_custo',
     ]);
     expect(METHODOLOGY_MODELS.every((model) => model.methodId in METHOD_APPLICABILITY_MATRIX)).toBe(true);
+    const modelIds = METHODOLOGY_MODELS.map((model) => model.id);
+    const treatmentIds = METHODOLOGY_TREATMENTS.map((treatment) => treatment.id);
+    expect(modelIds.some((id) => treatmentIds.includes(id as never))).toBe(false);
     expect(METHODOLOGY_TREATMENTS.map((item) => item.id)).toContain('inferencia_estatistica');
     expect(METHODOLOGY_CATALOG.some((item) => item.id === ('inferencia_estatistica' as never))).toBe(false);
     expect(AUXILIARY_TECHNIQUES.map((item) => item.id)).toContain('regressao_linear_ols');
