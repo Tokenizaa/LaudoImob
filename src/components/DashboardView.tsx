@@ -36,7 +36,7 @@ interface DashboardViewProps {
   clients: Client[];
   auditLogs: AuditLog[];
   onCreateJob: (modality?: JobModality | null) => void;
-  onNavigate: (target: 'clients' | 'jobs') => void;
+  onNavigate: (target: 'clients') => void;
   onOpenJob: (job: TechnicalJob) => void;
   loadingDemo: boolean;
   demoSeedResult?: DemoSeedResult | null;
