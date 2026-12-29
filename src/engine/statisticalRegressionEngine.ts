@@ -75,7 +75,7 @@ function solveLeastSquares(input: Matrix, target: number[]): { beta: number[]; q
     }
   }
   const r = a.slice(0, n).map((row) => row.slice(0, n));
-  const qty = matVec(transpose(q), target).slice(0, n);
+  const qty = matVec(q, target).slice(0, n);
   const beta = Array(n).fill(0);
   for (let i = n - 1; i >= 0; i--) {
     let value = qty[i];
