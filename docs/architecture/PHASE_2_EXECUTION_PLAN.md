@@ -193,3 +193,37 @@ Pendências para concluir a desmontagem e liberar a base:
 5. Confirmar deploy de produção da versão aprovada.
 
 Nenhuma tabela operacional, documento, arquivo de Storage, biblioteca institucional ou registro de cliente foi apagado.
+
+
+## 9. Auditoria incremental de execução — 29/12/2026
+
+**Estado:** Fase 2 continua EM EXECUÇÃO. Esta atualização registra progresso verificável; não declara encerramento.
+
+### 9.1. Remoção de duplicidades operacionais globais
+
+- Commit `f1ebf1bacb0c10b35fd702a182efe896b01f3ff9`: removidas do tipo de navegação do aplicativo as chaves aposentadas de CRUD global (`platformClients`, `platformProjects`, `platformJobs`, `platformRecords`).
+- Commit `1d7704b4374bba1f396c62028e0edd996a7d21df`: a ficha global da empresa deixou de exibir listas de projetos, clientes e trabalhos técnicos. A consulta desses registros é direcionada ao painel da empresa, por sessão de suporte autorizada e auditada.
+- Commit `34ecbbe89a1f388abc0736f4f1b9c50d6c9de891`: retirados da sidebar desktop os destinos operacionais legados duplicados/inativos (`clients`, `properties`, `jobs`, `documents`), mantendo uma única entrada operacional. A navegação mobile preserva seus cinco destinos já definidos.
+- Commit `af9179e62cfab0528f330c40afdd6960afba0669`: teste de regressão atualizado para exigir uma única entrada operacional e impedir o retorno dos destinos aposentados.
+
+### 9.2. Correção de validação identificada durante a execução
+
+- Commit `998adaa8041d3394db2e5be0058892e4f7530205`: contrato de tipos do resultado RAG passou a reconhecer explicitamente o modo híbrido semântico.
+- Commit `e57882ee8cbed35030be845e10bb40a8b2fc1cb0`: o modo reportado passou a refletir o provedor real — `nvidia_hybrid` para embeddings NVIDIA, `semantic_hybrid` para outro provedor vetorial e fallback lexical/geográfico quando não há embedding.
+
+### 9.3. Evidência automatizada
+
+- GitHub Actions run `52559403065`, commit `e57882ee8cbed35030be845e10bb40a8b2fc1cb0`: TypeScript aprovado, 40 arquivos de teste aprovados, 343 testes aprovados e build Vite de produção concluído.
+- GitHub Actions run `52559963756`, commit `af9179e62cfab0528f330c40afdd6960afba0669`: TypeScript aprovado, 40 arquivos de teste aprovados, 343 testes aprovados e build Vite de produção concluído após a retirada dos destinos legados da sidebar.
+
+### 9.4. Pendências obrigatórias para encerramento
+
+1. Executar E2E autenticado do Super Admin e do acesso de suporte: entrada, tenant selecionado, faixa visível, leitura restrita, mutação administrativa autorizada, auditoria e retorno à gestão global. Os workflows atuais de CI ainda não executam Playwright E2E.
+2. Concluir a contraprova de imports/consumidores e remover serviços, rotas, adaptadores e componentes exclusivos da operação antiga que estejam comprovadamente sem consumidores preservados. Não remover motores ou serviços compartilhados por suposição.
+3. Confirmar que autenticação, RBAC/RLS, suporte, conhecimento, agentes, chat, Academia, rotas públicas, Storage e dashboard empresarial continuam funcionais.
+4. Publicar em produção somente o commit final aprovado e verificar a implantação correspondente.
+5. Atualizar este documento com o SHA final, resultados E2E e identificador/estado do deploy.
+
+**Estado de deploy verificado nesta auditoria:** a última implantação de produção encontrada corresponde ao commit `f1ebf1bacb0c10b35fd702a182efe896b01f3ff9`; não foi encontrada implantação correspondente ao commit mais recente durante esta verificação. Portanto, nenhuma publicação da versão final da Fase 2 está confirmada.
+
+**Proteção de dados:** nenhuma tabela, migration histórica, registro operacional, arquivo ou bucket foi removido por estas alterações.
