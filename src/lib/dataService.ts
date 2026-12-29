@@ -1,3 +1,4 @@
+import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodologyDecision.ts';
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
 import { reconcilePersistedResearchCandidate } from '../engine/marketResearchEngine.ts';
 import type { OnboardingDraft } from './onboarding.ts';
@@ -1246,10 +1247,15 @@ export async function saveCalculation(
   orgId: string,
   jobId: string,
   data: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'>,
-  methodologyDecisionId: string,
+  methodologyDecisionId?: string,
 ): Promise<string> {
-  if (!methodologyDecisionId?.trim()) throw new Error('Cálculo bloqueado: confirme a decisão metodológica profissional antes de registrar.');
   const user = await requireUser();
+  const resolvedMethodologyDecisionId = await requireLatestConfirmedMethodologyDecisionId({
+    organizationId: orgId,
+    jobId,
+    method: data.method,
+    decisionId: methodologyDecisionId,
+  });
   const id = makeId('calc');
   try {
     const client = getSupabaseClient();
@@ -1262,7 +1268,7 @@ export async function saveCalculation(
       job_id: jobId,
       ...row,
       created_by: user.id,
-      methodology_decision_id: methodologyDecisionId,
+      methodology_decision_id: resolvedMethodologyDecisionId,
     });
     if (error) throw error;
     if (typeof data.estimatedValue === 'number' && data.estimatedValue > 0) {
