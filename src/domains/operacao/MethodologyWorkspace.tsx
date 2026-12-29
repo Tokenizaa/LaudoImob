@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ClipboardCheck, FileSearch, LockKeyhole, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { LockKeyhole, X } from 'lucide-react';
 import { Button, Card } from '../../components/ui/DesignSystem';
 import {
   METHODOLOGY_CATALOG,
