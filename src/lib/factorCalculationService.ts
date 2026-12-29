@@ -364,7 +364,9 @@ export async function executeComparativeFactorCalculation(
     input: {
       study,
       subject,
+      propertySnapshot: property,
       selectedSampleIds: input.sampleIds,
+      marketSampleSnapshots: selected,
       samples: engineSamples,
       approvedExclusions: input.approvedExclusions ?? [],
       homogenizationReview: input.homogenizationReview ?? null,
@@ -373,16 +375,27 @@ export async function executeComparativeFactorCalculation(
     humanDecisions,
   };
 
+  const calculationInputValues: CalculationStep['inputValues'] = [
+    { name: 'sample_count', value: engineSamples.length, unit: 'amostras selecionadas' },
+    { name: 'subject_area', value: input.subjectArea, unit: 'm²' },
+    ...engineSamples.flatMap((sample) => [
+      { name: `${sample.code}.transaction_type`, value: sample.transactionType, unit: 'natureza' },
+      { name: `${sample.code}.total_price`, value: sample.totalPrice, unit: 'BRL' },
+      { name: `${sample.code}.area`, value: sample.area, unit: 'm²' },
+      { name: `${sample.code}.unit_price`, value: sample.totalPrice / sample.area, unit: 'BRL/m²' },
+      ...(sample.offerAdjustment ? [{ name: `${sample.code}.offer_factor`, value: sample.offerAdjustment.value, unit: 'coeficiente' }] : []),
+      ...Object.entries(sample.factors).map(([factorId, application]) => application.status === 'applied'
+        ? { name: `${sample.code}.factor.${factorId}`, value: application.value, unit: study.factors.find((factor) => factor.id === factorId)?.unit ?? 'coeficiente' }
+        : { name: `${sample.code}.factor.${factorId}`, value: `not_applicable: ${application.reason}`, unit: 'status/justificativa' }),
+    ]),
+  ];
   const steps: CalculationStep[] = result.formulaTrace.map((trace) => ({
     stepId: `factor-step-${trace.sequence}`,
     sequence: trace.sequence,
     operation: ['unit_price', 'offer_adjustment', 'factor_aggregation', 'homogenization', 'central_tendency', 'total_value'][trace.sequence - 1] ?? 'factor_calculation',
     expression: trace.expression,
     inputRefs: referenceIds,
-    inputValues: [
-      { name: 'sample_count', value: result.estimateStatistics?.count ?? engineSamples.length, unit: 'amostras' },
-      { name: 'subject_area', value: input.subjectArea, unit: 'm²' },
-    ],
+    inputValues: calculationInputValues,
     result: trace.result,
     resultUnit: trace.unit,
     ruleId: `${FACTOR_ENGINE_VERSION}:step-${trace.sequence}`,
