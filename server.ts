@@ -95,6 +95,7 @@ import {
   readinessHealth,
 } from './src/lib/healthChecks.ts';
 import { getSupabasePublicRuntimeConfig } from './src/server/supabaseAdmin.ts';
+import { handleKnowledgeEmbeddingWorker } from './src/server/knowledgeEmbeddingWorker.ts';
 
 dotenv.config();
 
@@ -406,6 +407,7 @@ export interface CreateAppOptions {
 /** Allowed HTTP methods per known API route to emit explicit 405 JSON responses. */
 const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/health': ['GET'],
+  '/api/internal/knowledge-embeddings/process': ['POST'],
   '/api/ai/assist': ['POST'],
   '/api/ai/analyze-template': ['POST'],
   '/api/ai/providers': ['GET', 'POST'],
@@ -1543,6 +1545,9 @@ export async function createApp(options: CreateAppOptions = {}) {
   app.get('/api/agent-documents/admin/status', agentApiAuth, async (_req: Request, res: Response) => {
     await handleDocumentAdminStatus(_req, res);
   });
+
+  // Worker interno global: autenticado por segredo de serviço, sem dependência de sessão/organização.
+  app.post('/api/internal/knowledge-embeddings/process', handleKnowledgeEmbeddingWorker);
 
   // Biblioteca Documental Técnica (acervo global de conhecimento institucional)
   app.get('/api/knowledge/sources', aiAssistAuth, async (req: Request, res: Response) => {
