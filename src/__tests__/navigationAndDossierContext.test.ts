@@ -52,14 +52,17 @@ describe('Arquitetura de navegação BaseTécnica', () => {
     expect(DOSSIER_TABS.map((s) => s.key)).not.toContain('gestao_documental');
   });
 
-  it('organiza a navegação empresarial pela entidade Cliente, com projetos como contexto interno', () => {
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('documents');
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.label.toLowerCase())).toContain(
-      'central de documentos',
-    );
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('clients');
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('properties');
-    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toContain('jobs');
+  it('mantém uma única entrada operacional e remove destinos legados duplicados da sidebar desktop', () => {
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).toEqual([
+      'operacao',
+      'intelligence',
+      'tutorials',
+      'configuracoes',
+    ]);
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('clients');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('properties');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('jobs');
+    expect(DESKTOP_SIDEBAR_ITEMS.map((i) => i.key)).not.toContain('documents');
   });
 
   it('preserva exatamente 5 destinos principais no menu inferior mobile', () => {
