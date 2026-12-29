@@ -18,20 +18,23 @@ type PendingChunk = {
 };
 
 function authorized(req: Request): boolean {
-  // Vercel automation bypass is a server-only secret injected by Vercel and
-  // is also required by the platform's deployment-protection layer.
-  const expected =
-    process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() ||
-    process.env.KNOWLEDGE_WORKER_SECRET?.trim() ||
-    '';
-  const provided =
-    (typeof req.headers['x-vercel-protection-bypass'] === 'string'
+  const expectedCandidates = [
+    process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
+    process.env.KNOWLEDGE_WORKER_SECRET,
+  ].map((value) => value?.trim() ?? '').filter(Boolean);
+  const providedCandidates = [
+    typeof req.headers['x-vercel-protection-bypass'] === 'string'
       ? req.headers['x-vercel-protection-bypass']
-      : req.headers.authorization?.replace(/^Bearer\\s+/i, '') ?? '').trim();
-  if (!expected || !provided) return false;
-  const a = Buffer.from(expected);
-  const b = Buffer.from(provided);
-  return a.length === b.length && timingSafeEqual(a, b);
+      : '',
+    req.headers.authorization?.replace(/^Bearer\\s+/i, '') ?? '',
+  ].map((value) => value.trim()).filter(Boolean);
+  return expectedCandidates.some((expected) =>
+    providedCandidates.some((provided) => {
+      const a = Buffer.from(expected);
+      const b = Buffer.from(provided);
+      return a.length === b.length && timingSafeEqual(a, b);
+    }),
+  );
 }
 
 async function countPending(db: ReturnType<typeof getSupabaseAdminClient>, table: string): Promise<number> {
