@@ -1,0 +1,126 @@
+# Núcleo Técnico do LaudoImob
+
+> Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos cinco módulos técnicos do produto.
+
+- **Status:** arquitetura-base aprovada; implementação e validação técnica ainda pendentes por fase.
+- **Repositório:** `Tokenizaa/LaudoImob`
+- **Escopo:** cinco módulos integrados, com IA como camada transversal de assistência.
+- **Documento-mãe complementar:** [Núcleo Técnico Determinístico](../NUCLEO_TECNICO_DETERMINISTICO.md)
+
+## Objetivo
+
+Construir um núcleo técnico capaz de transformar a biblioteca completa do LaudoImob em conhecimento recuperável e verificável, aplicar critérios metodológicos explícitos, executar cálculos reproduzíveis, produzir laudos/dossiês rastreáveis e impedir emissões tecnicamente inconsistentes.
+
+Não são cinco produtos ou áreas isoladas. São cinco responsabilidades conectadas por contratos de dados e evidências:
+
+1. [Biblioteca de Conhecimento](01-biblioteca-conhecimento.md)
+2. [Catálogo Metodológico](02-catalogo-metodologico.md)
+3. [Motor de Cálculo](03-motor-calculo.md)
+4. [Motor Documental](04-motor-documental.md)
+5. [Quality Gate](05-quality-gate.md)
+
+## Visão de arquitetura
+
+```text
+                       CAMADA TRANSVERSAL DE IA
+       pesquisa | interpretação | recomendação | explicação | agentes
+                                  |
+                                  v
+[1. Biblioteca] ---> [2. Catálogo Metodológico]
+       |                       |
+       | evidências             | método/modelo aprovado
+       v                       v
+[3. Motor de Cálculo] ---> resultados + memória de cálculo
+                                  |
+                                  v
+                         [4. Motor Documental]
+                         blocos + templates + dossiê
+                                  |
+                                  v
+                           [5. Quality Gate]
+                                  |
+                       aprovado / bloqueado
+                                  |
+                                  v
+                     revisão e emissão profissional
+```
+
+A biblioteca também alimenta diretamente o motor documental e o Quality Gate: referências, cláusulas, fontes e evidências devem ser verificáveis em todas as etapas.
+
+## Limites entre os módulos
+
+| Módulo | É responsável por | Não deve fazer |
+|---|---|---|
+| Biblioteca | preservar, classificar, indexar e recuperar fontes | decidir sozinha o método ou inventar conclusões |
+| Catálogo | formalizar critérios de aplicabilidade e requisitos | executar fórmulas ou tratar recomendação da IA como aprovação |
+| Cálculo | validar entradas e executar modelos matemáticos | buscar/inventar dados ou redigir laudo |
+| Documental | compor blocos e versões a partir de dados/evidências | criar fatos sem origem ou liberar emissão |
+| Quality Gate | verificar regras e bloquear inconsistências | corrigir silenciosamente dados ou aceitar justificativa gerada pela IA como validação |
+
+## Fluxo operacional no domínio do produto
+
+A estrutura administrativa continua sendo **Cliente → Projeto → Imóvel → Trabalho técnico**. Os cinco módulos atuam dentro do trabalho técnico, com acesso ao mesmo contexto persistido. Não criar cadastros paralelos por módulo nem bases isoladas por agente.
+
+1. Receber dados do cliente, projeto, imóvel e escopo.
+2. Reunir documentos, fotos, evidências e dados de mercado.
+3. Pesquisar e recuperar fontes da biblioteca.
+4. Qualificar dados e verificar suficiência.
+5. Recomendar método e modelo com justificativa.
+6. Responsável técnico confirma a decisão.
+7. Motor executa cálculo e registra memória.
+8. Motor documental compõe laudo e dossiê.
+9. Quality Gate valida o conjunto.
+10. Responsável revisa e aprova a emissão.
+
+## Contratos comuns
+
+Todos os módulos devem respeitar:
+
+- **Identidade:** cliente, projeto, imóvel e trabalho técnico associados.
+- **Versionamento:** versão do módulo, regra, catálogo, modelo, template e documento.
+- **Proveniência:** origem de todo dado/evidência usada.
+- **Reprodutibilidade:** entradas, parâmetros, saídas e hashes preservados.
+- **Auditoria:** ator, ação, data, justificativa e resultado.
+- **Separação de estados:** rascunho, pendente de revisão, validado, bloqueado e emitido.
+- **Isolamento:** dados de empresas/trabalhos não se misturam; biblioteca técnica global pode ser compartilhada conforme permissões.
+- **Demonstração:** dados fictícios são identificados e nunca contaminam trabalhos reais.
+
+## Papel transversal da IA
+
+A IA pode pesquisar, interpretar documentos, resumir evidências, sugerir classificação, apontar lacunas, recomendar métodos, explicar resultados e produzir rascunhos. Deve sempre indicar as fontes e o estado de confiança.
+
+A IA não pode:
+- criar amostras, transações, documentos ou características inexistentes;
+- substituir a fonte original por um resumo;
+- alterar parâmetros de cálculo sem confirmação e registro;
+- certificar conformidade normativa por conta própria;
+- aprovar Quality Gate, assinar ou emitir laudo;
+- transformar informação extraída em fato confirmado quando exigir revisão.
+
+A execução matemática, as regras de bloqueio, a composição estrutural e as validações são determinísticas.
+
+## Plano de implementação
+
+| Fase | Entrega | Critério de encerramento |
+|---|---|---|
+| 1 | saneamento e validação da biblioteca | fontes classificadas, indexação íntegra e recuperação citável testada |
+| 2 | catálogo metodológico | matriz de aplicabilidade testada e decisões explicáveis |
+| 3 | motor de cálculo | fórmulas auditadas, memória reproduzível e testes independentes |
+| 4 | motor documental | blocos/templates versionados e dossiê rastreável |
+| 5 | Quality Gate e integração | bloqueios efetivos e fluxo ponta a ponta validado |
+
+Cada fase deve terminar com evidências de execução, testes, limitações conhecidas e decisão formal de aceite. Não marcar uma fase como concluída apenas porque o código foi escrito.
+
+## Como evoluir esta documentação
+
+- Alterações de arquitetura: atualizar este índice e o documento do módulo afetado.
+- Nova regra normativa: registrar fonte, edição, cláusula, vigência e revisão técnica.
+- Novo modelo matemático: registrar contrato, hipóteses, unidades, fórmulas, limites, casos de teste e versão.
+- Novo bloco/template: registrar variáveis, origem, obrigatoriedade, condições e testes.
+- Nova regra de bloqueio: registrar severidade, justificativa, cenário de teste e comportamento esperado.
+- Mudança incompatível: criar plano de migração, preservar versões históricas e registrar decisão arquitetural.
+- Não apagar histórico, documentos-fonte ou resultados emitidos.
+
+## Estado atual
+
+Esta documentação descreve o desenho pretendido e os critérios de construção. Os componentes já existentes no código são pontos de partida para auditoria, não evidência automática de conformidade ou conclusão. Consulte o documento de cada módulo para o escopo e critérios específicos.
