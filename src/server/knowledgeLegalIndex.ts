@@ -408,7 +408,9 @@ export async function indexLegalDocumentFile(
           },
         });
         return { chunksIndexed: 0, skippedDuplicate: true };
-      }      await recordLegalProcessingHistory({
+      }
+
+      await recordLegalProcessingHistory({
         execution_id: executionId,
         source_id: source.id,
         document_id: existingId,
