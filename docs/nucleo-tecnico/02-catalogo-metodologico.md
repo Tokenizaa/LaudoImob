@@ -75,7 +75,7 @@ Oferta, transação, referência de custo e evidência documental são naturezas
 
 ## 4. Fontes e governança — subfase 2.2
 
-O modelo `CatalogSourceReference` registra autoridade, emissor, edição, item/cláusula, página, escopo, vigência, estado de verificação, licença, documento e trecho de origem. Critérios normativos também exigem vínculo explícito ao documento e ao trecho da Biblioteca; uma fonte sem essa proveniência não pode ser aprovada. O ciclo de vida `draft → needs_source_validation → reviewed → approved → deprecated` é controlado por transições explícitas; a promoção para `approved` exige revisor, data e fonte validada.
+O modelo `CatalogSourceReference` registra autoridade, emissor, edição, item/cláusula, página, escopo, vigência, estado de verificação, licença, documento e trecho de origem. Todo critério exige vínculo explícito da fonte ao documento e ao trecho da Biblioteca; uma fonte sem essa proveniência não pode ser aprovada. Critérios normativos também exigem edição, item/cláusula, página e data de verificação. O ciclo de vida `draft → needs_source_validation → reviewed → approved → deprecated` é controlado por transições explícitas; a promoção para `approved` exige revisor, data e fonte validada.
 
 A aprovação de um critério exige:
 - ciclo de vida `approved`;
