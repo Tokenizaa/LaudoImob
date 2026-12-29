@@ -92,6 +92,7 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
   const [professionalRegistration, setProfessionalRegistration] = useState('');
   const [rationale, setRationale] = useState('');
   const [conditionsReviewed, setConditionsReviewed] = useState(false);
+  const [normativeBasisAcknowledged, setNormativeBasisAcknowledged] = useState(false);
   const [invalidationReason, setInvalidationReason] = useState('');
   const [revalidationReason, setRevalidationReason] = useState('');
   const [loading, setLoading] = useState(true);
@@ -259,6 +260,7 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
         context,
         evidence,
         criteria: criteria.filter((criterion) => criterion.methodId === selectedCandidate.methodId),
+        normativeBasisAcknowledged,
         jobContextSource: {
           purpose: job.purpose ?? null,
           objective: job.objective ?? null,
@@ -373,7 +375,7 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
                 {criteria.length === 0 && (
                   <div className="flex gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-800 dark:text-amber-200">
                     <LockKeyhole className="mt-0.5 h-5 w-5 shrink-0" />
-                    <div><p className="font-semibold">Confirmação normativa fechada</p><p className="mt-1">Ainda não há critérios aprovados com fontes primárias verificadas, edição, item, página, licença e trecho da Biblioteca. O catálogo pode apontar lacunas, mas não pode liberar uma decisão profissional como conforme.</p></div>
+                    <div><p className="font-semibold">Revisão normativa complementar</p><p className="mt-1">A análise metodológica e a decisão do responsável técnico podem prosseguir. Critérios sem fonte primária verificada permanecem identificados como ressalva e não devem ser apresentados como conformidade normativa comprovada.</p></div>
                   </div>
                 )}
                 <div className="grid gap-3 md:grid-cols-2">
@@ -425,8 +427,9 @@ export function MethodologyWorkspace({ orgId, job, property, professionals, canC
                 <label className="block space-y-1 text-sm"><span className="font-medium text-[var(--text-secondary)]">Justificativa profissional</span><textarea value={rationale} onChange={(event) => setRationale(event.target.value)} rows={3} className="w-full rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-[var(--text-primary)]" placeholder="Registre a análise do contexto, evidências, restrições e motivo da escolha (mínimo 20 caracteres)." /></label>
                 {selectedCandidate?.decisionStatus === 'eligible_with_conditions' && <label className="flex items-start gap-2 text-sm text-[var(--text-secondary)]"><input type="checkbox" checked={conditionsReviewed} onChange={(event) => setConditionsReviewed(event.target.checked)} className="mt-1" />Revisei e aceito explicitamente as condições pendentes.</label>}
                 {!canConfirm && <p className="text-xs text-[var(--text-muted)]">Seu perfil não possui a permissão necessária para confirmar uma metodologia.</p>}
+                <label className="flex items-start gap-2 text-sm text-[var(--text-secondary)]"><input type="checkbox" checked={normativeBasisAcknowledged} onChange={(event) => setNormativeBasisAcknowledged(event.target.checked)} className="mt-1" />Como responsável técnico, reconheço a ressalva de revisão das fontes normativas primárias e assumo a conferência aplicável antes da emissão do laudo.</label>
                 {selectedCandidate && !['eligible', 'eligible_with_conditions'].includes(selectedCandidate.decisionStatus) && <p className="flex items-start gap-2 text-sm text-amber-700 dark:text-amber-300"><LockKeyhole className="mt-0.5 h-4 w-4 shrink-0" />Confirmação bloqueada: este candidato ainda não está elegível. Corrija as lacunas e obtenha fontes verificadas antes de confirmar.</p>}
-                <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-[var(--text-muted)]">Fingerprint do contexto: {selectedCandidate?.contextFingerprint ?? 'indisponível'}</p><Button variant="primary" disabled={!canConfirm || saving || !selectedCandidate || !['eligible', 'eligible_with_conditions'].includes(selectedCandidate.decisionStatus) || rationale.trim().length < 20 || professionalName.trim().length < 3 || professionalCouncil.trim().length < 2 || professionalRegistration.trim().length < 2 || (selectedCandidate.decisionStatus === 'eligible_with_conditions' && !conditionsReviewed)} onClick={() => void confirmDecision()}>{saving ? 'Salvando...' : 'Confirmar metodologia'}</Button></div>
+                <div className="flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-[var(--text-muted)]">Fingerprint do contexto: {selectedCandidate?.contextFingerprint ?? 'indisponível'}</p><Button variant="primary" disabled={!canConfirm || saving || !selectedCandidate || !['eligible', 'eligible_with_conditions'].includes(selectedCandidate.decisionStatus) || rationale.trim().length < 20 || professionalName.trim().length < 3 || professionalCouncil.trim().length < 2 || professionalRegistration.trim().length < 2 || (selectedCandidate.decisionStatus === 'eligible_with_conditions' && !conditionsReviewed) || !normativeBasisAcknowledged} onClick={() => void confirmDecision()}>{saving ? 'Salvando...' : 'Confirmar metodologia'}</Button></div>
               </section>
             </>
           )}
