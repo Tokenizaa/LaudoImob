@@ -1,6 +1,6 @@
 import { fingerprintCalculationInput } from './calculationCore';
 
-export const FACTOR_ENGINE_VERSION = 'comparative-factors/2.0.0';
+export const FACTOR_ENGINE_VERSION = 'comparative-factors/2.1.0';
 
 export type FactorAggregationRule = 'multiplicative' | 'sum_of_deviations';
 export type CentralTendencyRule = 'arithmetic_mean' | 'median';
