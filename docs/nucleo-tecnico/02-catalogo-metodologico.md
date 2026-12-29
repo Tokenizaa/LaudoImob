@@ -2,7 +2,7 @@
 
 [← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
-**Estado:** subfases 2.1–2.8 implementadas; aceite de software aprovado; aceite técnico-normativo bloqueado até validação das fontes primárias e implementação dos motores de custo.  
+**Estado:** 2.1–2.7 implementadas; 2.8 com aceite unitário/integração e E2E público aprovados; E2E integral e aceite técnico-normativo pendentes.  
 **Versão do esquema:** `methodology-catalog/1.1.0`  
 **Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
@@ -134,7 +134,9 @@ O motor atual implementa Comparativo Direto, Evolutivo, Involutivo e Capitaliza�
 
 ## 9. Aceite e limitações — subfase 2.8
 
-A validação final de software aprovou `npm run lint`, 41 arquivos/362 testes e `npm run build`. Um teste transacional no Supabase confirmou que uma decisão invalidada bloqueia o cálculo, um evento de revalidação restaura o uso e uma versão publicada não pode ser alterada. A transação de teste foi revertida.
+A validação aprovou `npm run lint`, 41 arquivos/362 testes e `npm run build`. Os 10 testes E2E de rotas públicas passaram. Um teste transacional no Supabase confirmou que uma decisão invalidada bloqueia o cálculo, um evento de revalidação restaura o uso e uma versão publicada não pode ser alterada. A transação de teste foi revertida.
+
+A suíte E2E completa permanece pendente: os testes autenticados de operação falharam no `beforeEach` ao procurar o botão `Operação`, que não está presente na interface atual, e a execução completa excedeu o limite de 90 s do sandbox. Ainda não há E2E dedicado cobrindo a confirmação profissional até a gravação de cálculo. O check Vercel do commit final falhou por `build-rate-limit`; não há deploy de produção deste conjunto de alterações.
 
 O aceite técnico-normativo continua bloqueado até que os textos primários ABNT de `REQUIRED_PRIMARY_SOURCE_TARGETS` sejam carregados, licenciados e verificados na Biblioteca, com trechos citáveis. Sem isso, não há critérios normativos aprovados e nenhuma recomendação pode ser confirmada como conforme. Os dois motores de custo também permanecem dependência do Módulo 3.
 
