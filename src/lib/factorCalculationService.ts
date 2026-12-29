@@ -120,8 +120,11 @@ export async function saveFactorStudyDraft(
       .eq('id', study.id)
       .eq('organization_id', organizationId)
       .eq('job_id', jobId)
-      .eq('status', 'draft');
+      .eq('status', 'draft')
+      .select('id')
+      .maybeSingle();
     if (error) throw error;
+    if (!data?.id) throw new Error('O rascunho não foi atualizado; ele pode ter sido confirmado por outro profissional.');
   } else {
     const { error } = await client.from('valuation_factor_studies').insert(payload);
     if (error) throw error;
@@ -170,8 +173,8 @@ export async function getConfirmedFactorStudy(
   return study;
 }
 
-function requireSampleInput(sample: MarketSample, studyId: string): FactorEngineInput['samples'][number] {
-  if (sample.factorStudyId !== studyId) throw new Error(`Amostra ${sample.code} não está vinculada ao estudo de fatores selecionado.`);
+function requireSampleInput(sample: MarketSample, study: FactorStudyDefinition): FactorEngineInput['samples'][number] {
+  if (sample.factorStudyId !== study.id) throw new Error(`Amostra ${sample.code} não está vinculada ao estudo de fatores selecionado.`);
   if (!sample.transactionType || !sample.collectionDate || !sample.propertyCategory || !sample.propertyType || !sample.regionCode) {
     throw new Error(`Amostra ${sample.code} não possui natureza, data, tipologia ou região completos.`);
   }
@@ -187,6 +190,8 @@ function requireSampleInput(sample: MarketSample, studyId: string): FactorEngine
     .map((application) => application.sourceReferenceId);
   const sourceReferenceIds = [
     `market-sample:${sample.id}`,
+    study.sourceReferenceId,
+    study.policyReferenceId,
     ...factorSources,
     ...(sample.transactionType === 'oferta' && sample.factorOfferSourceReferenceId ? [sample.factorOfferSourceReferenceId] : []),
   ];
@@ -249,7 +254,7 @@ export async function executeComparativeFactorCalculation(
     if (isDemoSample(sample)) throw new Error(`Amostra de demonstração não pode integrar cálculo real: ${sample.code}`);
     return sample;
   });
-  const engineSamples = selected.map((sample) => requireSampleInput(sample, study.id));
+  const engineSamples = selected.map((sample) => requireSampleInput(sample, study));
   const subject = {
     area: input.subjectArea,
     propertyCategory: property.category,
