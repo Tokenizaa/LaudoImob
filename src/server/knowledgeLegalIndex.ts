@@ -23,6 +23,7 @@ import {
   createLegalIngestionRun,
   documentExistsByLegalSha256,
   getKnowledgeLegalDocument,
+  listKnowledgeLegalChunksByDocument,
   recordLegalProcessingHistory,
   replaceLegalDocumentChunks,
   updateLegalDocumentProcessing,
@@ -314,17 +315,47 @@ export async function indexLegalDocumentFile(
   if (existingId) {
     const existing = await getKnowledgeLegalDocument(existingId);
     if (existing?.status_processamento === 'indexado') {
+      const persistedChunks = await listKnowledgeLegalChunksByDocument(existingId);
+      const embeddingsComplete =
+        persistedChunks.length > 0 &&
+        persistedChunks.every((chunk) =>
+          Array.isArray(chunk.embedding) &&
+          chunk.embedding.length > 0 &&
+          Boolean(chunk.embedding_model),
+        );
+      if (embeddingsComplete) {
+        await recordLegalProcessingHistory({
+          execution_id: executionId,
+          source_id: source.id,
+          document_id: existingId,
+          operacao: 'descoberta',
+          resultado: 'pulado',
+          tentativas: 1,
+          tempo_processamento_ms: Date.now() - t0,
+          metadados: {
+            url: file.url,
+            motivo: 'sha256_ja_indexado_com_embeddings',
+            chunks: persistedChunks.length,
+          },
+        });
+        return { chunksIndexed: 0, skippedDuplicate: true };
+      }
       await recordLegalProcessingHistory({
         execution_id: executionId,
         source_id: source.id,
         document_id: existingId,
-        operacao: 'descoberta',
-        resultado: 'pulado',
+        operacao: 'reprocessamento',
+        resultado: 'aviso',
         tentativas: 1,
         tempo_processamento_ms: Date.now() - t0,
-        metadados: { url: file.url, motivo: 'sha256_ja_indexado' },
+        metadados: {
+          motivo: 'reindexacao_obrigatoria',
+          chunksExistentes: persistedChunks.length,
+          chunksComEmbedding: persistedChunks.filter(
+            (chunk) => Array.isArray(chunk.embedding) && chunk.embedding.length > 0,
+          ).length,
+        },
       });
-      return { chunksIndexed: 0, skippedDuplicate: true };
     }
   }
 
@@ -404,6 +435,16 @@ export async function indexLegalDocumentFile(
     try {
       const texts = chunks.map((c) => c.conteudo);
       const result = await embedTextsInBatches(texts, 'passage', apiKey);
+      if (
+        result.vectors.length !== chunks.length ||
+        result.vectors.some((vector) =>
+          !Array.isArray(vector) ||
+          vector.length === 0 ||
+          vector.some((value) => !Number.isFinite(value)),
+        )
+      ) {
+        throw new Error('A NVIDIA retornou vetores jurídicos incompletos ou inválidos.');
+      }
       vectors = result.vectors;
       embeddingModel = result.model;
       await recordLegalProcessingHistory({
@@ -428,6 +469,28 @@ export async function indexLegalDocumentFile(
         tempo_processamento_ms: Date.now() - t0,
         metadados: { url: file.url },
       });
+    }
+  }
+
+  // Preserva a versão jurídica semântica anterior se a nova chamada NVIDIA falhar.
+  if (!vectors) {
+    const previousChunks = await listKnowledgeLegalChunksByDocument(documentId);
+    const previousHasEmbeddings = previousChunks.some(
+      (chunk) => Array.isArray(chunk.embedding) && chunk.embedding.length > 0,
+    );
+    if (previousHasEmbeddings) {
+      await recordLegalProcessingHistory({
+        execution_id: executionId,
+        source_id: source.id,
+        document_id: documentId,
+        operacao: 'reprocessamento',
+        resultado: 'falha',
+        erro: 'Reprocessamento interrompido para preservar os fragmentos jurídicos e embeddings válidos existentes.',
+        tentativas: 1,
+        tempo_processamento_ms: Date.now() - t0,
+        metadados: { chunksPreservados: previousChunks.length, motivo: 'embedding_novo_indisponivel' },
+      });
+      throw new Error('Embeddings jurídicos indisponíveis. A versão anterior foi preservada.');
     }
   }
 
@@ -491,6 +554,17 @@ async function embedTextsInBatches(
       timeoutMs: EMBED_TIMEOUT_MS,
     });
     allVectors.push(...result.vectors);
+  }
+  const dimensions = allVectors[0]?.length ?? 0;
+  if (
+    allVectors.length !== texts.length ||
+    dimensions === 0 ||
+    allVectors.some((vector) =>
+      vector.length !== dimensions ||
+      vector.some((value) => !Number.isFinite(value)),
+    )
+  ) {
+    throw new Error('Lotes de embeddings jurídicos retornaram quantidade ou dimensão inconsistente.');
   }
   return { model, vectors: allVectors };
 }
