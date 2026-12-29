@@ -1,6 +1,6 @@
 # Núcleo Técnico do LaudoImob
 
-> Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos cinco módulos técnicos do produto.
+> Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos seis módulos técnicos do produto.
 
 - **Status:** Fase 1 concluída tecnicamente; Módulo 2 executado no código, Supabase e CI; Módulo 3 em execução: 3.0 concluída e 3.1 parcialmente implementada (motor comparativo 2.1.0, estudos de fatores versionados, faixa de semelhança documentada, Chauvenet v1.0.0 opcional com hipótese de normalidade explícita, estatística/valor crítico iterativos e decisões profissionais no snapshot); ainda aguarda confirmação da fonte ABNT primária/licenciada, CI da revisão atual, dados reais e execução autenticada ponta a ponta; 3.2 e ondas seguintes permanecem abertas; Módulos 4–5 aguardam execução.
 - **Repositório:** `Tokenizaa/LaudoImob`
@@ -11,7 +11,7 @@
 
 Construir um núcleo técnico capaz de transformar a biblioteca completa do LaudoImob em conhecimento recuperável e verificável, aplicar critérios metodológicos explícitos, executar cálculos reproduzíveis, produzir laudos/dossiês rastreáveis e impedir emissões tecnicamente inconsistentes.
 
-Não são cinco produtos ou áreas isoladas. São cinco responsabilidades conectadas por contratos de dados e evidências:
+Não são cinco produtos ou áreas isoladas. São seis responsabilidades conectadas por contratos de dados e evidências:
 
 1. [Biblioteca de Conhecimento](01-biblioteca-conhecimento.md)
 2. [Catálogo Metodológico](02-catalogo-metodologico.md) — [plano fechado de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
