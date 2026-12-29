@@ -168,7 +168,7 @@ export async function embedTextsWithNvidia(params: {
       redirect: 'error',
       signal: controller.signal,
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {\n      const detail = (await res.text()).slice(0, 1200);\n      throw new Error(`HTTP ${res.status}: ${detail}`);\n    }
     const data = (await res.json()) as {
       data?: Array<{ index?: number; embedding?: number[] }>;
     };
