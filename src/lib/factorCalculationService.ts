@@ -87,7 +87,7 @@ export async function saveFactorStudyDraft(
   if (!study.id.trim() || !study.version.trim()) throw new Error('Estudo de fatores exige identificador e versão.');
   if (!study.sourceReferenceId.trim() || !study.sourceLabel.trim() || !study.policyReferenceId.trim()) throw new Error('Estudo exige rótulo de fonte, referência de origem e política de amostragem.');
   if (!study.propertyType.trim() || study.regionCodes.length === 0 || study.regionCodes.some((code) => !code.trim()) || new Set(study.regionCodes).size !== study.regionCodes.length) throw new Error('Escopo tipológico e regional do estudo é obrigatório e não pode conter códigos duplicados.');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(study.validFrom) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(study.validUntil) || study.validFrom > study.validUntil) throw new Error('Período de validade do estudo é inválido.');
+  if (!/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(study.validFrom) || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(study.validUntil) || study.validFrom > study.validUntil) throw new Error('Período de validade do estudo é inválido.');
   if (!['multiplicative', 'sum_of_deviations'].includes(study.aggregationRule) || !['arithmetic_mean', 'median'].includes(study.centralTendency)) throw new Error('Regra de agregação e tendência central devem ser declaradas explicitamente.');
   if (study.offerAdjustmentOrder !== 'before_factor_aggregation') throw new Error('A ordem do fator de oferta precisa estar explicitamente declarada antes da agregação dos demais fatores.');
   if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 2) throw new Error('Declare um mínimo operacional de amostras igual ou superior a duas observações. Esse número não define grau normativo.');
