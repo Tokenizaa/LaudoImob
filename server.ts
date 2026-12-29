@@ -97,8 +97,8 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
 
-// Non-Gemini provider chain for legacy /api/ai/* endpoints (NVIDIA NIM primary -> fast -> optional custom OpenAI-compatible).
-const LEGACY_AI_PROVIDER_ORDER: AiProviderId[] = [
+// Provider chain retained by the active template analyzer (NVIDIA NIM primary -> fast -> optional custom OpenAI-compatible).
+const TEMPLATE_ANALYSIS_PROVIDER_ORDER: AiProviderId[] = [
   'nvidia_nim_primary',
   'nvidia_nim_fast',
   'custom_openai_compatible',
