@@ -238,6 +238,7 @@ A migração `20261229204500_professional_normative_acknowledgement_gate` e as a
 - **Banco:** migração `20261229204500_professional_normative_acknowledgement_gate` aplicada no projeto Supabase `feokrnmcqfgumlhqdaov`; policy e triggers conferidos após aplicação.
 - **Catálogo persistido:** 1 versão publicada, 6 métodos, 0 critérios, 0 decisões e 0 eventos de negócio. A ausência de critérios foi preservada com transparência, sem seed fictício.
 - **Fluxo profissional:** reconhecimento da ressalva normativa registrado no snapshot; contexto, evidências, conflitos, condições, identidade, empresa/trabalho e estado da decisão continuam validados.
+- **Teste transacional do gate:** decisão sem `normativeBasisAcknowledged` recusada; decisão com ressalva reconhecida e snapshot integral aceita em transação; rollback confirmado e zero linhas de teste remanescentes.
 - **E2E autenticado:** preparado e reservado para localhost na reconciliação final do ciclo, conforme orientação do responsável pelo produto.
 
 **Declaração:** Fase 2 — Catálogo Metodológico — EXECUTADA. O Módulo 2 está implementado, persistido, integrado e coberto pela CI. A revisão de fontes primárias para declarações formais de conformidade ABNT e a execução E2E localhost são atividades posteriores de validação contínua/reconciliação, não bloqueios de execução nem novo aceite do usuário.
