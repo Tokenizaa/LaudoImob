@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalizeCalculationInput, fingerprintCalculationInput, sha256Hex } from '../engine/calculationCore';
+import { canonicalizeCalculationInput, fingerprintCalculationInput, fingerprintCalculationOutput, sha256Hex } from '../engine/calculationCore';
 import { runComparativeFactorEngine } from '../engine/comparativeFactorEngine';
 import { runStatisticalRegressionEngine } from '../engine/statisticalRegressionEngine';
 
@@ -9,6 +9,11 @@ describe('Fase 3.0 — contratos e fingerprint', () => {
   it('canonicalizes object keys independently of insertion order', () => {
     expect(canonicalizeCalculationInput({ b: 2, a: 1 })).toBe(canonicalizeCalculationInput({ a: 1, b: 2 }));
     expect(fingerprintCalculationInput({ b: 2, a: 1 })).toBe(fingerprintCalculationInput({ a: 1, b: 2 }));
+  });
+  it('fingerprints the complete output payload and changes when a persisted result changes', () => {
+    const baseline = fingerprintCalculationOutput({ estimate: 100, steps: [{ sequence: 1, result: 100 }] });
+    expect(baseline).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(fingerprintCalculationOutput({ estimate: 101, steps: [{ sequence: 1, result: 101 }] })).not.toBe(baseline);
   });
   it('matches the published SHA-256 test vector', () => {
     expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
