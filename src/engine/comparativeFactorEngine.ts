@@ -78,6 +78,8 @@ export interface FactorEngineResult {
     rawUnitValue: number;
     offerAdjustedUnitValue: number;
     appliedFactors: Record<string, number>;
+    factorApplications: Record<string, FactorApplication>;
+    offerAdjustment?: { value: number; justification: string; sourceReferenceId: string };
     aggregateFactor: number;
     homogenizedUnitValue: number;
     included: boolean;
@@ -199,8 +201,10 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
 
   const approved = new Map((input.approvedExclusions ?? []).map((entry) => [entry.sampleId, entry]));
   const factorIds = new Set(study.factors.map((factor) => factor.id));
+  const rawUnitValues: number[] = [];
   const originalValues: number[] = [];
   const homogenizedValues: number[] = [];
+  const aggregateFactors: number[] = [];
 
   for (const sample of input.samples) {
     const before = warnings.length;
@@ -280,6 +284,8 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
       rawUnitValue,
       offerAdjustedUnitValue,
       appliedFactors,
+      factorApplications: Object.fromEntries(Object.entries(sample.factors).map(([key, application]) => [key, { ...application }])),
+      offerAdjustment: sample.offerAdjustment ? { ...sample.offerAdjustment } : undefined,
       aggregateFactor,
       homogenizedUnitValue,
       included: !isExcluded,
@@ -287,8 +293,10 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
       sourceReferenceIds: [...sampleRefs].sort(),
     });
     if (!isExcluded) {
+      rawUnitValues.push(rawUnitValue);
       originalValues.push(offerAdjustedUnitValue);
       homogenizedValues.push(homogenizedUnitValue);
+      aggregateFactors.push(aggregateFactor);
     }
   }
 
@@ -313,7 +321,7 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   const estimateUnitValue = study.centralTendency === 'arithmetic_mean' ? mean : medianValue;
   const dispersionReductionPct = original.cv === 0 ? 0 : (original.cv - adjusted.cv) / original.cv * 100;
   let status: FactorEngineResult['status'] = 'calculated';
-  if (adjusted.cv >= original.cv) {
+  if (adjusted.cv > original.cv + 1e-10 || (original.cv > 1e-10 && adjusted.cv >= original.cv - 1e-10)) {
     const review = input.homogenizationReview;
     if (!review?.accepted || !review.reason.trim() || !review.actorId.trim()) {
       status = 'pending_review';
@@ -329,9 +337,9 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     ...input.samples.flatMap((sample) => sample.sourceReferenceIds),
   ])].sort();
   const formulaTrace = [
-    { sequence: 1, expression: 'PUᵢ = preço totalᵢ / áreaᵢ', result: original.mean, unit: 'R$/m² (média antes dos fatores)', sourceReferenceIds },
+    { sequence: 1, expression: 'PUᵢ = preço totalᵢ / áreaᵢ', result: rawUnitValues.reduce((sum, value) => sum + value, 0) / rawUnitValues.length, unit: 'R$/m² (média dos preços unitários originais)', sourceReferenceIds },
     { sequence: 2, expression: 'PUofertaᵢ = PUᵢ × fator de oferta; transação confirmada permanece sem ajuste de oferta', result: original.mean, unit: 'R$/m² (média após ajuste de oferta)', sourceReferenceIds },
-    { sequence: 3, expression: study.aggregationRule === 'multiplicative' ? 'Fconjuntoᵢ = produto dos fatores aplicáveis' : 'Fconjuntoᵢ = 1 + soma(Fⱼ − 1) dos fatores aplicáveis', result: adjusted.mean / original.mean, unit: 'razão entre médias homogeneizada e pré-fatores', sourceReferenceIds },
+    { sequence: 3, expression: study.aggregationRule === 'multiplicative' ? 'Fconjuntoᵢ = produto dos fatores aplicáveis' : 'Fconjuntoᵢ = 1 + soma(Fⱼ − 1) dos fatores aplicáveis', result: aggregateFactors.reduce((sum, value) => sum + value, 0) / aggregateFactors.length, unit: 'média dos fatores conjuntos aplicados', sourceReferenceIds },
     { sequence: 4, expression: 'PUhomᵢ = PUofertaᵢ × Fconjuntoᵢ; avaliar CV antes/depois do conjunto', result: adjusted.cv, unit: '% de coeficiente de variação homogeneizado', sourceReferenceIds },
     { sequence: 5, expression: study.centralTendency === 'arithmetic_mean' ? 'Valor unitário = média aritmética dos PU homogeneizados' : 'Valor unitário = mediana dos PU homogeneizados', result: estimateUnitValue, unit: 'R$/m²', sourceReferenceIds },
     { sequence: 6, expression: 'Valor total = valor unitário × área do imóvel avaliando', result: estimateUnitValue * subject.area, unit: 'BRL', sourceReferenceIds },

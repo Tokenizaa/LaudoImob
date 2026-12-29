@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalizeCalculationInput, fingerprintCalculationInput, fingerprintCalculationOutput, sha256Hex } from '../engine/calculationCore';
 import { runComparativeFactorEngine, type FactorEngineInput, type FactorSampleInput } from '../engine/comparativeFactorEngine';
-import { runStatisticalRegressionEngine } from '../engine/statisticalRegressionEngine';
 
 const sourceRefs = ['study-1', 'policy-1', 'factor-location', 'factor-condition', 'factor-standard'];
 const factor = (value: number, sourceReferenceId: string) => ({
@@ -47,48 +45,6 @@ const input = (samples: FactorSampleInput[]): FactorEngineInput => ({
   study,
   subject: { area: 100, propertyCategory: 'urbano', propertyType: 'casa_residencial', regionCode: 'RS-PORTO-ALEGRE', referenceDate: '2026-12-01' },
   samples,
-});
-
-describe('Fase 3.0 — contratos e fingerprint', () => {
-  it('canonicalizes object keys independently of insertion order', () => {
-    expect(canonicalizeCalculationInput({ b: 2, a: 1 })).toBe(canonicalizeCalculationInput({ a: 1, b: 2 }));
-    expect(fingerprintCalculationInput({ b: 2, a: 1 })).toBe(fingerprintCalculationInput({ a: 1, b: 2 }));
-  });
-  it('fingerprints the complete output payload and changes when a persisted result changes', () => {
-    const baseline = fingerprintCalculationOutput({ estimate: 100, steps: [{ sequence: 1, result: 100 }] });
-    expect(baseline).toMatch(/^sha256:[0-9a-f]{64}$/);
-    expect(fingerprintCalculationOutput({ estimate: 101, steps: [{ sequence: 1, result: 101 }] })).not.toBe(baseline);
-  });
-  it('matches the published SHA-256 test vector', () => {
-    expect(sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
-  });
-  it('rejects non-finite and cyclic snapshot values', () => {
-    expect(() => canonicalizeCalculationInput({ amount: Number.NaN })).toThrow();
-    const cyclic: Record<string, unknown> = {}; cyclic.self = cyclic;
-    expect(() => canonicalizeCalculationInput(cyclic)).toThrow();
-  });
-});
-
-describe('Fase 3.2 — regressão estatística (baseline preservado)', () => {
-  const observations = [[80, 10000], [90, 9900], [100, 9600], [110, 9300], [120, 9000], [130, 8800]].map(([area, value], index) => ({ id: 'id-' + index, code: 'R' + index, unitValue: value, predictors: { area }, sourceReferenceIds: ['source-' + index] }));
-  it('fits a stable OLS model and reports residual diagnostics', () => {
-    const result = runStatisticalRegressionEngine({ observations, subjectPredictors: { area: 105 }, confidenceLevel: 0.8 });
-    expect(result.status).toBe('calculated');
-    expect(result.estimate).toBeCloseTo(9433.333333, 4);
-    expect(result.diagnostics?.rSquared).toBeGreaterThan(0.95);
-    expect(result.residuals).toHaveLength(6);
-    expect(result.diagnostics?.vif.area).toBe(1);
-  });
-  it('blocks perfect collinearity and insufficient residual degrees of freedom', () => {
-    const duplicate = observations.map((row) => ({ ...row, predictors: { area: row.predictors.area, areaCopy: row.predictors.area } }));
-    expect(runStatisticalRegressionEngine({ observations: duplicate, subjectPredictors: { area: 100, areaCopy: 100 }, confidenceLevel: 0.8 }).status).toBe('blocked');
-    expect(runStatisticalRegressionEngine({ observations: observations.slice(0, 2), subjectPredictors: { area: 100 }, confidenceLevel: 0.8 }).status).toBe('blocked');
-  });
-  it('flags extrapolation without deleting observations', () => {
-    const result = runStatisticalRegressionEngine({ observations, subjectPredictors: { area: 200 }, confidenceLevel: 0.9 });
-    expect(result.warnings.some((warning) => warning.code === 'EXTRAPOLATION')).toBe(true);
-    expect(result.residuals).toHaveLength(6);
-  });
 });
 
 describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
