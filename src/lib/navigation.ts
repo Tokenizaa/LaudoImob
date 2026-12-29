@@ -26,7 +26,6 @@ export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: s
   { key: 'intelligence', label: 'Central de Inteligência' },
   { key: 'tutorials', label: 'Academia' },
   { key: 'configuracoes', label: 'Configurações' },
-  { key: 'admin', label: 'Administração', group: 'ADMIN' },
 ];
 
 export const MOBILE_BOTTOM_ITEMS: ReadonlyArray<{ key: MobileNavKey; shortLabel: string }> = [

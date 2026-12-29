@@ -1086,21 +1086,6 @@ export default function App() {
                     </button>
                   );
                 }
-                if (item.key === 'admin') {
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => navigateTo('admin')}
-                      className={`w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] font-medium transition-colors cursor-pointer ${
-                        isActive ? 'bg-[var(--bg-sidebar-active)] text-[var(--text-sidebar-active)]' : 'text-[var(--text-sidebar)] hover:bg-[var(--bg-sidebar-hover)]'
-                      }`}
-                    >
-                      <Icon className="h-4 w-4 shrink-0" />
-                      <span className="flex-1 text-left">Administração</span>
-                    </button>
-                  );
-                }
                 if (item.key === 'tutorials') {
                   return (
                     <div key={item.key} className="space-y-0.5">
