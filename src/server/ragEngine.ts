@@ -6,7 +6,7 @@ import type {
 } from '../types/domain.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
-export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-8b';
+export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/llama-nemotron-embed-vl-1b-v2';
 export const DEFAULT_NVIDIA_RERANK_MODEL = 'nvidia/nemotron-3.5-rerank-8b';
 export const DEFAULT_NVIDIA_EMBED_URL = 'https://integrate.api.nvidia.com/v1/embeddings';
 export const DEFAULT_NVIDIA_RERANK_URL =
@@ -136,7 +136,7 @@ export function buildRagTextForRecord(rec: RagInputRecord): string {
 }
 
 /**
- * Geração real de embeddings via NVIDIA NIM (`nvidia/nemotron-3.5-embed-8b`).
+ * Geração real de embeddings via NVIDIA NeMo Retriever (`llama-nemotron-embed-vl-1b-v2`).
  */
 export async function embedTextsWithNvidia(params: {
   texts: string[];
@@ -165,7 +165,6 @@ export async function embedTextsWithNvidia(params: {
         model,
         input: params.texts.map((text) => text.slice(0, 2000)),
         ...(model === 'baai/bge-m3' ? {} : { input_type: params.inputType }),
-        ...(model === 'nvidia/nemotron-3.5-embed-8b' ? { dimensions: 2048 } : {}),
         encoding_format: 'float',
         truncate: 'END',
       }),
