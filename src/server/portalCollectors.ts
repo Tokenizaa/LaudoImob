@@ -669,9 +669,6 @@ export async function collectNationalPortalListings(
   });
   return { listings, providers };
 }
-, '(', ')', '|', '[', ']', '{', '}', '\\']);
-  return Array.from(value).map((character) => special.has(character) ? '\\' + character : character).join('');
-}
 
 export async function robotsAllows(url: URL): Promise<boolean> {
   const robotsUrl = new URL('/robots.txt', url.origin);
