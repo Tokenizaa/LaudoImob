@@ -31,6 +31,7 @@ import {
   handleKnowledgeCrawlRun,
   handleKnowledgeCrawlStatus,
   handleReindexDocument,
+  handleKnowledgeReindexStatus,
   handleDeleteKnowledgeDocument,
 } from './src/server/knowledgeApiHandlers.ts';
 import {
@@ -46,6 +47,7 @@ import {
   handleLegalCrawlRun,
   handleLegalCrawlStatus,
   handleReindexLegalDocument,
+  handleKnowledgeLegalReindexStatus,
   handleDeleteKnowledgeLegalDocument,
 } from './src/server/knowledgeLegalApiHandlers.ts';
 import {
@@ -431,6 +433,7 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/knowledge/sources': ['GET', 'POST'],
   '/api/knowledge/sources/:sourceId': ['PATCH'],
   '/api/knowledge/documents': ['GET'],
+  '/api/knowledge/reindex-status': ['GET'],
   '/api/knowledge/documents/:documentId': ['GET', 'DELETE'],
   '/api/knowledge/documents/:documentId/signed-url': ['GET'],
   '/api/knowledge/search': ['POST'],
@@ -440,6 +443,7 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/legal/sources': ['GET', 'POST'],
   '/api/legal/sources/:sourceId': ['PATCH'],
   '/api/legal/documents': ['GET'],
+  '/api/legal/reindex-status': ['GET'],
   '/api/legal/documents/:documentId': ['GET', 'DELETE'],
   '/api/legal/documents/:documentId/versions': ['GET'],
   '/api/legal/documents/:documentId/signed-url': ['GET'],
@@ -1553,6 +1557,9 @@ export async function createApp(options: CreateAppOptions = {}) {
   app.get('/api/knowledge/documents', aiAssistAuth, async (req: Request, res: Response) => {
     await handleListKnowledgeDocuments(req, res);
   });
+  app.get('/api/knowledge/reindex-status', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleKnowledgeReindexStatus(req, res);
+  });
   app.get('/api/knowledge/documents/:documentId', aiAssistAuth, async (req: Request, res: Response) => {
     await handleGetKnowledgeDocument(req, res);
   });
@@ -1587,6 +1594,9 @@ export async function createApp(options: CreateAppOptions = {}) {
   });
   app.get('/api/legal/documents', aiAssistAuth, async (req: Request, res: Response) => {
     await handleListKnowledgeLegalDocuments(req, res);
+  });
+  app.get('/api/legal/reindex-status', aiAssistAuth, async (req: Request, res: Response) => {
+    await handleKnowledgeLegalReindexStatus(req, res);
   });
   app.get('/api/legal/documents/:documentId', aiAssistAuth, async (req: Request, res: Response) => {
     await handleGetKnowledgeLegalDocument(req, res);

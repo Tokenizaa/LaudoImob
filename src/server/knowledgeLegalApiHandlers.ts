@@ -19,6 +19,7 @@ import {
   getKnowledgeLegalSource,
   getLegalIngestionRun,
   listKnowledgeLegalDocuments,
+  listKnowledgeLegalChunksByDocument,
   listKnowledgeLegalSources,
   listLegalDocumentVersions,
   listLegalProcessingHistory,
@@ -178,6 +179,62 @@ export async function handleListKnowledgeLegalDocuments(
   } catch (error: unknown) {
     console.error('Erro ao listar documentos jurídicos:', error);
     res.status(500).json({ error: 'Falha ao listar documentos da biblioteca jurídica.' });
+  }
+}
+
+export async function handleKnowledgeLegalReindexStatus(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
+  const admin = requireAdminResponse(authCtx);
+  if (!admin.ok) {
+    res.status(admin.status).json({ error: admin.error });
+    return;
+  }
+  try {
+    const documents = await listKnowledgeLegalDocuments({ limit: 500 });
+    const pending: Array<{
+      id: string;
+      titulo: string;
+      instituicao?: string;
+      status: string;
+      chunks: number;
+      chunksComEmbedding: number;
+    }> = [];
+
+    for (const document of documents) {
+      const status = String((document as any).statusProcessamento ?? (document as any).status_processamento ?? '');
+      if (!['indexado', 'baixado', 'processado'].includes(status)) continue;
+      const chunks = await listKnowledgeLegalChunksByDocument(document.id);
+      const chunksComEmbedding = chunks.filter(
+        (chunk) => Array.isArray(chunk.embedding) && chunk.embedding.length > 0 && Boolean(chunk.embeddingModel),
+      ).length;
+      if (chunks.length === 0 || chunksComEmbedding !== chunks.length || status !== 'indexado') {
+        pending.push({
+          id: document.id,
+          titulo: document.titulo,
+          instituicao: document.autor_orgao ?? undefined,
+          status,
+          chunks: chunks.length,
+          chunksComEmbedding,
+        });
+      }
+    }
+
+    res.json({
+      library: 'legal',
+      totalEligible: documents.filter((document) =>
+        ['indexado', 'baixado', 'processado'].includes(
+          String((document as any).statusProcessamento ?? (document as any).status_processamento ?? ''),
+        ),
+      ).length,
+      pendingCount: pending.length,
+      pending,
+    });
+  } catch (error: unknown) {
+    console.error('Erro ao consultar pendências de indexação jurídica:', error);
+    res.status(500).json({ error: 'Falha ao consultar pendências da biblioteca jurídica.' });
   }
 }
 

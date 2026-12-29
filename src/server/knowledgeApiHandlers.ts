@@ -20,6 +20,7 @@ import {
   getKnowledgeDocumentWithChunks,
   getKnowledgeSource,
   listKnowledgeDocuments,
+  listKnowledgeChunksByDocument,
   listKnowledgeSources,
   listProcessingHistory,
   recordProcessingHistory,
@@ -174,6 +175,62 @@ export async function handleListKnowledgeDocuments(
   } catch (error: unknown) {
     console.error('Erro ao listar documentos da biblioteca:', error);
     res.status(500).json({ error: 'Falha ao listar documentos da biblioteca documental.' });
+  }
+}
+
+export async function handleKnowledgeReindexStatus(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
+  const admin = requireAdminResponse(authCtx);
+  if (!admin.ok) {
+    res.status(admin.status).json({ error: admin.error });
+    return;
+  }
+  try {
+    const documents = await listKnowledgeDocuments({ limit: 500 });
+    const pending: Array<{
+      id: string;
+      titulo: string;
+      instituicao?: string;
+      status: string;
+      chunks: number;
+      chunksComEmbedding: number;
+    }> = [];
+
+    for (const document of documents) {
+      const status = String((document as any).statusProcessamento ?? (document as any).status_processamento ?? '');
+      if (!['indexado', 'baixado', 'processado'].includes(status)) continue;
+      const chunks = await listKnowledgeChunksByDocument(document.id);
+      const chunksComEmbedding = chunks.filter(
+        (chunk) => Array.isArray(chunk.embedding) && chunk.embedding.length > 0 && Boolean(chunk.embeddingModel),
+      ).length;
+      if (chunks.length === 0 || chunksComEmbedding !== chunks.length || status !== 'indexado') {
+        pending.push({
+          id: document.id,
+          titulo: document.titulo,
+          instituicao: document.instituicao ?? undefined,
+          status,
+          chunks: chunks.length,
+          chunksComEmbedding,
+        });
+      }
+    }
+
+    res.json({
+      library: 'technical',
+      totalEligible: documents.filter((document) =>
+        ['indexado', 'baixado', 'processado'].includes(
+          String((document as any).statusProcessamento ?? (document as any).status_processamento ?? ''),
+        ),
+      ).length,
+      pendingCount: pending.length,
+      pending,
+    });
+  } catch (error: unknown) {
+    console.error('Erro ao consultar pendências de indexação técnica:', error);
+    res.status(500).json({ error: 'Falha ao consultar pendências da biblioteca técnica.' });
   }
 }
 
