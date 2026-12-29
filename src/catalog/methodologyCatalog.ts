@@ -591,7 +591,13 @@ export function evaluateMethodologyCandidate(
     stableSerialize(a).localeCompare(stableSerialize(b)),
   );
   const criteriaEvaluations = sortedCriteria.map((criterion) => evaluateCriterionRule(criterion, context, sortedEvidence));
-  const conflicts = detectCriterionConflicts(criteriaEvaluations, applicableCriteria);
+  const duplicateCriterionIds = [...new Set(sortedCriteria
+    .filter((criterion, index) => index > 0 && criterion.criterionId === sortedCriteria[index - 1].criterionId)
+    .map((criterion) => criterion.criterionId))];
+  const conflicts = [...new Set([
+    ...detectCriterionConflicts(criteriaEvaluations, sortedCriteria),
+    ...duplicateCriterionIds.map((criterionId) => `Identificador de critério duplicado: ${criterionId}.`),
+  ])].sort();
   const pendingEvidence = criteriaEvaluations
     .filter((item) => item.status === 'pending_source')
     .map((item) => `Critério ${item.criterionId}: fonte/estado de aprovação pendente.`);
@@ -624,10 +630,10 @@ export function evaluateMethodologyCandidate(
   const hasIncompleteEvidence = missingEvidence.length > 0 || unknownEvidence.length > 0 || conflictingEvidence.length > 0 || notApplicableEvidence.length > 0;
 
   let decisionStatus: CatalogDecisionStatus;
-  if (objectiveMismatch || notApplicableCriteria.length > 0) {
-    decisionStatus = 'not_applicable';
-  } else if (failedBlockers.length > 0) {
+  if (failedBlockers.length > 0) {
     decisionStatus = 'blocked';
+  } else if (objectiveMismatch || notApplicableCriteria.length > 0) {
+    decisionStatus = 'not_applicable';
   } else if (conflicts.length > 0 || hasUnknownCriteria || missingContext.length > 0 || hasIncompleteEvidence || pendingEvidence.length > 0) {
     decisionStatus = 'insufficient_evidence';
   } else if (failedConditions.length > 0) {
