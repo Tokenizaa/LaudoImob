@@ -178,6 +178,16 @@ export async function embedTextsWithNvidia(params: {
     if (vectors.length !== params.texts.length) {
       throw new Error('Quantidade de embeddings divergente da entrada.');
     }
+    const dimensions = vectors[0]?.length ?? 0;
+    if (
+      dimensions === 0 ||
+      vectors.some((vector) =>
+        vector.length !== dimensions ||
+        vector.some((value) => !Number.isFinite(value)),
+      )
+    ) {
+      throw new Error('A resposta NVIDIA contém vetores vazios, dimensões inconsistentes ou valores não finitos.');
+    }
     return { model, vectors };
   } finally {
     clearTimeout(timer);
