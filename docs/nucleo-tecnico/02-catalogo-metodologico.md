@@ -219,3 +219,21 @@ O Motor de Cálculo deve rejeitar contrato ausente, incompatível, desatualizado
 ## 12. Fora de escopo
 
 O catálogo não calcula valor/custo, não faz pesquisa de mercado, não classifica automaticamente grau de fundamentação ou precisão, não redige laudo e não autoriza emissão.
+
+
+## 13. Implementação inicial no repositório
+
+A primeira implementação tipada está em `src/catalog/methodologyCatalog.ts`, com testes em `src/__tests__/methodologyCatalog.test.ts`.
+
+Ela estabelece:
+- IDs estáveis para os seis métodos catalogados;
+- separação de objetivo, método, modelo e tratamento;
+- lista própria de técnicas de análise de viabilidade econômica;
+- versão explícita do catálogo;
+- checklist de evidências por método;
+- verificação conservadora de completude do contexto;
+- estado `insufficient_evidence` enquanto não houver critérios de aplicabilidade aprovados.
+
+Essa implementação **não** substitui o tipo legado `ValuationMethod` nem altera o motor de cálculo existente. A ampliação do contrato legado deve ocorrer na migração coordenada dos domínios, evitando quebra de trabalhos e cálculos existentes. Também não há ainda persistência de decisões, editor de critérios, regras aprovadas ou integração de interface; esses itens permanecem como entregas posteriores desta fase.
+
+**Validação CI:** a execução disparada pelos commits desta entrega chegou à validação TypeScript e falhou em erro preexistente fora dos arquivos desta implementação: `src/server/ragEngine.ts:608`, incompatibilidade entre `semantic_hybrid` e o tipo permitido `lexical_spatial_fallback | nvidia_hybrid`. Por isso, a etapa de testes unitários e build foi ignorada pelo workflow. A falha não foi corrigida aqui para manter o escopo do trabalho separado da Fase 1.
