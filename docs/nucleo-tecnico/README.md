@@ -2,7 +2,7 @@
 
 > Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos cinco módulos técnicos do produto.
 
-- **Status:** Fase 1 concluída tecnicamente; Módulo 2 implementado e validado por CI, com E2E local e fontes normativas primárias pendentes; Módulos 3–5 aguardam execução.
+- **Status:** Fase 1 concluída tecnicamente; Módulo 2 concluído e executado no código, Supabase e CI; reconciliação E2E localhost reservada ao encerramento do ciclo; Módulos 3–5 aguardam execução.
 - **Repositório:** `Tokenizaa/LaudoImob`
 - **Escopo:** cinco módulos integrados, com IA como camada transversal de assistência.
 - **Documento-mãe complementar:** [Núcleo Técnico Determinístico](../NUCLEO_TECNICO_DETERMINISTICO.md)
