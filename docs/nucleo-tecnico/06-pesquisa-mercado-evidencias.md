@@ -215,6 +215,17 @@ Já implementado para suportar a validação da Fase 3:
 - verificação de permissão e vínculo do imóvel no endpoint de pesquisa;
 - migration aplicada no Supabase do projeto.
 
-**Evidência automatizada:** [GitHub Actions 52637424502](https://github.com/Tokenizaa/LaudoImob/actions/runs/52637424502), com TypeScript, 44 arquivos/396 testes e build aprovados.
+**Evidência automatizada:** [GitHub Actions 52638732679](https://github.com/Tokenizaa/LaudoImob/actions/runs/52638732679), com TypeScript, 44 arquivos/397 testes e build aprovados.
 
 **Ainda pendente:** pesquisa real executada em sessão autenticada, persistência demonstrada por leitura autenticada, revisão profissional e incorporação controlada. Os 27 candidatos existentes permanecem sem promoção e nenhuma amostra foi criada automaticamente. A aprovação do CI não substitui a prova operacional.
+
+
+### Fonte pública confirmada durante a 3.P
+
+O portal Chaves na Mão documenta, nos metadados de páginas de anúncio, o endpoint de busca `https://www.chavesnamao.com.br/.well-known/search?q={consulta}` e orienta seu uso para descobrir anúncios ativos em vez de rastrear páginas de busca. Uma consulta de teste em Porto Alegre retornou 15 ofertas com URL, preço, bairro/município, tipologia e características. O adaptador correspondente foi implementado em `src/server/portalCollectors.ts` e possui teste de parser.
+
+A página individual consultada também mostrou uma divergência real: texto indicando imóvel indisponível e JSON-LD indicando `InStock`; além disso, a metragem não identificava a natureza da área. Por isso, o adaptador mantém `areaType = nao_identificada` e exige revisão. A existência do endpoint e seu formato foram confirmados; os termos/licença de reutilização em escala ainda precisam ser formalmente verificados.
+
+### Bloqueio de publicação
+
+A correção de importações ESM sem extensão foi aplicada na `main` após a verificação do endpoint de prontidão retornar `BOOTSTRAP_FAILED`. O deployment de produção da revisão ainda não pôde ser criado: a API Vercel respondeu HTTP 402 com limite `api-deployments-free-per-day` e janela de 24 horas. O deployment ativo ainda precisa receber essa correção e passar pela verificação de prontidão antes de qualquer teste E2E autenticado.
