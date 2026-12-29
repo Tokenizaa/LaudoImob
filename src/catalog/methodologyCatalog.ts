@@ -443,14 +443,14 @@ export function validateCriterionForApproval(criterion: ApplicabilityCriterion):
     if (source.verificationStatus !== 'verified') reasons.push(`Fonte ${source.sourceId}: verificação não concluída.`);
     if (source.licenseStatus !== 'cleared') reasons.push(`Fonte ${source.sourceId}: licença/condição de uso não liberada.`);
     if (!source.scope.trim()) reasons.push(`Fonte ${source.sourceId}: escopo não declarado.`);
+    if (!source.documentId?.trim()) reasons.push(`Fonte ${source.sourceId}: documento de origem da Biblioteca não vinculado.`);
+    if (!source.excerptId?.trim()) reasons.push(`Fonte ${source.sourceId}: trecho/página de origem da Biblioteca não vinculado.`);
     if (criterion.kind === 'normative') {
       if (source.authority !== 'primary_normative') reasons.push(`Fonte ${source.sourceId}: critério normativo exige fonte primária normativa.`);
       if (!source.edition?.trim()) reasons.push(`Fonte ${source.sourceId}: edição não identificada.`);
       if (!source.clauseOrItem?.trim()) reasons.push(`Fonte ${source.sourceId}: item/cláusula não localizado.`);
       if (!source.page?.trim()) reasons.push(`Fonte ${source.sourceId}: página não localizada.`);
       if (!source.verifiedAt?.trim()) reasons.push(`Fonte ${source.sourceId}: data da verificação ausente.`);
-      if (!source.documentId?.trim()) reasons.push(`Fonte ${source.sourceId}: documento de origem da Biblioteca não vinculado.`);
-      if (!source.excerptId?.trim()) reasons.push(`Fonte ${source.sourceId}: trecho/página de origem da Biblioteca não vinculado.`);
     }
   }
   if (criterion.lifecycle === 'deprecated') reasons.push('Critério obsoleto não pode ser aprovado.');
