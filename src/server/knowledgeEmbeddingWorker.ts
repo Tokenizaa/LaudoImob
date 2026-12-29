@@ -27,11 +27,9 @@ function authorized(req: Request): boolean {
 }
 
 async function countPending(db: ReturnType<typeof getSupabaseAdminClient>, table: string): Promise<number> {
-  const relation = table === 'knowledge_document_chunks' ? 'knowledge_documents' : 'knowledge_legal_documents';
   const { count, error } = await db
     .from(table)
-    .select(`id,${relation}!inner(status_processamento)`, { count: 'exact', head: true })
-    .in(`${relation}.status_processamento`, ELIGIBLE_STATUSES)
+    .select('id', { count: 'exact', head: true })
     .or('embedding.is.null,embedding_model.is.null');
   if (error) throw new Error(`Falha ao contar pendências em ${table}: ${error.message}`);
   return count ?? 0;
