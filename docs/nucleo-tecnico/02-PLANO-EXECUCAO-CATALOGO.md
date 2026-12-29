@@ -2,7 +2,7 @@
 
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
-**Estado:** IMPLEMENTAÇÃO 2.1–2.8 E ACEITE DE SOFTWARE APROVADOS; aceite técnico-normativo pendente de fontes primárias verificadas  
+**Estado:** 2.1–2.7 IMPLEMENTADAS; 2.8 COM ACEITE AUTOMATIZADO PARCIAL; E2E INTEGRAL E ACEITE TÉCNICO-NORMATIVO PENDENTES  
 **Versão do contrato:** `methodology-catalog/1.1.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
@@ -107,14 +107,17 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 ### 2.8 — Testes ponta a ponta, aceite e encerramento
 
-**Estado:** ACEITE DE SOFTWARE APROVADO; aceite técnico-normativo pendente.  
+**Estado:** ACEITE UNITÁRIO/INTEGRAÇÃO E E2E PÚBLICO APROVADOS; E2E INTEGRAL E ACEITE TÉCNICO-NORMATIVO PENDENTES.  
 **Entregas**
 - Testes de decisão profissional, condições, identidade, compatibilidade e bloqueio de cálculo.
 - Auditoria das rotas de agentes atualizada para exigir decisão confirmada.
 - Teste transacional executado no Supabase: decisão invalidada bloqueia cálculo; evento de revalidação restaura o uso; tentativa de alterar versão publicada é recusada. A transação foi revertida após o teste.
-- `npm run lint`, suíte completa e `npm run build` aprovados.
+- `npm run lint`, 41 arquivos/362 testes e `npm run build` aprovados.
+- 10/10 testes E2E das rotas públicas passaram.
+- A suíte E2E completa não foi aceita: a execução foi interrompida pelo limite de 90 s do sandbox e os testes de operação falharam no `beforeEach` ao procurar o botão `Operação`, ausente na interface atual. A cobertura autenticada de decisão/cálculo ainda precisa de E2E dedicado.
+- O check Vercel do commit final falhou por `build-rate-limit`; não há deploy de produção desse conjunto de commits.
 
-**Gate 2.8:** aceite de software concluído. O aceite técnico-normativo final permanece condicionado à carga, licença e verificação das fontes primárias ABNT listadas em `REQUIRED_PRIMARY_SOURCE_TARGETS`, e à futura implementação dos métodos de custo no Módulo 3.
+**Gate 2.8:** aceite unitário/integração e E2E público aprovados; aceite integral permanece aberto até corrigir/atualizar a suíte E2E autenticada, testar o fluxo profissional de ponta a ponta e resolver a dependência externa de fontes normativas ABNT.
 
 ## 4. Matriz de rastreabilidade
 
