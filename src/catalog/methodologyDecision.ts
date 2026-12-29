@@ -97,3 +97,11 @@ export function isMethodologyDecisionCompatible(input: {
     && input.decision.decision_status === 'confirmed'
     && ['eligible', 'eligible_with_conditions'].includes(input.decision.candidate_status);
 }
+
+
+/** The caller must pass the latest event ordered by created_at DESC, id DESC. */
+export function isLatestMethodologyDecisionInvalidated(
+  latestEvent: { event_type: string } | null | undefined,
+): boolean {
+  return latestEvent?.event_type === 'invalidated';
+}
