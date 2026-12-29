@@ -140,7 +140,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 | 2.5 Decisão profissional | CONCLUÍDA COMO FLUXO FAIL-CLOSED | `src/catalog/methodologyDecision.ts`; validação, snapshot, responsável, confirmação e eventos de invalidação/revalidação | confirmação bloqueada sem candidato elegível |
 | 2.6 Persistência/RLS | CONCLUÍDA | cinco tabelas, catálogo global publicado, decisões/eventos append-only, RLS e triggers de imutabilidade | seis métodos persistidos; zero critério normativo aprovado |
 | 2.7 Integração Cálculo | CONCLUÍDA COM LIMITES EXPLÍCITOS | `methodology_decision_id`, verificação server-side e trigger PostgreSQL | quatro métodos integrados; métodos de custo recusados até existir motor |
-| 2.8 Aceite final | ACEITE DE SOFTWARE APROVADO | 41 arquivos de teste; 363 testes; lint/build e teste transacional Supabase | aceite normativo pendente de fontes primárias e motores de custo |
+| 2.8 Aceite final | ACEITE AUTOMATIZADO PARCIAL — E2E INTEGRAL PENDENTE | 41 arquivos/363 testes; lint/build, teste transacional Supabase e 10 E2E públicos | suíte E2E autenticada pendente; aceite normativo depende de fontes primárias e motores de custo |
 
 ## 6. Critério de atualização
 
@@ -159,11 +159,13 @@ Validação executada em sandbox Vercel isolado, com `git pull --ff-only origin 
 |---|---|
 | `npm run lint` (`tsc --noEmit`) | APROVADO |
 | `npm test -- --reporter=dot` | 41 arquivos; 363 testes aprovados; 0 falhas |
+| `npx playwright test tests/e2e/public-routes.spec.ts --workers=1` | 10 E2E públicos aprovados |
+| Suíte Playwright completa | PENDENTE: testes autenticados de operação falham no `beforeEach` ao procurar botão `Operação` ausente; execução integral excedeu 90 s do sandbox |
 | `npm run build` | APROVADO |
 | Teste transacional no Supabase | APROVADO: bloqueio de decisão invalidada, revalidação e imutabilidade do catálogo |
 | RLS | cinco tabelas com RLS habilitada; políticas de leitura/escrita por empresa verificadas no catálogo do PostgreSQL |
 
-O build reportou aviso não bloqueante de chunk acima de 500 kB. GitHub Actions: https://github.com/Tokenizaa/LaudoImob/actions/runs/52575056211 (sucesso no commit `e266e087638dd137e9615a6014486a748f68bac8`). Não foi realizado deploy de produção nesta validação.
+O build reportou aviso não bloqueante de chunk acima de 500 kB. GitHub Actions: https://github.com/Tokenizaa/LaudoImob/actions/runs/52575056211 (sucesso no commit `e266e087638dd137e9615a6014486a748f68bac8`). O check Vercel falhou por `build-rate-limit`; não foi realizado deploy de produção deste conjunto de alterações.
 
 **Limitações externas ainda abertas**
 - Os textos primários ABNT listados em `REQUIRED_PRIMARY_SOURCE_TARGETS` não foram carregados/licenciados/verificados; por isso não existe critério normativo aprovado e nenhum candidato pode ser confirmado apenas com o catálogo atual.
