@@ -1,4 +1,5 @@
 import type {
+  MarketAreaType,
   MarketImage,
   MarketProviderExecutionResult,
   MarketSearchCriteria,
@@ -176,6 +177,16 @@ function buildMarketImages(html: string, jsonLd: Record<string, any>[], listingU
   return images;
 }
 
+function classifyAreaType(label: unknown): MarketAreaType {
+  const text = normalizeText(typeof label === 'string' ? label : '');
+  if (/area privativa|privativa/.test(text)) return 'privativa';
+  if (/area util|util/.test(text)) return 'util';
+  if (/area construida|construida|floor size/.test(text)) return 'construida';
+  if (/area terreno|terreno|land area/.test(text)) return 'terreno';
+  if (/area total|total area/.test(text)) return 'total';
+  return 'nao_identificada';
+}
+
 function firstObject(objects: Record<string, any>[]): Record<string, any> | undefined {
   return objects.find((item) => {
     const type = Array.isArray(item['@type']) ? item['@type'].join(' ') : String(item['@type'] || '');
@@ -211,9 +222,10 @@ export function extractListingFromHtml(
   const about = candidate.about && typeof candidate.about === 'object' ? candidate.about : {};
   const price = parsePortalNumber(offer.price ?? offer.lowPrice ?? candidate.price ?? offeredItem.price);
   const currency = clean(offer.priceCurrency ?? candidate.priceCurrency, 8).toUpperCase();
-  const areaValue = candidate.floorSize ?? offeredItem.floorSize ?? about.floorSize;
-  const area = parsePortalNumber(typeof areaValue === 'object' ? areaValue?.value : areaValue) ??
-    parsePortalNumber((candidate.additionalProperty || []).find?.((item: any) => /area|metragem/i.test(String(item?.name || '')))?.value);
+  const areaProperty = (candidate.additionalProperty || []).find?.((item: any) => /area|metragem/i.test(String(item?.name || '')));
+  const areaValue = candidate.floorSize ?? offeredItem.floorSize ?? about.floorSize ?? areaProperty?.value;
+  const area = parsePortalNumber(typeof areaValue === 'object' ? areaValue?.value : areaValue);
+  const areaType = classifyAreaType(areaProperty?.name || (typeof areaValue === 'object' ? areaValue?.name : undefined));
   if (!price || !area || (currency && currency !== 'BRL')) return null;
 
   const addressValue = candidate.address ?? offeredItem.address ?? about.address ?? {};
@@ -250,6 +262,7 @@ export function extractListingFromHtml(
     limitations: 'Preço anunciado, não preço efetivamente negociado. Campos extraídos de metadados estruturados publicados pela página; confirme a atualidade e a comparabilidade antes da incorporação.',
     totalPrice: price,
     area,
+    areaType,
     address: address || undefined,
     neighborhood: neighborhood || undefined,
     city: city || undefined,
