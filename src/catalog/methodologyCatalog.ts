@@ -1,4 +1,4 @@
-export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.0.0' as const;
+export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.1.0' as const;
 
 export type TechnicalObjective = 'identify_value' | 'identify_cost' | 'economic_feasibility';
 export type MethodologyId =
@@ -15,7 +15,6 @@ export type MethodologyTreatmentId =
   | 'residual_descontado'
   | 'ross_heidecke'
   | 'capitalizacao_direta'
-  | 'fluxo_caixa_descontado'
   | 'comparacao_referencias_custo'
   | 'quantificacao_composicoes';
 export type CatalogDecisionStatus =
@@ -31,6 +30,22 @@ export type CriterionLifecycle =
   | 'approved'
   | 'deprecated';
 
+export type ContextField =
+  | 'purpose'
+  | 'objective'
+  | 'valueConcept'
+  | 'propertyClass'
+  | 'typology'
+  | 'urbanRuralContext'
+  | 'component'
+  | 'scope'
+  | 'referenceDate'
+  | 'location'
+  | 'constraints';
+
+export type EvidenceStatus = 'present' | 'missing' | 'unknown' | 'conflicting' | 'not_applicable';
+export type EvidenceDataNature = 'offer' | 'transaction' | 'cost_reference' | 'documentary' | 'technical_observation' | 'other';
+
 export interface MethodologyDefinition {
   readonly id: MethodologyId;
   readonly label: string;
@@ -39,8 +54,28 @@ export interface MethodologyDefinition {
   readonly modelIds: readonly string[];
   readonly treatmentIds: readonly MethodologyTreatmentId[];
   readonly evidenceChecklist: readonly string[];
-  /** False until primary/adequate sources and scoped rules are reviewed and approved. */
   readonly hasApprovedApplicabilityRules: boolean;
+}
+
+export interface MethodologyModelDefinition {
+  readonly id: string;
+  readonly label: string;
+  readonly methodId: MethodologyId;
+  readonly description: string;
+}
+
+export interface MethodologyTreatmentDefinition {
+  readonly id: MethodologyTreatmentId;
+  readonly label: string;
+  readonly category: 'data_treatment' | 'cost_treatment' | 'income_treatment' | 'residual_treatment' | 'depreciation';
+  readonly description: string;
+}
+
+export interface AuxiliaryTechniqueDefinition {
+  readonly id: string;
+  readonly label: string;
+  readonly purpose: 'economic_feasibility' | 'statistical_support' | 'other_support';
+  readonly description: string;
 }
 
 export const METHODOLOGY_CATALOG = [
@@ -49,7 +84,7 @@ export const METHODOLOGY_CATALOG = [
     label: 'Método Comparativo Direto de Dados de Mercado',
     objective: 'identify_value',
     description: 'Identificação de valor com dados de mercado comparáveis e tratamento tecnicamente fundamentado.',
-    modelIds: ['comparativo_direto'],
+    modelIds: ['comparativo_direto_dados_mercado'],
     treatmentIds: ['tratamento_por_fatores', 'inferencia_estatistica'],
     evidenceChecklist: ['fontes e datas das observações', 'preços e unidades', 'atributos e comparabilidade', 'natureza de oferta ou transação', 'variáveis e justificativa do tratamento'],
     hasApprovedApplicabilityRules: false,
@@ -79,8 +114,8 @@ export const METHODOLOGY_CATALOG = [
     label: 'Método da Capitalização da Renda',
     objective: 'identify_value',
     description: 'Identificação de valor a partir de renda líquida sustentável e taxas justificadas.',
-    modelIds: ['capitalizacao_direta', 'fluxo_caixa_descontado'],
-    treatmentIds: ['capitalizacao_direta', 'fluxo_caixa_descontado'],
+    modelIds: ['capitalizacao_direta'],
+    treatmentIds: ['capitalizacao_direta'],
     evidenceChecklist: ['receita sustentável', 'vacância e inadimplência', 'despesas operacionais', 'taxas e riscos', 'horizonte e valor residual'],
     hasApprovedApplicabilityRules: false,
   },
@@ -106,14 +141,203 @@ export const METHODOLOGY_CATALOG = [
   },
 ] as const satisfies readonly MethodologyDefinition[];
 
+export const METHODOLOGY_MODELS: readonly MethodologyModelDefinition[] = [
+  { id: 'comparativo_direto_dados_mercado', label: 'Dados de mercado comparáveis', methodId: 'comparativo_direto', description: 'Estrutura de análise de observações de mercado individualizadas.' },
+  { id: 'involutivo_residual', label: 'Modelo residual de aproveitamento', methodId: 'involutivo', description: 'Estrutura de receitas, custos, prazos e riscos de cenário hipotético.' },
+  { id: 'evolutivo_composicional', label: 'Modelo composicional terreno + benfeitorias', methodId: 'evolutivo', description: 'Composição rastreável dos componentes avaliados.' },
+  { id: 'capitalizacao_direta', label: 'Capitalização direta da renda', methodId: 'capitalizacao_renda', description: 'Estrutura de renda líquida e taxa fundamentada.' },
+  { id: 'comparacao_referencias_custo', label: 'Comparação de referências de custo', methodId: 'comparacao_direta_custo', description: 'Comparação de custos com escopo e data-base compatíveis.' },
+  { id: 'quantificacao_composicoes', label: 'Quantificação por composições', methodId: 'quantificacao_custo', description: 'Quantidades, serviços, composições e custos unitários.' },
+];
+
+export const METHODOLOGY_TREATMENTS: readonly MethodologyTreatmentDefinition[] = [
+  { id: 'tratamento_por_fatores', label: 'Tratamento por fatores', category: 'data_treatment', description: 'Tratamento de dados comparáveis por fatores justificados.' },
+  { id: 'inferencia_estatistica', label: 'Inferência estatística', category: 'data_treatment', description: 'Tratamento estatístico dos dados; regressão/OLS permanece técnica ou implementação interna, não método avaliatório.' },
+  { id: 'residual_estatico', label: 'Tratamento residual estático', category: 'residual_treatment', description: 'Tratamento residual em estrutura estática, com premissas documentadas.' },
+  { id: 'residual_descontado', label: 'Tratamento residual descontado', category: 'residual_treatment', description: 'Tratamento residual com consideração temporal explicitada.' },
+  { id: 'ross_heidecke', label: 'Ross-Heidecke', category: 'depreciation', description: 'Referência de tratamento de depreciação; parâmetros e aplicação exigem fundamentação.' },
+  { id: 'capitalizacao_direta', label: 'Capitalização direta', category: 'income_treatment', description: 'Tratamento de renda líquida e taxa.' },
+  { id: 'comparacao_referencias_custo', label: 'Comparação de referências de custo', category: 'cost_treatment', description: 'Tratamento de referências de custo comparáveis.' },
+  { id: 'quantificacao_composicoes', label: 'Quantificação por composições', category: 'cost_treatment', description: 'Tratamento de serviços, quantitativos e composições.' },
+];
+
+export const AUXILIARY_TECHNIQUES: readonly AuxiliaryTechniqueDefinition[] = [
+  { id: 'regressao_linear_ols', label: 'Regressão linear / OLS', purpose: 'statistical_support', description: 'Implementação estatística subordinada ao tratamento por inferência; não é método avaliatório autônomo.' },
+  { id: 'fluxo_caixa_descontado', label: 'Fluxo de Caixa Descontado (FCD)', purpose: 'economic_feasibility', description: 'Técnica de análise econômica; não constitui método avaliatório independente nem substitui a classificação do método.' },
+  { id: 'valor_presente_liquido', label: 'Valor Presente Líquido (VPL)', purpose: 'economic_feasibility', description: 'Indicador auxiliar de análise econômica.' },
+  { id: 'taxa_interna_retorno', label: 'Taxa Interna de Retorno (TIR)', purpose: 'economic_feasibility', description: 'Indicador auxiliar de análise econômica.' },
+  { id: 'payback', label: 'Payback', purpose: 'economic_feasibility', description: 'Indicador auxiliar de análise econômica.' },
+];
+
+/** Compatibilidade explícita: o tipo legado continua intacto e os métodos de custo não são forçados nele. */
+export const LEGACY_VALUATION_METHOD_COMPATIBILITY = {
+  comparativo_direto: 'comparativo_direto',
+  evolutivo: 'evolutivo',
+  involutivo: 'involutivo',
+  capitalizacao_renda: 'capitalizacao_renda',
+} as const;
+
+export const LEGACY_VALUATION_METHOD_IDS = Object.keys(LEGACY_VALUATION_METHOD_COMPATIBILITY);
+export const COST_METHOD_IDS: readonly MethodologyId[] = ['comparacao_direta_custo', 'quantificacao_custo'];
+
 export interface MethodologyContext {
   purpose?: string | null;
+  objective?: TechnicalObjective | null;
   valueConcept?: string | null;
   propertyClass?: string | null;
   typology?: string | null;
   urbanRuralContext?: 'urban' | 'rural' | 'mixed' | null;
+  component?: string | null;
   scope?: string | null;
   referenceDate?: string | null;
+  location?: string | null;
+  constraints?: string[] | null;
+  conflictingContextFields?: ContextField[];
+}
+
+export interface MethodologyEvidenceItem {
+  key: string;
+  status: EvidenceStatus;
+  dataNature?: EvidenceDataNature;
+  sourceIds?: string[];
+  note?: string;
+  observedAt?: string;
+}
+
+export interface MethodApplicabilityMatrix {
+  methodId: MethodologyId;
+  requiredContext: readonly ContextField[];
+  requiredEvidence: readonly string[];
+  conditionalEvidence: readonly string[];
+  risksToReview: readonly string[];
+  interpretationNotes: readonly string[];
+  normativeApprovalRequired: true;
+}
+
+export const METHOD_APPLICABILITY_MATRIX: Readonly<Record<MethodologyId, MethodApplicabilityMatrix>> = {
+  comparativo_direto: {
+    methodId: 'comparativo_direto',
+    requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
+    requiredEvidence: ['market_observations', 'data_nature_classification', 'comparability_analysis', 'price_and_unit_basis'],
+    conditionalEvidence: ['statistical_model_diagnostics', 'factor_adjustment_justification'],
+    risksToReview: ['amostra enviesada ou insuficiente', 'duplicidade de observações', 'extrapolação sem suporte', 'mistura não explicada de ofertas e transações'],
+    interpretationNotes: ['Preservar a natureza de cada observação (oferta ou transação).', 'Não aplicar ajuste de oferta a transação concluída.', 'Não introduzir limites amostrais ou estatísticos sem fonte aprovada.'],
+    normativeApprovalRequired: true,
+  },
+  involutivo: {
+    methodId: 'involutivo',
+    requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate', 'constraints'],
+    requiredEvidence: ['land_constraints', 'feasible_use_scenario', 'market_absorption', 'revenue_cost_assumptions', 'timeline_risk_rate_basis'],
+    conditionalEvidence: ['sensitivity_analysis', 'scenario_alternatives'],
+    risksToReview: ['cenário não demonstrado', 'premissas especulativas', 'ausência de suporte de mercado', 'custos, prazos ou taxas sem fundamentação'],
+    interpretationNotes: ['Documentar restrições físicas, legais e de uso.', 'Não confundir FCD/VPL/TIR/payback com método avaliatório independente.', 'Premissas não comprovadas permanecem explicitamente incertas.'],
+    normativeApprovalRequired: true,
+  },
+  evolutivo: {
+    methodId: 'evolutivo',
+    requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
+    requiredEvidence: ['land_value_basis', 'improvements_inventory', 'cost_sources_and_base_date', 'depreciation_evidence'],
+    conditionalEvidence: ['commercialization_factor_basis'],
+    risksToReview: ['dupla contagem de componentes', 'custo sem fonte ou data-base', 'depreciação sem evidência', 'fator de comercialização arbitrário'],
+    interpretationNotes: ['Tratar terreno e benfeitorias separadamente.', 'Fator de comercialização é condicional e exige justificativa própria.', 'Não presumir método de depreciação ou parâmetros sem fonte.'],
+    normativeApprovalRequired: true,
+  },
+  capitalizacao_renda: {
+    methodId: 'capitalizacao_renda',
+    requiredContext: ['purpose', 'objective', 'valueConcept', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
+    requiredEvidence: ['sustainable_income', 'operating_expenses', 'vacancy_and_default_basis', 'rate_and_risk_basis'],
+    conditionalEvidence: ['projection_horizon', 'residual_value_basis'],
+    risksToReview: ['receita não recorrente', 'renda bruta tratada como líquida', 'despesas omitidas', 'taxa arbitrária', 'dupla contagem'],
+    interpretationNotes: ['Separar receita, despesas e renda líquida.', 'Taxas e projeções devem ter fonte e premissas explícitas.', 'Não presumir horizonte ou taxa padrão.'],
+    normativeApprovalRequired: true,
+  },
+  comparacao_direta_custo: {
+    methodId: 'comparacao_direta_custo',
+    requiredContext: ['purpose', 'objective', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
+    requiredEvidence: ['cost_references', 'scope_and_specifications', 'cost_base_date', 'quantity_basis'],
+    conditionalEvidence: ['adjustment_justification'],
+    risksToReview: ['escopos não equivalentes', 'fonte desatualizada', 'ajustes sem evidência', 'mistura de custo com preço de mercado'],
+    interpretationNotes: ['Distinguir custo de preço de mercado.', 'Comparar escopos e especificações documentados.', 'Não presumir índices de atualização.'],
+    normativeApprovalRequired: true,
+  },
+  quantificacao_custo: {
+    methodId: 'quantificacao_custo',
+    requiredContext: ['purpose', 'objective', 'propertyClass', 'typology', 'urbanRuralContext', 'component', 'scope', 'referenceDate'],
+    requiredEvidence: ['services_inventory', 'measured_quantities', 'cost_compositions', 'cost_sources_and_base_date'],
+    conditionalEvidence: ['indirect_costs_and_bdi_basis', 'depreciation_basis'],
+    risksToReview: ['quantitativos incompletos', 'composição incompatível', 'itens omitidos ou duplicados', 'encargos/BDI sem justificativa'],
+    interpretationNotes: ['Registrar fonte, composição e data-base.', 'Custos indiretos, BDI e depreciação dependem da pertinência e justificativa no caso.'],
+    normativeApprovalRequired: true,
+  },
+};
+
+export type SourceAuthority =
+  | 'primary_normative'
+  | 'primary_legal'
+  | 'official_institutional'
+  | 'technical_literature'
+  | 'case_study';
+export type SourceVerificationStatus = 'verified' | 'unverified' | 'superseded' | 'conflicting';
+export type SourceLicenseStatus = 'cleared' | 'restricted' | 'pending' | 'unknown';
+
+export interface CatalogSourceReference {
+  sourceId: string;
+  title: string;
+  publisher: string;
+  authority: SourceAuthority;
+  edition?: string;
+  clauseOrItem?: string;
+  page?: string;
+  scope: string;
+  effectiveFrom?: string;
+  effectiveTo?: string;
+  verificationStatus: SourceVerificationStatus;
+  licenseStatus: SourceLicenseStatus;
+  documentId?: string;
+  excerptId?: string;
+  verifiedAt?: string;
+}
+
+export interface CriterionRule {
+  kind: 'context_equals' | 'evidence_status';
+  field?: ContextField;
+  expectedValue?: string;
+  evidenceKey?: string;
+  expectedEvidenceStatus?: EvidenceStatus;
+  onFailure: 'blocked' | 'not_applicable' | 'insufficient_evidence' | 'eligible_with_conditions';
+}
+
+export interface ApplicabilityCriterion {
+  criterionId: string;
+  version: string;
+  methodId: MethodologyId;
+  label: string;
+  statement: string;
+  kind: 'normative' | 'legal_regulatory' | 'institutional' | 'technical' | 'operational';
+  severity: 'hard_blocker' | 'requirement' | 'condition' | 'preference';
+  lifecycle: CriterionLifecycle;
+  rule: CriterionRule;
+  sources: readonly CatalogSourceReference[];
+  conflictGroup?: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+}
+
+export type CriterionEvaluationStatus =
+  | 'satisfied'
+  | 'not_satisfied'
+  | 'unknown'
+  | 'conflict'
+  | 'not_applicable'
+  | 'pending_source';
+
+export interface CriterionEvaluation {
+  criterionId: string;
+  status: CriterionEvaluationStatus;
+  severity: ApplicabilityCriterion['severity'];
+  reason: string;
+  sourceIds: string[];
+  onFailure: CriterionRule['onFailure'];
 }
 
 export interface MethodologyCandidate {
@@ -121,69 +345,309 @@ export interface MethodologyCandidate {
   objective: TechnicalObjective;
   catalogVersion: typeof METHODOLOGY_CATALOG_VERSION;
   decisionStatus: CatalogDecisionStatus;
-  missingContext: string[];
+  missingContext: ContextField[];
+  missingEvidence: string[];
+  unknownEvidence: string[];
+  conflictingEvidence: string[];
   pendingEvidence: string[];
+  criteriaEvaluations: CriterionEvaluation[];
+  conflicts: string[];
   reasons: string[];
+  risksToReview: readonly string[];
   evidenceChecklist: readonly string[];
+  contextFingerprint: string;
 }
 
-/**
- * Conservative catalog evaluation: it checks only context completeness and the
- * explicit approval flag. It deliberately does not infer applicability from
- * property type, geography, similarity scores, or unverified numeric heuristics.
- */
+export interface MethodologyCatalogEvaluation {
+  catalogVersion: typeof METHODOLOGY_CATALOG_VERSION;
+  contextFingerprint: string;
+  candidates: MethodologyCandidate[];
+}
+
+export interface RequiredPrimarySourceTarget {
+  sourceId: string;
+  title: string;
+  authority: 'primary_normative';
+  status: 'not_loaded' | 'license_pending' | 'under_review' | 'verified';
+  note: string;
+}
+
+/** Inventário de fontes a localizar/licenciar; não representa cópias disponíveis nem critérios aprovados. */
+export const REQUIRED_PRIMARY_SOURCE_TARGETS: readonly RequiredPrimarySourceTarget[] = [
+  { sourceId: 'abnt-nbr-14653-1', title: 'ABNT NBR 14653-1 — Avaliação de bens: procedimentos gerais', authority: 'primary_normative', status: 'not_loaded', note: 'Localizar edição vigente, confirmar licença e mapear itens aplicáveis.' },
+  { sourceId: 'abnt-nbr-14653-2', title: 'ABNT NBR 14653-2 — Imóveis urbanos', authority: 'primary_normative', status: 'not_loaded', note: 'Localizar edição vigente, confirmar licença e mapear itens aplicáveis.' },
+  { sourceId: 'abnt-nbr-14653-3', title: 'ABNT NBR 14653-3 — Imóveis rurais', authority: 'primary_normative', status: 'not_loaded', note: 'Localizar edição vigente, confirmar licença e mapear itens aplicáveis.' },
+  { sourceId: 'abnt-nbr-13752', title: 'ABNT NBR 13752 — Perícias de engenharia na construção civil', authority: 'primary_normative', status: 'not_loaded', note: 'Confirmar pertinência ao escopo de cada trabalho e edição vigente antes de vincular critérios.' },
+];
+
+export interface CriterionApprovalValidation {
+  canApprove: boolean;
+  reasons: string[];
+}
+
+export function validateCriterionForApproval(criterion: ApplicabilityCriterion): CriterionApprovalValidation {
+  const reasons: string[] = [];
+  if (!criterion.criterionId.trim() || !criterion.version.trim()) reasons.push('Critério sem identificador ou versão.');
+  if (!criterion.statement.trim() || !criterion.rule) reasons.push('Enunciado ou regra verificável ausente.');
+  if (criterion.sources.length === 0) reasons.push('Critério sem fonte vinculada.');
+  for (const source of criterion.sources) {
+    if (source.verificationStatus !== 'verified') reasons.push(`Fonte ${source.sourceId}: verificação não concluída.`);
+    if (source.licenseStatus !== 'cleared') reasons.push(`Fonte ${source.sourceId}: licença/condição de uso não liberada.`);
+    if (!source.scope.trim()) reasons.push(`Fonte ${source.sourceId}: escopo não declarado.`);
+    if (criterion.kind === 'normative') {
+      if (source.authority !== 'primary_normative') reasons.push(`Fonte ${source.sourceId}: critério normativo exige fonte primária normativa.`);
+      if (!source.edition?.trim()) reasons.push(`Fonte ${source.sourceId}: edição não identificada.`);
+      if (!source.clauseOrItem?.trim()) reasons.push(`Fonte ${source.sourceId}: item/cláusula não localizado.`);
+      if (!source.page?.trim()) reasons.push(`Fonte ${source.sourceId}: página não localizada.`);
+      if (!source.verifiedAt?.trim()) reasons.push(`Fonte ${source.sourceId}: data da verificação ausente.`);
+    }
+  }
+  if (criterion.lifecycle === 'deprecated') reasons.push('Critério obsoleto não pode ser aprovado.');
+  return { canApprove: reasons.length === 0, reasons };
+}
+
+export function isCriterionSourceApproved(criterion: ApplicabilityCriterion): boolean {
+  return criterion.lifecycle === 'approved' && validateCriterionForApproval(criterion).canApprove;
+}
+
+function canonicalize(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonicalize);
+  if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>;
+    return Object.keys(record).sort().reduce<Record<string, unknown>>((result, key) => {
+      const item = record[key];
+      if (item !== undefined) result[key] = canonicalize(item);
+      return result;
+    }, {});
+  }
+  return value;
+}
+
+function stableSerialize(value: unknown): string {
+  return JSON.stringify(canonicalize(value));
+}
+
+/** FNV-1a 64-bit determinístico para identificação de snapshot; não é assinatura criptográfica. */
+export function createMethodologyFingerprint(value: unknown): string {
+  const input = stableSerialize(value);
+  let hash = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  for (let index = 0; index < input.length; index += 1) {
+    hash ^= BigInt(input.charCodeAt(index));
+    hash = BigInt.asUintN(64, hash * prime);
+  }
+  return `fnv1a64:${hash.toString(16).padStart(16, '0')}`;
+}
+
+function getContextValue(context: MethodologyContext, field: ContextField): unknown {
+  return context[field];
+}
+
+function hasText(value: unknown): boolean {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function evaluateCriterionRule(
+  criterion: ApplicabilityCriterion,
+  context: MethodologyContext,
+  evidence: readonly MethodologyEvidenceItem[],
+): CriterionEvaluation {
+  const sourceIds = criterion.sources.map((source) => source.sourceId).sort();
+  const sourceApproval = isCriterionSourceApproved(criterion);
+  if (criterion.lifecycle !== 'approved' || !sourceApproval) {
+    return {
+      criterionId: criterion.criterionId,
+      status: 'pending_source',
+      severity: criterion.severity,
+      reason: 'Critério não está aprovado com fonte verificada, escopo explícito e licença liberada.',
+      sourceIds,
+      onFailure: criterion.rule.onFailure,
+    };
+  }
+
+  if (criterion.rule.kind === 'context_equals') {
+    const field = criterion.rule.field;
+    if (!field) {
+      return { criterionId: criterion.criterionId, status: 'unknown', severity: criterion.severity, reason: 'Regra sem campo de contexto.', sourceIds, onFailure: criterion.rule.onFailure };
+    }
+    if (context.conflictingContextFields?.includes(field)) {
+      return { criterionId: criterion.criterionId, status: 'conflict', severity: criterion.severity, reason: `Campo ${field} possui valores conflitantes.`, sourceIds, onFailure: criterion.rule.onFailure };
+    }
+    const actual = getContextValue(context, field);
+    if (actual === null || actual === undefined || (typeof actual === 'string' && !actual.trim())) {
+      return { criterionId: criterion.criterionId, status: 'unknown', severity: criterion.severity, reason: `Campo ${field} ausente ou desconhecido.`, sourceIds, onFailure: criterion.rule.onFailure };
+    }
+    const matches = String(actual) === criterion.rule.expectedValue;
+    return {
+      criterionId: criterion.criterionId,
+      status: matches ? 'satisfied' : 'not_satisfied',
+      severity: criterion.severity,
+      reason: matches ? `Campo ${field} atende ao critério.` : `Campo ${field} diverge do valor exigido pelo critério.`,
+      sourceIds,
+      onFailure: criterion.rule.onFailure,
+    };
+  }
+
+  const item = evidence.find((entry) => entry.key === criterion.rule.evidenceKey);
+  if (!item) {
+    return { criterionId: criterion.criterionId, status: 'unknown', severity: criterion.severity, reason: `Evidência ${criterion.rule.evidenceKey ?? '(não definida)'} não informada.`, sourceIds, onFailure: criterion.rule.onFailure };
+  }
+  if (item.status === 'conflicting') {
+    return { criterionId: criterion.criterionId, status: 'conflict', severity: criterion.severity, reason: `Evidência ${item.key} possui informações conflitantes.`, sourceIds, onFailure: criterion.rule.onFailure };
+  }
+  if (item.status === 'unknown' || item.status === 'missing') {
+    return { criterionId: criterion.criterionId, status: 'unknown', severity: criterion.severity, reason: `Evidência ${item.key} está ausente ou não verificada.`, sourceIds, onFailure: criterion.rule.onFailure };
+  }
+  const matches = item.status === criterion.rule.expectedEvidenceStatus;
+  return {
+    criterionId: criterion.criterionId,
+    status: matches ? 'satisfied' : 'not_satisfied',
+    severity: criterion.severity,
+    reason: matches ? `Evidência ${item.key} atende ao critério.` : `Evidência ${item.key} não atende ao estado requerido.`,
+    sourceIds,
+    onFailure: criterion.rule.onFailure,
+  };
+}
+
+function detectCriterionConflicts(evaluations: readonly CriterionEvaluation[], criteria: readonly ApplicabilityCriterion[]): string[] {
+  const conflicts = new Set<string>();
+  for (const evaluation of evaluations) {
+    if (evaluation.status === 'conflict') conflicts.add(`Conflito de evidência/contexto no critério ${evaluation.criterionId}.`);
+  }
+  const groups = new Map<string, CriterionEvaluation[]>();
+  for (const evaluation of evaluations) {
+    const criterion = criteria.find((entry) => entry.criterionId === evaluation.criterionId);
+    if (!criterion?.conflictGroup) continue;
+    const group = groups.get(criterion.conflictGroup) ?? [];
+    group.push(evaluation);
+    groups.set(criterion.conflictGroup, group);
+  }
+  for (const [groupName, group] of groups) {
+    const hasSatisfied = group.some((item) => item.status === 'satisfied');
+    const hasRejected = group.some((item) => item.status === 'not_satisfied');
+    if (hasSatisfied && hasRejected) conflicts.add(`Critérios aprovados conflitantes no grupo ${groupName}.`);
+  }
+  return [...conflicts].sort();
+}
+
 export function evaluateMethodologyCandidate(
   methodId: MethodologyId,
   context: MethodologyContext,
+  evidence: readonly MethodologyEvidenceItem[] = [],
+  criteria: readonly ApplicabilityCriterion[] = [],
 ): MethodologyCandidate {
   const method = METHODOLOGY_CATALOG.find((entry) => entry.id === methodId);
-  if (!method) {
-    throw new Error(`Método não cadastrado no catálogo: ${methodId}`);
-  }
+  if (!method) throw new Error(`Método não cadastrado no catálogo: ${methodId}`);
 
-  const requiredContext: Array<keyof Pick<
-    MethodologyContext,
-    'purpose' | 'propertyClass' | 'typology' | 'scope' | 'referenceDate'
-  >> = ['purpose', 'propertyClass', 'typology', 'scope', 'referenceDate'];
-
-  const missingContext = requiredContext.filter((key) => {
-    const value = context[key];
-    return typeof value !== 'string' || value.trim().length === 0;
+  const matrix = METHOD_APPLICABILITY_MATRIX[methodId];
+  const missingContext = matrix.requiredContext.filter((field) => {
+    const value = getContextValue(context, field);
+    return field === 'constraints'
+      ? !Array.isArray(value) || value.length === 0
+      : !hasText(value);
   });
-
-  const pendingEvidence = method.hasApprovedApplicabilityRules
-    ? []
-    : ['Critérios de aplicabilidade ainda não foram aprovados com fonte, edição, item e escopo verificáveis.'];
+  const evidenceByKey = new Map(evidence.map((item) => [item.key, item]));
+  const missingEvidence = matrix.requiredEvidence.filter((key) => !evidenceByKey.has(key) || evidenceByKey.get(key)?.status === 'missing');
+  const unknownEvidence = matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'unknown');
+  const conflictingEvidence = matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'conflicting');
+  const notApplicableEvidence = matrix.requiredEvidence.filter((key) => evidenceByKey.get(key)?.status === 'not_applicable');
+  const applicableCriteria = criteria.filter((criterion) => criterion.methodId === methodId);
+  const criteriaEvaluations = applicableCriteria
+    .slice()
+    .sort((a, b) => a.criterionId.localeCompare(b.criterionId))
+    .map((criterion) => evaluateCriterionRule(criterion, context, evidence));
+  const conflicts = detectCriterionConflicts(criteriaEvaluations, applicableCriteria);
+  const pendingEvidence = criteriaEvaluations
+    .filter((item) => item.status === 'pending_source')
+    .map((item) => `Critério ${item.criterionId}: fonte/estado de aprovação pendente.`);
+  if (criteriaEvaluations.length === 0) {
+    pendingEvidence.push('Nenhum critério de aplicabilidade aprovado e versionado foi fornecido para este método.');
+  }
 
   const reasons: string[] = [];
-  if (missingContext.length > 0) {
-    reasons.push('Contexto técnico incompleto; não é possível concluir a aplicabilidade.');
+  if (context.objective && context.objective !== method.objective) {
+    reasons.push(`Objetivo ${context.objective} incompatível com o objetivo cadastrado para ${method.id}.`);
   }
-  if (pendingEvidence.length > 0) {
-    reasons.push('A presença do método no catálogo não representa aprovação normativa nem recomendação automática.');
+  if (missingContext.length) reasons.push(`Contexto incompleto: ${missingContext.join(', ')}.`);
+  if (missingEvidence.length) reasons.push(`Evidências obrigatórias ausentes: ${missingEvidence.join(', ')}.`);
+  if (unknownEvidence.length) reasons.push(`Evidências obrigatórias não verificadas: ${unknownEvidence.join(', ')}.`);
+  if (conflictingEvidence.length || conflicts.length) reasons.push('Há evidências ou critérios conflitantes; a avaliação exige resolução documentada.');
+  if (notApplicableEvidence.length) reasons.push(`Evidências marcadas como não aplicáveis: ${notApplicableEvidence.join(', ')}; justificar no contexto do trabalho.`);
+  if (pendingEvidence.length) reasons.push('Não há base de fontes e critérios aprovados suficiente para concluir conformidade normativa.');
+
+  const failedBlockers = criteriaEvaluations.filter((item) =>
+    item.severity === 'hard_blocker' && item.status === 'not_satisfied',
+  );
+  const failedConditions = criteriaEvaluations.filter((item) =>
+    item.status === 'not_satisfied' && item.severity !== 'hard_blocker',
+  );
+  const hasUnknownCriteria = criteriaEvaluations.some((item) => item.status === 'unknown' || item.status === 'pending_source');
+  const objectiveMismatch = Boolean(context.objective && context.objective !== method.objective);
+  const hasIncompleteEvidence = missingEvidence.length > 0 || unknownEvidence.length > 0 || conflictingEvidence.length > 0 || notApplicableEvidence.length > 0;
+
+  let decisionStatus: CatalogDecisionStatus;
+  if (objectiveMismatch || criteriaEvaluations.some((item) => item.status === 'not_applicable')) {
+    decisionStatus = 'not_applicable';
+  } else if (failedBlockers.length > 0) {
+    decisionStatus = 'blocked';
+  } else if (conflicts.length > 0 || hasUnknownCriteria || missingContext.length > 0 || hasIncompleteEvidence || pendingEvidence.length > 0) {
+    decisionStatus = 'insufficient_evidence';
+  } else if (failedConditions.length > 0 || criteriaEvaluations.some((item) => item.status === 'satisfied' && item.severity === 'condition')) {
+    decisionStatus = 'eligible_with_conditions';
+  } else if (criteriaEvaluations.length > 0 && criteriaEvaluations.every((item) => item.status === 'satisfied')) {
+    decisionStatus = 'eligible';
+  } else {
+    decisionStatus = 'insufficient_evidence';
   }
 
-  const decisionStatus: CatalogDecisionStatus =
-    missingContext.length > 0 || pendingEvidence.length > 0
-      ? 'insufficient_evidence'
-      : 'eligible_with_conditions';
+  const fingerprint = createMethodologyFingerprint({
+    catalogVersion: METHODOLOGY_CATALOG_VERSION,
+    methodId,
+    context,
+    evidence: evidence.slice().sort((a, b) => a.key.localeCompare(b.key)),
+    criteria: applicableCriteria.slice().sort((a, b) => a.criterionId.localeCompare(b.criterionId)),
+  });
 
   return {
-    methodId: method.id,
+    methodId,
     objective: method.objective,
     catalogVersion: METHODOLOGY_CATALOG_VERSION,
     decisionStatus,
     missingContext,
+    missingEvidence,
+    unknownEvidence,
+    conflictingEvidence,
     pendingEvidence,
+    criteriaEvaluations,
+    conflicts,
     reasons,
+    risksToReview: matrix.risksToReview,
     evidenceChecklist: method.evidenceChecklist,
+    contextFingerprint: fingerprint,
   };
 }
 
-/** Economic feasibility is an auxiliary analysis, not a valuation method. */
-export const ECONOMIC_FEASIBILITY_TECHNIQUES = [
-  'fluxo_caixa_descontado',
-  'valor_presente_liquido',
-  'taxa_interna_retorno',
-  'payback',
-] as const;
+export function evaluateMethodologyCatalog(
+  context: MethodologyContext,
+  evidence: readonly MethodologyEvidenceItem[] = [],
+  criteria: readonly ApplicabilityCriterion[] = [],
+): MethodologyCatalogEvaluation {
+  const candidates = METHODOLOGY_CATALOG.map((method) =>
+    evaluateMethodologyCandidate(method.id, context, evidence, criteria),
+  );
+  return {
+    catalogVersion: METHODOLOGY_CATALOG_VERSION,
+    contextFingerprint: createMethodologyFingerprint({
+      catalogVersion: METHODOLOGY_CATALOG_VERSION,
+      context,
+      evidence: evidence.slice().sort((a, b) => a.key.localeCompare(b.key)),
+      criteria: criteria.slice().sort((a, b) => a.criterionId.localeCompare(b.criterionId)),
+    }),
+    candidates,
+  };
+}
+
+/** Economic feasibility is auxiliary analysis, not an independent valuation method. */
+export const ECONOMIC_FEASIBILITY_TECHNIQUES = AUXILIARY_TECHNIQUES
+  .filter((technique) => technique.purpose === 'economic_feasibility')
+  .map((technique) => technique.id);
