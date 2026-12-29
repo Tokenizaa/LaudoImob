@@ -278,8 +278,8 @@ export async function extractHtml(buffer: Buffer): Promise<ExtractedDocument> {
 
   const paginasExtraidas: ExtractedPage[] = [{
     pagina: 1,
-    texto,
-    secoes: [{ secao: null, subsecao: null, texto }],
+    texto: text,
+    secoes: [{ secao: null, subsecao: null, texto: text }],
     tabelas: [],
   }];
   return {
