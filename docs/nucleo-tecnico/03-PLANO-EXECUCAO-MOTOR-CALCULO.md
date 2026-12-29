@@ -268,6 +268,7 @@ A fase só será declarada concluída quando:
 - `22d1c03775f9bd3aef6e1e79cfa62121361dd2ee` — testes da primeira entrega.
 - `e8af20b9fbf0bb47aea384eb9aeeaf85cbe44638` — inclusão do intervalo de confiança no resultado estatístico.
 - `eff15bc63d509488cb97164d84e3b54657037d0c` — ajuste da expectativa do fixture independente.
+- `8e51d98e38606bcfc88a33b23d093ad76a742c51` — correção da transformação ortogonal acumulada no QR (a primeira execução CI detectou erro no estimador e o teste independente impediu a promoção de resultado incorreto).
 
 ### Limites explícitos desta entrega
 - Os motores novos ainda não substituem `src/engine/valuationEngine.ts` e não estão ligados ao workspace nem à persistência `calculations`.
@@ -275,5 +276,5 @@ A fase só será declarada concluída quando:
 - O motor estatístico ainda não implementa testes formais completos de normalidade, heterocedasticidade, autocorrelação, intervalos de predição, influência studentizada, transformações funcionais ou classificação normativa.
 - O intervalo t é uma aproximação Cornish-Fisher e não deve ser usado para certificação de precisão normativa.
 - O hash SHA-256 foi implementado em código puro síncrono para compatibilidade do contrato atual; deve ser confrontado com vetores oficiais adicionais e implementação independente.
-- A execução CI ainda precisa confirmar TypeScript, todos os testes e build para o commit final. Nenhuma destas ondas está declarada concluída.
+- **CI validada para o commit de código `8e51d98e38606bcfc88a33b23d093ad76a742c51`:** TypeScript aprovado; 43 arquivos de teste e 380 testes aprovados; build de produção aprovado. Run GitHub Actions `52623081745`. Isso valida compilação e fixtures da primeira entrega, não certifica aderência normativa nem encerra as ondas 3.0–3.2. Nenhuma destas ondas está declarada concluída.
 
