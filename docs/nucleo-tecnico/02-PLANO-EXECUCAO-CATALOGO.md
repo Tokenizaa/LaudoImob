@@ -166,3 +166,18 @@ O build reportou aviso não bloqueante de chunk acima de 500 kB. Não foi realiz
 - Os textos primários ABNT listados em `REQUIRED_PRIMARY_SOURCE_TARGETS` não foram carregados/licenciados/verificados; por isso não existe critério normativo aprovado e nenhum candidato pode ser confirmado apenas com o catálogo atual.
 - Os dois métodos de custo continuam sem motor de cálculo; a integração os bloqueia explicitamente.
 - Os avisos de segurança/performance já existentes no Supabase Advisor não foram tratados neste escopo, pois não pertencem às tabelas ou políticas criadas para o catálogo.
+
+
+## 9. Hardening após auditoria transacional — 29/12/2026
+
+A auditoria de segurança identificou que a política inicial permitia a um membro com `valuation.execute` inserir diretamente uma decisão marcada como elegível, mesmo com snapshot forjado e sem critérios normativos aprovados. A tentativa foi reproduzida em transação com rollback; nenhum registro de teste foi mantido.
+
+A migração `20261229172705_methodology_decision_fail_closed_and_calculation_update_gate.sql` fecha essa brecha:
+- a inserção de decisão exige critérios aprovados para o método/versão, fontes verificadas e licenciadas, proveniência na Biblioteca e correspondência integral entre critérios aprovados e avaliações satisfeitas no snapshot;
+- a avaliação persistida precisa corresponder a método, versão, estado e fingerprint, sem lacunas, conflitos ou evidências pendentes;
+- evento `revalidated` só pode ser inserido quando a última transição da decisão foi `invalidated`;
+- a rota de agentes consulta o evento mais recente, ordenado por `created_at` e `id`, para que uma revalidação válida volte a permitir o cálculo;
+- o trigger de cálculo agora roda em todo `UPDATE`, além de `INSERT`, impedindo alterações em campos não metodológicos que contornassem a validação;
+- a restrição de severidade do banco foi alinhada aos valores reais do contrato TypeScript (`requirement`, `preference`, `condition`, `hard_blocker` e `informational`).
+
+**Validação no Supabase:** migração aplicada como `20261229172705`; política e trigger consultados no catálogo PostgreSQL; tentativa autenticada de inserir decisão elegível com snapshot forjado foi recusada; contagem de decisões permaneceu zero após rollback.
