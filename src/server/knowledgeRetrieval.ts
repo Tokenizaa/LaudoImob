@@ -98,6 +98,7 @@ export async function searchKnowledge(
   const topK = Math.max(1, Math.min(30, input.topK ?? 10));
 
   const chunks = await searchKnowledgeChunks({
+    query: input.query,
     tema: input.tema,
     metodo: input.metodo,
     tipoDocumental: input.tipoDocumental,
@@ -127,6 +128,7 @@ export async function searchKnowledge(
     query: input.query,
     topK,
     excludeDemo: true,
+    disableEmbeddings: true,
   });
 
   const results: KnowledgeSearchResult[] = [];
@@ -163,7 +165,7 @@ export async function searchKnowledge(
 
   return {
     chunks: results,
-    mode: rag.mode,
+    mode: rag.mode === 'lexical_spatial_fallback' ? 'postgres_full_text' : rag.mode,
     totalConsidered: rag.totalConsidered,
     embeddingModel: rag.embeddingModel,
     rerankModel: rag.rerankModel,
