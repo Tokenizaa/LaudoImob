@@ -86,6 +86,7 @@ export interface FactorEngineResult {
     exclusionReason?: string;
     sourceReferenceIds: string[];
   }>;
+  factorDiagnostics: Array<{ factorId: string; label: string; coefficientOfVariationPct: number; dispersionReductionPct: number; status: 'homogenizing' | 'heterogenizing' | 'neutral' }>;
   estimateStatistics: {
     count: number;
     mean: number;
@@ -134,6 +135,7 @@ function blockResult(
     estimateUnitValue: null,
     estimateTotalValue: null,
     sampleLedger: ledger,
+    factorDiagnostics: [],
     estimateStatistics: null,
     warnings,
     formulaTrace: [],
@@ -200,6 +202,9 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   if (!Array.isArray(study.factors) || study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length
     || study.factors.some((factor) => !factor.id.trim() || !factor.label.trim() || !factor.unit.trim() || !factor.applicability.trim())) {
     warnings.push({ code: 'FACTOR_DEFINITIONS_INVALID', severity: 'blocking', message: 'O estudo deve definir ao menos um fator, com identificadores únicos.' });
+  }
+  if (input.homogenizationReview?.accepted && (!input.homogenizationReview.reason.trim() || !input.homogenizationReview.actorId.trim())) {
+    warnings.push({ code: 'HOMOGENIZATION_REVIEW_INVALID', severity: 'blocking', message: 'Aceite profissional da homogeneização exige responsável e justificativa.' });
   }
   if (!Array.isArray(input.samples) || input.samples.length === 0) {
     warnings.push({ code: 'EMPTY_SAMPLE', severity: 'blocking', message: 'Nenhuma amostra foi fornecida.' });
@@ -327,12 +332,40 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   const medianValue = median(homogenizedValues);
   const estimateUnitValue = study.centralTendency === 'arithmetic_mean' ? mean : medianValue;
   const dispersionReductionPct = original.cv === 0 ? 0 : (original.cv - adjusted.cv) / original.cv * 100;
+  const factorDiagnostics = study.factors.map((definition) => {
+    const individuallyAdjusted = ledger.filter((sample) => sample.included).map((sample) => {
+      const application = sample.factorApplications[definition.id];
+      const factorValue = application?.status === 'applied' ? sample.appliedFactors[definition.id] : 1;
+      return sample.offerAdjustedUnitValue * factorValue;
+    });
+    const individualStats = coefficientOfVariation(individuallyAdjusted);
+    const individualCv = individualStats?.cv ?? original.cv;
+    const status = individualCv < original.cv - 1e-10
+      ? 'homogenizing' as const
+      : individualCv > original.cv + 1e-10
+        ? 'heterogenizing' as const
+        : 'neutral' as const;
+    return {
+      factorId: definition.id,
+      label: definition.label,
+      coefficientOfVariationPct: individualCv,
+      dispersionReductionPct: original.cv === 0 ? 0 : (original.cv - individualCv) / original.cv * 100,
+      status,
+    };
+  });
   let status: FactorEngineResult['status'] = 'calculated';
-  if (adjusted.cv > original.cv + 1e-10 || (original.cv > 1e-10 && adjusted.cv >= original.cv - 1e-10)) {
-    const review = input.homogenizationReview;
-    if (!review?.accepted || !review.reason.trim() || !review.actorId.trim()) {
+  const combinedNeedsReview = adjusted.cv > original.cv + 1e-10 || (original.cv > 1e-10 && adjusted.cv >= original.cv - 1e-10);
+  const individualNeedsReview = factorDiagnostics.some((diagnostic) => diagnostic.status === 'heterogenizing');
+  if (combinedNeedsReview || individualNeedsReview) {
+    if (!input.homogenizationReview?.accepted) {
       status = 'pending_review';
-      warnings.push({ code: 'HOMOGENIZATION_NOT_DEMONSTRATED', severity: 'review', message: 'O conjunto de fatores não reduziu o coeficiente de variação frente à base anterior aos fatores. A execução exige análise e decisão profissional; o motor não escolhe outro conjunto automaticamente.' });
+      warnings.push({
+        code: combinedNeedsReview ? 'HOMOGENIZATION_NOT_DEMONSTRATED' : 'INDIVIDUAL_FACTOR_REQUIRES_REVIEW',
+        severity: 'review',
+        message: combinedNeedsReview
+          ? 'O conjunto de fatores não demonstrou redução do coeficiente de variação. A execução exige análise e decisão profissional; o motor não escolhe outro conjunto automaticamente.'
+          : 'Ao menos um fator isolado aumenta a dispersão. A decisão deve considerar a aplicação conjunta, sem exclusão automática do fator.',
+      });
     }
   }
 
@@ -357,6 +390,7 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     estimateUnitValue: status === 'calculated' ? estimateUnitValue : null,
     estimateTotalValue: status === 'calculated' ? estimateUnitValue * subject.area : null,
     sampleLedger: ledger,
+    factorDiagnostics,
     estimateStatistics: {
       count: homogenizedValues.length,
       mean,

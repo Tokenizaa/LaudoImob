@@ -104,7 +104,20 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(result.sampleLedger[0].homogenizedUnitValue).toBeCloseTo(1045);
     expect(result.estimateTotalValue).toBeGreaterThan(0);
     expect(result.estimateStatistics?.count).toBe(3);
+    expect(result.factorDiagnostics).toHaveLength(3);
     expect(result.formulaTrace).toHaveLength(6);
+  });
+
+  it('matches the source-specific sum-of-deviations formula after the explicit offer adjustment', () => {
+    const rows = [
+      sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+      sample('B', 110000),
+      sample('C', 120000),
+    ];
+    rows[0] = { ...rows[0], transactionType: 'oferta', offerAdjustment: { value: 0.9, justification: 'Ajuste de oferta demonstrado.', sourceReferenceId: 'factor-location' } };
+    const result = runComparativeFactorEngine({ ...input(rows), study: { ...study, aggregationRule: 'sum_of_deviations' } });
+    expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.05);
+    expect(result.sampleLedger[0].homogenizedUnitValue).toBeCloseTo(945);
   });
 
   it('supports sum of deviations only when the study explicitly selects it', () => {
@@ -161,6 +174,21 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(result.status).toBe('pending_review');
     expect(result.warnings.some((warning) => warning.code === 'HOMOGENIZATION_NOT_DEMONSTRATED')).toBe(true);
     expect(result.estimateTotalValue).toBeNull(); // pending review cannot expose an issuable estimate.
+  });
+
+  it('flags individually heterogenizing factors without automatically removing them', () => {
+    const rows = [
+      sample('A', 100000, { location: factor(0.5, 'factor-location'), condition: factor(2.2, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+      sample('B', 110000, { location: factor(1, 'factor-location'), condition: factor(1, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+      sample('C', 120000, { location: factor(1.5, 'factor-location'), condition: factor(0.611111111111, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+    ];
+    const result = runComparativeFactorEngine(input(rows));
+    expect(result.status).toBe('pending_review');
+    expect(result.sampleLedger).toHaveLength(3);
+    expect(result.factorDiagnostics.find((diagnostic) => diagnostic.factorId === 'location')?.status).toBe('heterogenizing');
+    const accepted = runComparativeFactorEngine({ ...input(rows), homogenizationReview: { accepted: true, reason: 'A aplicação conjunta representa melhor o mercado.', actorId: 'professional-1' } });
+    expect(accepted.status).toBe('calculated');
+    expect(accepted.sampleLedger).toHaveLength(3);
   });
 
   it('requires every applied factor source to be part of the sample provenance', () => {
