@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AUXILIARY_TECHNIQUES,
   CRITERION_LIFECYCLE_TRANSITIONS,
+  CRITERION_LIFECYCLE_TRANSITIONS,
   ECONOMIC_FEASIBILITY_TECHNIQUES,
   LEGACY_VALUATION_METHOD_COMPATIBILITY,
   METHOD_APPLICABILITY_MATRIX,
@@ -15,6 +16,7 @@ import {
   evaluateMethodologyCatalog,
   isCriterionSourceApproved,
   validateCriterionForApproval,
+  validateCriterionLifecycleTransition,
   validateCriterionLifecycleTransition,
   type ApplicabilityCriterion,
   type MethodologyContext,
@@ -168,7 +170,9 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     for (const method of METHODOLOGY_CATALOG) {
       const result = evaluateMethodologyCandidate(method.id, completeContext);
       expect(result.catalogVersion).toBe(METHODOLOGY_CATALOG_VERSION);
-      expect(result.decisionStatus).toBe('insufficient_evidence');
+      expect(result.decisionStatus).toBe(
+        method.objective === completeContext.objective ? 'insufficient_evidence' : 'not_applicable',
+      );
       expect(result.pendingEvidence.length).toBeGreaterThan(0);
     }
   });
