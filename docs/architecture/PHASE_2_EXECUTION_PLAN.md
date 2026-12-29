@@ -227,3 +227,47 @@ Nenhuma tabela operacional, documento, arquivo de Storage, biblioteca institucio
 **Estado de deploy verificado nesta auditoria:** a última implantação de produção encontrada corresponde ao commit `f1ebf1bacb0c10b35fd702a182efe896b01f3ff9`; não foi encontrada implantação correspondente ao commit mais recente durante esta verificação. Portanto, nenhuma publicação da versão final da Fase 2 está confirmada.
 
 **Proteção de dados:** nenhuma tabela, migration histórica, registro operacional, arquivo ou bucket foi removido por estas alterações.
+
+
+## 10. Atualização de execução — 29/12/2026 (continuação)
+
+**Estado geral: EM EXECUÇÃO — não declarar Fase 2 concluída.**
+
+### 10.1. Superfícies legadas removidas
+
+- Commit `1d7704b4374bba1f396c62028e0edd996a7d21df`: ficha global da empresa deixou de exibir listas de clientes, projetos e trabalhos técnicos; a inspeção operacional aponta para a sessão de suporte auditada.
+- Commit `34ecbbe89a1f388abc0736f4f1b9c50d6c9de891` e commits subsequentes de tipagem: sidebar desktop reduzida a Operação, Inteligência, Academia e Configurações; estados de navegação legados não são mais destinos de navegação. Atalhos antigos de tutoriais são encaminhados para o domínio ativo correspondente.
+- Commit `<see-current-history>`: removidos componentes órfãos comprovados da operação antiga: `AssistantPanel`, `InspectionWorkspace`, `MarketResearchPanel`, `PropertyDossierView`, `PropertyMarketResearchSection`, `ReportWorkspace` e `ValuationWorkspace`. `TemplatesLibraryView` foi preservado porque continua sendo consumido por Configurações.
+- Commit `<see-current-history>`: removidas rotas HTTP sem consumidores ativos após a retirada dessas telas: `/api/ai/providers`, `/api/ai/assist`, `/api/rag/retrieve`, `/api/market/providers` e `/api/market/search`. O teste de auditoria agora exige HTTP 404 para esses destinos aposentados.
+- Preservados o motor RAG usado internamente por agentes, o roteador de IA usado pelo analisador de modelos, pesquisa automática de mercado, geocodificação, dados de demonstração, extração documental, APIs de agentes, Biblioteca de Conhecimento e rotas jurídicas/institucionais. Não foram removidos serviços compartilhados apenas por terem perdido uma tela antiga.
+
+### 10.2. Limite de dados do Super Admin
+
+- Migração `20261229161741_add_platform_overview_operational_aggregates`: adiciona contagens agregadas por empresa ao RPC legado, sem modificar registros operacionais.
+- Migração `20261229162655_create_secure_platform_overview_rpc`: cria `get_platform_overview_secure()`, com somente organizações, usuários, vínculos, catálogo de agentes, auditoria e métricas agregadas. Não retorna linhas de clientes, imóveis, trabalhos, projetos empresariais, laudos ou documentos.
+- ACL verificada: `anon` não pode executar; `authenticated` e `service_role` podem executar, sujeitos à verificação interna de Super Admin.
+- Teste SQL com identidade Super Admin retornou apenas as chaves `agents`, `businessProjectCounts`, `counts`, `memberships`, `organizations`, `platformActivity`, `recentActivity` e `users`. Testes com identidade sem privilégio e sem autenticação foram negados.
+- `SuperAdminWorkspace` foi migrado para o RPC seguro e deixou de consultar diretamente `business_projects` ou consumir listas operacionais globais.
+- **Compatibilidade ainda pendente:** `get_platform_overview()` antigo permanece temporariamente disponível porque a versão antiga ainda publicada o utiliza. Após a publicação do frontend novo, substituir seu retorno pelo RPC seguro ou remover a função antiga e verificar que nenhum consumidor permanece.
+
+### 10.3. E2E e validação
+
+- E2E alinhado ao novo domínio: os testes antigos de telas de Imóveis, Trabalhos, Dossiê, Inspeção, Laudo e Avaliação foram aposentados junto com as telas legadas. O teste de Clientes foi refeito para a superfície única Operação; o E2E de suporte verifica também o dashboard empresarial; testes de equipe usam a navegação mobile.
+- GitHub Actions run `52563716046`, commit `d21ee23e6d8ad27a3a7235151a1f76156ba4149f`: TypeScript aprovado, 40 arquivos de teste aprovados, 342 testes aprovados e build Vite de produção concluído.
+- A workflow atual não executa Playwright E2E. Os testes E2E foram atualizados, mas a execução autenticada ainda não foi comprovada.
+
+### 10.4. Publicação
+
+- Um preview anterior foi construído como READY e respondeu HTTP 200 em `/` e `/cadastro`; ele antecede as últimas alterações de segurança e remoção de componentes, portanto não conta como validação da versão atual.
+- A publicação de produção do commit atual foi tentada após CI verde, mas a Vercel recusou a criação por limite de mais de 100 deployments via API no plano Free em 24 horas (HTTP 402). Nenhum deploy novo de produção foi criado.
+- Última produção identificada continua no commit `f1ebf1bacb0c10b35fd702a182efe896b01f3ff9`. A versão atual de `main` ainda não está publicada.
+
+### 10.5. Bloqueios restantes para encerrar a Fase 2
+
+1. Publicar a versão atual em produção quando o limite diário da Vercel for liberado ou o plano for regularizado.
+2. Executar E2E autenticado real do Super Admin e do acesso de suporte na versão publicada, incluindo isolamento do tenant, faixa de suporte, retorno à gestão global e auditoria.
+3. Após a publicação, substituir/remover o RPC legado `get_platform_overview()` para encerrar a exposição de arrays operacionais, mantendo apenas o RPC seguro e as métricas agregadas.
+4. Finalizar a contraprova de dependências dos endpoints restantes e confirmar que os fluxos preservados continuam funcionais.
+5. Atualizar este plano com SHA de produção, E2E executado e evidências finais. Somente então alterar o status para CONCLUÍDA.
+
+**Integridade de dados:** nenhuma tabela, coluna, migration histórica, registro operacional, objeto ou bucket foi apagado nesta continuação.
