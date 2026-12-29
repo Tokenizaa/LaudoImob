@@ -14,7 +14,7 @@ Construir um núcleo técnico capaz de transformar a biblioteca completa do Laud
 Não são cinco produtos ou áreas isoladas. São cinco responsabilidades conectadas por contratos de dados e evidências:
 
 1. [Biblioteca de Conhecimento](01-biblioteca-conhecimento.md)
-2. [Catálogo Metodológico](02-catalogo-metodologico.md)
+2. [Catálogo Metodológico](02-catalogo-metodologico.md) — [plano fechado de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 3. [Motor de Cálculo](03-motor-calculo.md)
 4. [Motor Documental](04-motor-documental.md)
 5. [Quality Gate](05-quality-gate.md)
