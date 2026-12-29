@@ -3,10 +3,6 @@ import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 export type DesktopNavKey =
   | 'operacao'
   | 'intelligence'
-  | 'documents'
-  | 'clients'
-  | 'properties'
-  | 'jobs'
   | 'tutorials'
   | 'configuracoes'
   | 'admin';
