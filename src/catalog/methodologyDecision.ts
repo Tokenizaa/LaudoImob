@@ -1,6 +1,11 @@
 import type { MethodologyCandidate, MethodologyId } from './methodologyCatalog';
 import { getSupabaseClient } from '../lib/supabase';
-import { requireUser } from '../lib/dataService';
+
+async function requireDecisionActor(): Promise<{ id: string }> {
+  const { data, error } = await getSupabaseClient().auth.getUser();
+  if (error || !data.user) throw new Error('Usuário não autenticado.');
+  return { id: data.user.id };
+}
 
 export interface ProfessionalDecisionInput {
   organizationId: string;
@@ -32,7 +37,7 @@ export function validateProfessionalDecision(input: ProfessionalDecisionInput): 
 export async function persistProfessionalMethodologyDecision(input: ProfessionalDecisionInput): Promise<string> {
   const errors = validateProfessionalDecision(input);
   if (errors.length) throw new Error(errors.join(' '));
-  const user = await requireUser();
+  const user = await requireDecisionActor();
   const id = `mdc_${crypto.randomUUID().replaceAll('-', '')}`;
   const { error } = await getSupabaseClient().from('methodology_decisions').insert({
     id, organization_id: input.organizationId, job_id: input.jobId,
@@ -59,7 +64,7 @@ export async function persistProfessionalMethodologyDecision(input: Professional
 export async function invalidateProfessionalMethodologyDecision(input: {
   organizationId: string; decisionId: string; reason: string; payload?: Record<string, unknown>;
 }): Promise<void> {
-  const user = await requireUser();
+  const user = await requireDecisionActor();
   if (input.reason.trim().length < 10) throw new Error('A justificativa da invalidação deve conter ao menos 10 caracteres.');
   const { error } = await getSupabaseClient().from('methodology_decision_events').insert({
     organization_id: input.organizationId, decision_id: input.decisionId,
