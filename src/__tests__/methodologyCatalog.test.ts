@@ -34,10 +34,10 @@ const completeContext: MethodologyContext = {
 };
 
 const completeEvidence = [
-  { key: 'market_observations', status: 'present' as const, dataNature: 'offer' as const },
-  { key: 'data_nature_classification', status: 'present' as const },
-  { key: 'comparability_analysis', status: 'present' as const },
-  { key: 'price_and_unit_basis', status: 'present' as const },
+  { key: 'market_observations', status: 'present' as const, quality: 'verified' as const, coverage: 'complete' as const, sourceIds: ['library-market-1'], dataNature: 'offer' as const },
+  { key: 'data_nature_classification', status: 'present' as const, quality: 'verified' as const, coverage: 'complete' as const, sourceIds: ['library-market-2'] },
+  { key: 'comparability_analysis', status: 'present' as const, quality: 'verified' as const, coverage: 'complete' as const, sourceIds: ['library-analysis-1'] },
+  { key: 'price_and_unit_basis', status: 'present' as const, quality: 'verified' as const, coverage: 'complete' as const, sourceIds: ['library-market-3'] },
 ];
 
 const verifiedNormativeSource = {
@@ -49,6 +49,8 @@ const verifiedNormativeSource = {
   clauseOrItem: 'item de teste',
   page: '1',
   scope: 'escopo sintético do teste',
+  documentId: 'library-document-test',
+  excerptId: 'library-excerpt-test',
   verificationStatus: 'verified' as const,
   licenseStatus: 'cleared' as const,
   verifiedAt: '2026-12-29T00:00:00.000Z',
@@ -117,6 +119,11 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
       const matrix = METHOD_APPLICABILITY_MATRIX[method.id];
       expect(matrix.requiredContext.length).toBeGreaterThan(0);
       expect(matrix.requiredEvidence.length).toBeGreaterThan(0);
+      expect(matrix.preconditions.length).toBeGreaterThan(0);
+      expect(matrix.variablesToValidate.length).toBeGreaterThan(0);
+      expect(matrix.assumptionsToDocument.length).toBeGreaterThan(0);
+      expect(matrix.exclusions.length).toBeGreaterThan(0);
+      expect(matrix.dependencies.length).toBeGreaterThan(0);
       expect(matrix.normativeApprovalRequired).toBe(true);
       expect(matrix.risksToReview.length).toBeGreaterThan(0);
     }
@@ -162,6 +169,25 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     expect(assessed.conflictingEvidence).toContain('comparability_analysis');
     expect(assessed.missingEvidence).toContain('price_and_unit_basis');
     expect(assessed.decisionStatus).toBe('insufficient_evidence');
+  });
+
+  it('requires Library provenance and verified coverage before evidence can satisfy the matrix', () => {
+    const withoutProvenance = completeEvidence.map((item) =>
+      item.key === 'market_observations' ? { ...item, sourceIds: [], quality: 'unverified' as const } : item,
+    );
+    const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, withoutProvenance);
+    expect(result.unverifiedEvidence).toContain('market_observations');
+    expect(result.unknownEvidence).toContain('market_observations');
+    expect(result.decisionStatus).toBe('insufficient_evidence');
+  });
+
+  it('requires a Library document and excerpt before approving normative sources', () => {
+    const criterion = approvedCriterion({
+      sources: [{ ...verifiedNormativeSource, documentId: undefined, excerptId: undefined }],
+    });
+    const validation = validateCriterionForApproval(criterion);
+    expect(validation.canApprove).toBe(false);
+    expect(validation.reasons.some((reason) => reason.includes('Biblioteca'))).toBe(true);
   });
 
   it('does not mark any method eligible when normative criteria and evidence are not approved', () => {
