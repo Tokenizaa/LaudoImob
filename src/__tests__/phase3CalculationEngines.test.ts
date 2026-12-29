@@ -172,6 +172,30 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
   });
 
+  it('flags factors outside an explicitly sourced similarity range for professional review', () => {
+    const rows = [
+      sample('A', 100000, { location: factor(2.1, 'factor-location'), condition: factor(1, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
+      sample('B', 110000),
+      sample('C', 120000),
+    ];
+    const result = runComparativeFactorEngine({ ...input(rows), study: { ...study, similarityRange: { minimum: 0.5, maximum: 2, sourceReferenceId: 'study-1' } } });
+    expect(result.status).toBe('pending_review');
+    expect(result.warnings.some((warning) => warning.code === 'FACTOR_OUTSIDE_SIMILARITY_RANGE')).toBe(true);
+    expect(result.estimateUnitValue).toBeNull();
+  });
+
+  it('requires sequential outlier exclusions to follow the greatest current distance from the mean', () => {
+    const rows = [sample('A', 100000), sample('B', 105000), sample('C', 110000), sample('D', 300000)];
+    const bad = { ...rows[0], excluded: true };
+    const blocked = runComparativeFactorEngine({ ...input([bad, rows[1], rows[2], rows[3]]), approvedExclusions: [{ sampleId: 'A', reason: 'Discrepante.', actorId: 'professional-1' }] });
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.warnings.some((warning) => warning.code === 'EXCLUSION_ORDER_INVALID')).toBe(true);
+    const good = { ...rows[3], excluded: true };
+    const accepted = runComparativeFactorEngine({ ...input([rows[0], rows[1], rows[2], good]), approvedExclusions: [{ sampleId: 'D', reason: 'Discrepante após critério estatístico documentado.', actorId: 'professional-1' }] });
+    expect(accepted.status).toBe('calculated');
+    expect(accepted.outlierReview.orderedExclusionIds).toEqual(['D']);
+  });
+
   it('does not silently remove outliers and requires a named, justified professional exclusion', () => {
     const rows = [sample('A', 100000), sample('B', 100000), sample('C', 500000)];
     const baseline = runComparativeFactorEngine(input(rows));

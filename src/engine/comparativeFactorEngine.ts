@@ -20,6 +20,8 @@ export interface FactorStudyDefinition {
   offerAdjustmentOrder: 'before_factor_aggregation';
   centralTendency: CentralTendencyRule;
   minimumIncludedSamples: number;
+  /** Optional, explicitly sourced similarity band; outside-band cases require professional review, never silent deletion. */
+  similarityRange?: { minimum: number; maximum: number; sourceReferenceId: string };
   factors: Array<{
     id: string;
     label: string;
@@ -102,6 +104,7 @@ export interface FactorEngineResult {
     centralTendency: CentralTendencyRule;
   } | null;
   warnings: Array<{ code: string; severity: 'info' | 'review' | 'blocking'; message: string; sampleId?: string }>;
+  outlierReview: { method: 'distance_from_mean_sequential_review'; orderedExclusionIds: string[]; candidateDistances: Array<{ sampleId: string; absoluteDistanceFromMean: number; rank: number }> };
   formulaTrace: Array<{ sequence: number; expression: string; result: number; unit: string; sourceReferenceIds: string[] }>;
 }
 
@@ -141,6 +144,7 @@ function blockResult(
     factorDiagnostics: [],
     estimateStatistics: null,
     warnings,
+    outlierReview: { method: 'distance_from_mean_sequential_review', orderedExclusionIds: [], candidateDistances: [] },
     formulaTrace: [],
   };
 }
@@ -202,6 +206,10 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   if (study.offerAdjustmentOrder !== 'before_factor_aggregation') {
     warnings.push({ code: 'OFFER_ADJUSTMENT_ORDER_INVALID', severity: 'blocking', message: 'A ordem de ajuste da oferta precisa ser explicitamente declarada como anterior à agregação dos demais fatores.' });
   }
+  if (study.similarityRange && (!Number.isFinite(study.similarityRange.minimum) || !Number.isFinite(study.similarityRange.maximum)
+    || study.similarityRange.minimum <= 0 || study.similarityRange.maximum <= study.similarityRange.minimum || !study.similarityRange.sourceReferenceId.trim())) {
+    warnings.push({ code: 'SIMILARITY_RANGE_INVALID', severity: 'blocking', message: 'A faixa de semelhança exige limites positivos ordenados e referência documental explícita.' });
+  }
   if (!['arithmetic_mean', 'median'].includes(study.centralTendency)) {
     warnings.push({ code: 'CENTRAL_TENDENCY_INVALID', severity: 'blocking', message: 'A medida de tendência central precisa ser explicitamente definida pelo estudo.' });
   }
@@ -257,6 +265,9 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
           warnings.push({ code: 'FACTOR_DIRECTION_NORMALIZATION_INVALID', severity: 'blocking', message: `Amostra ${sample.id}: inversão do fator "${definition.id}" produziu valor inválido.`, sampleId: sample.id });
         } else {
           appliedFactors[definition.id] = normalizedValue;
+          if (study.similarityRange && (normalizedValue < study.similarityRange.minimum || normalizedValue > study.similarityRange.maximum)) {
+            warnings.push({ code: 'FACTOR_OUTSIDE_SIMILARITY_RANGE', severity: 'review', message: `Amostra ${sample.id}: fator "${definition.id}" (${normalizedValue}) está fora da faixa de semelhança declarada (${study.similarityRange.minimum}–${study.similarityRange.maximum}); requer análise profissional, sem exclusão automática.`, sampleId: sample.id });
+          }
         }
         if (!sampleRefs.has(application.sourceReferenceId)) {
           warnings.push({ code: 'FACTOR_SOURCE_NOT_LINKED', severity: 'blocking', message: `Amostra ${sample.id}: a fonte do fator "${definition.id}" não está vinculada às referências da amostra.`, sampleId: sample.id });
@@ -280,6 +291,9 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     }
 
     const exclusion = approved.get(sample.id);
+    if (exclusion && !sample.excluded) {
+      warnings.push({ code: 'EXCLUSION_FLAG_MISMATCH', severity: 'blocking', message: `Amostra ${sample.id}: decisão de exclusão existe, mas a amostra não está marcada para exclusão.`, sampleId: sample.id });
+    }
     if (sample.excluded && (!exclusion || !exclusion.reason.trim() || !exclusion.actorId.trim())) {
       warnings.push({ code: 'EXCLUSION_NOT_APPROVED', severity: 'blocking', message: `Amostra ${sample.id}: exclusão exige decisão profissional identificada e justificada.`, sampleId: sample.id });
     }
@@ -329,6 +343,31 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     warnings.push({ code: 'DUPLICATE_SAMPLE_ID', severity: 'blocking', message: 'A lista contém identificadores de amostra duplicados.' });
     return blockResult(inputFingerprint, ledger, warnings);
   }
+  // NBR 14653-2 Anexo B.3: discrepant observations are considered one at a time,
+  // beginning with the greatest distance from the current mean. The engine validates
+  // the professional's declared order; it never identifies or deletes outliers itself.
+  const approvedOrder = input.approvedExclusions ?? [];
+  const remainingForReview = ledger.map((row) => ({ id: row.id, value: row.homogenizedUnitValue }));
+  const candidateDistances: FactorEngineResult['outlierReview']['candidateDistances'] = [];
+  const orderedExclusionIds: string[] = [];
+  for (const decision of approvedOrder) {
+    const currentMean = remainingForReview.reduce((sum, row) => sum + row.value, 0) / remainingForReview.length;
+    const ranked = remainingForReview
+      .map((row) => ({ sampleId: row.id, absoluteDistanceFromMean: Math.abs(row.value - currentMean) }))
+      .sort((a, b) => b.absoluteDistanceFromMean - a.absoluteDistanceFromMean || a.sampleId.localeCompare(b.sampleId));
+    ranked.forEach((row, index) => candidateDistances.push({ ...row, rank: index + 1 }));
+    const mostDistant = ranked[0];
+    if (!mostDistant || mostDistant.sampleId !== decision.sampleId) {
+      warnings.push({ code: 'EXCLUSION_ORDER_INVALID', severity: 'blocking', message: `A exclusão de ${decision.sampleId} não segue a ordem sequencial da observação mais distante da média atual.`, sampleId: decision.sampleId });
+      break;
+    }
+    orderedExclusionIds.push(decision.sampleId);
+    const index = remainingForReview.findIndex((row) => row.id === decision.sampleId);
+    if (index >= 0) remainingForReview.splice(index, 1);
+  }
+  const outlierReview = { method: 'distance_from_mean_sequential_review' as const, orderedExclusionIds, candidateDistances };
+
+  if (warnings.some((warning) => warning.severity === 'blocking')) return blockResult(inputFingerprint, ledger, warnings);
   if (homogenizedValues.length < study.minimumIncludedSamples) {
     warnings.push({ code: 'SAMPLE_COUNT_BELOW_DECLARED_POLICY', severity: 'blocking', message: `Amostras incluídas (${homogenizedValues.length}) abaixo do mínimo operacional declarado (${study.minimumIncludedSamples}); isso não determina, por si só, grau normativo.` });
     return blockResult(inputFingerprint, ledger, warnings);
@@ -366,15 +405,18 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     };
   });
   let status: FactorEngineResult['status'] = 'calculated';
-  const combinedNeedsReview = adjusted.cv > original.cv + 1e-10 || (original.cv > 1e-10 && adjusted.cv >= original.cv - 1e-10);
+  const combinedNeedsReview = adjusted.cv > original.cv + 1e-10 || (original.cv > 1e-10 && adjusted.cv >= original.cv - 1e-10)
+    || warnings.some((warning) => warning.code === 'FACTOR_OUTSIDE_SIMILARITY_RANGE');
   const individualNeedsReview = factorDiagnostics.some((diagnostic) => diagnostic.status === 'heterogenizing');
   if (combinedNeedsReview || individualNeedsReview) {
     if (!input.homogenizationReview?.accepted) {
       status = 'pending_review';
       warnings.push({
-        code: combinedNeedsReview ? 'HOMOGENIZATION_NOT_DEMONSTRATED' : 'INDIVIDUAL_FACTOR_REQUIRES_REVIEW',
+        code: warnings.some((warning) => warning.code === 'FACTOR_OUTSIDE_SIMILARITY_RANGE') ? 'FACTOR_SIMILARITY_RANGE_REVIEW' : combinedNeedsReview ? 'HOMOGENIZATION_NOT_DEMONSTRATED' : 'INDIVIDUAL_FACTOR_REQUIRES_REVIEW',
         severity: 'review',
-        message: combinedNeedsReview
+        message: warnings.some((warning) => warning.code === 'FACTOR_OUTSIDE_SIMILARITY_RANGE')
+          ? 'Há fator fora da faixa de semelhança declarada pelo estudo; a aplicação exige análise profissional documentada.'
+          : combinedNeedsReview
           ? 'O conjunto de fatores não demonstrou redução do coeficiente de variação. A execução exige análise e decisão profissional; o motor não escolhe outro conjunto automaticamente.'
           : 'Ao menos um fator isolado aumenta a dispersão. A decisão deve considerar a aplicação conjunta, sem exclusão automática do fator.',
       });
@@ -415,6 +457,7 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
       centralTendency: study.centralTendency,
     },
     warnings,
+    outlierReview,
     formulaTrace,
   };
 }
