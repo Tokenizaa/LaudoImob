@@ -1046,8 +1046,43 @@ export async function createApp(options: CreateAppOptions = {}) {
         return;
       }
       const criteria = normalizeCriteriaFromBody(rawCrit, 'Apartamento');
-      if (!criteria.city) {
-        res.status(400).json({ error: 'Município é obrigatório para iniciar a pesquisa automática.' });
+      if (!criteria.city || !criteria.state) {
+        res.status(400).json({ error: 'Município e UF são obrigatórios para iniciar a pesquisa automática.' });
+        return;
+      }
+
+      const accessToken = extractBearerToken(req.headers.authorization);
+      if (!accessToken) {
+        res.status(401).json({ error: 'Sessão não autenticada.' });
+        return;
+      }
+      const supabase = createSupabaseUserClient(accessToken);
+      const { data: canResearch, error: permissionError } = await supabase.rpc('has_org_permission', {
+        p_org_id: authCtx.orgId,
+        p_permission: 'properties.write',
+      });
+      if (permissionError || canResearch !== true) {
+        res.status(403).json({ error: 'Sua conta não possui permissão para pesquisar o mercado deste imóvel.' });
+        return;
+      }
+
+      const { data: subjectProperty, error: propertyError } = await supabase
+        .from('properties')
+        .select('id, organization_id, city, state, property_type, category, deleted_at')
+        .eq('id', propertyId)
+        .eq('organization_id', authCtx.orgId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (propertyError) throw propertyError;
+      if (!subjectProperty) {
+        res.status(404).json({ error: 'Imóvel avaliando não encontrado nesta organização.' });
+        return;
+      }
+      if (
+        String(subjectProperty.city || '').trim().toLocaleLowerCase('pt-BR') !== criteria.city.trim().toLocaleLowerCase('pt-BR') ||
+        String(subjectProperty.state || '').trim().toUpperCase() !== criteria.state.trim().toUpperCase()
+      ) {
+        res.status(409).json({ error: 'A cidade e a UF da pesquisa devem corresponder ao imóvel avaliando cadastrado.' });
         return;
       }
 
