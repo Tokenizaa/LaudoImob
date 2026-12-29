@@ -17,12 +17,13 @@ export type MobileNavKey = 'dashboard' | 'clients' | 'intelligence' | 'team' | '
 
 export type NavKey = DesktopNavKey | MobileNavKey | 'projects';
 
+// A navegação principal segue a hierarquia Cliente → Projeto → Imóvel → Trabalho Técnico.
+// Documentos e trabalhos técnicos permanecem acessíveis dentro do contexto operacional,
+// sem ocupar destinos independentes no menu lateral.
 export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string; group?: string }> = [
   { key: 'operacao', label: 'Operação' },
   { key: 'clients', label: 'Clientes' },
   { key: 'properties', label: 'Imóveis' },
-  { key: 'jobs', label: 'Trabalhos técnicos' },
-  { key: 'documents', label: 'Central de Documentos' },
   { key: 'intelligence', label: 'Central de Inteligência' },
   { key: 'tutorials', label: 'Academia' },
   { key: 'configuracoes', label: 'Configurações' },
