@@ -1,0 +1,38 @@
+# Environment variables (never commit)
+.env
+
+# Dependencies
+node_modules/
+pnpm-lock.yaml
+yarn.lock
+package-lock.lock
+
+# Build output
+dist/
+/dist
+
+# Logs
+*.log
+debug.txt
+output.txt
+build-output.txt
+test-results.txt
+test-output.txt
+
+# Agent tools
+.agents/
+.claude/
+skills-lock.json
+
+# Temp files
+/temp_diff.txt
+/temp/
+
+# Database exports
+supabase/migrations/backup/
+
+# Vercel
+.vercel
+
+# TypeScript
+*.tsbuildinfo
