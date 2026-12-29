@@ -6,9 +6,9 @@ import type {
 } from '../types/domain.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
-export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/llama-nemotron-embed-vl-1b-v2';
+export const DEFAULT_NVIDIA_EMBED_MODEL = 'snowflake/arctic-embed-l';
 export const DEFAULT_NVIDIA_RERANK_MODEL = 'nvidia/nemotron-3.5-rerank-8b';
-export const DEFAULT_NVIDIA_EMBED_URL = 'https://integrate.api.nvidia.com/v1/embeddings';
+export const DEFAULT_NVIDIA_EMBED_URL = 'https://ai.api.nvidia.com/v1/retrieval/snowflake/arctic-embed-l/embeddings';
 export const DEFAULT_NVIDIA_RERANK_URL =
   'https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-8b/reranking';
 
@@ -153,16 +153,17 @@ export async function embedTextsWithNvidia(params: {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 12_000);
   try {
-    const res = await fetch(url.toString(), {
+    const headers = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${params.apiKey}`,
+    };
+    let response = await fetch(url.toString(), {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-        Authorization: `Bearer ${params.apiKey}`,
-      },
+      headers,
       body: JSON.stringify({
         model,
-        input: params.texts.map((t) => t.slice(0, 2000)),
+        input: params.texts.map((text) => text.slice(0, 2000)),
         input_type: params.inputType,
         encoding_format: 'float',
         truncate: 'END',
@@ -170,16 +171,59 @@ export async function embedTextsWithNvidia(params: {
       redirect: 'error',
       signal: controller.signal,
     });
-    if (!res.ok) {
-      const detail = (await res.text()).slice(0, 1200);
-      throw new Error(`HTTP ${res.status}: ${detail}`);
+
+    let payload: unknown;
+    if (response.status === 202) {
+      const pending = (await response.json().catch(() => ({}))) as {
+        requestId?: string;
+        request_id?: string;
+        id?: string;
+      };
+      const requestId =
+        pending.requestId ||
+        pending.request_id ||
+        pending.id ||
+        response.headers.get('nvcf-reqid') ||
+        response.headers.get('NVCF-REQID');
+      if (!requestId || !/^[0-9a-f-]{36}$/i.test(requestId)) {
+        throw new Error('NVIDIA retornou processamento assíncrono sem requestId válido.');
+      }
+      const statusUrl = validateSafeOutboundHttpsUrl(`https://ai.api.nvidia.com/v1/status/${requestId}`);
+      if (!statusUrl) throw new Error('URL de consulta assíncrona NVIDIA bloqueada por validação SSRF.');
+
+      let completed = false;
+      for (let attempt = 0; attempt < 35; attempt += 1) {
+        const retryAfter = Number(response.headers.get('nvcf-poll-seconds') || response.headers.get('retry-after') || '1');
+        const waitMs = Math.max(500, Math.min(3000, Number.isFinite(retryAfter) ? retryAfter * 1000 : 1000));
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+        response = await fetch(statusUrl.toString(), {
+          method: 'GET',
+          headers: { Accept: 'application/json', Authorization: `Bearer ${params.apiKey}` },
+          redirect: 'error',
+          signal: controller.signal,
+        });
+        if (response.status === 202) continue;
+        if (!response.ok) {
+          const detail = (await response.text()).slice(0, 1200);
+          throw new Error(`NVIDIA status HTTP ${response.status}: ${detail}`);
+        }
+        payload = await response.json();
+        completed = true;
+        break;
+      }
+      if (!completed) throw new Error('Tempo limite aguardando conclusão do embedding assíncrono NVIDIA.');
+    } else {
+      if (!response.ok) {
+        const detail = (await response.text()).slice(0, 1200);
+        throw new Error(`HTTP ${response.status}: ${detail}`);
+      }
+      payload = await response.json();
     }
-    const data = (await res.json()) as {
-      data?: Array<{ index?: number; embedding?: number[] }>;
-    };
+
+    const data = payload as { data?: Array<{ index?: number; embedding?: number[] }> };
     const items = Array.isArray(data?.data) ? data.data : [];
     const sorted = [...items].sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
-    const vectors = sorted.map((d) => (Array.isArray(d.embedding) ? d.embedding : []));
+    const vectors = sorted.map((item) => (Array.isArray(item.embedding) ? item.embedding : []));
     if (vectors.length !== params.texts.length) {
       throw new Error('Quantidade de embeddings divergente da entrada.');
     }
