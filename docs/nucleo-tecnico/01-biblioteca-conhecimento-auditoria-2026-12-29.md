@@ -63,6 +63,7 @@ O ruído identificado inclui identificadores de assinatura digital e avisos de d
 
 - Corrigidos os gatilhos de atualização de `knowledge_documents` e `knowledge_sources`. O gatilho anterior chamava `set_updated_at()`, que escrevia em `updated_at`, enquanto as tabelas usam `atualizado_em`.
 - A correção foi aplicada por migração versionada: `20261229040426_fix_knowledge_library_updated_at`.
+- A classificação de capturas jurídicas duplicadas foi habilitada por `20261229042500_allow_duplicated_legal_document_status`.
 - A atualização de metadados foi testada com sucesso depois da correção do gatilho.
 
 ## 5. Saúde das integrações
@@ -73,6 +74,8 @@ A verificação pública de saúde em produção retornou:
 - NVIDIA NIM: `NVIDIA_CONFIGURED`, modelo de chat `nvidia/nemotron-3.5-super-vl-120b-a12b`.
 
 Essa verificação confirma a configuração das integrações, mas não substitui um teste de geração de embeddings. A persistência vetorial continua em zero e precisa ser validada no reprocessamento real.
+
+O build de produção da Vercel foi concluído com estado `READY` para as alterações da fila administrativa e dos filtros de recuperação. A validação do GitHub Actions continua bloqueada por erros TypeScript preexistentes em `App.tsx`, `DashboardView.tsx`, `navigation.ts` e `multiAgentSystem.test.ts`; por isso, os testes unitários dessa pipeline foram ignorados. Nenhum desses erros aponta para os arquivos alterados na Biblioteca de Conhecimento.
 
 ## 6. Pendências para concluir a Fase 1
 
