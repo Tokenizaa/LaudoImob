@@ -1168,6 +1168,9 @@ export async function saveMarketCandidatesBatch(
   try {
     const client = getSupabaseClient();
     const rows = candidates.map((c) => {
+      return c;
+    });
+    const rows = reconciledCandidates.map((c) => {
       const base = camelToRow(c as unknown as Record<string, unknown>);
       return {
         ...base,
@@ -3079,7 +3082,7 @@ export async function savePropertyResearchCandidatesBatch(
       existingRows.push(...((data ?? []) as typeof existingRows));
     }
     const existingByCanonicalUrl = new Map(existingRows.map((row) => [row.canonical_url, row]));
-    const rows = candidates.map((incoming) => {
+    const reconciledCandidates = candidates.map((incoming) => {
       const existing = incoming.canonicalUrl ? existingByCanonicalUrl.get(incoming.canonicalUrl) : undefined;
       const c = reconcilePersistedResearchCandidate(incoming, existing ? {
         id: existing.id,
@@ -3113,7 +3116,7 @@ export async function savePropertyResearchCandidatesBatch(
 
     // Append-only evidence history: every distinct source snapshot is preserved,
     // while repeated identical observations are idempotent.
-    const observations = candidates
+    const observations = reconciledCandidates
       .filter((candidate) => Boolean(candidate.sourceSnapshot && candidate.snapshotSha256))
       .map((candidate) => ({
         organization_id: orgId,
