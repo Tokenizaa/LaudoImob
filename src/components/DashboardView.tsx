@@ -4,6 +4,7 @@ import {
   Building2,
   ClipboardCheck,
   FileWarning,
+  Folder,
   FolderOpen,
   Plus,
   Scale,
@@ -48,6 +49,7 @@ export function DashboardView({
   documents,
   evidence,
   jobs,
+  professionals,
   clients,
   auditLogs,
   onCreateJob,
@@ -63,6 +65,10 @@ export function DashboardView({
     total: jobs.filter((job) => job.responsibleProfId === professional.id).length,
   }));
   const jobsByProfessionalLength = jobsByProfessional.length;
+  const upcomingDeadlines = jobs
+    .filter((job) => job.dueDate && !['emitido', 'retificado', 'aprovado'].includes(job.status))
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+    .slice(0, 5);
 
   const totalJobs = jobs.length;
   const jobsInProgress = jobs.filter(
@@ -102,7 +108,7 @@ export function DashboardView({
 
   // Atividade recente - últimos jobs
   const recentJobs = [...jobs]
-    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
     .slice(0, 5);
 
   const primaryMetrics = [
@@ -413,14 +419,14 @@ export function DashboardView({
       </section>
 
       {/* Empty state when no data */}
-      {totalJobs === 0 && clients.length === 0 && properties.length === 0 && documents.length === 0 && evidence.length === 0 && (loadingDemo === false || demoSeedResult?.failures?.length > 0) && (
+      {totalJobs === 0 && clients.length === 0 && properties.length === 0 && documents.length === 0 && evidence.length === 0 && (loadingDemo === false || (demoSeedResult?.failures?.length ?? 0) > 0) && (
         <EmptyState
           icon={<Building2 className="h-6 w-6" aria-hidden="true" />}
           title="Sua organização está pronta para operar"
           description="Comece cadastrando um cliente ou imóvel, inicie uma avaliação ou vistoria, ou anexe documentos a um dossiê. Todas as operações começam pela mesma central de criação."
           action={
             <>
-              {canCreateJob && (
+              {(
                 <Button variant="primary" onClick={() => onCreateJob(null)}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   Começar configuração
