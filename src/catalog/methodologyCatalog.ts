@@ -1,4 +1,4 @@
-export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.1.0' as const;
+export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.2.0' as const;
 
 export type TechnicalObjective = 'identify_value' | 'identify_cost' | 'economic_feasibility';
 export type MethodologyId =
