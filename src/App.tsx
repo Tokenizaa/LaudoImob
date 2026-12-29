@@ -138,6 +138,21 @@ type NavKey =
 
 const NAV_ICONS: Record<DesktopNavKey, typeof LayoutDashboard> = {
   operacao: LayoutDashboard,
+  intelligence: BrainCircuit,
+  documents: BookOpen,
+  clients: Users,
+  properties: Home,
+  jobs: FolderKanban,
+  tutorials: GraduationCap,
+  configuracoes: Settings,
+  admin: ShieldCheck,
+};
+
+const MOBILE_NAV_ICONS: Record<MobileNavKey, typeof LayoutDashboard> = {
+  dashboard: LayoutDashboard,
+  clients: Users,
+  intelligence: BrainCircuit,
+  team: Users,
   configuracoes: Settings,
 };
 
@@ -145,7 +160,7 @@ const SIDEBAR_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashbo
   DESKTOP_SIDEBAR_ITEMS.map((item) => ({ ...item, key: item.key as NavKey, icon: NAV_ICONS[item.key] }));
 
 const MOBILE_NAV: Array<{ key: NavKey; shortLabel: string; icon: typeof LayoutDashboard }> =
-  MOBILE_BOTTOM_ITEMS.map((item) => ({ ...item, key: item.key as MobileNavKey, icon: NAV_ICONS[item.key] }));
+  MOBILE_BOTTOM_ITEMS.map((item) => ({ ...item, key: item.key as MobileNavKey, icon: MOBILE_NAV_ICONS[item.key] }));
 
 const SUPERADMIN_NAV: Array<{ key: NavKey; label: string; icon: typeof LayoutDashboard; group: string }> =
   PLATFORM_NAV_ITEMS.map((item) => ({ ...item, key: item.key as NavKey }));
