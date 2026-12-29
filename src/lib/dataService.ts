@@ -1,7 +1,7 @@
 import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodologyDecision.ts';
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
 import { reconcilePersistedResearchCandidate } from '../engine/marketResearchEngine.ts';
-import { fingerprintCalculationInput, type CalculationSnapshot, type CalculationStep } from '../engine/calculationCore.ts';
+import { fingerprintCalculationInput, fingerprintCalculationOutput, type CalculationSnapshot, type CalculationStep } from '../engine/calculationCore.ts';
 import type { OnboardingDraft } from './onboarding.ts';
 import {
   buildDemoScenario,
@@ -1355,7 +1355,23 @@ export async function saveDeterministicCalculation(
 
   // Canonicalization validates the complete input graph before any write.
   const inputFingerprint = fingerprintCalculationInput(snapshot);
-  const outputFingerprint = fingerprintCalculationInput(data.results ?? {});
+  const outputFingerprint = fingerprintCalculationOutput({
+    method: data.method,
+    modelName: data.modelName,
+    summary: data.summary ?? null,
+    estimatedValue: data.estimatedValue ?? null,
+    estimatedUnitValue: data.estimatedUnitValue ?? null,
+    minInterval80: data.minInterval80 ?? null,
+    maxInterval80: data.maxInterval80 ?? null,
+    rSquared: data.rSquared ?? null,
+    adjustedRSquared: data.adjustedRSquared ?? null,
+    fStatistic: data.fStatistic ?? null,
+    stdError: data.stdError ?? null,
+    framingGrade: data.framingGrade ?? null,
+    precisionGrade: data.precisionGrade ?? null,
+    results: data.results ?? {},
+    steps,
+  });
   const id = makeId('calc');
   const executedAt = new Date().toISOString();
 
