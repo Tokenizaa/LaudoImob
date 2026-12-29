@@ -1260,9 +1260,9 @@ export async function saveCalculation(
       id,
       organization_id: orgId,
       job_id: jobId,
+      ...row,
       created_by: user.id,
       methodology_decision_id: methodologyDecisionId,
-      ...row,
     });
     if (error) throw error;
     if (typeof data.estimatedValue === 'number' && data.estimatedValue > 0) {
