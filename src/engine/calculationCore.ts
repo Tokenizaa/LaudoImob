@@ -103,6 +103,11 @@ export function fingerprintCalculationInput(input: unknown): string {
   return `sha256:${sha256Hex(canonicalizeCalculationInput(input))}`;
 }
 
+/** SHA-256 fingerprint for the complete persisted calculation output payload. */
+export function fingerprintCalculationOutput(output: unknown): string {
+  return `sha256:${sha256Hex(canonicalizeCalculationInput(output))}`;
+}
+
 export interface CalculationInputReference {
   id: string;
   kind: 'property' | 'market_sample' | 'document' | 'evidence' | 'methodology_decision' | 'parameter' | 'normative_source';
