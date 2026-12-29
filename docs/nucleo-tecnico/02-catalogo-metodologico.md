@@ -1,6 +1,6 @@
 # Módulo 2 — Catálogo Metodológico
 
-[← Índice do Núcleo Técnico](README.md)
+[← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
 **Estado:** estrutura operacional inicial; critérios normativos ainda em validação de fonte primária.  
 **Versão do esquema:** `methodology-catalog/1.0.0`  
