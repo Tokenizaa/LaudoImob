@@ -5,8 +5,8 @@ import {
   type MethodologyContext,
   type MethodologyEvidenceItem,
   type MethodologyId,
-} from './methodologyCatalog';
-import { getSupabaseClient } from '../lib/supabase';
+} from './methodologyCatalog.ts';
+import { getSupabaseClient } from '../lib/supabase.ts';
 
 async function requireDecisionActor(): Promise<{ id: string }> {
   const { data, error } = await getSupabaseClient().auth.getUser();
