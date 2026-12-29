@@ -42,10 +42,10 @@ test.describe('Catálogo metodológico — trabalho de avaliação', () => {
     await expect(dialog.getByRole('button', { name: /Quantificação de Custo/ })).toBeVisible();
   });
 
-  test('mantém confirmação fechada quando não existem critérios normativos aprovados', async ({ page }) => {
+  test('apresenta ressalva normativa sem bloquear a análise do catálogo', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: /Análise metodológica/ });
-    await expect(dialog.getByText(/Confirmação normativa fechada/)).toBeVisible();
-    await expect(dialog.getByRole('button', { name: /Confirmar metodologia/ })).toBeDisabled();
+    await expect(dialog.getByText(/Revisão normativa complementar/)).toBeVisible();
+    await expect(dialog.getByText(/reconheço a ressalva de revisão das fontes normativas primárias/i)).toBeVisible();
   });
 
   test('mostra lacunas e não usa amostras declaradas como evidência verificada', async ({ page }) => {
