@@ -201,3 +201,19 @@ A execução posterior à auditoria fechou as seguintes lacunas de implementaç�
 **Aceite automatizado:** GitHub Actions run `52609598029`, no HEAD `cd05bd1f34877ae3e88efacc1cb96250a95b5183`, aprovou TypeScript, 42 arquivos/368 testes e build de produção. A suíte Playwright autenticada está escrita, mas sua execução fica para a reconciliação localhost no encerramento do ciclo.
 
 **Pendências externas para fechar o aceite integral:** (a) obter e registrar fontes primárias ABNT com licença e verificação; (b) executar E2E autenticado em localhost com conta e trabalho de teste; (c) só então aceitar confirmação profissional real. Os métodos de custo permanecem bloqueados no cálculo até o Motor de Cálculo implementar seus algoritmos específicos.
+
+## 11. Registro de fontes primárias necessárias para o aceite normativo
+
+A conferência pública encontrou as seguintes referências de edição para a série central de avaliação imobiliária:
+
+| Fonte primária a adquirir/validar | Referência de edição identificada | Aplicação | Situação no LaudoImob |
+|---|---|---|---|
+| ABNT NBR 14653-1 — Procedimentos gerais | 2019, versão corrigida 2019 | conceitos, atividades básicas, metodologia e requisitos gerais | Não cadastrada como fonte primária licenciada/verificada |
+| ABNT NBR 14653-2 — Imóveis urbanos | 2011 | aplicabilidade e requisitos específicos para imóveis urbanos | Não cadastrada como fonte primária licenciada/verificada |
+| ABNT NBR 14653-3 — Imóveis rurais e componentes | 2019, Versão Corrigida 2:2022 | aplicabilidade e requisitos específicos para imóveis rurais | Não cadastrada como fonte primária licenciada/verificada |
+
+A lista pública da ANTT identifica essas edições e descrições da série: https://www.gov.br/antt/pt-br/assuntos/rodovias/normativos-de-rodovias/organismos-de-inspecao-acreditados-oias-normas/organismos-de-inspecao-acreditados-oias-normas/ . A compra/licenciamento deve ser feita pelo catálogo oficial da ABNT: https://www.abntcatalogo.com.br/ . O catálogo da ABNT apresenta a coleção de Serviços de Avaliação de Bens e canais oficiais de aquisição. A página institucional do IBAPE Nacional informa condições especiais de aquisição para profissionais do Sistema Confea/Crea e Mútua: https://ibape-nacional.com.br/site/abnt-publica-versao-revisada-da-norma-de-avaliacao-de-bens/ .
+
+**Regra de ingestão:** cópias encontradas em sites de terceiros ou repositórios governamentais com identificação de uso exclusivo não serão promovidas automaticamente a fonte normativa licenciada. A Biblioteca pode manter referência bibliográfica e metadados, mas o critério só poderá chegar a `approved` após confirmação da edição vigente, origem, licença/direito de uso, documento e trecho/página rastreáveis. O sistema permanece fail-closed até isso ocorrer.
+
+**Próximo passo externo para o aceite:** disponibilizar no acervo os exemplares oficiais licenciados das partes 1, 2 e 3, ou conceder acesso institucional que permita confirmar os metadados de licença e edição. Depois da ingestão, revisar os critérios por método, associar cada requisito ao trecho/página e aprovar a versão seguinte do catálogo.
