@@ -179,6 +179,16 @@ export async function indexDocumentFile(
     try {
       const texts = chunks.map((c) => c.conteudo);
       const result = await embedTextsInBatches(texts, 'passage', apiKey);
+      if (
+        result.vectors.length !== chunks.length ||
+        result.vectors.some((vector) =>
+          !Array.isArray(vector) ||
+          vector.length === 0 ||
+          vector.some((value) => !Number.isFinite(value)),
+        )
+      ) {
+        throw new Error('A NVIDIA retornou vetores incompletos ou inválidos; os fragmentos anteriores serão preservados.');
+      }
       vectors = result.vectors;
       embeddingModel = result.model;
       await recordProcessingHistory({
@@ -338,6 +348,17 @@ async function embedTextsInBatches(
       timeoutMs: EMBED_TIMEOUT_MS,
     });
     allVectors.push(...result.vectors);
+  }
+  const dimensions = allVectors[0]?.length ?? 0;
+  if (
+    allVectors.length !== texts.length ||
+    dimensions === 0 ||
+    allVectors.some((vector) =>
+      vector.length !== dimensions ||
+      vector.some((value) => !Number.isFinite(value)),
+    )
+  ) {
+    throw new Error('Lotes de embeddings retornaram quantidade ou dimensão inconsistente.');
   }
   return { model, vectors: allVectors };
 }
