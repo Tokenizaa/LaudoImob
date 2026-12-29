@@ -2,95 +2,220 @@
 
 [← Índice do Núcleo Técnico](README.md)
 
-## Missão
+**Estado:** estrutura operacional inicial; critérios normativos ainda em validação de fonte primária.  
+**Versão do esquema:** `methodology-catalog/1.0.0`  
+**Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
-Formalizar o conhecimento técnico e normativo em critérios explícitos, versionados e auditáveis para avaliar a aplicabilidade dos métodos e modelos de avaliação. O catálogo é a ponte entre evidências da biblioteca e a execução do motor de cálculo.
+## 1. Missão e limites
 
-## Princípio
+Formalizar o conhecimento técnico em critérios explícitos, versionados, rastreáveis e auditáveis para apoiar a seleção metodológica. O catálogo conecta a Biblioteca de Conhecimento ao Motor de Cálculo e registra a decisão do responsável técnico.
 
-Métodos não são opções equivalentes em um menu. A recomendação depende do problema de avaliação, finalidade, tipo de valor, tipologia, características do bem, mercado, dados disponíveis, qualidade da amostra e requisitos normativos aplicáveis.
+O catálogo:
+- identifica métodos, modelos, tratamentos e técnicas auxiliares sem confundi-los;
+- verifica completude do contexto e requisitos declarados;
+- apresenta candidatos, lacunas, restrições e evidências;
+- registra a decisão profissional e a versão utilizada;
+- entrega ao Motor de Cálculo um contrato tipado e verificável.
 
-## Entidades conceituais
+O catálogo **não** calcula valor, cria amostras, escolhe automaticamente um método definitivo, certifica atendimento à ABNT, redige conclusões ou aprova emissão.
 
-- **Método:** abordagem geral reconhecida para avaliação.
-- **Modelo/tratamento:** implementação específica dentro de um método.
-- **Critério:** regra verificável de aplicabilidade, suficiência ou restrição.
-- **Requisito:** dado, evidência ou condição necessária.
-- **Referência:** fonte que sustenta o critério, com edição e localização.
-- **Decisão metodológica:** recomendação, avaliação humana, escolha aplicada e justificativa.
-- **Versão do catálogo:** conjunto imutável de critérios liberados em determinada versão.
+## 2. Taxonomia obrigatória
 
-## Métodos a catalogar
+São dimensões distintas e não devem ser achatadas em um único campo:
 
-A lista inicial inclui:
-- Método Comparativo Direto de Dados de Mercado, com tratamento por fatores ou tratamento científico/inferência estatística quando justificado.
-- Método Evolutivo.
-- Método Involutivo.
-- Método da Renda.
-- Métodos de custo, incluindo quantificação do custo quando aplicável.
+1. **Objetivo técnico:** identificar valor, identificar custo ou analisar viabilidade econômica.
+2. **Método:** abordagem avaliatória.
+3. **Modelo:** formulação ou estrutura operacional dentro do método.
+4. **Tratamento:** forma de tratar os dados dentro do modelo.
+5. **Técnica auxiliar:** ferramenta analítica que pode apoiar um estudo, mas não constitui por si só método avaliatório.
 
-A lista é ponto de partida. Não implica que todos sejam adequados a qualquer finalidade ou tipologia.
+### 2.1 Métodos para identificação de valor
 
-## Matriz de aplicabilidade
+| ID estável | Método | Observação de escopo |
+|---|---|---|
+| `comparativo_direto` | Comparativo Direto de Dados de Mercado | Depende de dados de mercado comparáveis e de tratamento tecnicamente justificado. |
+| `involutivo` | Involutivo | Estuda aproveitamento eficiente hipotético e resultado residual, conforme contexto e premissas demonstráveis. |
+| `evolutivo` | Evolutivo | Compõe terreno e benfeitorias, com custos, depreciação e fatores sustentados. |
+| `capitalizacao_renda` | Capitalização da Renda | Depende de renda sustentável, despesas, riscos e taxas justificadas. |
 
-Para cada método/modelo registrar:
-- finalidades e tipos de valor compatíveis;
-- tipologias, segmentos e características do bem;
-- dados mínimos, variáveis e unidades;
-- requisitos de amostra e qualidade;
-- pressupostos e condições de uso;
-- restrições, contraindicações e casos de não aplicação;
-- tratamentos matemáticos permitidos;
-- critérios de validação e documentação;
-- normas, edições e cláusulas relacionadas;
-- evidências da biblioteca que sustentam cada critério;
-- perguntas que precisam ser respondidas antes da recomendação.
+### 2.2 Métodos para identificação de custo
 
-Cada critério deve possuir identificador, versão, severidade, lógica verificável, explicação, referência e estado de revisão. Regra sem fonte adequada não pode ser promovida a regra normativa.
+| ID estável | Método | Observação de escopo |
+|---|---|---|
+| `comparacao_direta_custo` | Comparação Direta de Custo | Compara custos de referências compatíveis e documentadas. |
+| `quantificacao_custo` | Quantificação de Custo | Quantifica serviços, quantidades, composições, custos unitários e componentes indiretos aplicáveis. |
 
-## Processo de recomendação
+### 2.3 Tratamentos e técnicas auxiliares
 
-1. Receber contexto estruturado do trabalho: finalidade, tipo de valor, tipologia, imóvel, escopo e dados disponíveis.
-2. Identificar requisitos conhecidos, desconhecidos e conflitantes.
-3. Consultar regras e evidências da biblioteca.
-4. Eliminar métodos incompatíveis ou com restrição impeditiva.
-5. Avaliar requisitos restantes e suficiência dos dados.
-6. Produzir candidatos ordenados, com razões, lacunas, riscos e referências.
-7. Solicitar dados adicionais quando não houver base suficiente.
-8. Submeter a recomendação ao responsável técnico.
-9. Registrar decisão final, autor, data, justificativa e versão das regras.
+- No Comparativo Direto, os tratamentos iniciais catalogados são **tratamento por fatores** e **tratamento científico por inferência estatística**.
+- Regressão linear, incluindo OLS, é tratamento/modelo estatístico dentro do Comparativo Direto; não é um método avaliatório independente.
+- Homogeneização por fatores também é tratamento, não método autônomo.
+- Fluxo de Caixa Descontado (FCD), análise de cenários, VPL, TIR e payback podem integrar análise econômica. Não devem ser confundidos com o Método Involutivo nem promovidos isoladamente a método de avaliação.
+- Método/modelo/tratamento deve ser identificado por ID estável, nunca apenas por rótulo textual.
 
-A IA auxilia a interpretar o caso e explicar a recomendação, mas a aplicação exige confirmação profissional. Não converter score de similaridade em decisão metodológica.
+## 3. Eixos de contexto
 
-## Saída contratual
+Toda análise de aplicabilidade deve receber, quando pertinentes:
 
-A recomendação deve informar:
-- métodos/modelos considerados;
-- compatibilidade e incompatibilidade;
-- requisitos atendidos, ausentes ou incertos;
-- qualidade/suficiência dos dados;
-- critérios e referências utilizados;
-- riscos e limitações;
-- perguntas pendentes;
-- decisão humana e justificativa, quando concluída.
+- finalidade e problema técnico;
+- tipo/conceito de valor ou objetivo de custo;
+- classe e tipologia do bem;
+- contexto urbano ou rural;
+- componente avaliado: imóvel completo, terreno, benfeitoria, direito ou parte;
+- data de referência;
+- localização e condicionantes físicas, legais e de uso;
+- disponibilidade, origem, atualidade, quantidade e qualidade das informações;
+- variáveis observadas, unidades, completude e comparabilidade;
+- pressupostos explicitamente adotados e limitações conhecidas.
 
-## Relação com o motor de cálculo
+Não presumir equivalência entre tipologias urbanas e rurais. Em contexto rural, identificar a natureza do ativo e, conforme o caso, uso, aptidão, produtividade, exploração, recursos naturais, benfeitorias e restrições. A pertinência de cada variável precisa ser demonstrada para o caso concreto.
 
-O catálogo entrega um identificador de método/modelo e sua versão, os requisitos e os parâmetros que precisam ser fornecidos. O motor de cálculo valida novamente o contrato. Não aceitar apenas um nome textual de método.
+## 4. Matriz técnica inicial por método
 
-## Versionamento e governança
+Esta matriz é um checklist de investigação e não uma declaração de requisitos normativos completos.
 
-Critérios normativos devem apontar para edição e cláusula identificáveis. Alterações de norma exigem revisão de impacto e nova versão do catálogo. Versões já usadas em trabalhos permanecem preservadas para reprodução. Regras propostas pela IA ficam em rascunho até revisão e aprovação por pessoa autorizada.
+| Método | Evidências e dados a examinar | Riscos/lacunas a explicitar |
+|---|---|---|
+| Comparativo Direto | Dados individualizados; fonte e data; preço e unidade; localização; atributos relevantes; condição de oferta/transação; justificativa de comparabilidade; variáveis e tratamento escolhido. | Amostra enviesada ou insuficiente; dados incompletos; duplicidade; extrapolação; fatores sem suporte; mistura não explicada de ofertas e transações. |
+| Involutivo | Características e restrições do terreno; cenário de aproveitamento; uso eficiente hipotético; produto imobiliário; absorção; receitas; custos; prazo; riscos; taxas e fontes. | Cenário não permitido ou não demonstrado; premissas especulativas; ausência de estudo de mercado; custos, prazo ou taxa sem fundamentação. |
+| Evolutivo | Valor do terreno sustentado; identificação e quantificação das benfeitorias; custos de reprodução/reedição; fontes e data dos custos; depreciação; estado de conservação; fator de comercialização quando aplicável. | Dupla contagem; custo sem composição/fonte; depreciação sem vistoria/evidência; fator de comercialização arbitrário. |
+| Capitalização da Renda | Receita efetiva sustentável; contratos e histórico; vacância; inadimplência; despesas; investimentos; risco; taxa; horizonte; valor residual e sua fundamentação. | Receita não recorrente; despesas omitidas; taxa arbitrária; projeção sem suporte; dupla contagem entre fluxo e residual. |
+| Comparação Direta de Custo | Referências de custo comparáveis; escopo; especificações; localidade; data-base; quantidades e ajustes rastreáveis. | Escopos não equivalentes; fonte desatualizada; ajustes sem evidência; mistura de custo e preço de mercado. |
+| Quantificação de Custo | Levantamento de serviços e quantidades; composições; insumos; fontes e data-base; custos diretos/indiretos; encargos e BDI quando cabíveis; depreciação quando aplicável. | Quantitativos incompletos; composição incompatível; itens omitidos ou duplicados; encargos/BDI sem justificativa. |
 
-## Testes e aceite
+### 4.1 Regras específicas de interpretação
 
-- Casos de referência por finalidade, tipologia e tipo de valor.
-- Cenários em que um método deve ser recomendado, recusado ou condicionado.
-- Dados insuficientes resultam em pedido de informação ou bloqueio, não em escolha forçada.
-- Mudança de edição normativa gera revisão explícita.
-- Recomendação sempre explica critérios e fontes.
-- Escolha aplicada possui confirmação e trilha de auditoria.
+- O método Evolutivo exige que terreno e benfeitorias sejam tratados separadamente e que custos, depreciação e eventual fator de comercialização tenham suporte identificável.
+- O Involutivo exige cenário hipotético tecnicamente viável, premissas de aproveitamento, absorção, receitas, custos, prazo e risco explicitados.
+- A Capitalização da Renda exige renda líquida sustentável e taxas justificadas; não aceitar taxa arbitrária ou renda bruta tratada como renda líquida.
+- Métodos de custo exigem rastreabilidade de fonte, data-base, escopo, quantidades e composições. BDI e depreciação só entram quando pertinentes e justificados.
+- Para ofertas e transações concluídas, preservar a natureza de cada observação. Não aplicar ajuste de oferta a transação concluída.
+- A ausência de localização, idade ou outra variável não pode ser convertida silenciosamente em zero ou em valor neutro.
+- Critérios numéricos, limites de amostra, faixas, graus e limiares não são definidos por esta matriz. Devem ser vinculados à fonte primária, edição, item e escopo de aplicação antes de serem automatizados.
 
-## Fora de escopo
+## 5. Evidência, autoridade e estado de validação
 
-O catálogo não calcula valor, não cria amostras, não gera texto de laudo e não aprova emissão.
+Cada critério precisa conter:
+- ID estável e versão;
+- enunciado verificável;
+- tipo: normativo, legal/regulatório, institucional, técnico ou operacional;
+- severidade e lógica de avaliação;
+- método/modelo/tipologia/objetivo aos quais se aplica;
+- fonte, emissor, edição, vigência, item/cláusula e página;
+- documento e trecho de origem na Biblioteca;
+- licença/condição de uso;
+- responsável pela revisão, data e estado.
+
+Hierarquia de evidência:
+1. Texto primário ABNT vigente e fonte oficial/licenciada, para critérios normativos.
+2. Lei, regulamento ou ato vinculante aplicável, dentro de sua jurisdição e vigência.
+3. Manuais institucionais oficiais, limitados ao seu órgão, finalidade e escopo.
+4. Literatura acadêmica e técnica, como apoio, não como substituta automática da norma.
+5. Laudos de exemplo e estudos de caso, como referência ilustrativa, não como regra normativa.
+
+O Manual da SPU e o manual do IFB são referências institucionais úteis, mas não devem ser universalizados para todo imóvel, finalidade ou contratante. Estudos acadêmicos e laudos-exemplo também não criam, isoladamente, requisitos normativos.
+
+Documentos em revisão de licença não podem alimentar recuperação automatizada ou regras de produção até que a condição de uso seja esclarecida. A existência de chunks indexados não significa que o conteúdo foi validado como fonte normativa.
+
+Estados de critério:
+- `draft`: proposto, ainda não revisado;
+- `needs_source_validation`: fonte, edição, licença ou aplicabilidade ainda não confirmada;
+- `reviewed`: revisado tecnicamente, mas ainda não liberado;
+- `approved`: aprovado por autoridade técnica designada;
+- `deprecated`: substituído, preservado para histórico.
+
+Somente critérios `approved`, com fonte adequada e escopo explícito, podem participar de decisões automáticas normativas. A IA pode localizar e resumir evidências, mas não alterar o estado de aprovação.
+
+## 6. Motor determinístico de aplicabilidade
+
+O processo deve ser reprodutível:
+
+1. Validar identidade do trabalho, finalidade, objetivo, tipologia, escopo e data de referência.
+2. Distinguir valores informados, ausentes, desconhecidos e conflitantes.
+3. Carregar somente regras aprovadas e compatíveis com a versão do catálogo.
+4. Aplicar primeiro bloqueios normativos/legais explícitos; preferências não podem compensar um bloqueio.
+5. Avaliar requisitos e suficiência dos dados, mantendo lacunas e conflitos visíveis.
+6. Apresentar métodos candidatos e alternativas, com critérios satisfeitos, ausentes, incertos e não aplicáveis.
+7. Exigir justificativa e confirmação do responsável técnico para a escolha aplicada.
+8. Persistir a decisão e o snapshot de regras/fontes utilizado.
+
+Não usar score de similaridade, probabilidade de IA ou pontuação agregada para superar bloqueio obrigatório ou decidir conformidade.
+
+### 6.1 Estados de decisão
+
+| Estado | Significado |
+|---|---|
+| `eligible` | Critérios aprovados e aplicáveis foram satisfeitos; ainda depende da confirmação profissional. |
+| `eligible_with_conditions` | Há condições ou pendências explícitas que precisam ser resolvidas/aceitas tecnicamente antes da execução. |
+| `insufficient_evidence` | Faltam dados ou fontes para concluir a aplicabilidade. |
+| `not_applicable` | O método não se aplica ao objetivo/contexto por critério explícito e fundamentado. |
+| `blocked` | Existe impedimento normativo, legal, contratual ou de integridade de dados aprovado e aplicável. |
+
+Ausência de regra aprovada nunca equivale a `eligible`. Regra em revisão não pode produzir bloqueio normativo automático; deve gerar insuficiência de evidência/revisão humana.
+
+## 7. Decisão profissional e trilha de auditoria
+
+A decisão persistida deve registrar:
+- contexto e snapshot dos dados considerados;
+- métodos/modelos/tratamentos avaliados;
+- estado e razões de cada candidato;
+- requisitos atendidos, ausentes, incertos e conflitantes;
+- critérios, fontes, versões e trechos utilizados;
+- método/modelo/tratamento escolhido;
+- alternativas rejeitadas e justificativas;
+- pressupostos, limitações e ressalvas;
+- responsável técnico, registro profissional, instante e versão do catálogo;
+- histórico de alterações e reavaliações.
+
+Alteração de finalidade, tipologia, escopo, data-base, dados essenciais, regra ou fonte deve permitir reabrir a decisão e identificar o que ficou desatualizado.
+
+## 8. Contrato com o Motor de Cálculo
+
+O catálogo deve entregar um objeto estruturado com, no mínimo:
+
+- `catalogVersion` e `decisionId`;
+- `objectiveId`, `methodId`, `modelId` e `treatmentId`;
+- `decisionStatus` e confirmação profissional;
+- requisitos, unidades, parâmetros e campos obrigatórios;
+- pressupostos confirmados e limitações;
+- critérios e referências aprovados;
+- fingerprint do contexto e instante da decisão.
+
+O Motor de Cálculo deve rejeitar contrato ausente, incompatível, desatualizado ou sem confirmação exigida. Deve validar novamente tipos, unidades, intervalos explicitamente aprovados e premissas; nunca confiar apenas no nome do método ou em campos enviados pela interface.
+
+## 9. Versionamento e governança
+
+- Versões publicadas são imutáveis.
+- Alterações de regra geram nova versão e registro de impacto.
+- Trabalhos existentes preservam a versão e o snapshot utilizados.
+- Mudança normativa exige análise de impacto por método, modelo, tratamento, formulário, cálculo e documento.
+- Regras sugeridas por IA permanecem em rascunho.
+- Aprovação/revogação exige usuário autorizado e trilha de auditoria.
+- Fontes com restrição de licença são excluídas de indexação/uso automatizado até liberação documentada.
+
+## 10. Cenários mínimos de aceite
+
+1. Contexto completo, critério aprovado e evidência suficiente: candidato pode ficar elegível, sem escolha automática.
+2. Contexto sem finalidade, tipo de valor, tipologia, escopo ou data-base: insuficiência de evidência.
+3. Regra normativa sem edição/item/fonte verificável: não pode aprovar elegibilidade normativa.
+4. Regra em revisão de licença: não pode ser usada como evidência automatizada.
+5. Método incompatível com objetivo, com critério aprovado: não aplicável, com justificativa.
+6. Bloqueio obrigatório aprovado: bloqueado, mesmo que outros critérios sejam favoráveis.
+7. Dados conflitantes ou variável essencial ausente: pendência explícita; não preencher com zero.
+8. Oferta e transação: natureza preservada e ajuste de oferta não aplicado à transação.
+9. Imóvel rural: não herdar automaticamente parâmetros urbanos.
+10. Mudança de finalidade, escopo, referência ou versão: decisão anterior sinalizada para reavaliação.
+11. Reexecução com mesmo snapshot e versão: mesma decisão determinística.
+12. Escolha aplicada: profissional, justificativa, timestamp e versão obrigatórios.
+
+## 11. Estado atual e lacunas conhecidas
+
+- O tipo legado `ValuationMethod` cobre Comparativo Direto, Evolutivo, Involutivo e Capitalização da Renda; não representa ainda os métodos de identificação de custo.
+- O motor legado possui rotinas de homogeneização por fatores, regressão OLS, Evolutivo, Involutivo e Capitalização da Renda. Isso é inventário de comportamento existente, não aprovação normativa de suas fórmulas, limites ou heurísticas.
+- A Biblioteca contém materiais institucionais, técnicos e exemplos com diferentes estados de licença/revisão. Indexação não equivale a validação normativa.
+- As referências estáticas a NBR 14653-1/-2/-3 e NBR 13752 não substituem o texto primário vigente, nem comprovam edição/item.
+- Até que fontes primárias licenciadas e regras sejam revisadas, a implementação deve manter os critérios como `needs_source_validation` e retornar insuficiência de evidência para qualquer decisão normativa automatizada.
+
+## 12. Fora de escopo
+
+O catálogo não calcula valor/custo, não faz pesquisa de mercado, não classifica automaticamente grau de fundamentação ou precisão, não redige laudo e não autoriza emissão.
