@@ -151,7 +151,7 @@ export async function embedTextsWithNvidia(params: {
   if (!url) throw new Error('Endpoint de embeddings NVIDIA bloqueado por validação SSRF.');
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 12_000);
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 35_000);
   try {
     const headers = {
       'Content-Type': 'application/json',
