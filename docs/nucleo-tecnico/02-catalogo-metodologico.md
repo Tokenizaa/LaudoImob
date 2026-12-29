@@ -3,7 +3,7 @@
 [← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
 **Estado:** FASE 2 (Módulo 2 do Núcleo Técnico) EXECUTADA; taxonomia, matriz, motor determinístico, decisão profissional, persistência, RLS e integração ao cálculo implementados. CI pós-ajuste aprovada (42 arquivos/370 testes + build); E2E autenticado permanece reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
-**Versão do esquema:** `methodology-catalog/1.1.0`  
+**Versão do esquema:** `methodology-catalog/1.2.0`  
 **Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
 ## 1. Missão e limites
@@ -122,7 +122,7 @@ A interface `src/domains/operacao/MethodologyWorkspace.tsx` é aberta pelo botã
 
 ## 7. Persistência, versionamento e RLS — subfase 2.6
 
-O Supabase contém as tabelas `methodology_catalog_versions`, `methodology_catalog_methods`, `methodology_catalog_criteria`, `methodology_decisions` e `methodology_decision_events`. A versão `methodology-catalog/1.1.0` foi publicada com os seis métodos; nenhum critério normativo foi semeado como aprovado.
+O Supabase contém as tabelas `methodology_catalog_versions`, `methodology_catalog_methods`, `methodology_catalog_criteria`, `methodology_decisions` e `methodology_decision_events`. A versão `methodology-catalog/1.2.0` está publicada com os seis métodos e o contrato de reconhecimento profissional; a versão `1.1.0` permanece imutável para rastreabilidade histórica. Nenhum critério normativo foi semeado como aprovado.
 
 As cinco tabelas têm RLS habilitada. Usuários autenticados leem apenas versões publicadas e métodos correspondentes; critérios são legíveis apenas quando aprovados e vinculados a uma versão publicada. Decisões e eventos são restritos a membros ativos da organização, e a inserção exige `valuation.execute`. Triggers impedem atualização/exclusão de decisões e eventos e mutação de conteúdo de versão publicada. A política de inserção exige permissão `valuation.execute`, usuário autenticado, vínculo correto com empresa/trabalho e snapshot íntegro. A confirmação exige reconhecimento explícito da ressalva normativa pelo responsável técnico. Critérios e fontes continuam versionados e auditáveis; a ausência de fonte primária não paralisa a decisão, mas impede que ela seja apresentada como conformidade ABNT. Triggers protegem snapshot e histórico também contra gravação direta via Data API.
 
@@ -172,3 +172,5 @@ A migração `20261229204500_professional_normative_acknowledgement_gate` reflet
 
 
 **Teste transacional adicional do gate:** a inserção sem `normativeBasisAcknowledged` foi recusada; a inserção com reconhecimento explícito e snapshot integral foi aceita dentro da transação de teste; `ROLLBACK` confirmou zero linhas residuais.
+
+**Versionamento final:** a migração `20261229213000_publish_methodology_catalog_v1_2_0` publicou a versão `methodology-catalog/1.2.0`; os seis métodos foram copiados da versão anterior, preservando o histórico `1.1.0` sem mutação.
