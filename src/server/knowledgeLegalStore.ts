@@ -487,6 +487,7 @@ export async function replaceLegalDocumentChunks(
  * candidatos para pontuação híbrida feita em memória.
  */
 export async function searchKnowledgeLegalChunks(opts: {
+  query?: string;
   categoria?: string;
   tipoAto?: string;
   juriscao?: string;
@@ -512,6 +513,7 @@ export async function searchKnowledgeLegalChunks(opts: {
       )`,
     );
   if (opts.sourceId) query = query.eq('document_id', opts.sourceId);
+  if (opts.query?.trim()) query = query.textSearch('search_vector', opts.query.trim(), { type: 'websearch', config: 'portuguese' });
   // Exclude duplicate captures, drafts and documents awaiting legal review.
   query = query.eq('document:knowledge_legal_documents.status_processamento', 'indexado');
   if (opts.tipoAto) query = query.eq('document:knowledge_legal_documents.tipo_ato', opts.tipoAto);
