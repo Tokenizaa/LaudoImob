@@ -184,9 +184,9 @@ Não replicar automaticamente algoritmos, tabelas, dados, interfaces ou afirmaç
 
 | Onda | Entrega | Evidência de encerramento |
 |---|---|---|
-| 3.0 — Contratos e baseline | Inventário de dados, schema, persistência, dependências e versão do motor; fixtures de referência | Contrato aprovado, mapa de consumidores e baseline de testes |
-| 3.1 — Comparativo por fatores | Fatores explícitos, abrangência/validade, homogeneização, saneamento auditável | Casos independentes, memória completa e cenários de borda |
-| 3.2 — Inferência estatística | Regressão estável, diagnósticos, intervalos, extrapolação e enquadramento configurável | Comparação com ferramenta/planilha estatística independente e revisão técnica |
+| 3.0 — Contratos e baseline | **Em andamento:** contrato canônico versionado, canonicalização determinística e SHA-256 síncrono adicionados; envelope de execução e ledger de etapas tipados. Falta mapear todos os consumidores, persistência e integração histórica. | Testes SHA-256/canonicalização + inventário completo de consumidores, schema e persistência |
+| 3.1 — Comparativo por fatores | **Primeira implementação isolada:** exige fatores explícitos, justificativa, fonte e aplicabilidade; bloqueia defaults silenciosos; preserva ledger e exclusões humanas sem descarte estatístico automático. Ainda falta integração com amostras reais, critérios normativos verificados e validação profissional. | Fixtures independentes, matriz de cenários, revisão normativa e E2E integrado |
+| 3.2 — Inferência estatística | **Primeira implementação isolada:** OLS por QR Householder, bloqueio de posto deficiente, coeficientes/erros-padrão, R², R² ajustado, RMSE/MAE, resíduos, alavancagem, Cook, VIF, faixa observada e intervalo da média. Ainda falta diagnóstico completo de pressupostos, validação independente ampla, regra normativa e integração. | Fixtures independentes ampliadas, comparação com software estatístico, diagnóstico de pressupostos, revisão profissional e E2E |
 | 3.3 — Evolutivo | Terreno, custos, componentes, depreciação e comercialização | Casos de referência com cada parcela auditável |
 | 3.4 — Involutivo | Aproveitamento eficiente e fluxo de caixa por período | Fluxos reconciliados, cenários e sensibilidade |
 | 3.5 — Renda | Capitalização direta e FCD com fluxo, taxas e valor terminal | Casos independentes e reconciliação de taxas/períodos |
@@ -257,3 +257,23 @@ A fase só será declarada concluída quando:
 ---
 
 **Regra de encerramento:** a Fase 3 não será aceita por volume de código, quantidade de testes ou aparência de laudo. Será aceita quando cada modelo produzir resultados matematicamente validados, rastreáveis e revisáveis, sem esconder premissas nem declarar conformidade que não foi demonstrada.
+
+
+## 13. Diário de execução inicial — ondas 3.0 a 3.2
+
+**Commits iniciais em `main`:**
+- `168caa78670437ad73c77f8ed9da572ab26db23f` — contrato canônico, canonicalização e SHA-256.
+- `07855e308c0d5d9daf0338adc47cb72e58d254f4` — motor isolado de tratamento por fatores.
+- `2e3eadc8e39dd44b96a3b97abf00206df84830b7` — motor isolado de regressão OLS por QR.
+- `22d1c03775f9bd3aef6e1e79cfa62121361dd2ee` — testes da primeira entrega.
+- `e8af20b9fbf0bb47aea384eb9aeeaf85cbe44638` — inclusão do intervalo de confiança no resultado estatístico.
+- `eff15bc63d509488cb97164d84e3b54657037d0c` — ajuste da expectativa do fixture independente.
+
+### Limites explícitos desta entrega
+- Os motores novos ainda não substituem `src/engine/valuationEngine.ts` e não estão ligados ao workspace nem à persistência `calculations`.
+- O motor de fatores exige todos os fatores obrigatórios explicitamente informados. Isso é uma política conservadora de integridade, não uma afirmação de que todos os fatores sejam obrigatórios em toda avaliação; a aplicabilidade deverá ser parametrizada e validada por tipologia/modelo.
+- O motor estatístico ainda não implementa testes formais completos de normalidade, heterocedasticidade, autocorrelação, intervalos de predição, influência studentizada, transformações funcionais ou classificação normativa.
+- O intervalo t é uma aproximação Cornish-Fisher e não deve ser usado para certificação de precisão normativa.
+- O hash SHA-256 foi implementado em código puro síncrono para compatibilidade do contrato atual; deve ser confrontado com vetores oficiais adicionais e implementação independente.
+- A execução CI ainda precisa confirmar TypeScript, todos os testes e build para o commit final. Nenhuma destas ondas está declarada concluída.
+
