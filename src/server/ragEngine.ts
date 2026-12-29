@@ -6,7 +6,7 @@ import type {
 } from '../types/domain.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
-export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/llama-3.2-nv-embedqa-1b-v2';
+export const DEFAULT_NVIDIA_EMBED_MODEL = 'baai/bge-m3';
 export const DEFAULT_NVIDIA_RERANK_MODEL = 'nvidia/nemotron-3.5-rerank-8b';
 export const DEFAULT_NVIDIA_EMBED_URL = 'https://integrate.api.nvidia.com/v1/embeddings';
 export const DEFAULT_NVIDIA_RERANK_URL =
@@ -164,7 +164,7 @@ export async function embedTextsWithNvidia(params: {
       body: JSON.stringify({
         model,
         input: params.texts.map((text) => text.slice(0, 2000)),
-        input_type: params.inputType,
+        ...(model === 'baai/bge-m3' ? {} : { input_type: params.inputType }),
         encoding_format: 'float',
         truncate: 'END',
       }),
@@ -194,7 +194,7 @@ export async function embedTextsWithNvidia(params: {
       if (!requestId || !/^[0-9a-f-]{36}$/i.test(requestId)) {
         throw new Error('NVIDIA retornou processamento assíncrono sem requestId válido.');
       }
-      const statusUrl = validateSafeOutboundHttpsUrl(`https://ai.api.nvidia.com/v1/status/${requestId}`);
+      const statusUrl = validateSafeOutboundHttpsUrl(`https://integrate.api.nvidia.com/v1/status/${requestId}`);
       if (!statusUrl) throw new Error('URL de consulta assíncrona NVIDIA bloqueada por validação SSRF.');
 
       let completed = false;
