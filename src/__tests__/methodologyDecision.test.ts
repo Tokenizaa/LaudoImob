@@ -74,6 +74,7 @@ const validInput: ProfessionalDecisionInput = {
   context,
   evidence,
   criteria,
+  normativeBasisAcknowledged: true,
   rationale: 'Método selecionado após análise do contexto e das evidências disponíveis.',
   professionalName: 'Responsável Técnico',
   professionalCouncil: 'CREA-RS',
@@ -90,6 +91,12 @@ describe('professional methodology decision', () => {
   it('accepts a complete eligible decision with professional identification and full provenance snapshot', () => {
     expect(candidate.decisionStatus).toBe('eligible');
     expect(validateProfessionalDecision(validInput)).toEqual([]);
+  });
+
+  it('requires the professional to acknowledge the normative caveat', () => {
+    expect(validateProfessionalDecision({ ...validInput, normativeBasisAcknowledged: false })).toContain(
+      'O responsável técnico precisa reconhecer a ressalva de revisão normativa antes de confirmar.',
+    );
   });
 
   it('rejects blocked or insufficient candidates', () => {
