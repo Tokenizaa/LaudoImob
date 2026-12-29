@@ -11,7 +11,7 @@ export type SidebarKey = DesktopNavKey;
 
 export type MobileNavKey = 'dashboard' | 'clients' | 'intelligence' | 'team' | 'configuracoes';
 
-export type NavKey = DesktopNavKey | MobileNavKey | 'projects';
+export type NavKey = DesktopNavKey | MobileNavKey;
 
 export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string; group?: string }> = [
   { key: 'operacao', label: 'Operação' },
