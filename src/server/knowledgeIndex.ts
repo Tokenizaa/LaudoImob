@@ -27,6 +27,7 @@ import {
 import {
   documentExistsBySha256,
   getKnowledgeDocument,
+  listKnowledgeChunksByDocument,
   recordProcessingHistory,
   replaceDocumentChunks,
   updateDocumentProcessing,
@@ -59,17 +60,49 @@ export async function indexDocumentFile(
   if (existingId) {
     const existing = await getKnowledgeDocument(existingId);
     if (existing?.status_processamento === 'indexado') {
+      const persistedChunks = await listKnowledgeChunksByDocument(existingId);
+      const embeddingsComplete =
+        persistedChunks.length > 0 &&
+        persistedChunks.every((chunk) =>
+          Array.isArray(chunk.embedding) &&
+          chunk.embedding.length > 0 &&
+          Boolean(chunk.embedding_model),
+        );
+
+      if (embeddingsComplete) {
+        await recordProcessingHistory({
+          execution_id: executionId,
+          source_id: source.id,
+          document_id: existingId,
+          operacao: 'descoberta',
+          resultado: 'pulado',
+          tentativas: 1,
+          tempo_processamento_ms: Date.now() - t0,
+          metadados: {
+            url: file.url,
+            motivo: 'sha256_ja_indexado_com_embeddings',
+            chunks: persistedChunks.length,
+          },
+        });
+        return { chunksIndexed: 0, skippedDuplicate: true };
+      }
+
       await recordProcessingHistory({
         execution_id: executionId,
         source_id: source.id,
         document_id: existingId,
-        operacao: 'descoberta',
-        resultado: 'pulado',
+        operacao: 'reprocessamento',
+        resultado: 'aviso',
         tentativas: 1,
         tempo_processamento_ms: Date.now() - t0,
-        metadados: { url: file.url, motivo: 'sha256_ja_indexado' },
+        metadados: {
+          motivo: 'reindexacao_obrigatoria',
+          chunksExistentes: persistedChunks.length,
+          chunksComEmbedding: persistedChunks.filter(
+            (chunk) => Array.isArray(chunk.embedding) && chunk.embedding.length > 0,
+          ).length,
+        },
       });
-      return { chunksIndexed: 0, skippedDuplicate: true };
     }
   }
 
@@ -176,6 +209,36 @@ export async function indexDocumentFile(
       });
       // Não bloqueia a indexação: busca lexical continua funcionando.
     }
+  }
+
+  if (chunks.length === 0) {
+    await recordProcessingHistory({
+      execution_id: executionId,
+      source_id: source.id,
+      document_id: documentId,
+      operacao: 'fragmentacao',
+      resultado: 'falha',
+      erro: 'A extração não produziu fragmentos pesquisáveis; o documento não será marcado como indexado.',
+      tentativas: 1,
+      tempo_processamento_ms: Date.now() - t0,
+      metadados: { url: file.url, metodo: extracted.metodo, paginas: extracted.paginas },
+    });
+    await updateDocumentProcessing(documentId, { status_processamento: 'erro' });
+    throw new Error('Documento sem conteúdo pesquisável após a extração.');
+  }
+
+  if (!apiKey) {
+    await recordProcessingHistory({
+      execution_id: executionId,
+      source_id: source.id,
+      document_id: documentId,
+      operacao: 'embedding',
+      resultado: 'aviso',
+      erro: 'NVIDIA_API_KEY não configurada; documento ficará disponível apenas para busca lexical até a geração dos vetores.',
+      tentativas: 0,
+      tempo_processamento_ms: Date.now() - t0,
+      metadados: { chunks: chunks.length, motivo: 'chave_nvidia_ausente' },
+    });
   }
 
   // 6. Grava trechos (substitui versão anterior em caso de reprocessamento)
