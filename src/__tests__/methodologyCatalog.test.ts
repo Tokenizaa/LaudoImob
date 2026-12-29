@@ -233,7 +233,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     const second = approvedCriterion({
       criterionId: 'conflict-b',
       conflictGroup: 'context-rurality',
-      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'blocked' },
+      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'insufficient_evidence' },
     });
     const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [first, second]);
     expect(result.conflicts).toContain('Critérios aprovados conflitantes no grupo context-rurality.');
@@ -295,7 +295,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     const second = approvedCriterion({
       criterionId: 'duplicated-criterion',
       version: '2.0.0',
-      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'blocked' },
+      rule: { kind: 'context_equals', field: 'urbanRuralContext', expectedValue: 'rural', onFailure: 'insufficient_evidence' },
     });
     const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [second, first]);
     expect(result.conflicts).toContain('Identificador de critério duplicado: duplicated-criterion.');
