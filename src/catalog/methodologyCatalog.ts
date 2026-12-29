@@ -586,7 +586,7 @@ export function evaluateMethodologyCandidate(
   const hasIncompleteEvidence = missingEvidence.length > 0 || unknownEvidence.length > 0 || conflictingEvidence.length > 0 || notApplicableEvidence.length > 0;
 
   let decisionStatus: CatalogDecisionStatus;
-  if (objectiveMismatch || criteriaEvaluations.some((item) => item.status === 'not_applicable')) {
+  if (objectiveMismatch || notApplicableCriteria.length > 0) {
     decisionStatus = 'not_applicable';
   } else if (failedBlockers.length > 0) {
     decisionStatus = 'blocked';
