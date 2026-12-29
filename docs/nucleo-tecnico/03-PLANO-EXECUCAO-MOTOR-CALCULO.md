@@ -58,3 +58,30 @@ A pesquisa de mercado passa a integrar formalmente o Plano Mestre como **Módulo
 
 ### Critério adicional para validação da Fase 3
 O comparativo só pode declarar validação empírica integrada quando houver execução reproduzível com amostra real revisada, evidência de origem, decisão profissional, persistência Supabase e snapshot de cálculo recuperável. Dados sintéticos continuam úteis para testes unitários, mas não substituem esse aceite.
+
+## Registro de execução da entrega 3.P — 29/12/2026
+
+**Status: parcialmente implementada; validação empírica autenticada ainda pendente.**
+
+Implementado no código:
+- Reutilização da orquestração existente; removida a segunda chamada de coleta que repetia consultas aos mesmos provedores.
+- Snapshot estruturado de evidência por candidato, com SHA-256, origem, URL, natureza do dado, atributos extraídos, data de coleta, limitações e resultado das validações.
+- Classificação explícita de tipo de área (`privativa`, `util`, `construida`, `terreno`, `total`, `nao_identificada`). Candidatos sem semântica de área permanecem incompletos e não podem ser convertidos em amostras.
+- Coleta de transações ITBI exige município/UF explícitos na própria linha e cabeçalhos inequívocos de valor transacionado; não infere município a partir do critério de busca.
+- Persistência da última evidência no candidato e histórico append-only em `property_research_candidate_observations`, com hash único, escopo organizacional, RLS e sem políticas de UPDATE/DELETE para authenticated.
+- Endpoint valida permissão `properties.write`, existência do imóvel na organização e correspondência de município/UF.
+- Migration `20261229230000_phase_3p_research_evidence_snapshots.sql` aplicada no Supabase `feokrnmcqfgumlhqdaov`.
+
+Evidência de validação:
+- GitHub Actions: [run 52637424502](https://github.com/Tokenizaa/LaudoImob/actions/runs/52637424502) — TypeScript, testes e build de produção aprovados.
+- 44 arquivos de teste e 396 testes aprovados.
+- Supabase: colunas `area_type`/`source_snapshot` e tabela de observações verificadas; RLS habilitado com SELECT por membro ativo e INSERT por `properties.write`.
+- Nenhum candidato existente foi promovido; a tabela `market_samples` permaneceu sem novas amostras.
+
+Pendências para fechar 3.P:
+1. Executar uma pesquisa real pelo fluxo autenticado da aplicação, em imóvel da organização, contra ao menos uma fonte que permita a coleta.
+2. Confirmar candidato, snapshot e observação gravados e recuperáveis via sessão autenticada.
+3. Revisar profissionalmente a evidência e, se houver dados suficientes e tipo de área confirmado, demonstrar uma incorporação controlada e snapshot do motor.
+4. Registrar a evidência E2E e revalidar CI após eventuais correções.
+
+Não declarar 3.P concluída até cumprir essas pendências. Não confundir aprovação de CI com comprovação de coleta real.
