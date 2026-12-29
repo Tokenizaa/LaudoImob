@@ -22,12 +22,13 @@ const study: FactorEngineInput['study'] = {
   validFrom: '2026-01-01',
   validUntil: '2027-12-31',
   aggregationRule: 'multiplicative',
+  offerAdjustmentOrder: 'before_factor_aggregation',
   centralTendency: 'arithmetic_mean',
   minimumIncludedSamples: 3,
   factors: [
-    { id: 'location', label: 'Localização', unit: 'coeficiente', required: true, applicability: 'Diferenças locacionais relevantes entre comparável e avaliando.' },
-    { id: 'condition', label: 'Conservação', unit: 'coeficiente', required: true, applicability: 'Diferenças de conservação observadas e documentadas.' },
-    { id: 'standard', label: 'Padrão construtivo', unit: 'coeficiente', required: false, applicability: 'Aplicável quando houver diferença de padrão construtivo.' },
+    { id: 'location', label: 'Localização', unit: 'coeficiente', required: true, applicability: 'Diferenças locacionais relevantes entre comparável e avaliando.', applicationDirection: 'sample_to_subject' },
+    { id: 'condition', label: 'Conservação', unit: 'coeficiente', required: true, applicability: 'Diferenças de conservação observadas e documentadas.', applicationDirection: 'sample_to_subject' },
+    { id: 'standard', label: 'Padrão construtivo', unit: 'coeficiente', required: false, applicability: 'Aplicável quando houver diferença de padrão construtivo.', applicationDirection: 'sample_to_subject' },
   ],
 };
 const sample = (id: string, price: number, factors = { location: factor(1, 'factor-location'), condition: factor(1, 'factor-condition'), standard: { status: 'not_applicable' as const, reason: 'Padrão equivalente ao paradigma.' } }): FactorSampleInput => ({
@@ -114,7 +115,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
       sample('B', 110000),
       sample('C', 120000),
     ];
-    rows[0] = { ...rows[0], transactionType: 'oferta', offerAdjustment: { value: 0.9, justification: 'Ajuste de oferta demonstrado.', sourceReferenceId: 'factor-location' } };
+    rows[0] = { ...rows[0], transactionType: 'oferta', offerAdjustment: { direction: 'offer_to_transaction', value: 0.9, justification: 'Ajuste de oferta demonstrado.', sourceReferenceId: 'factor-location' } };
     const result = runComparativeFactorEngine({ ...input(rows), study: { ...study, aggregationRule: 'sum_of_deviations' } });
     expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.05);
     expect(result.sampleLedger[0].homogenizedUnitValue).toBeCloseTo(945);
@@ -128,7 +129,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
   });
 
   it('does not require a universal location/conservation/area factor list', () => {
-    const customStudy = { ...study, factors: [{ id: 'frontage', label: 'Testada', unit: 'm', required: true, applicability: 'Testada relevante para terrenos.' }] };
+    const customStudy = { ...study, factors: [{ id: 'frontage', label: 'Testada', unit: 'm', required: true, applicability: 'Testada relevante para terrenos.', applicationDirection: 'sample_to_subject' }] };
     const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row, index) => ({ ...row, factors: { frontage: factor([1.1, 0.95, 1][index], 'factor-location') } }));
     const result = runComparativeFactorEngine({ ...input(rows), study: customStudy });
     expect(result.status).toBe('calculated');
@@ -145,9 +146,9 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)];
     rows[0] = { ...rows[0], transactionType: 'oferta' };
     expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
-    rows[0] = { ...rows[0], offerAdjustment: { value: 0.9, justification: 'Pesquisa de negociação local.', sourceReferenceId: 'factor-location' } };
+    rows[0] = { ...rows[0], offerAdjustment: { direction: 'offer_to_transaction', value: 0.9, justification: 'Pesquisa de negociação local.', sourceReferenceId: 'factor-location' } };
     expect(runComparativeFactorEngine({ ...input(rows), homogenizationReview: { accepted: true, reason: 'Estudo comparativo revisado e justificado.', actorId: 'professional-1' } }).status).toBe('calculated');
-    rows[1] = { ...rows[1], offerAdjustment: { value: 0.95, justification: 'Não permitido.', sourceReferenceId: 'factor-location' } };
+    rows[1] = { ...rows[1], offerAdjustment: { direction: 'offer_to_transaction', value: 0.95, justification: 'Não permitido.', sourceReferenceId: 'factor-location' } };
     expect(runComparativeFactorEngine(input(rows)).status).toBe('blocked');
   });
 
@@ -189,6 +190,21 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     const accepted = runComparativeFactorEngine({ ...input(rows), homogenizationReview: { accepted: true, reason: 'A aplicação conjunta representa melhor o mercado.', actorId: 'professional-1' } });
     expect(accepted.status).toBe('calculated');
     expect(accepted.sampleLedger).toHaveLength(3);
+  });
+
+  it('inverts factors only when the study declares the reverse application direction', () => {
+    const reverseStudy = {
+      ...study,
+      factors: [{ id: 'location', label: 'Localização', unit: 'coeficiente', required: true, applicability: 'Fator originalmente expresso do avaliando para o comparável.', applicationDirection: 'subject_to_sample' as const }],
+    };
+    const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row, index) => ({
+      ...row,
+      factors: { location: factor([2, 1, 0.5][index], 'factor-location') },
+    }));
+    const result = runComparativeFactorEngine({ ...input(rows), study: reverseStudy });
+    expect(result.sampleLedger[0].appliedFactors.location).toBeCloseTo(0.5);
+    expect(result.sampleLedger[1].appliedFactors.location).toBeCloseTo(1);
+    expect(result.sampleLedger[2].appliedFactors.location).toBeCloseTo(2);
   });
 
   it('requires every applied factor source to be part of the sample provenance', () => {

@@ -69,6 +69,7 @@ function factorStudyRow(study: FactorStudyDefinition, organizationId: string, jo
     valid_from: study.validFrom,
     valid_until: study.validUntil,
     aggregation_rule: study.aggregationRule,
+    offer_adjustment_order: study.offerAdjustmentOrder,
     central_tendency: study.centralTendency,
     minimum_included_samples: study.minimumIncludedSamples,
     snapshot_sha256: fingerprintCalculationInput(study),
@@ -87,6 +88,7 @@ export async function saveFactorStudyDraft(
   if (!study.sourceReferenceId.trim() || !study.policyReferenceId.trim()) throw new Error('Estudo exige referência de origem e política de amostragem.');
   if (!study.propertyType.trim() || study.regionCodes.length === 0) throw new Error('Escopo tipológico e regional do estudo é obrigatório.');
   if (study.validFrom > study.validUntil) throw new Error('Período de validade do estudo é inválido.');
+  if (study.offerAdjustmentOrder !== 'before_factor_aggregation') throw new Error('A ordem do fator de oferta precisa estar explicitamente declarada antes da agregação dos demais fatores.');
   if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 2) throw new Error('Declare um mínimo operacional de amostras igual ou superior a duas observações. Esse número não define grau normativo.');
   if (study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length) throw new Error('O estudo deve conter fatores com identificadores únicos.');
 
@@ -116,6 +118,7 @@ export async function saveFactorStudyDraft(
         valid_from: payload.valid_from,
         valid_until: payload.valid_until,
         aggregation_rule: payload.aggregation_rule,
+        offer_adjustment_order: payload.offer_adjustment_order,
         central_tendency: payload.central_tendency,
         minimum_included_samples: payload.minimum_included_samples,
         snapshot_sha256: payload.snapshot_sha256,
@@ -212,6 +215,7 @@ function requireSampleInput(sample: MarketSample, study: FactorStudyDefinition):
     factors: sample.factorApplications as Record<string, FactorApplication>,
     offerAdjustment: sample.transactionType === 'oferta'
       ? {
+          direction: 'offer_to_transaction',
           value: sample.factorOffer ?? Number.NaN,
           justification: sample.factorOfferJustification ?? '',
           sourceReferenceId: sample.factorOfferSourceReferenceId ?? '',
