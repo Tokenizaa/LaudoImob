@@ -18,8 +18,16 @@ type PendingChunk = {
 };
 
 function authorized(req: Request): boolean {
-  const expected = process.env.KNOWLEDGE_WORKER_SECRET?.trim() ?? '';
-  const provided = req.headers.authorization?.replace(/^Bearer\\s+/i, '').trim() ?? '';
+  // Vercel automation bypass is a server-only secret injected by Vercel and
+  // is also required by the platform's deployment-protection layer.
+  const expected =
+    process.env.VERCEL_AUTOMATION_BYPASS_SECRET?.trim() ||
+    process.env.KNOWLEDGE_WORKER_SECRET?.trim() ||
+    '';
+  const provided =
+    (typeof req.headers['x-vercel-protection-bypass'] === 'string'
+      ? req.headers['x-vercel-protection-bypass']
+      : req.headers.authorization?.replace(/^Bearer\\s+/i, '') ?? '').trim();
   if (!expected || !provided) return false;
   const a = Buffer.from(expected);
   const b = Buffer.from(provided);
