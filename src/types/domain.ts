@@ -1173,7 +1173,7 @@ export interface AiExecutionLog {
   evidenceCount: number;
   evidenceIds: string[];
   validationIssues?: string[];
-  ragMode?: 'nvidia_hybrid' | 'lexical_spatial_fallback' | 'none';
+  ragMode?: 'nvidia_hybrid' | 'semantic_hybrid' | 'lexical_spatial_fallback' | 'none';
   actorUid: string;
   createdAt?: unknown;
 }
@@ -1262,7 +1262,7 @@ export interface RagEvidenceChunk {
 }
 
 export interface RagQueryResult {
-  mode: 'nvidia_hybrid' | 'lexical_spatial_fallback';
+  mode: 'nvidia_hybrid' | 'semantic_hybrid' | 'lexical_spatial_fallback';
   embeddingModel?: string;
   rerankModel?: string;
   totalConsidered: number;
