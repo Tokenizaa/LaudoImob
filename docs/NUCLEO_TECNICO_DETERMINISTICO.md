@@ -206,3 +206,24 @@ A especificação foi desdobrada em documentos permanentes, um por módulo, para
 - [Módulo 5 — Quality Gate](nucleo-tecnico/05-quality-gate.md)
 
 O índice define limites, contratos comuns, papel transversal da IA, dependências, fases e critérios de encerramento. Cada documento de módulo descreve missão, entradas, responsabilidades, limites, contratos, testes e critérios de aceite. Em caso de divergência, registrar a decisão e atualizar os documentos relacionados; não manter regras contraditórias.
+
+
+## 13. Módulo 6 — Pesquisa de Mercado e Evidências
+
+A arquitetura passa a conter seis módulos técnicos. O novo **Módulo 6 — Pesquisa de Mercado e Evidências** é uma responsabilidade permanente e completa do produto, distinta da pesquisa de conhecimento/RAG da Biblioteca.
+
+Sua missão é descobrir fontes, coletar dados imobiliários e territoriais, preservar evidências, normalizar, deduplicar, validar, permitir revisão profissional e disponibilizar amostras aprovadas aos motores. A especificação e o plano integral estão em [Módulo 6 — Pesquisa de Mercado e Evidências](nucleo-tecnico/06-pesquisa-mercado-evidencias.md).
+
+### Entrega antecipada na Fase 3
+
+A entrega transversal **3.P** será executada antes da validação integrada final da 3.1, sem interromper as correções já em andamento. Ela cobre apenas o caminho mínimo: fonte permitida → coleta → evidência → candidato Supabase → normalização/validação → revisão humana → amostra aprovada → motor → snapshot reproduzível.
+
+A 3.P não substitui as fases 6.0–6.10, não representa conclusão do Módulo 6 e não promete cobertura nacional imediata. O plano da Fase 3 foi atualizado em [Plano Mestre de Execução do Motor](nucleo-tecnico/03-PLANO-EXECUCAO-MOTOR-CALCULO.md).
+
+### Governança
+
+- Reutilizar e auditar `property_research_candidates` e `market_samples` antes de qualquer nova tabela.
+- Supabase é a persistência oficial do projeto; não reintroduzir Firestore/Firebase a partir de documentação histórica.
+- Nenhum candidato é amostra aprovada sem revisão profissional auditada.
+- Preservar natureza, fonte, data, URL, evidência e histórico; não inventar campos ausentes.
+- Respeitar termos, licenças, LGPD e limites de acesso das fontes.
