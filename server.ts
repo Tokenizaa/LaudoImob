@@ -47,7 +47,6 @@ import {
   handleDeleteKnowledgeLegalDocument,
 } from './src/server/knowledgeLegalApiHandlers.ts';
 import {
-  listAiProviderStatuses,
   runAiModelRouter,
   type AiRouterConfig,
   type AiModelExecutor,
@@ -66,7 +65,6 @@ import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts
 import { createSupabaseUserClient, getSupabaseAdminClient, verifySupabaseAccessToken } from './src/server/supabaseAdmin.ts';
 import {
   executeNationalMarketSearch as executeMarketSearch,
-  listNationalMarketProviderStatuses as listMarketProviderStatuses,
 } from './src/server/nationalMarketResearch.ts';
 import { collectPublicDemoPropertyListings } from './src/server/nationalMarketCollectors.ts';
 import { extractPropertyDocument } from './src/server/documentExtraction.ts';
@@ -77,13 +75,10 @@ import {
   type RawMarketListing,
 } from './src/engine/marketResearchEngine.ts';
 import {
-  retrieveGroundedEvidence,
-  type RagInputRecord,
 } from './src/server/ragEngine.ts';
 import type {
   AiProviderId,
   MarketSearchCriteria,
-  ReferenceDataNature,
 } from './src/types/domain.ts';
 import {
   integrationsHealth,
@@ -181,37 +176,6 @@ async function callNvidiaChatCompletion(params: {
     clearTimeout(timeout);
   }
 }
-const ENGINEERING_SYSTEM_INSTRUCTION = `
-Você é o Assistente Técnico da plataforma BaseTécnica, especializado em apoio à organização documental e redação técnica para engenharia de avaliações (ABNT NBR 14653-1, 14653-2, 14653-3) e vistorias/perícias de engenharia (ABNT NBR 13752).
-
-
-REGRAS INEGOCIÁVEIS:
-1. Trabalhe EXCLUSIVAMENTE com os dados fornecidos pelo usuário nesta requisição.
-2. NUNCA invente amostras de mercado, preços, coordenadas, áreas, medições, idades aparentes, datas ou resultados estatísticos.
-3. NUNCA fabrique referências normativas, números de itens ou textos literais de normas ABNT. Se precisar citar norma, indique que o profissional deve conferir a edição vigente diretamente na fonte oficial.
-4. NUNCA transforme hipóteses em constatações ou conclusões definitivas. Separe explicitamente "Constatação (fato informado)" de "Hipótese técnica (a verificar)".
-5. NUNCA aprove laudos, declare conformidade normativa integral ou assuma responsabilidade técnica.
-6. Responda sempre em português brasileiro técnico, objetivo, claro e revisável pelo profissional habilitado (CREA/CAU).
-7. Ao final de qualquer sugestão de redação ou análise, lembre brevemente em uma linha que o texto requer revisão e validação do responsável técnico.
-`.trim();
-
-const VALID_DATA_NATURES = new Set<ReferenceDataNature>([
-  'anuncio',
-  'transacao',
-  'cadastro_imobiliario',
-  'estatistica_agregada',
-  'outra_referencia',
-]);
-
-const VALID_RAG_SOURCE_TYPES = new Set<RagInputRecord['sourceType']>([
-  'property_document',
-  'property_evidence',
-  'research_candidate',
-  'market_sample',
-  'finding',
-  'knowledge_document',
-]);
-
 function normalizeCriteriaFromBody(
   rawCrit: Record<string, unknown>,
   defaultPropertyType = '',
@@ -317,76 +281,6 @@ async function loadDemoRealPropertyListings(
   }
 }
 
-function sanitizeRagRecords(raw: unknown): RagInputRecord[] {
-  if (!Array.isArray(raw)) return [];
-  const results: RagInputRecord[] = [];
-  for (const item of raw.slice(0, 300)) {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-    const rec = item as Record<string, unknown>;
-    const id = typeof rec.id === 'string' ? rec.id.trim().slice(0, 128) : '';
-    const sourceType =
-      typeof rec.sourceType === 'string' && VALID_RAG_SOURCE_TYPES.has(rec.sourceType as RagInputRecord['sourceType'])
-        ? (rec.sourceType as RagInputRecord['sourceType'])
-        : null;
-    if (!id || !sourceType) continue;
-
-    const numOpt = (v: unknown): number | undefined =>
-      typeof v === 'number' && Number.isFinite(v) ? v : undefined;
-
-    results.push({
-      id,
-      sourceType,
-      sourceName: typeof rec.sourceName === 'string' ? rec.sourceName.slice(0, 180) : 'Registro persistido',
-      title: typeof rec.title === 'string' ? rec.title.slice(0, 240) : id,
-      content: typeof rec.content === 'string' ? rec.content.slice(0, 2000) : '',
-      dataNature:
-        typeof rec.dataNature === 'string' && VALID_DATA_NATURES.has(rec.dataNature as ReferenceDataNature)
-          ? (rec.dataNature as ReferenceDataNature)
-          : undefined,
-      propertyCategory:
-        rec.propertyCategory === 'rural' || rec.propertyCategory === 'urbano'
-          ? rec.propertyCategory
-          : undefined,
-      propertyType: typeof rec.propertyType === 'string' ? rec.propertyType.slice(0, 80) : undefined,
-      city: typeof rec.city === 'string' ? rec.city.slice(0, 100) : undefined,
-      state: typeof rec.state === 'string' ? rec.state.slice(0, 10) : undefined,
-      neighborhood: typeof rec.neighborhood === 'string' ? rec.neighborhood.slice(0, 120) : undefined,
-      totalPrice: numOpt(rec.totalPrice),
-      area: numOpt(rawNumber(rec.area)),
-      unitPrice: numOpt(rec.unitPrice),
-      distanceKm: numOpt(rec.distanceKm),
-      listingUrl: typeof rec.listingUrl === 'string' ? rec.listingUrl.slice(0, 600) : undefined,
-      collectedAt: typeof rec.collectedAt === 'string' ? rec.collectedAt.slice(0, 40) : undefined,
-      comparabilityScore: numOpt(rec.comparabilityScore),
-      isDemo: rec.isDemo === true,
-      embeddingVector:
-        Array.isArray(rec.embeddingVector) &&
-        rec.embeddingVector.length > 0 &&
-        rec.embeddingVector.length <= 2048 &&
-        rec.embeddingVector.every((n) => typeof n === 'number' && Number.isFinite(n))
-          ? (rec.embeddingVector as number[])
-          : undefined,
-      embeddingModel: typeof rec.embeddingModel === 'string' ? rec.embeddingModel.slice(0, 160) : undefined,
-    });
-  }
-  return results;
-}
-
-function rawNumber(value: unknown): number | undefined {
-  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
-
-function countContextEvidence(context?: Record<string, unknown>): number {
-  if (!context) return 0;
-  let count = 0;
-  if (context.imovel && typeof context.imovel === 'object') count += 1;
-  if (context.trabalho && typeof context.trabalho === 'object') count += 1;
-  if (context.ultimoCalculo && typeof context.ultimoCalculo === 'object') count += 1;
-  if (Array.isArray(context.amostrasResumo)) count += context.amostrasResumo.length;
-  if (Array.isArray(context.ocorrencias)) count += context.ocorrencias.length;
-  return count;
-}
-
 export interface CreateAppOptions {
   /** Optional real-listing collector injection for deterministic HTTP tests. */
   demoPropertyCollector?: (criteria: MarketSearchCriteria) => Promise<RawMarketListing[]>;
@@ -406,14 +300,9 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/health': ['GET'],
   '/api/internal/knowledge-embeddings/process': ['POST'],
   '/api/internal/knowledge-legal-reindex/process': ['POST'],
-  '/api/ai/assist': ['POST'],
   '/api/ai/analyze-template': ['POST'],
-  '/api/ai/providers': ['GET', 'POST'],
-  '/api/rag/retrieve': ['POST'],
-  '/api/market/providers': ['GET', 'POST'],
   '/api/demo/random-property': ['POST'],
   '/api/demo/catalog-property': ['POST'],
-  '/api/market/search': ['POST'],
   '/api/market/auto-search': ['POST'],
   '/api/market/auto-search/status': ['POST'],
   '/api/geocode/lookup': ['POST'],
@@ -761,170 +650,6 @@ export async function createApp(options: CreateAppOptions = {}) {
     }
   });
 
-  // AI provider status (authenticated, sanitized — never exposes API keys)
-  const handleAiProviders = (_req: Request, res: Response) => {
-    const providers = listAiProviderStatuses(options.aiRouterConfig);
-    res.json({
-      providers,
-      legacyRouterOrder: LEGACY_AI_PROVIDER_ORDER,
-      multiAgentProvider: 'nvidia_nim',
-      geminiFallbackEnabled: false,
-    });
-  };
-  app.get('/api/ai/providers', aiAssistAuth, handleAiProviders);
-  app.post('/api/ai/providers', aiAssistAuth, handleAiProviders);
-
-  // Hybrid RAG retrieval over persisted records (authenticated, RBAC-checked)
-  app.post('/api/rag/retrieve', aiAssistAuth, async (req: Request, res: Response) => {
-    try {
-      const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
-      if (!authCtx) {
-        res.status(401).json({ error: 'Contexto de autenticação ausente.' });
-        return;
-      }
-
-      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-      const queryText = typeof body.query === 'string' ? body.query.trim() : '';
-      if (!queryText) {
-        res.status(400).json({ error: 'Informe o texto de consulta (query) para recuperação RAG.' });
-        return;
-      }
-      if (queryText.length > 1000) {
-        res.status(400).json({ error: 'A consulta RAG excede o limite de 1.000 caracteres.' });
-        return;
-      }
-
-      const records = sanitizeRagRecords(body.records);
-      const rawOpts =
-        body.options && typeof body.options === 'object' && !Array.isArray(body.options)
-          ? (body.options as Record<string, unknown>)
-          : body;
-
-      const ragResult = await retrieveGroundedEvidence(records, {
-        query: queryText,
-        subjectCategory:
-          rawOpts.subjectCategory === 'rural' || rawOpts.subjectCategory === 'urbano'
-            ? rawOpts.subjectCategory
-            : undefined,
-        subjectType: typeof rawOpts.subjectType === 'string' ? rawOpts.subjectType.slice(0, 80) : undefined,
-        subjectCity: typeof rawOpts.subjectCity === 'string' ? rawOpts.subjectCity.slice(0, 100) : undefined,
-        subjectState: typeof rawOpts.subjectState === 'string' ? rawOpts.subjectState.slice(0, 10) : undefined,
-        subjectNeighborhood:
-          typeof rawOpts.subjectNeighborhood === 'string' ? rawOpts.subjectNeighborhood.slice(0, 120) : undefined,
-        maxDistanceKm: rawNumber(rawOpts.maxDistanceKm),
-        pricedComparablesOnly: rawOpts.pricedComparablesOnly === true,
-        excludeDemo: rawOpts.excludeDemo === true,
-        topK: rawNumber(rawOpts.topK),
-      });
-
-      res.json(ragResult);
-    } catch (error: unknown) {
-      console.error('Erro em /api/rag/retrieve:', error);
-      res.status(500).json({ error: 'Falha ao executar recuperação de evidências (RAG).' });
-    }
-  });
-
-  // Technical AI assistant (strictly server-side, authenticated, org/RBAC-checked & rate-limited)
-  app.post('/api/ai/assist', aiAssistAuth, async (req: Request, res: Response) => {
-    try {
-      const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
-      if (!authCtx) {
-        res.status(401).json({ error: 'Contexto de autenticação ausente.' });
-        return;
-      }
-
-      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-      const task = typeof body.task === 'string' ? body.task : undefined;
-      const context =
-        body.context && typeof body.context === 'object' && !Array.isArray(body.context)
-          ? (body.context as Record<string, unknown>)
-          : undefined;
-      const prompt = typeof body.prompt === 'string' ? body.prompt : undefined;
-
-      if (!prompt || prompt.trim().length === 0) {
-        res.status(400).json({ error: 'Informe uma solicitação para o assistente.' });
-        return;
-      }
-
-      if (prompt.length > 6000) {
-        res.status(400).json({ error: 'A solicitação excede o limite de 6.000 caracteres.' });
-        return;
-      }
-
-      const allowedTasks: Record<string, string> = {
-        redigir_descricao: 'Apoio à redação técnica da descrição do imóvel com base apenas nos dados informados.',
-        organizar_amostras: 'Organização e verificação de inconsistências nos dados de mercado fornecidos (sem inventar amostras).',
-        classificar_ocorrencia: 'Sugestão revisável de classificação de ocorrência/patologia mantendo distinção entre constatação e hipótese.',
-        verificar_lacunas: 'Auditoria de informações ausentes e potenciais inconsistências documentais no trabalho informado.',
-        rascunhar_conclusao: 'Apoio à estruturação de minuta de conclusão técnica sem emitir veredito definitivo.',
-        livre: 'Apoio técnico contextualizado exclusivamente nos dados enviados.',
-      };
-
-      const taskKey = task && task in allowedTasks ? task : 'livre';
-      const taskLabel = allowedTasks[taskKey];
-      const safeContext = context ? JSON.stringify(context).slice(0, 12000) : '{}';
-      const evidenceCount = countContextEvidence(context);
-      const retrievedEvidence = Array.isArray(context?.retrievedEvidence) ? context.retrievedEvidence.slice(0, 30) : [];
-      const retrievedEvidenceIds = retrievedEvidence.flatMap((item) =>
-        item && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'string'
-          ? [String((item as Record<string, unknown>).id).slice(0, 128)]
-          : [],
-      );
-      const ragMode = typeof context?.ragMode === 'string' ? context.ragMode.slice(0, 64) : 'none';
-
-      const routerResult = await runAiModelRouter(
-        {
-          task: taskKey,
-          systemInstruction: ENGINEERING_SYSTEM_INSTRUCTION,
-          userPrompt: [
-            `Tarefa solicitada: ${taskLabel}`,
-            `Dados fornecidos pelo profissional (fonte exclusiva):\n${safeContext}`,
-            `Instrução do profissional:\n${prompt.trim()}`,
-          ].join('\n\n'),
-          evidenceCount,
-          providerOrder: LEGACY_AI_PROVIDER_ORDER,
-        },
-        {
-          config: options.aiRouterConfig,
-          executor: options.aiExecutor,
-        },
-      );
-
-      const execution = {
-        task: taskKey,
-        status: routerResult.status,
-        selectedProviderId: routerResult.selectedProviderId,
-        selectedModel: routerResult.selectedModel,
-        usedFallback: routerResult.usedFallback,
-        attempts: routerResult.attempts,
-        evidenceCount,
-        evidenceIds: retrievedEvidenceIds,
-        validationIssues: routerResult.validationIssues,
-        ragMode,
-      };
-
-      if (routerResult.status !== 'success' || !routerResult.text) {
-        res.status(502).json({
-          error:
-            routerResult.errorMessage ||
-            'Serviço de assistência indisponível. Verifique a configuração de credenciais NVIDIA NIM no servidor.',
-          execution,
-        });
-        return;
-      }
-
-      res.json({
-        text: routerResult.text,
-        disclaimer:
-          'Sugestão gerada exclusivamente a partir dos dados informados. Revisão obrigatória do responsável técnico (CREA/CAU).',
-        execution,
-      });
-    } catch (error: unknown) {
-      console.error('Erro em /api/ai/assist:', error);
-      res.status(500).json({ error: 'Não foi possível concluir a assistência técnica no momento.' });
-    }
-  });
-
   // Custom Template Blueprint Analyzer (admin-only, authenticated, org/RBAC-checked & rate-limited)
   app.post('/api/ai/analyze-template', aiTemplateAuth, async (req: Request, res: Response) => {
     try {
@@ -986,26 +711,6 @@ export async function createApp(options: CreateAppOptions = {}) {
       res.status(500).json({ error: 'Falha ao analisar estrutura do documento.' });
     }
   });
-
-  // Automated Market Research — provider status (authenticated, never exposes API keys)
-  const handleMarketProviders = (req: Request, res: Response) => {
-    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-    const city =
-      typeof body.city === 'string'
-        ? body.city.slice(0, 100)
-        : typeof req.query.city === 'string'
-          ? req.query.city.slice(0, 100)
-          : undefined;
-    const state =
-      typeof body.state === 'string'
-        ? body.state.slice(0, 10)
-        : typeof req.query.state === 'string'
-          ? req.query.state.slice(0, 10)
-          : undefined;
-    res.json({ providers: listMarketProviderStatuses(city, state) });
-  };
-  app.get('/api/market/providers', marketSearchAuth, handleMarketProviders);
-  app.post('/api/market/providers', marketSearchAuth, handleMarketProviders);
 
   // Random real listing for platform testing. Public HTML/JSON-LD only; no browser automation.
   app.post('/api/demo/random-property', marketSearchAuth, async (req: Request, res: Response) => {
@@ -1176,42 +881,6 @@ export async function createApp(options: CreateAppOptions = {}) {
     } catch (error: unknown) {
       console.error('Erro em /api/demo/catalog-property:', error);
       res.status(502).json({ error: 'Não foi possível carregar um imóvel do catálogo interno de demonstração.' });
-    }
-  });
-
-  // Automated Market Research — real provider execution (no fake data, no unauthorized scraping)
-  app.post('/api/market/search', marketSearchAuth, async (req: Request, res: Response) => {
-    try {
-      const authCtx = res.locals.aiAuth as AiAuthContext | undefined;
-      if (!authCtx) {
-        res.status(401).json({ error: 'Contexto de autenticação ausente.' });
-        return;
-      }
-
-      const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-      const rawCrit =
-        body.criteria && typeof body.criteria === 'object' && !Array.isArray(body.criteria)
-          ? (body.criteria as Record<string, unknown>)
-          : null;
-
-      if (!rawCrit) {
-        res.status(400).json({ error: 'Informe os critérios de pesquisa (criteria).' });
-        return;
-      }
-
-      const criteria = normalizeCriteriaFromBody(rawCrit);
-      if (!criteria.city || !criteria.propertyType) {
-        res.status(400).json({
-          error: 'Município e tipologia do imóvel são obrigatórios para pesquisa de mercado.',
-        });
-        return;
-      }
-
-      const result = await executeMarketSearch(criteria);
-      res.json(result);
-    } catch (error: unknown) {
-      console.error('Erro em /api/market/search:', error);
-      res.status(500).json({ error: 'Não foi possível executar a pesquisa automatizada de mercado.' });
     }
   });
 
