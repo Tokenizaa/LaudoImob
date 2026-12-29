@@ -211,6 +211,90 @@ export async function extractPptx(buffer: Buffer): Promise<ExtractedDocument> {
   };
 }
 
+
+function decodeHtmlEntities(value: string): string {
+  const named: Record<string, string> = {
+    amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+    ordm: 'º', ordf: 'ª', sect: '§', deg: '°', copy: '©', reg: '®',
+    mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”',
+    lsquo: '‘', rsquo: '’', bull: '•', trade: '™',
+    aacute: 'á', agrave: 'à', acirc: 'â', atilde: 'ã', auml: 'ä',
+    eacute: 'é', egrave: 'è', ecirc: 'ê', euml: 'ë',
+    iacute: 'í', igrave: 'ì', icirc: 'î', iuml: 'ï',
+    oacute: 'ó', ograve: 'ò', ocirc: 'ô', otilde: 'õ', ouml: 'ö',
+    uacute: 'ú', ugrave: 'ù', ucirc: 'û', uuml: 'ü',
+    ccedil: 'ç', ntilde: 'ñ', yacute: 'ý', yuml: 'ÿ',
+  };
+  return value
+    .replace(/&#x([0-9a-f]+);?/gi, (_match, code: string) => {
+      const point = Number.parseInt(code, 16);
+      return Number.isFinite(point) ? String.fromCodePoint(point) : _match;
+    })
+    .replace(/&#([0-9]+);?/g, (_match, code: string) => {
+      const point = Number.parseInt(code, 10);
+      return Number.isFinite(point) ? String.fromCodePoint(point) : _match;
+    })
+    .replace(/&([a-z][a-z0-9]+);/gi, (match, entity: string) => {
+      const decoded = named[entity.toLowerCase()];
+      if (decoded === undefined) return match;
+      return /^[A-Z]/.test(entity) && decoded.length === 1 ? decoded.toUpperCase() : decoded;
+    });
+}
+
+function decodeHtmlBuffer(buffer: Buffer): { html: string; charset: string } {
+  const head = buffer.subarray(0, 8192).toString('latin1');
+  const declared = head.match(/(?:charset\s*=\s*["']?\s*)([a-z0-9._-]+)/i)?.[1]?.toLowerCase();
+  const charset =
+    declared === 'iso-8859-1' || declared === 'latin1' || declared === 'latin-1'
+      ? 'windows-1252'
+      : declared || 'utf-8';
+  try {
+    return { html: new TextDecoder(charset).decode(buffer), charset };
+  } catch {
+    return { html: new TextDecoder('utf-8').decode(buffer), charset: 'utf-8-fallback' };
+  }
+}
+
+export async function extractHtml(buffer: Buffer): Promise<ExtractedDocument> {
+  const decoded = decodeHtmlBuffer(buffer);
+  const text = decodeHtmlEntities(
+    decoded.html
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<(script|style|noscript|svg)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<br\s*\/?\s*>/gi, '\n')
+      .replace(/<\/(p|div|section|article|li|tr|h[1-6]|table|blockquote|pre|hr)>/gi, '\n\n')
+      .replace(/<(p|div|section|article|li|tr|h[1-6]|table|blockquote|pre)[^>]*>/gi, '\n')
+      .replace(/<t[dh][^>]*>/gi, ' | ')
+      .replace(/<\/t[dh]>/gi, ' | ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/\u00a0/g, ' ')
+    .split(/\r?\n/)
+    .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  const paginasExtraidas: ExtractedPage[] = [{
+    pagina: 1,
+    texto,
+    secoes: [{ secao: null, subsecao: null, texto }],
+    tabelas: [],
+  }];
+  return {
+    paginas: 1,
+    textoIntegral: text,
+    paginasExtraidas,
+    metodo: 'txt',
+    metadados: {
+      extractionMethod: 'html-block-preserving',
+      charset: decoded.charset,
+      hasText: text.length > 0,
+    },
+  };
+}
+
 export async function extractTxt(buffer: Buffer): Promise<ExtractedDocument> {
   const texto = buffer.toString('utf8');
   return {
@@ -233,6 +317,7 @@ export async function extractDocument(
   const dot = ext.lastIndexOf('.');
   const extension = dot < 0 ? '' : ext.slice(dot);
   if (mimeType === 'application/pdf' || extension === '.pdf') return extractPdf(buffer);
+  if (mimeType.toLowerCase().includes('text/html') || extension === '.html' || extension === '.htm') return extractHtml(buffer);
   if (
     mimeType.includes('wordprocessingml') ||
     extension === '.docx' ||

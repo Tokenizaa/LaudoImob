@@ -17,7 +17,7 @@ type PendingChunk = {
   conteudo: string;
 };
 
-function authorized(req: Request): boolean {
+export function isKnowledgeWorkerAuthorized(req: Request): boolean {
   const expectedCandidates = [
     process.env.VERCEL_AUTOMATION_BYPASS_SECRET,
     process.env.KNOWLEDGE_WORKER_SECRET,
@@ -26,7 +26,7 @@ function authorized(req: Request): boolean {
     typeof req.headers['x-vercel-protection-bypass'] === 'string'
       ? req.headers['x-vercel-protection-bypass']
       : '',
-    req.headers.authorization?.replace(/^Bearer\\s+/i, '') ?? '',
+    req.headers.authorization?.replace(/^Bearer\s+/i, '') ?? '',
   ].map((value) => value.trim()).filter(Boolean);
   return expectedCandidates.some((expected) =>
     providedCandidates.some((provided) => {
@@ -57,7 +57,7 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
     res.status(405).json({ error: 'Método não permitido.' });
     return;
   }
-  if (!authorized(req)) {
+  if (!isKnowledgeWorkerAuthorized(req)) {
     res.status(401).json({ error: 'Credencial interna inválida.' });
     return;
   }

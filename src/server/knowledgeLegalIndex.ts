@@ -40,10 +40,11 @@ function apiKeyFromEnv(): string | undefined {
   return key && !key.startsWith('SUA_') && key.length > 10 ? key : undefined;
 }
 
-const ARTIGO_REGEX = /^(?:Art\.?\s*|Artigo\s+)(\d+[ªº]?)/i;
-const PARAGRAFO_REGEX = /^§\s*(\d+[ªº]?)/i;
-const INCISO_REGEX = /^(?:I{1,3}|IV|V|VI{0,3}|IX|X)\s*[-–—]\s*/i;
-const ALINEA_REGEX = /^(?:a|b|c|d|e|f|g|h|i|j|k|l|m|n|o|p|q|r|s|t|u|v|w|x|y|z)\)\s*/i;
+const ARTIGO_REGEX = /^(?:Art\.?\s*|Artigo\s+)(\d+(?:\.\d+)?(?:[ªº°])?(?:-[A-Z])?)/i;
+const PARAGRAFO_REGEX = /^§\s*(\d+(?:[ªº°])?(?:-[A-Z])?)/i;
+const PARAGRAFO_UNICO_REGEX = /^Parágrafo\s+único\b/i;
+const INCISO_REGEX = /^([IVXLCDM]+)\s*[-–—]\s*/i;
+const ALINEA_REGEX = /^([a-z])\)\s*/i;
 
 function extractLegalReference(block: string): {
   artigo?: string | null;
@@ -59,9 +60,9 @@ function extractLegalReference(block: string): {
   const alineaMatch = trimmed.match(ALINEA_REGEX);
   return {
     artigo: artigoMatch ? artigoMatch[1] : null,
-    paragrafo: paragrafoMatch ? paragrafoMatch[1] : null,
-    inciso: incisoMatch ? incisoMatch[0].replace(/[-–—]\s*$/, '').trim() : null,
-    alinea: alineaMatch ? alineaMatch[0].replace(/\)\s*$/, '').trim() : null,
+    paragrafo: paragrafoMatch ? paragrafoMatch[1] : PARAGRAFO_UNICO_REGEX.test(trimmed) ? 'único' : null,
+    inciso: incisoMatch ? incisoMatch[1].toUpperCase() : null,
+    alinea: alineaMatch ? alineaMatch[1].toLowerCase() : null,
     texto: trimmed,
   };
 }
@@ -91,10 +92,15 @@ function splitOversizedLegalBlock(block: string, maxChars: number): string[] {
 }
 
 function splitIntoLegalBlocks(text: string): string[] {
+  // HTML extraction preserves paragraph/article boundaries as newlines; PDF extraction
+  // also emits line breaks. Splitting on every line lets Art. / § / inciso markers
+  // reach extractLegalReference at the beginning of a block instead of being buried
+  // in a 1,600-character generic fragment.
   return text
-    .split(/\r?\n\r?\n|\n\s*\n/)
-    .map((b) => b.replace(/\s+/g, ' ').trim())
-    .filter((b) => b.length > 0);
+    .replace(/\r\n?/g, '\n')
+    .split(/\n+/)
+    .map((block) => block.replace(/[ \t]+/g, ' ').trim())
+    .filter((block) => block.length > 0);
 }
 
 /**
@@ -403,6 +409,24 @@ export async function indexLegalDocumentFile(
       metadados: { url: file.url, mimeType: file.mimeType },
     });
     throw err;
+  }
+
+  const extractedText = extracted.textoIntegral.replace(/\s+/g, ' ').trim();
+  if (
+    extractedText.length < 120 ||
+    /ocorreu um erro.{0,180}conte[uú]do n[aã]o foi encontrado/i.test(extractedText)
+  ) {
+    await recordLegalProcessingHistory({
+      execution_id: executionId,
+      source_id: source.id,
+      operacao: 'extracao',
+      resultado: 'falha',
+      erro: 'A fonte retornou uma página de erro ou conteúdo insuficiente; documento não será indexado.',
+      tentativas: 1,
+      tempo_processamento_ms: Date.now() - t0,
+      metadados: { url: file.url, metodo: extracted.metodo, caracteres: extractedText.length },
+    });
+    throw new Error('A fonte jurídica retornou uma página de erro ou conteúdo insuficiente.');
   }
 
   await recordLegalProcessingHistory({

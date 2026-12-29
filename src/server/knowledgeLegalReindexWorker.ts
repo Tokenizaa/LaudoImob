@@ -1,0 +1,160 @@
+import type { Request, Response } from 'express';
+import { getSupabaseAdminClient } from './supabaseAdmin.ts';
+import { extractDocument } from './knowledgeProcessor.ts';
+import { chunkLegalDocument } from './knowledgeLegalIndex.ts';
+import { replaceLegalDocumentChunks, updateLegalDocumentProcessing } from './knowledgeLegalStore.ts';
+import { isKnowledgeWorkerAuthorized } from './knowledgeEmbeddingWorker.ts';
+
+const MAX_REINDEX_BATCH = 3;
+
+type ReindexResult = {
+  documentId: string;
+  status: 'reindexed' | 'invalid_source' | 'skipped' | 'failed';
+  chunks?: number;
+  articleTaggedChunks?: number;
+  error?: string;
+};
+
+export async function handleKnowledgeLegalReindexWorker(req: Request, res: Response): Promise<void> {
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Método não permitido.' });
+    return;
+  }
+  if (!isKnowledgeWorkerAuthorized(req)) {
+    res.status(401).json({ error: 'Credencial interna inválida.' });
+    return;
+  }
+
+  const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+  const requestedIds = Array.isArray(body.document_ids)
+    ? body.document_ids.filter((value): value is string => typeof value === 'string' && value.length > 0)
+    : [];
+  if (requestedIds.length === 0 || requestedIds.length > 30) {
+    res.status(400).json({ error: 'Informe document_ids com 1 a 30 IDs.' });
+    return;
+  }
+  const batchSize = Math.max(1, Math.min(MAX_REINDEX_BATCH, Number(body.batch_size) || MAX_REINDEX_BATCH));
+  const selectedIds = requestedIds.slice(0, batchSize);
+  const db = getSupabaseAdminClient();
+  const results: ReindexResult[] = [];
+
+  for (const documentId of selectedIds) {
+    try {
+      const { data: document, error: documentError } = await db
+        .from('knowledge_legal_documents')
+        .select('*')
+        .eq('id', documentId)
+        .maybeSingle();
+      if (documentError) throw new Error(documentError.message);
+      if (!document) {
+        results.push({ documentId, status: 'skipped', error: 'Documento não encontrado.' });
+        continue;
+      }
+      if (document.status_processamento === 'duplicado') {
+        results.push({ documentId, status: 'skipped', error: 'Documento duplicado não participa da busca.' });
+        continue;
+      }
+      if (!document.storage_bucket || !document.storage_path) {
+        results.push({ documentId, status: 'failed', error: 'Original ausente no Storage.' });
+        continue;
+      }
+
+      const { count: existingEmbeddings, error: embeddingCheckError } = await db
+        .from('knowledge_legal_chunks')
+        .select('id', { count: 'exact', head: true })
+        .eq('document_id', documentId)
+        .not('embedding', 'is', null);
+      if (embeddingCheckError) throw new Error(embeddingCheckError.message);
+      if ((existingEmbeddings ?? 0) > 0) {
+        results.push({ documentId, status: 'skipped', error: 'Embeddings existentes preservados; reindexação estrutural bloqueada.' });
+        continue;
+      }
+
+      const { data: original, error: downloadError } = await db.storage
+        .from(document.storage_bucket)
+        .download(document.storage_path);
+      if (downloadError || !original) {
+        throw new Error(downloadError?.message || 'Falha ao baixar original do Storage.');
+      }
+
+      const filename = String(document.storage_path).split('/').pop() || (String(documentId) + '.html');
+      const buffer = Buffer.from(await original.arrayBuffer());
+      const extracted = await extractDocument(buffer, String(document.mime_type || ''), filename);
+      const normalizedText = extracted.textoIntegral.replace(/\s+/g, ' ').trim();
+
+      if (
+        normalizedText.length < 120 ||
+        /ocorreu um erro.{0,180}conte[uú]do n[aã]o foi encontrado/i.test(normalizedText)
+      ) {
+        await updateLegalDocumentProcessing(documentId, { status_processamento: 'erro' });
+        results.push({
+          documentId,
+          status: 'invalid_source',
+          error: 'A URL/original armazenado contém página de erro ou texto insuficiente; removido da busca ativa.',
+        });
+        continue;
+      }
+
+      const chunks = chunkLegalDocument(extracted, {
+        documentoTitulo: String(document.titulo || filename),
+        arquivo: filename,
+      });
+      const articleTaggedChunks = chunks.filter((chunk) => Boolean(chunk.artigo)).length;
+      if (chunks.length === 0 || articleTaggedChunks === 0) {
+        results.push({
+          documentId,
+          status: 'failed',
+          error: 'Fragmentador não encontrou dispositivos legais identificáveis; versão anterior preservada.',
+        });
+        continue;
+      }
+
+      const chunkInputs = chunks.map((chunk) => ({
+        document_id: documentId,
+        artigo: chunk.artigo ?? null,
+        paragrafo: chunk.paragrafo ?? null,
+        inciso: chunk.inciso ?? null,
+        alinea: chunk.alinea ?? null,
+        pagina: chunk.pagina ?? null,
+        ordem: chunk.ordem,
+        conteudo: chunk.conteudo,
+        conteudo_estruturado: chunk.conteudo_estruturado,
+        metadados: {
+          ...chunk.metadados,
+          chunkerVersion: 'legal-article-v2',
+          originalSha256: document.sha256,
+        },
+        embedding: null,
+        embedding_model: null,
+      }));
+
+      await replaceLegalDocumentChunks(documentId, chunkInputs);
+      await updateLegalDocumentProcessing(documentId, {
+        status_processamento: 'indexado',
+        paginas: extracted.paginas,
+        indexado_em: new Date().toISOString(),
+      });
+      results.push({
+        documentId,
+        status: 'reindexed',
+        chunks: chunkInputs.length,
+        articleTaggedChunks,
+      });
+    } catch (error) {
+      results.push({
+        documentId,
+        status: 'failed',
+        error: error instanceof Error ? error.message : 'Erro desconhecido ao reindexar documento jurídico.',
+      });
+    }
+  }
+
+  res.status(200).json({
+    processed: results.length,
+    reindexed: results.filter((result) => result.status === 'reindexed').length,
+    invalidSources: results.filter((result) => result.status === 'invalid_source').length,
+    failed: results.filter((result) => result.status === 'failed').length,
+    results,
+    remainingDocumentIds: requestedIds.slice(selectedIds.length),
+  });
+}

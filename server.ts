@@ -92,6 +92,7 @@ import {
 } from './src/lib/healthChecks.ts';
 import { getSupabasePublicRuntimeConfig } from './src/server/supabaseAdmin.ts';
 import { handleKnowledgeEmbeddingWorker } from './src/server/knowledgeEmbeddingWorker.ts';
+import { handleKnowledgeLegalReindexWorker } from './src/server/knowledgeLegalReindexWorker.ts';
 
 dotenv.config();
 
@@ -404,6 +405,7 @@ export interface CreateAppOptions {
 const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/health': ['GET'],
   '/api/internal/knowledge-embeddings/process': ['POST'],
+  '/api/internal/knowledge-legal-reindex/process': ['POST'],
   '/api/ai/assist': ['POST'],
   '/api/ai/analyze-template': ['POST'],
   '/api/ai/providers': ['GET', 'POST'],
@@ -1540,6 +1542,7 @@ export async function createApp(options: CreateAppOptions = {}) {
 
   // Worker interno global: autenticado por segredo de serviço, sem dependência de sessão/organização.
   app.post('/api/internal/knowledge-embeddings/process', handleKnowledgeEmbeddingWorker);
+  app.post('/api/internal/knowledge-legal-reindex/process', handleKnowledgeLegalReindexWorker);
 
   // Biblioteca Documental Técnica (acervo global de conhecimento institucional)
   app.get('/api/knowledge/sources', aiAssistAuth, async (req: Request, res: Response) => {
