@@ -7,7 +7,7 @@ import {
   embedTextsWithNvidia,
 } from './ragEngine.ts';
 
-const BATCH_SIZE = 16;
+const BATCH_SIZE = 4;
 const EMBED_TIMEOUT_MS = 45_000;
 const ELIGIBLE_STATUSES = ['indexado', 'baixado', 'processado'];
 
