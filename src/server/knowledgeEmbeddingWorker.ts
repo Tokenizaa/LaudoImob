@@ -8,7 +8,7 @@ import {
 } from './ragEngine.ts';
 
 const BATCH_SIZE = 4;
-const EMBED_TIMEOUT_MS = 45_000;
+const EMBED_TIMEOUT_MS = 270_000;
 const ELIGIBLE_STATUSES = ['indexado', 'baixado', 'processado'];
 
 type PendingChunk = {
@@ -77,7 +77,7 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
   try {
     const lease = await db.rpc('acquire_knowledge_embedding_worker_lease', {
       p_token: leaseToken,
-      p_lease_seconds: 90,
+      p_lease_seconds: 300,
     });
     if (lease.error) throw new Error(`Falha ao adquirir lease do worker: ${lease.error.message}`);
     acquired = lease.data === true;
