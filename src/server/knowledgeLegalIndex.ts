@@ -321,7 +321,7 @@ export async function indexLegalDocumentFile(
         persistedChunks.every((chunk) =>
           Array.isArray(chunk.embedding) &&
           chunk.embedding.length > 0 &&
-          Boolean(chunk.embedding_model),
+          Boolean(chunk.embeddingModel),
         );
       if (embeddingsComplete) {
         await recordLegalProcessingHistory({

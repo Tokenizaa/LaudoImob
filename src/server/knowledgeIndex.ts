@@ -66,7 +66,7 @@ export async function indexDocumentFile(
         persistedChunks.every((chunk) =>
           Array.isArray(chunk.embedding) &&
           chunk.embedding.length > 0 &&
-          Boolean(chunk.embedding_model),
+          Boolean(chunk.embeddingModel),
         );
 
       if (embeddingsComplete) {
