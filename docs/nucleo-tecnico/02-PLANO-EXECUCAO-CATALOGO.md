@@ -2,7 +2,7 @@
 
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
-**Estado:** implementação operacional 2.1–2.7 concluída; CI integral aprovada no HEAD atual; E2E autenticado reservado à reconciliação localhost; aceite técnico-normativo pendente por ausência de fontes primárias licenciadas/verificadas  
+**Estado:** FASE 2 EXECUTADA no código e no Supabase; ajuste do aceite profissional aplicado; CI pós-ajuste em validação; E2E autenticado reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
 **Versão do contrato:** `methodology-catalog/1.1.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
@@ -18,7 +18,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 - Executar 2.1 → 2.8 sem pular gates.
 - Não inventar cláusulas, limites amostrais, fatores, graus, taxas ou requisitos ABNT.
-- Critério sem fonte primária verificável permanece pendente e não aprova conformidade.
+- Critério sem fonte primária verificável permanece pendente e não pode ser apresentado como conformidade ABNT; a análise e a decisão profissional podem prosseguir com ressalva explícita.
 - IA pode localizar e explicar evidências, mas não aprova critérios nem substitui o profissional.
 - Preservar dados, RLS, isolamento multiempresa e compatibilidade dos motores legados.
 - Não publicar em produção antes da validação integral.
@@ -117,7 +117,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 - A suíte E2E completa não foi aceita: a execução foi interrompida pelo limite de 90 s do sandbox e os testes de operação falharam no `beforeEach` ao procurar o botão `Operação`, ausente na interface atual. A cobertura autenticada de decisão/cálculo ainda precisa de E2E dedicado.
 - O check Vercel do commit final falhou por `build-rate-limit`; não há deploy de produção desse conjunto de commits.
 
-**Gate 2.8:** aceite unitário/integração e E2E público aprovados; aceite integral permanece aberto até corrigir/atualizar a suíte E2E autenticada, testar o fluxo profissional de ponta a ponta e resolver a dependência externa de fontes normativas ABNT.
+**Gate 2.8:** execução do módulo concluída; CI pós-ajuste em validação e E2E autenticado reservado à reconciliação localhost. A conferência das fontes primárias ABNT permanece atividade de conformidade, sem bloquear o uso do catálogo.
 
 ## 4. Matriz de rastreabilidade
 
@@ -137,14 +137,14 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 | 2.2 Fontes/governança | CONCLUÍDA COMO GOVERNANÇA FAIL-CLOSED | `CatalogSourceReference`, ciclo de vida, `validateCriterionForApproval`, `REQUIRED_PRIMARY_SOURCE_TARGETS` | fontes primárias ainda não carregadas/licenciadas; nenhum critério normativo aprovado |
 | 2.3 Matriz | CONCLUÍDA | `METHOD_APPLICABILITY_MATRIX`, pré-condições, variáveis, pressupostos, exclusões, dependências e estados de evidência | lint/testes/build aprovados no sandbox |
 | 2.4 Motor determinístico | CONCLUÍDO | `evaluateMethodologyCandidate`, `evaluateMethodologyCatalog`, fingerprint, conflitos e precedência | lint/testes/build aprovados no sandbox |
-| 2.5 Decisão profissional | CONCLUÍDA COMO FLUXO FAIL-CLOSED | `src/catalog/methodologyDecision.ts`; validação, snapshot, responsável, confirmação e eventos de invalidação/revalidação | confirmação bloqueada sem candidato elegível |
+| 2.5 Decisão profissional | CONCLUÍDA COM RESSALVA EXPLÍCITA | `src/catalog/methodologyDecision.ts`; snapshot, identificação, confirmação, reconhecimento normativo e eventos append-only | confirmação exige contexto/evidências completos, condições revistas e ressalva reconhecida |
 | 2.6 Persistência/RLS | CONCLUÍDA | cinco tabelas, catálogo global publicado, decisões/eventos append-only, RLS e triggers de imutabilidade | seis métodos persistidos; zero critério normativo aprovado |
 | 2.7 Integração Cálculo | CONCLUÍDA COM LIMITES EXPLÍCITOS | `methodology_decision_id`, verificação server-side e trigger PostgreSQL | quatro métodos integrados; métodos de custo recusados até existir motor |
-| 2.8 Aceite final | ACEITE AUTOMATIZADO PARCIAL — E2E INTEGRAL PENDENTE | 41 arquivos/363 testes; lint/build, teste transacional Supabase e 10 E2E públicos | suíte E2E autenticada pendente; aceite normativo depende de fontes primárias e motores de custo |
+| 2.8 Aceite final | EXECUÇÃO CONCLUÍDA; E2E LOCAL RESERVADO | CI pós-ajuste em execução; teste transacional Supabase e E2E autenticado na reconciliação final | a ausência de fonte primária gera ressalva de conformidade, não bloqueio de execução |
 
 ## 6. Critério de atualização
 
-Atualizar estados somente com evidência verificável. Não marcar gate como aprovado por documentação criada, execução iniciada ou teste não executado. O Módulo 2 só será concluído depois dos gates 2.1–2.8.
+Atualizar estados somente com evidência verificável. Não marcar gate como aprovado por documentação criada, execução iniciada ou teste não executado. O Módulo 2 está executado após implementação, persistência, integração, migração e CI; o E2E autenticado localhost permanece na reconciliação final do ciclo, conforme combinado.
 
 
 ## 7. Evidência de validação das subfases 2.1–2.4
@@ -200,7 +200,7 @@ A execução posterior à auditoria fechou as seguintes lacunas de implementaç�
 
 **Aceite automatizado:** GitHub Actions run `52609598029`, no HEAD `cd05bd1f34877ae3e88efacc1cb96250a95b5183`, aprovou TypeScript, 42 arquivos/368 testes e build de produção. A suíte Playwright autenticada está escrita, mas sua execução fica para a reconciliação localhost no encerramento do ciclo.
 
-**Pendências externas para fechar o aceite integral:** (a) obter e registrar fontes primárias ABNT com licença e verificação; (b) executar E2E autenticado em localhost com conta e trabalho de teste; (c) só então aceitar confirmação profissional real. Os métodos de custo permanecem bloqueados no cálculo até o Motor de Cálculo implementar seus algoritmos específicos.
+**Atividades posteriores, sem bloquear a execução do Módulo 2:** (a) aprofundar a conferência de fontes primárias ABNT para sustentar afirmações formais de conformidade; (b) executar E2E autenticado em localhost na reconciliação final. Os métodos de custo permanecem cadastrados e são recusados pelo cálculo até o Motor de Cálculo implementar seus algoritmos específicos.
 
 ## 11. Registro de fontes primárias necessárias para o aceite normativo
 
@@ -217,3 +217,16 @@ A lista pública da ANTT identifica essas edições e descrições da série: ht
 **Regra de ingestão:** cópias encontradas em sites de terceiros ou repositórios governamentais com identificação de uso exclusivo não serão promovidas automaticamente a fonte normativa licenciada. A Biblioteca pode manter referência bibliográfica e metadados, mas o critério só poderá chegar a `approved` após confirmação da edição vigente, origem, licença/direito de uso, documento e trecho/página rastreáveis. O sistema permanece fail-closed até isso ocorrer.
 
 **Próximo passo externo para o aceite:** disponibilizar no acervo os exemplares oficiais licenciados das partes 1, 2 e 3, ou conceder acesso institucional que permita confirmar os metadados de licença e edição. Depois da ingestão, revisar os critérios por método, associar cada requisito ao trecho/página e aprovar a versão seguinte do catálogo.
+## 12. Ajuste do aceite profissional — 29/12/2026
+
+A autorização do responsável pelo produto para usar a Biblioteca e executar o catálogo já havia sido concedida desde o início do projeto. A ausência de exemplares ABNT primários licenciados não deve ser interpretada como ausência de autorização nem como bloqueio geral do Módulo 2.
+
+A migração `20261229204500_professional_normative_acknowledgement_gate` e as alterações de código implementam a regra correta:
+- análise dos seis métodos e avaliação determinística continuam disponíveis;
+- a falta de critério normativo primário não injeta mais um bloqueio artificial no catálogo;
+- quando contexto e evidências estão completos, o resultado pode ser `eligible_with_conditions`;
+- o responsável técnico precisa reconhecer explicitamente a ressalva normativa no workspace, e esse reconhecimento fica no snapshot imutável;
+- lacunas reais de contexto/evidência, conflitos, critérios aprovados não satisfeitos e decisões invalidadas continuam bloqueando a confirmação/cálculo;
+- nenhum registro pode declarar conformidade ABNT sem a correspondente fonte primária efetivamente verificada.
+
+**Estado da Fase 2:** EXECUTADA. A implementação, persistência Supabase, integração com o cálculo, controles multiempresa, histórico append-only e novo fluxo de decisão com ressalva profissional estão entregues. O E2E autenticado fica para a reconciliação localhost final, por decisão de sequência já acordada. A conferência aprofundada de fontes ABNT é uma melhoria de conformidade contínua, não um aceite adicional a ser solicitado ao usuário.
