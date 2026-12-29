@@ -56,8 +56,10 @@ export function KnowledgeLibraryAdminView() {
       ]);
       setTechnical(technicalStatus);
       setLegal(legalStatus);
+      return { technicalStatus, legalStatus };
     } catch (error) {
       setMessage({ type: 'err', text: error instanceof Error ? error.message : 'Falha ao consultar o estado da biblioteca.' });
+      return null;
     } finally {
       setLoading(false);
     }
@@ -111,8 +113,10 @@ export function KnowledgeLibraryAdminView() {
         setProgress({ completed: index + 1, total: queue.length, current: item.titulo });
       }
 
-      await loadStatus();
-      const remaining = technical.pendingCount + legal.pendingCount;
+      const refreshed = await loadStatus();
+      const remaining = refreshed
+        ? refreshed.technicalStatus.pendingCount + refreshed.legalStatus.pendingCount
+        : totalPending;
       if (failures.length > 0) {
         setMessage({
           type: 'warn',
