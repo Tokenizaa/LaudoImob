@@ -248,7 +248,7 @@ export async function executeComparativeFactorCalculation(
 ): Promise<ExecuteComparativeFactorCalculationResult> {
   const userId = await authenticatedUserId();
   if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) throw new Error('Informe explicitamente a área adotada para o imóvel avaliando.');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.referenceDate)) throw new Error('Informe uma data de referência ISO válida.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.referenceDate)) throw new Error('Informe uma data de referência ISO válida.');
   if (!input.subjectRegionCode.trim()) throw new Error('Código regional explícito do imóvel avaliando é obrigatório.');
   if (!Array.isArray(input.sampleIds) || input.sampleIds.length < 3 || new Set(input.sampleIds).size !== input.sampleIds.length) {
     throw new Error('Selecione ao menos três amostras identificadas, sem duplicidade.');
