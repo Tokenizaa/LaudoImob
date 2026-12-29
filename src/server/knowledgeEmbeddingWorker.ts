@@ -5,6 +5,8 @@ import {
   DEFAULT_NVIDIA_EMBED_MODEL,
   DEFAULT_NVIDIA_EMBED_URL,
   embedTextsWithNvidia,
+  embedTextsWithLocalService,
+  DEFAULT_LOCAL_EMBED_MODEL,
 } from './ragEngine.ts';
 
 const BATCH_SIZE = 1;
@@ -62,9 +64,16 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
     return;
   }
 
-  const apiKey = process.env.NVIDIA_API_KEY?.trim();
-  if (!apiKey || apiKey.length < 10) {
-    res.status(503).json({ error: 'NVIDIA_API_KEY não está disponível no runtime de produção.' });
+  const provider = process.env.EMBEDDING_PROVIDER?.trim() || 'nvidia';
+  const localUrl = process.env.EMBEDDING_SERVICE_URL?.trim();
+  const localSecret = process.env.EMBEDDING_SERVICE_SECRET?.trim();
+  const nvidiaApiKey = process.env.NVIDIA_API_KEY?.trim();
+  if (provider === 'local' && (!localUrl || !localSecret)) {
+    res.status(503).json({ error: 'Serviço local de embeddings não está configurado no runtime.' });
+    return;
+  }
+  if (provider !== 'local' && (!nvidiaApiKey || nvidiaApiKey.length < 10)) {
+    res.status(503).json({ error: 'Nenhum provedor de embeddings está configurado no runtime.' });
     return;
   }
 
@@ -111,14 +120,22 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
     const rows = [...technicalRows.map((row) => ({ ...row, table: 'knowledge_document_chunks' })), ...legalRows.map((row) => ({ ...row, table: 'knowledge_legal_chunks' }))].slice(0, BATCH_SIZE);
 
     if (rows.length > 0) {
-      const result = await embedTextsWithNvidia({
-        texts: rows.map((row) => row.conteudo),
-        inputType: 'passage',
-        apiKey,
-        model: DEFAULT_NVIDIA_EMBED_MODEL,
-        endpointUrl: DEFAULT_NVIDIA_EMBED_URL,
-        timeoutMs: EMBED_TIMEOUT_MS,
-      });
+      const result = provider === 'local'
+        ? await embedTextsWithLocalService({
+            texts: rows.map((row) => row.conteudo),
+            inputType: 'passage',
+            endpointUrl: localUrl,
+            apiKey: localSecret,
+            timeoutMs: 60_000,
+          })
+        : await embedTextsWithNvidia({
+            texts: rows.map((row) => row.conteudo),
+            inputType: 'passage',
+            apiKey: nvidiaApiKey!,
+            model: process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL,
+            endpointUrl: process.env.NVIDIA_EMBED_URL?.trim() || DEFAULT_NVIDIA_EMBED_URL,
+            timeoutMs: EMBED_TIMEOUT_MS,
+          });
 
       if (result.vectors.length !== rows.length) {
         throw new Error('A NVIDIA retornou quantidade de vetores diferente da quantidade de chunks.');
@@ -177,7 +194,7 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
       status: technicalPending + legalPending === 0 ? 'complete' : 'processing',
       processed,
       remaining: { technical: technicalPending, legal: legalPending, total: technicalPending + legalPending },
-      model: DEFAULT_NVIDIA_EMBED_MODEL,
+      model: provider === 'local' ? DEFAULT_LOCAL_EMBED_MODEL : (process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL),
     });
   } catch (error) {
     failure = error instanceof Error ? error.message : 'Falha desconhecida no worker de embeddings.';
