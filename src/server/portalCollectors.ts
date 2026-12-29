@@ -277,7 +277,11 @@ export function extractListingFromHtml(
   };
 }
 
-async function robotsAllows(url: URL): Promise<boolean> {
+function escapeRegex(value: string): string {
+  return value.replace(/[|\\{}()[\]^$+?.]/g, '\\$&');
+}
+
+export async function robotsAllows(url: URL): Promise<boolean> {
   const robotsUrl = new URL('/robots.txt', url.origin);
   const timeout = timeoutSignal(ROBOTS_TIMEOUT_MS);
   try {
@@ -289,16 +293,50 @@ async function robotsAllows(url: URL): Promise<boolean> {
     if (response.status === 404 || response.status === 410) return true;
     if (!response.ok) return false;
     const text = (await response.text()).slice(0, 256 * 1024);
-    let applies = false;
-    const blocked: string[] = [];
-    for (const line of text.split(/\r?\n/)) {
-      const [rawKey, ...rest] = line.split(':');
-      const key = (rawKey || '').trim().toLowerCase();
-      const value = rest.join(':').trim();
-      if (key === 'user-agent') applies = value === '*' || /laudoimob/i.test(value);
-      else if (applies && key === 'disallow' && value) blocked.push(value);
+    type Rule = { kind: 'allow' | 'disallow'; pattern: string };
+    type Group = { agents: string[]; rules: Rule[] };
+    const groups: Group[] = [];
+    let current: Group = { agents: [], rules: [] };
+
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.split('#', 1)[0].trim();
+      if (!line) continue;
+      const separator = line.indexOf(':');
+      if (separator < 0) continue;
+      const key = line.slice(0, separator).trim().toLowerCase();
+      const value = line.slice(separator + 1).trim();
+      if (key === 'user-agent') {
+        if (current.agents.length && current.rules.length) {
+          groups.push(current);
+          current = { agents: [], rules: [] };
+        }
+        current.agents.push(value.toLowerCase());
+      } else if ((key === 'allow' || key === 'disallow') && current.agents.length && value) {
+        current.rules.push({ kind: key, pattern: value });
+      }
     }
-    return !blocked.some((path) => url.pathname.startsWith(path));
+    if (current.agents.length) groups.push(current);
+
+    const productToken = USER_AGENT.split('/')[0].toLowerCase();
+    const specificGroups = groups.filter((group) =>
+      group.agents.some((agent) => agent !== '*' && productToken.includes(agent)),
+    );
+    const matchingGroups = specificGroups.length
+      ? specificGroups
+      : groups.filter((group) => group.agents.includes('*'));
+    const target = url.pathname + url.search;
+    const matches = matchingGroups.flatMap((group) => group.rules).flatMap((rule) => {
+      const terminal = rule.pattern.endsWith('$');
+      const sourcePattern = terminal ? rule.pattern.slice(0, -1) : rule.pattern;
+      const regexSource = sourcePattern.split('*').map(escapeRegex).join('.*');
+      const regex = new RegExp('^' + regexSource + (terminal ? '$' : ''), 'i');
+      if (!regex.test(target)) return [];
+      const specificity = sourcePattern.replace(/\*/g, '').length;
+      return [{ ...rule, specificity }];
+    });
+    if (!matches.length) return true;
+    const maxSpecificity = Math.max(...matches.map((rule) => rule.specificity));
+    return matches.some((rule) => rule.specificity === maxSpecificity && rule.kind === 'allow');
   } catch {
     return false;
   } finally {
