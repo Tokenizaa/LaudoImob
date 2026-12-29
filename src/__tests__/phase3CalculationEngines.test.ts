@@ -191,7 +191,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(blocked.status).toBe('blocked');
     expect(blocked.warnings.some((warning) => warning.code === 'EXCLUSION_ORDER_INVALID')).toBe(true);
     const good = { ...rows[3], excluded: true };
-    const accepted = runComparativeFactorEngine({ ...input([rows[0], rows[1], rows[2], good]), approvedExclusions: [{ sampleId: 'D', reason: 'Discrepante após critério estatístico documentado.', actorId: 'professional-1' }] });
+    const accepted = runComparativeFactorEngine({ ...input([rows[0], rows[1], rows[2], good]), approvedExclusions: [{ sampleId: 'D', reason: 'Discrepante após critério estatístico documentado.', actorId: 'professional-1' }], homogenizationReview: { accepted: true, reason: 'Saneamento sequencial revisado e conjunto residual aceito.', actorId: 'professional-1' } });
     expect(accepted.status).toBe('calculated');
     expect(accepted.outlierReview.orderedExclusionIds).toEqual(['D']);
   });
