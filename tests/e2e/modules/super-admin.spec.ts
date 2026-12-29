@@ -115,6 +115,7 @@ test.describe('Super Admin — suporte às empresas', () => {
     if (await access.count() === 0) test.skip();
     await access.click();
     await expect(page.getByText('Acesso de suporte à empresa')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { name: /Visão geral da empresa/ })).toBeVisible({ timeout: 10000 });
     await expect(page.getByRole('button', { name: /Voltar à gestão da plataforma/ })).toBeVisible();
   });
 

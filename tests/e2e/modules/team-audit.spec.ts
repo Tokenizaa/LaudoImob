@@ -3,9 +3,10 @@ import { loginViaUI, TEST_USERS, navigateTo, captureEvidence } from '../helpers/
 
 test.describe('Equipe e Auditoria — Membros da organização (Empresa)', () => {
   test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await loginViaUI(page, TEST_USERS.empresa.email, TEST_USERS.empresa.password);
     // Usa .first() pois "Equipe e acessos" existe na sidebar e como card do dashboard
-    await page.getByRole('button', { name: /Equipe e acessos/ }).first().click();
+    await page.getByRole('button', { name: /^Equipe$/ }).first().click();
     await expect(page.getByRole('heading', { name: /Equipe|Membros/ })).toBeVisible({ timeout: 5000 });
   });
 
@@ -41,8 +42,9 @@ test.describe('Equipe e Auditoria — Membros da organização (Empresa)', () =>
 
 test.describe('Equipe e Auditoria — Profissionais', () => {
   test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await loginViaUI(page, TEST_USERS.empresa.email, TEST_USERS.empresa.password);
-    await page.getByRole('button', { name: /Equipe e acessos/ }).first().click();
+    await page.getByRole('button', { name: /^Equipe$/ }).first().click();
     await expect(page.getByRole('heading', { name: /Equipe|Membros/ })).toBeVisible({ timeout: 5000 });
   });
 
@@ -73,8 +75,9 @@ test.describe('Equipe e Auditoria — Profissionais', () => {
 
 test.describe('Equipe e Auditoria — Convites', () => {
   test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await loginViaUI(page, TEST_USERS.empresa.email, TEST_USERS.empresa.password);
-    await page.getByRole('button', { name: /Equipe e acessos/ }).first().click();
+    await page.getByRole('button', { name: /^Equipe$/ }).first().click();
     await expect(page.getByRole('heading', { name: /Equipe|Membros/ })).toBeVisible({ timeout: 5000 });
   });
 
@@ -118,8 +121,9 @@ test.describe('Equipe e Auditoria — Convites', () => {
 
 test.describe('Equipe e Auditoria — Log de auditoria', () => {
   test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
     await loginViaUI(page, TEST_USERS.empresa.email, TEST_USERS.empresa.password);
-    await page.getByRole('button', { name: /Equipe e acessos/ }).first().click();
+    await page.getByRole('button', { name: /^Equipe$/ }).first().click();
     await expect(page.getByRole('heading', { name: /Equipe|Membros/ })).toBeVisible({ timeout: 5000 });
   });
 
