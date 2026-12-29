@@ -192,3 +192,17 @@ Aceite: nenhum cenário com bloqueio consegue emitir laudo como final; o fluxo c
 ## 11. Regra de governança
 
 Não realizar migrações destrutivas, apagar documentos, substituir templates existentes ou mudar a estrutura operacional sem inventário, plano de migração, preservação de histórico e testes de compatibilidade. A implementação deve reutilizar os componentes comprovadamente úteis e eliminar duplicações por consolidação controlada, não por exclusão cega.
+
+
+## 12. Documentação modular de referência
+
+A especificação foi desdobrada em documentos permanentes, um por módulo, para facilitar consulta, auditoria e evolução sem perder a arquitetura integrada:
+
+- [Índice e arquitetura geral](nucleo-tecnico/README.md)
+- [Módulo 1 — Biblioteca de Conhecimento](nucleo-tecnico/01-biblioteca-conhecimento.md)
+- [Módulo 2 — Catálogo Metodológico](nucleo-tecnico/02-catalogo-metodologico.md)
+- [Módulo 3 — Motor de Cálculo](nucleo-tecnico/03-motor-calculo.md)
+- [Módulo 4 — Motor Documental](nucleo-tecnico/04-motor-documental.md)
+- [Módulo 5 — Quality Gate](nucleo-tecnico/05-quality-gate.md)
+
+O índice define limites, contratos comuns, papel transversal da IA, dependências, fases e critérios de encerramento. Cada documento de módulo descreve missão, entradas, responsabilidades, limites, contratos, testes e critérios de aceite. Em caso de divergência, registrar a decisão e atualizar os documentos relacionados; não manter regras contraditórias.
