@@ -22,8 +22,7 @@ export interface ProfessionalDecisionInput {
   context: MethodologyContext;
   evidence: readonly MethodologyEvidenceItem[];
   criteria: readonly ApplicabilityCriterion[];
-  jobUpdatedAt?: string;
-  propertyUpdatedAt?: string;
+  jobContextSource?: Record<string, string | null>;
   rationale: string;
   professionalId?: string;
   professionalName: string;
@@ -97,8 +96,7 @@ export async function persistProfessionalMethodologyDecision(input: Professional
       context: input.context,
       evidence: input.evidence,
       criteria: input.criteria,
-      jobUpdatedAt: input.jobUpdatedAt ?? null,
-      propertyUpdatedAt: input.propertyUpdatedAt ?? null,
+      jobContextSource: input.jobContextSource ?? {},
     },
     supersedes_decision_id: input.supersedesDecisionId ?? null,
   });
