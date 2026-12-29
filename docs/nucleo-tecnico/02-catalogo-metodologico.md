@@ -116,9 +116,9 @@ Nenhum score compensa bloqueio obrigatório. Sem critério aprovado, o resultado
 
 ## 6. Decisão profissional — subfase 2.5
 
-`src/catalog/methodologyDecision.ts` implementa a validação e persistência da decisão. O registro exige empresa, trabalho, candidato elegível, justificativa, nome do profissional, conselho e número de registro. A decisão guarda versão do catálogo, fingerprint, contexto integral, evidências, critérios aplicados, avaliações por critério, origem dos dados, usuário autenticado e timestamp. O fingerprint é recalculado antes da gravação para confirmar que contexto, evidências e critérios correspondem à avaliação apresentada.
+`src/catalog/methodologyDecision.ts` implementa a validação e persistência da decisão. O registro exige empresa, trabalho, candidato elegível, justificativa, identificação profissional e reconhecimento explícito da ressalva normativa quando não houver fonte primária aprovada. A decisão guarda versão do catálogo, fingerprint, contexto integral, evidências, critérios aplicados, avaliações por critério, origem dos dados, usuário autenticado e timestamp. O fingerprint é recalculado antes da gravação para confirmar que contexto, evidências e critérios correspondem à avaliação apresentada.
 
-A interface `src/domains/operacao/MethodologyWorkspace.tsx` é aberta pelo botão **Análise metodológica** em cada trabalho de avaliação, dentro da estrutura Cliente → Projeto → Trabalho. Ela apresenta os seis métodos, contexto, evidências disponíveis, lacunas, riscos e pré-condições; permite confirmar, invalidar e revalidar quando permitido. A confirmação é recusada para candidatos bloqueados, não aplicáveis ou com evidência insuficiente. `eligible_with_conditions` exige revisão explícita das condições. Invalidação e revalidação são eventos append-only; uma nova decisão pode apontar para a anterior por `supersedes_decision_id`.
+A interface `src/domains/operacao/MethodologyWorkspace.tsx` é aberta pelo botão **Análise metodológica** em cada trabalho de avaliação, dentro da estrutura Cliente → Projeto → Trabalho. Ela apresenta os seis métodos, contexto, evidências disponíveis, lacunas, riscos e pré-condições; permite confirmar, invalidar e revalidar quando permitido. A confirmação é recusada para candidatos bloqueados, não aplicáveis ou com evidência insuficiente. `eligible_with_conditions` exige revisão explícita das condições e reconhecimento da ressalva normativa pelo responsável técnico. Invalidação e revalidação são eventos append-only; uma nova decisão pode apontar para a anterior por `supersedes_decision_id`.
 
 ## 7. Persistência, versionamento e RLS — subfase 2.6
 
@@ -134,13 +134,13 @@ O motor atual implementa Comparativo Direto, Evolutivo, Involutivo e Capitaliza�
 
 ## 9. Aceite e limitações — subfase 2.8
 
-A validação CI do commit `e71d2d2d22dfc1e75c5ed2a4d6eb0b4a29543ed9` aprovou `npm run lint`, 42 arquivos/368 testes e `npm run build`. Foram adicionados testes unitários para contexto/evidências, fingerprint, snapshot profissional e gate de fonte normativa. Também foi criada a suíte `tests/e2e/modules/methodology.spec.ts` para os seis métodos e o bloqueio sem critérios normativos; ela depende das variáveis `TEST_EMPRESA_EMAIL`, `TEST_EMPRESA_PASSWORD`, `TEST_METHODOLOGY_CLIENT_NAME` e `TEST_METHODOLOGY_JOB_TITLE` e será executada na reconciliação local/localhost ao final do ciclo. A validação transacional no Supabase confirmou que uma decisão sem critério normativo primário é recusada; o teste foi revertido e deixou zero registros.
+A validação CI pós-ajuste no commit `bb0ab2a4705c794386933fcc58da66af6acdf4be` aprovou TypeScript, 42 arquivos/370 testes e build de produção. Foram adicionados testes unitários para contexto/evidências, fingerprint, snapshot profissional e gate de fonte normativa. Também foi criada a suíte `tests/e2e/modules/methodology.spec.ts` para os seis métodos e o bloqueio sem critérios normativos; ela depende das variáveis `TEST_EMPRESA_EMAIL`, `TEST_EMPRESA_PASSWORD`, `TEST_METHODOLOGY_CLIENT_NAME` e `TEST_METHODOLOGY_JOB_TITLE` e será executada na reconciliação local/localhost ao final do ciclo. A migração `20261229204500_professional_normative_acknowledgement_gate` substituiu o bloqueio por fonte primária pelo reconhecimento explícito da ressalva no snapshot. A policy e os triggers atualizados foram consultados no banco.
 
 A suíte E2E autenticada foi criada, mas ainda não executada; fica para a reconciliação local/localhost solicitada para o encerramento do ciclo. A Vercel havia recusado o deploy anterior por limite diário `api-deployments-free-per-day`; este conjunto está na `main`, mas não se declara publicado em produção.
 
 A conformidade normativa ABNT continua condicionada à revisão dos textos primários de `REQUIRED_PRIMARY_SOURCE_TARGETS`; isso não bloqueia a execução do catálogo nem o registro de decisão profissional com ressalva explícita. Os dois motores de custo também permanecem dependência do Módulo 3.
 
-Estado atual do banco: 1 versão publicada, 6 métodos, 0 critérios, 0 decisões e 0 eventos. A Biblioteca possui 17 documentos técnicos: 6 indexados, 10 em revisão de licença e 1 baixado; nenhum texto primário ABNT está disponível como fonte normativa aprovada. Portanto, o catálogo apresenta métodos e lacunas, mas mantém a confirmação profissional fechada. A matriz atual é um contrato operacional de contexto/evidência. Regras técnicas e normativas específicas só entram após revisão de fonte primária e aprovação formal.
+Estado atual do banco: 1 versão publicada, 6 métodos, 0 critérios, 0 decisões e 0 eventos. A Biblioteca possui 17 documentos técnicos: 6 indexados, 10 em revisão de licença e 1 baixado; nenhum texto primário ABNT está disponível como fonte normativa aprovada. Portanto, o catálogo apresenta métodos e lacunas e permite decisão profissional condicional mediante reconhecimento explícito da ressalva normativa. A matriz atual é um contrato operacional de contexto/evidência. Regras técnicas e normativas específicas só entram após revisão de fonte primária e aprovação formal.
 
 ## 10. Testes
 
@@ -151,12 +151,21 @@ Validação executada por GitHub Actions no commit `e71d2d2d22dfc1e75c5ed2a4d6eb
 
 ## 9. Integração operacional e estado do aceite — 29/12/2026
 
-O workspace metodológico está integrado a cada trabalho de avaliação pela ação **Análise metodológica**. O fluxo apresenta os seis métodos, contexto, evidências, lacunas, riscos, pré-condições e estado de aplicabilidade. A confirmação exige permissão, identificação profissional, justificativa e candidato elegível.
+O workspace metodológico está integrado a cada trabalho de avaliação pela ação **Análise metodológica**. O fluxo apresenta os seis métodos, contexto, evidências, lacunas, riscos, pré-condições e estado de aplicabilidade. A confirmação exige permissão, identificação profissional, justificativa, contexto/evidências completos e reconhecimento da ressalva normativa quando aplicável.
 
 A decisão profissional persiste snapshot integral de contexto, evidências, critérios, avaliações, fingerprint e origem dos dados. O fingerprint é recalculado antes da gravação. O cálculo e a rota de agentes resolvem a decisão confirmada mais recente e verificam empresa, trabalho, método, versão publicada e invalidação antes de gravar ou executar.
 
-O banco também exige snapshot estruturado e fonte normativa primária aprovada, verificada, licenciada e rastreável (edição, item, página, documento e trecho). Esse gate não pode ser contornado por gravação direta via API.
+O banco exige snapshot estruturado, vínculo correto entre organização/trabalho/método e reconhecimento explícito da ressalva normativa; a ausência de fonte primária não impede uma decisão condicional.
 
 **Estado real do catálogo no Supabase antes da migração de aceite:** uma versão publicada, seis métodos, zero critérios normativos aprovados, zero decisões e zero eventos. A migração `20261229204500_professional_normative_acknowledgement_gate` removeu o bloqueio geral por fonte primária e passou a exigir reconhecimento explícito da ressalva normativa no snapshot profissional. Não foram criados critérios normativos sintéticos.
 
 **CI:** GitHub Actions run `52609598029`, HEAD `cd05bd1f34877ae3e88efacc1cb96250a95b5183`: TypeScript aprovado, 42 arquivos/368 testes aprovados e build aprovado. A suíte Playwright autenticada de metodologia foi criada em `tests/e2e/modules/methodology.spec.ts` e será executada na reconciliação localhost. Métodos de custo continuam bloqueados até implementação dos algoritmos correspondentes no Motor de Cálculo.
+
+
+## 11. Declaração final de execução da Fase 2
+
+**Fase 2 — Catálogo Metodológico: EXECUTADA.** A implementação inclui os seis métodos, taxonomia, matrizes, avaliação determinística, workspace na operação, decisão profissional versionada, snapshot, invalidação/revalidação append-only, persistência Supabase com RLS e integração com o Motor de Cálculo.
+
+A migração `20261229204500_professional_normative_acknowledgement_gate` reflete o aceite já concedido pelo responsável do produto: a ausência de fonte primária ABNT não paralisa a análise. O responsável técnico reconhece a ressalva no momento da confirmação. Isso não falsifica a existência de fonte normativa nem permite declarar conformidade ABNT sem verificação real. Lacunas de contexto/evidências e conflitos continuam sendo bloqueios efetivos.
+
+**CI comprovada:** [GitHub Actions run 52617500380](https://github.com/Tokenizaa/LaudoImob/actions/runs/52617500380), commit `bb0ab2a4705c794386933fcc58da66af6acdf4be`: TypeScript, 42 arquivos/370 testes e build aprovados. E2E autenticado permanece para localhost na reconciliação final, conforme combinado.
