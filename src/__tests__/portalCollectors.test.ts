@@ -166,11 +166,11 @@ describe('portalCollectors — utilitários de extração pura', () => {
       '# Search results for: apartamento à venda em Porto Alegre RS',
       'Fonte: Chaves na Mão, anúncios ativos consultados agora.',
       '## Apartamento à venda Rua Doutor Eduardo Chartier, Higienópolis - Porto Alegre',
-      '- URL: https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-bom-fim-RS420000/id-29955684/',
-      '- Preço: R$ 420.000',
-      '- Local: Bom Fim, Porto Alegre/RS',
+      '- URL: https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-higienopolis-RS905000/id-49385026/',
+      '- Preço: R$\u00a0905.000',
+      '- Local: Higienópolis, Porto Alegre/RS',
       '- Tipo: Apartamento, venda',
-      '- Características: 3 quartos · 2 banheiros · 1 vaga · 87,2 m²',
+      '- Características: 3 quartos · 4 banheiros · 1 vaga · 125,82 m²',
     ].join('\n');
     const listings = parseChavesNaMaoSearchMarkdown(markdown, {
       propertyCategory: 'urbano',
