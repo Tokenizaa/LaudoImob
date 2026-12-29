@@ -80,18 +80,37 @@ export async function extractDocx(buffer: Buffer): Promise<ExtractedDocument> {
   const result = await mammoth.convertToHtml({ buffer });
   const html: string = result.value || '';
   const messages = result.messages || [];
-  // Remove marcação HTML mantendo quebras de parágrafo como blocos separados.
+
+  // Preserva títulos, parágrafos, listas e tabelas para manter a estrutura
+  // documental disponível à fragmentação semântica.
   const text = html
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/p>|<\/div>|<\/h[1-6]>|<\/li>|<\/tr>|<\/hr>/gi, '\n')
+    .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/gi, '\n\n$1\n\n')
+    .replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, '$1\n\n')
+    .replace(/<li[^>]*>/gi, '\n- ')
+    .replace(/<\/li>/gi, '\n')
+    .replace(/<br\s*\/?\s*>/gi, '\n')
+    .replace(/<t[dh][^>]*>/gi, ' | ')
+    .replace(/<\/tr>/gi, '\n')
+    .replace(/<\/t[dh]>/gi, '')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
+
   const paginasExtraidas: ExtractedPage[] = [
     {
       pagina: 1,
-      texto: text,
-      secoes: [{ secao: null, subsecao: null, texto: text }],
+      texto,
+      secoes: [{ secao: null, subsecao: null, texto }],
       tabelas: [],
     },
   ];
@@ -101,12 +120,11 @@ export async function extractDocx(buffer: Buffer): Promise<ExtractedDocument> {
     paginasExtraidas,
     metodo: 'docx',
     metadados: {
-      extractionMethod: 'mammoth-convertToHtml',
+      extractionMethod: 'mammoth-html-structure-preserving',
       warnings: messages.map((m) => String(m)),
     },
   };
 }
-
 export async function extractXlsx(buffer: Buffer): Promise<ExtractedDocument> {
   const workbook = XLSX.read(buffer, { type: 'buffer' });
   const pages: ExtractedPage[] = [];
@@ -335,10 +353,12 @@ export function chunkExtractedDocument(
           continue;
         }
         if (candidate.length > MAX_CHUNK_CHARS && hasPrevious) {
+          // Captura a sobreposição antes do flush, pois flush zera o buffer.
+          const overlap = buffer.slice(-CHUNK_OVERLAP_CHARS);
           flush();
-          buffer = buffer.slice(-CHUNK_OVERLAP_CHARS);
+          buffer = overlap;
         }
-        buffer = candidate ? (buffer ? `${buffer}\n${block}` : block) : buffer;
+        buffer = block ? (buffer ? `${buffer}\\n${block}` : block) : buffer;
         if (buffer.length > MAX_CHUNK_CHARS * 1.5 && block.length > 0) {
           flush();
           buffer = block;
