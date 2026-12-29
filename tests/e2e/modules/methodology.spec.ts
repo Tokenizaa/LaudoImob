@@ -1,4 +1,5 @@
-import { test, expect, TEST_USERS, loginViaUI, captureEvidence } from '../helpers/auth';
+import { test, expect } from '@playwright/test';
+import { TEST_USERS, loginViaUI, captureEvidence } from '../helpers/auth';
 
 const clientName = process.env.TEST_METHODOLOGY_CLIENT_NAME || '';
 const jobTitle = process.env.TEST_METHODOLOGY_JOB_TITLE || '';
