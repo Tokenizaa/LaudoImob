@@ -443,7 +443,21 @@ export async function searchKnowledgeChunks(opts: {
   }
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => {
+  let rows = (data ?? []) as Array<Record<string, unknown>>;
+  if (rows.length === 0 && opts.query?.trim()) {
+    const { data: fuzzyData, error: fuzzyError } = await db.rpc('search_knowledge_document_chunks_fuzzy', {
+      p_query: opts.query,
+      p_limit: opts.limit ?? 200,
+      p_tema: opts.tema ?? null,
+      p_metodo: opts.metodo ?? null,
+      p_tipo_documental: opts.tipoDocumental ?? null,
+      p_instituicao: opts.instituicao ?? null,
+      p_document_id: opts.sourceId ?? null,
+    });
+    if (fuzzyError) throw new Error(fuzzyError.message);
+    rows = (fuzzyData ?? []) as Array<Record<string, unknown>>;
+  }
+  return rows.map((row) => {
     const mapped = rowToCamel<KnowledgeChunk & { document?: unknown }>(
       row as Record<string, unknown>,
     );
