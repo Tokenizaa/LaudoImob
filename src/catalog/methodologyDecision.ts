@@ -104,6 +104,62 @@ export async function persistProfessionalMethodologyDecision(input: Professional
   return id;
 }
 
+export async function requireLatestConfirmedMethodologyDecisionId(input: {
+  organizationId: string;
+  jobId: string;
+  method: string;
+  decisionId?: string;
+}): Promise<string> {
+  if (!input.organizationId.trim() || !input.jobId.trim() || !input.method.trim()) {
+    throw new Error('Empresa, trabalho e método são obrigatórios para localizar a decisão metodológica.');
+  }
+  const client = getSupabaseClient();
+  const { data: decision, error } = await client.from('methodology_decisions')
+    .select('id,method_id,catalog_version,decision_status,candidate_status')
+    .eq('organization_id', input.organizationId)
+    .eq('job_id', input.jobId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Não foi possível consultar a decisão metodológica: ${error.message}`);
+  if (!decision || decision.decision_status !== 'confirmed'
+    || !['eligible', 'eligible_with_conditions'].includes(decision.candidate_status)) {
+    throw new Error('Cálculo bloqueado: não existe decisão profissional confirmada e elegível para este trabalho.');
+  }
+  if (decision.method_id !== input.method) {
+    throw new Error('Cálculo bloqueado: o método informado não corresponde à decisão profissional mais recente.');
+  }
+  if (input.decisionId && input.decisionId !== decision.id) {
+    throw new Error('Cálculo bloqueado: o identificador informado pertence a uma decisão anterior ou substituída.');
+  }
+
+  const [versionResult, eventResult] = await Promise.all([
+    client.from('methodology_catalog_versions')
+      .select('status')
+      .eq('version', decision.catalog_version)
+      .maybeSingle(),
+    client.from('methodology_decision_events')
+      .select('id,event_type')
+      .eq('organization_id', input.organizationId)
+      .eq('decision_id', decision.id)
+      .in('event_type', ['invalidated', 'revalidated'])
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ]);
+  if (versionResult.error) throw new Error(`Não foi possível validar a versão do catálogo: ${versionResult.error.message}`);
+  if (versionResult.data?.status !== 'published') {
+    throw new Error('Cálculo bloqueado: a versão do catálogo associada à decisão não está publicada.');
+  }
+  if (eventResult.error) throw new Error(`Não foi possível validar o histórico da decisão: ${eventResult.error.message}`);
+  if (isLatestMethodologyDecisionInvalidated(eventResult.data)) {
+    throw new Error('Cálculo bloqueado: a decisão metodológica mais recente foi invalidada.');
+  }
+  return decision.id;
+}
+
 export async function invalidateProfessionalMethodologyDecision(input: {
   organizationId: string; decisionId: string; reason: string; payload?: Record<string, unknown>;
 }): Promise<void> {
