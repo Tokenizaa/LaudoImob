@@ -17,6 +17,7 @@ export interface FactorStudyDefinition {
   validFrom: string;
   validUntil: string;
   aggregationRule: FactorAggregationRule;
+  offerAdjustmentOrder: 'before_factor_aggregation';
   centralTendency: CentralTendencyRule;
   minimumIncludedSamples: number;
   factors: Array<{
@@ -25,6 +26,7 @@ export interface FactorStudyDefinition {
     unit: string;
     required: boolean;
     applicability: string;
+    applicationDirection: 'sample_to_subject' | 'subject_to_sample';
   }>;
 }
 
@@ -44,6 +46,7 @@ export interface FactorSampleInput {
   regionCode: string;
   factors: Record<string, FactorApplication>;
   offerAdjustment?: {
+    direction: 'offer_to_transaction';
     value: number;
     justification: string;
     sourceReferenceId: string;
@@ -196,11 +199,15 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   if (!['multiplicative', 'sum_of_deviations'].includes(study.aggregationRule)) {
     warnings.push({ code: 'FACTOR_AGGREGATION_RULE_INVALID', severity: 'blocking', message: 'A regra de agregação precisa ser explicitamente definida pelo estudo.' });
   }
+  if (study.offerAdjustmentOrder !== 'before_factor_aggregation') {
+    warnings.push({ code: 'OFFER_ADJUSTMENT_ORDER_INVALID', severity: 'blocking', message: 'A ordem de ajuste da oferta precisa ser explicitamente declarada como anterior à agregação dos demais fatores.' });
+  }
   if (!['arithmetic_mean', 'median'].includes(study.centralTendency)) {
     warnings.push({ code: 'CENTRAL_TENDENCY_INVALID', severity: 'blocking', message: 'A medida de tendência central precisa ser explicitamente definida pelo estudo.' });
   }
   if (!Array.isArray(study.factors) || study.factors.length === 0 || new Set(study.factors.map((factor) => factor.id)).size !== study.factors.length
-    || study.factors.some((factor) => !factor.id.trim() || !factor.label.trim() || !factor.unit.trim() || !factor.applicability.trim())) {
+    || study.factors.some((factor) => !factor.id.trim() || !factor.label.trim() || !factor.unit.trim() || !factor.applicability.trim()
+      || !['sample_to_subject', 'subject_to_sample'].includes(factor.applicationDirection))) {
     warnings.push({ code: 'FACTOR_DEFINITIONS_INVALID', severity: 'blocking', message: 'O estudo deve definir ao menos um fator, com identificadores únicos.' });
   }
   if (input.homogenizationReview?.accepted && (!input.homogenizationReview.reason.trim() || !input.homogenizationReview.actorId.trim())) {
@@ -245,7 +252,12 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
       const value = validateApplication(sample.factors?.[definition.id], definition, sample.id, warnings);
       if (value !== null) {
         const application = sample.factors[definition.id] as Extract<FactorApplication, { status: 'applied' }>;
-        appliedFactors[definition.id] = value;
+        const normalizedValue = definition.applicationDirection === 'subject_to_sample' ? 1 / value : value;
+        if (!Number.isFinite(normalizedValue) || normalizedValue <= 0) {
+          warnings.push({ code: 'FACTOR_DIRECTION_NORMALIZATION_INVALID', severity: 'blocking', message: `Amostra ${sample.id}: inversão do fator "${definition.id}" produziu valor inválido.`, sampleId: sample.id });
+        } else {
+          appliedFactors[definition.id] = normalizedValue;
+        }
         if (!sampleRefs.has(application.sourceReferenceId)) {
           warnings.push({ code: 'FACTOR_SOURCE_NOT_LINKED', severity: 'blocking', message: `Amostra ${sample.id}: a fonte do fator "${definition.id}" não está vinculada às referências da amostra.`, sampleId: sample.id });
         }
@@ -254,7 +266,7 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
 
     if (sample.transactionType === 'oferta') {
       const offer = sample.offerAdjustment;
-      if (!offer || !Number.isFinite(offer.value) || offer.value <= 0 || !offer.justification.trim() || !offer.sourceReferenceId.trim()) {
+      if (!offer || offer.direction !== 'offer_to_transaction' || !Number.isFinite(offer.value) || offer.value <= 0 || !offer.justification.trim() || !offer.sourceReferenceId.trim()) {
         warnings.push({ code: 'OFFER_ADJUSTMENT_REQUIRED', severity: 'blocking', message: `Oferta ${sample.id}: fator de oferta positivo, justificativa e fonte são obrigatórios.`, sampleId: sample.id });
       } else if (!sampleRefs.has(offer.sourceReferenceId)) {
         warnings.push({ code: 'OFFER_SOURCE_NOT_LINKED', severity: 'blocking', message: `Oferta ${sample.id}: a fonte do fator de oferta não está vinculada às referências.`, sampleId: sample.id });
