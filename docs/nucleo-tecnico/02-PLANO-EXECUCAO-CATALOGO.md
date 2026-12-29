@@ -40,7 +40,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 **Entregas implementadas**
 - Modelo tipado de fonte com autoridade, emissor, edição, item, página, escopo, vigência, licença, estado de verificação e vínculo a documento/trecho da Biblioteca.
-- Validador que impede aprovação sem fonte verificada/licença liberada; critérios normativos exigem fonte primária, edição, item, página e data de verificação.
+- Validador que impede aprovação sem fonte verificada/licença liberada; critérios normativos exigem fonte primária, edição, item, página e data de verificação. Transições de ciclo de vida são explícitas e a aprovação exige revisor e timestamp.
 - Inventário explícito das fontes primárias a localizar/licenciar/verificar, sem fingir que documentos não carregados estão disponíveis.
 - Estados de ciclo de vida e validação fail-closed.
 
@@ -64,7 +64,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 - Validação de fontes/estados antes de aplicar critério.
 - Saída por critério, razões, riscos, lacunas, conflitos e fingerprint.
 - Precedência de hard blocker aprovado.
-- Conflitos explícitos; sem heurística de IA ou score compensatório.
+- Conflitos explícitos, inclusive chaves/IDs duplicados; precedência de hard blockers aprovada antes de incompatibilidade ou condições; sem heurística de IA ou score compensatório.
 - Avaliação global dos seis métodos.
 
 **Gate 2.4:** determinismo, lacunas, bloqueios e conflitos cobertos por testes. A elegibilidade normativa permanece impossível sem critérios aprovados e fontes válidas.
@@ -103,10 +103,10 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 | Subfase | Estado | Evidência | Gate |
 |---|---|---|---|
-| 2.1 Taxonomia | IMPLEMENTADA | `src/catalog/methodologyCatalog.ts`, testes de taxonomia e compatibilidade | código/testes |
-| 2.2 Fontes/governança | IMPLEMENTADA COM DEPENDÊNCIA DOCUMENTAL | `CatalogSourceReference`, `validateCriterionForApproval`, `REQUIRED_PRIMARY_SOURCE_TARGETS` | fail-closed; fontes primárias ainda não carregadas |
-| 2.3 Matriz | IMPLEMENTADA | `METHOD_APPLICABILITY_MATRIX`, estados de evidência | código/testes |
-| 2.4 Motor determinístico | IMPLEMENTADO | `evaluateMethodologyCandidate`, `evaluateMethodologyCatalog`, fingerprint e testes | código/testes |
+| 2.1 Taxonomia | IMPLEMENTADA | `src/catalog/methodologyCatalog.ts`, testes de taxonomia e compatibilidade | implementação concluída; CI final pendente |
+| 2.2 Fontes/governança | IMPLEMENTADA COM DEPENDÊNCIA DOCUMENTAL | `CatalogSourceReference`, ciclo de vida, `validateCriterionForApproval`, `REQUIRED_PRIMARY_SOURCE_TARGETS` | fail-closed; fontes primárias ainda não carregadas/licenciadas |
+| 2.3 Matriz | IMPLEMENTADA | `METHOD_APPLICABILITY_MATRIX`, estados de evidência e riscos | implementação concluída; CI final pendente |
+| 2.4 Motor determinístico | IMPLEMENTADO | `evaluateMethodologyCandidate`, `evaluateMethodologyCatalog`, fingerprint, conflitos e precedência | implementação concluída; CI final pendente |
 | 2.5 Decisão profissional | NÃO INICIADA | — | pendente |
 | 2.6 Persistência/RLS | NÃO INICIADA | — | pendente |
 | 2.7 Integração Cálculo | NÃO INICIADA | — | pendente |
