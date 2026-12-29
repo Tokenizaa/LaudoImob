@@ -278,7 +278,12 @@ export function extractListingFromHtml(
 }
 
 function escapeRegex(value: string): string {
-  const special = new Set(['.', '+', '?', '^', '
+  const slash = String.fromCharCode(92);
+  const special = '.+?^$()|[]{}';
+  return Array.from(value).map((character) =>
+    special.includes(character) || character.charCodeAt(0) === 92 ? slash + character : character,
+  ).join('');
+}
 
 export async function robotsAllows(url: URL): Promise<boolean> {
   const robotsUrl = new URL('/robots.txt', url.origin);
