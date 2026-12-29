@@ -141,7 +141,9 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
   it('does not silently remove outliers and requires a named, justified professional exclusion', () => {
     const rows = [sample('A', 100000), sample('B', 100000), sample('C', 500000)];
     const baseline = runComparativeFactorEngine(input(rows));
-    expect(baseline.status).toBe('calculated');
+    expect(baseline.status).toBe('pending_review');
+    expect(baseline.sampleLedger).toHaveLength(3);
+    expect(baseline.estimateUnitValue).toBeNull();
     const excluded = { ...rows[2], excluded: true };
     const blocked = runComparativeFactorEngine(input([rows[0], rows[1], excluded]));
     expect(blocked.status).toBe('blocked');
