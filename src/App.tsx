@@ -116,6 +116,12 @@ import {
 
 type NavKey =
   | BaseNavKey
+  | 'dashboard'
+  | 'documents'
+  | 'field'
+  | 'settings'
+  | 'team'
+  | 'tutorials'
   | 'platformOverview'
   | 'platformClients'
   | 'platformChat'
