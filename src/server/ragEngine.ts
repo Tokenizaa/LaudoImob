@@ -199,7 +199,7 @@ export async function embedTextsWithNvidia(params: {
       if (!statusUrl) throw new Error('URL de consulta assíncrona NVIDIA bloqueada por validação SSRF.');
 
       let completed = false;
-      for (let attempt = 0; attempt < 35; attempt += 1) {
+      for (let attempt = 0; attempt < 80; attempt += 1) {
         const retryAfter = Number(response.headers.get('nvcf-poll-seconds') || response.headers.get('retry-after') || '1');
         const waitMs = Math.max(500, Math.min(3000, Number.isFinite(retryAfter) ? retryAfter * 1000 : 1000));
         await new Promise((resolve) => setTimeout(resolve, waitMs));
