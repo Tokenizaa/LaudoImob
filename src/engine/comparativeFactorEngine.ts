@@ -193,8 +193,8 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
   if (subject.propertyCategory !== study.propertyCategory || subject.propertyType !== study.propertyType || !study.regionCodes.includes(subject.regionCode)) {
     warnings.push({ code: 'SUBJECT_OUTSIDE_FACTOR_STUDY_SCOPE', severity: 'blocking', message: 'O imóvel avaliando está fora da tipologia ou abrangência regional do estudo de fatores.' });
   }
-  if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 2) {
-    warnings.push({ code: 'SAMPLE_POLICY_INVALID', severity: 'blocking', message: 'O estudo deve declarar um mínimo operacional de amostras de pelo menos duas observações, com referência de suporte. Esse mínimo não equivale a grau de fundamentação.' });
+  if (!Number.isInteger(study.minimumIncludedSamples) || study.minimumIncludedSamples < 3) {
+    warnings.push({ code: 'SAMPLE_POLICY_INVALID', severity: 'blocking', message: 'O estudo deve declarar um mínimo operacional de amostras de pelo menos três observações. Esse mínimo operacional não equivale a grau de fundamentação.' });
   }
   if (!['multiplicative', 'sum_of_deviations'].includes(study.aggregationRule)) {
     warnings.push({ code: 'FACTOR_AGGREGATION_RULE_INVALID', severity: 'blocking', message: 'A regra de agregação precisa ser explicitamente definida pelo estudo.' });

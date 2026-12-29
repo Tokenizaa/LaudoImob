@@ -141,6 +141,13 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(result.sampleLedger[0].aggregateFactor).toBeCloseTo(1.15);
   });
 
+  it('blocks a study that declares fewer than three operational observations', () => {
+    const result = runComparativeFactorEngine({ ...input([sample('A', 100000), sample('B', 110000), sample('C', 120000)]), study: { ...study, minimumIncludedSamples: 2 } });
+    expect(result.status).toBe('blocked');
+    expect(result.estimateUnitValue).toBeNull();
+    expect(result.warnings.some((warning) => warning.code === 'SAMPLE_POLICY_INVALID')).toBe(true);
+  });
+
   it('does not require a universal location/conservation/area factor list', () => {
     const customStudy = { ...study, factors: [{ id: 'frontage', label: 'Testada', unit: 'm', required: true, applicability: 'Testada relevante para terrenos.', applicationDirection: 'sample_to_subject' as const }] };
     const rows = [sample('A', 100000), sample('B', 110000), sample('C', 120000)].map((row, index) => ({ ...row, factors: { frontage: factor([1.1, 0.95, 1][index], 'factor-location') } }));
