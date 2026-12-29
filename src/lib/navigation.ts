@@ -1,6 +1,6 @@
 import type { PropertyDocument, PropertyEvidence } from '../types/domain.ts';
 
-export type SidebarKey = 'operacao' | 'configuracoes' | 'admin';
+export type SidebarKey = 'operacao' | 'configuracoes' | 'admin' | 'intelligence';
 
 export type DesktopNavKey = SidebarKey;
 
@@ -8,13 +8,13 @@ export type MobileNavKey = SidebarKey;
 
 export type NavKey = DesktopNavKey | MobileNavKey | 'clients' | 'projects' | 'properties' | 'jobs';
 
-export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string }> = [
+export const DESKTOP_SIDEBAR_ITEMS: ReadonlyArray<{ key: DesktopNavKey; label: string; group?: string }> = [
   { key: 'operacao', label: 'Operação' },
   { key: 'configuracoes', label: 'Configurações' },
   { key: 'admin', label: 'Administração', group: 'ADMIN' },
 ];
 
-export const MOBILE_BOTTOM_ITEMS: ReadonlyArray<{ key: MobileNavKey; shortLabel: string }> = [
+export const MOBILE_BOTTOM_ITEMS: ReadonlyArray<{ key: MobileNavKey; shortLabel: string; group?: string }> = [
   { key: 'operacao', shortLabel: 'Operação' },
   { key: 'configuracoes', shortLabel: 'Configurações' },
   { key: 'admin', shortLabel: 'Admin', group: 'ADMIN' },
