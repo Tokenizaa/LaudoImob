@@ -130,3 +130,21 @@ A área Super Admin mantém capacidades globais administrativas necessárias: or
 A verificação final do suporte foi repetida com `SET LOCAL ROLE authenticated`, e não apenas com uma simulação em contexto administrativo. O teste confirmou leitura real via RLS, escopo restrito à empresa da sessão, ausência de leitura na segunda empresa, restauração da sessão pelo RPC e revogação após encerramento. Uma mutação de teste foi auditada pelo trigger e revertida em transação.
 
 Os helpers internos de autorização agora residem no schema `private`, fora dos schemas expostos pelo PostgREST. As funções públicas de autorização são wrappers `SECURITY INVOKER`. Os helpers internos não podem ser chamados como RPC público.
+
+
+## Atualização de reconciliação — 29/12/2026
+
+A reconciliação da interface confirma que a operação empresarial ativa é composta pelo dashboard e pela entrada única de Operação; os destinos desktop legados de Clientes, Imóveis, Trabalhos técnicos e Central de Documentos não devem reaparecer como páginas independentes nesta etapa. O menu mobile mantém os cinco atalhos previamente definidos.
+
+O Super Admin não deve listar registros individuais de clientes, projetos ou trabalhos na ficha global da empresa. A ficha mantém apenas dados administrativos da organização e direciona a inspeção operacional ao botão **Acessar painel da empresa**, que inicia o contexto de suporte com tenant explícito, autorização server-side e auditoria.
+
+Alterações verificadas:
+- `src/App.tsx`: removidas chaves de navegação para CRUDs operacionais globais aposentados.
+- `src/components/SuperAdminWorkspace.tsx`: removidas prévias/listas globais de projetos, clientes e trabalhos na ficha empresarial; adicionado direcionamento explícito para o painel em sessão de suporte.
+- `src/lib/navigation.ts`: sidebar desktop reduzida às entradas de domínio que possuem superfície ativa nesta fase.
+- `src/__tests__/navigationAndDossierContext.test.ts`: teste atualizado para impedir regressão dos destinos legados.
+- `src/types/domain.ts` e `src/server/ragEngine.ts`: contrato de tipo e classificação de modo híbrido RAG corrigidos conforme o provedor real, para restaurar CI.
+
+**Validação:** GitHub Actions `52559963756` aprovado no commit `af9179e62cfab0528f330c40afdd6960afba0669`: TypeScript, 40 arquivos/343 testes e build Vite aprovados.
+
+**Não concluído:** a árvore de imports/consumidores dos componentes e endpoints legados ainda precisa de contraprova completa; E2E autenticado ainda não foi executado; produção ainda não contém o commit mais recente. Nenhuma remoção de código, dados ou serviços será classificada como segura sem essa contraprova.
