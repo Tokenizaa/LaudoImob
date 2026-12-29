@@ -3,7 +3,7 @@
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
 **Estado:** FASE 2 EXECUTADA no código e no Supabase; CI pós-ajuste aprovada (42 arquivos/370 testes + build); E2E autenticado reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
-**Versão do contrato:** `methodology-catalog/1.1.0`  
+**Versão do contrato:** `methodology-catalog/1.2.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
 > Este documento trata exclusivamente do Módulo 2 do Núcleo Técnico (Biblioteca → Catálogo → Cálculo → Documental → Quality Gate). Não é a Fase 2 do roadmap de reconstrução da aplicação em `docs/architecture/PHASE_2_EXECUTION_PLAN.md`.
@@ -85,7 +85,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 **Estado:** CONCLUÍDA.  
 **Entregas**
 - `methodology_catalog_versions`, `methodology_catalog_methods` e `methodology_catalog_criteria` armazenam versões globais, métodos e critérios.
-- Versão `methodology-catalog/1.1.0` publicada com os seis métodos; nenhum critério normativo foi inventado ou aprovado.
+- Versão `methodology-catalog/1.2.0` publicada com os seis métodos e contrato de reconhecimento profissional; versão `1.1.0` preservada para histórico. Nenhum critério normativo foi inventado ou aprovado.
 - `methodology_decisions` armazena decisões isoladas por empresa/trabalho, com snapshots imutáveis.
 - `methodology_decision_events` registra invalidação, revalidação e notas sem sobrescrever histórico.
 - RLS habilitada nas cinco tabelas, leitura global apenas para versões publicadas e leitura/escrita de decisões restrita a membros com `valuation.execute`.
@@ -242,3 +242,5 @@ A migração `20261229204500_professional_normative_acknowledgement_gate` e as a
 - **E2E autenticado:** preparado e reservado para localhost na reconciliação final do ciclo, conforme orientação do responsável pelo produto.
 
 **Declaração:** Fase 2 — Catálogo Metodológico — EXECUTADA. O Módulo 2 está implementado, persistido, integrado e coberto pela CI. A revisão de fontes primárias para declarações formais de conformidade ABNT e a execução E2E localhost são atividades posteriores de validação contínua/reconciliação, não bloqueios de execução nem novo aceite do usuário.
+
+- **Versionamento:** migração `20261229213000_publish_methodology_catalog_v1_2_0` aplicada; versão `methodology-catalog/1.2.0` publicada com os seis métodos.
