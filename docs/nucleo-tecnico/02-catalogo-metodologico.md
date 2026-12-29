@@ -2,7 +2,7 @@
 
 [← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
-**Estado:** implementação operacional 2.1–2.7 concluída; interface integrada ao trabalho de avaliação; CI aprovada (42 arquivos/368 testes + build). E2E autenticado local e aceite técnico-normativo permanecem pendentes.  
+**Estado:** implementação operacional 2.1–2.7 concluída; workspace integrado à operação e cálculo; CI aprovada no HEAD `cd05bd1` (42 arquivos/368 testes + build). E2E autenticado será executado na reconciliação localhost; aceite técnico-normativo depende de fontes primárias licenciadas e verificadas.  
 **Versão do esquema:** `methodology-catalog/1.1.0`  
 **Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
@@ -147,3 +147,16 @@ Estado atual do banco: 1 versão publicada, 6 métodos, 0 critérios, 0 decisõe
 `src/__tests__/methodologyCatalog.test.ts` cobre taxonomia, compatibilidade legada, seis matrizes, inventário de fontes, ciclo de vida e validação de aprovação, estados de evidência, hard blockers, conflitos, incompatibilidade de objetivo, fingerprint e avaliação completa. `src/__tests__/methodologyDecision.test.ts` cobre decisão profissional, elegibilidade, condições, identificação e compatibilidade da decisão. Os testes de agentes e rotas garantem que cálculo sem decisão seja bloqueado e que métodos sem motor não caiam em método alternativo.
 
 Validação executada por GitHub Actions no commit `e71d2d2d22dfc1e75c5ed2a4d6eb0b4a29543ed9`: `npm run lint` aprovado; 42 arquivos de teste e 368 testes aprovados; `npm run build` aprovado. O E2E autenticado de metodologia está escrito, mas será executado na reconciliação local/localhost ao final do ciclo. O build emitiu apenas aviso não bloqueante de chunk acima de 500 kB.
+
+
+## 9. Integração operacional e estado do aceite — 29/12/2026
+
+O workspace metodológico está integrado a cada trabalho de avaliação pela ação **Análise metodológica**. O fluxo apresenta os seis métodos, contexto, evidências, lacunas, riscos, pré-condições e estado de aplicabilidade. A confirmação exige permissão, identificação profissional, justificativa e candidato elegível.
+
+A decisão profissional persiste snapshot integral de contexto, evidências, critérios, avaliações, fingerprint e origem dos dados. O fingerprint é recalculado antes da gravação. O cálculo e a rota de agentes resolvem a decisão confirmada mais recente e verificam empresa, trabalho, método, versão publicada e invalidação antes de gravar ou executar.
+
+O banco também exige snapshot estruturado e fonte normativa primária aprovada, verificada, licenciada e rastreável (edição, item, página, documento e trecho). Esse gate não pode ser contornado por gravação direta via API.
+
+**Estado real do catálogo no Supabase:** uma versão publicada, seis métodos, zero critérios normativos aprovados, zero decisões e zero eventos. A Biblioteca contém 17 documentos técnicos, porém nenhum texto primário ABNT está atualmente aprovado como fonte normativa. A confirmação profissional permanece fechada por segurança; não foram criados critérios normativos sintéticos.
+
+**CI:** GitHub Actions run `52609598029`, HEAD `cd05bd1f34877ae3e88efacc1cb96250a95b5183`: TypeScript aprovado, 42 arquivos/368 testes aprovados e build aprovado. A suíte Playwright autenticada de metodologia foi criada em `tests/e2e/modules/methodology.spec.ts` e será executada na reconciliação localhost. Métodos de custo continuam bloqueados até implementação dos algoritmos correspondentes no Motor de Cálculo.
