@@ -196,6 +196,7 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(result.sampleLedger).toHaveLength(5);
     expect(result.sampleLedger.every((row) => row.included)).toBe(true);
     expect(result.outlierReview.candidateDistances[0]).toMatchObject({ sampleId: 'E', statisticallyFlagged: true, rank: 1 });
+    expect(result.outlierReview.candidateDistances[0].criticalValue).toBeCloseTo(1.6448536, 5);
   });
 
   it('requires sequential outlier exclusions to follow the greatest current distance from the mean', () => {
