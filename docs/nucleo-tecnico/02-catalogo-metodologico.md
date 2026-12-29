@@ -2,7 +2,7 @@
 
 [← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
-**Estado:** FASE 2 (Módulo 2 do Núcleo Técnico) EXECUTADA; taxonomia, matriz, motor determinístico, decisão profissional, persistência, RLS e integração ao cálculo implementados. CI será reexecutada após o ajuste do aceite profissional; E2E autenticado permanece reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
+**Estado:** FASE 2 (Módulo 2 do Núcleo Técnico) EXECUTADA; taxonomia, matriz, motor determinístico, decisão profissional, persistência, RLS e integração ao cálculo implementados. CI pós-ajuste aprovada (42 arquivos/370 testes + build); E2E autenticado permanece reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
 **Versão do esquema:** `methodology-catalog/1.1.0`  
 **Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
@@ -169,3 +169,6 @@ O banco exige snapshot estruturado, vínculo correto entre organização/trabalh
 A migração `20261229204500_professional_normative_acknowledgement_gate` reflete o aceite já concedido pelo responsável do produto: a ausência de fonte primária ABNT não paralisa a análise. O responsável técnico reconhece a ressalva no momento da confirmação. Isso não falsifica a existência de fonte normativa nem permite declarar conformidade ABNT sem verificação real. Lacunas de contexto/evidências e conflitos continuam sendo bloqueios efetivos.
 
 **CI comprovada:** [GitHub Actions run 52617500380](https://github.com/Tokenizaa/LaudoImob/actions/runs/52617500380), commit `bb0ab2a4705c794386933fcc58da66af6acdf4be`: TypeScript, 42 arquivos/370 testes e build aprovados. E2E autenticado permanece para localhost na reconciliação final, conforme combinado.
+
+
+**Teste transacional adicional do gate:** a inserção sem `normativeBasisAcknowledged` foi recusada; a inserção com reconhecimento explícito e snapshot integral foi aceita dentro da transação de teste; `ROLLBACK` confirmou zero linhas residuais.
