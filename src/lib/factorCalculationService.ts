@@ -34,6 +34,7 @@ export interface ExecuteComparativeFactorCalculationInput {
   subjectArea: number;
   subjectRegionCode: string;
   referenceDate: string;
+  outlierCriterion?: FactorEngineInput['outlierCriterion'];
   approvedExclusions?: FactorEngineInput['approvedExclusions'];
   homogenizationReview?: FactorEngineInput['homogenizationReview'];
   methodologyDecisionId?: string;
@@ -247,10 +248,10 @@ export async function executeComparativeFactorCalculation(
 ): Promise<ExecuteComparativeFactorCalculationResult> {
   const userId = await authenticatedUserId();
   if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) throw new Error('Informe explicitamente a área adotada para o imóvel avaliando.');
-  if (!/^d{4}-d{2}-d{2}$/.test(input.referenceDate)) throw new Error('Informe uma data de referência ISO válida.');
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.referenceDate)) throw new Error('Informe uma data de referência ISO válida.');
   if (!input.subjectRegionCode.trim()) throw new Error('Código regional explícito do imóvel avaliando é obrigatório.');
-  if (!Array.isArray(input.sampleIds) || input.sampleIds.length < 2 || new Set(input.sampleIds).size !== input.sampleIds.length) {
-    throw new Error('Selecione ao menos duas amostras identificadas, sem duplicidade.');
+  if (!Array.isArray(input.sampleIds) || input.sampleIds.length < 3 || new Set(input.sampleIds).size !== input.sampleIds.length) {
+    throw new Error('Selecione ao menos três amostras identificadas, sem duplicidade.');
   }
 
   const [jobs, properties, allSamples, previousCalculations] = await Promise.all([
@@ -290,6 +291,7 @@ export async function executeComparativeFactorCalculation(
     study,
     subject,
     samples: engineSamples,
+    outlierCriterion: input.outlierCriterion,
     approvedExclusions: input.approvedExclusions,
     homogenizationReview: input.homogenizationReview,
   };
@@ -330,6 +332,7 @@ export async function executeComparativeFactorCalculation(
   addReference({ id: decisionReferenceId, kind: 'methodology_decision', sourceLabel: 'Decisão metodológica profissional confirmada', verificationStatus: 'verified' });
   addReference({ id: study.sourceReferenceId, kind: 'parameter', sourceLabel: study.sourceLabel, verificationStatus: 'declared' });
   addReference({ id: study.policyReferenceId, kind: 'parameter', sourceLabel: 'Política operacional de amostragem do estudo', verificationStatus: 'declared' });
+  if (input.outlierCriterion?.sourceReferenceId) addReference({ id: input.outlierCriterion.sourceReferenceId, kind: 'parameter', sourceLabel: 'Referência do critério estatístico de saneamento', verificationStatus: 'declared' });
 
   for (const sample of selected) {
     addReference({
@@ -354,6 +357,7 @@ export async function executeComparativeFactorCalculation(
   const referenceIds = [...referencesById.keys()].sort();
   const executedAt = new Date().toISOString();
   const humanDecisions: CalculationSnapshot['humanDecisions'] = [
+    ...(input.outlierCriterion ? [{ id: 'outlier-criterion', decision: 'select_outlier_criterion', reason: `Método ${input.outlierCriterion.method} v${input.outlierCriterion.version}; distribuição ${input.outlierCriterion.distribution}; normalidade aceita: ${input.outlierCriterion.acceptedNormality ? 'sim' : 'não'}. ${input.outlierCriterion.justification}`, actorId: input.outlierCriterion.actorId, decidedAt: executedAt }] : []),
     ...(input.approvedExclusions ?? []).map((entry) => ({
       id: `sample-exclusion:${entry.sampleId}`,
       decision: 'exclude_sample',
@@ -388,6 +392,7 @@ export async function executeComparativeFactorCalculation(
       selectedSampleIds: input.sampleIds,
       marketSampleSnapshots: selected,
       samples: engineSamples,
+      outlierCriterion: input.outlierCriterion ?? null,
       approvedExclusions: input.approvedExclusions ?? [],
       homogenizationReview: input.homogenizationReview ?? null,
     },
