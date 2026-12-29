@@ -115,7 +115,7 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
         texts: rows.map((row) => row.conteudo),
         inputType: 'passage',
         apiKey,
-        model: process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL,
+        model: DEFAULT_NVIDIA_EMBED_MODEL,
         endpointUrl: DEFAULT_NVIDIA_EMBED_URL,
         timeoutMs: EMBED_TIMEOUT_MS,
       });
