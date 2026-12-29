@@ -6,7 +6,8 @@ import type {
 } from '../types/domain.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
-export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/llama-3.2-nemoretriever-300m-embed-v2';
+export const DEFAULT_NVIDIA_EMBED_MODEL = 'intfloat/multilingual-e5-small';
+export const DEFAULT_LOCAL_EMBED_MODEL = 'intfloat/multilingual-e5-small';
 export const DEFAULT_NVIDIA_RERANK_MODEL = 'nvidia/nemotron-3.5-rerank-8b';
 export const DEFAULT_NVIDIA_EMBED_URL = 'https://integrate.api.nvidia.com/v1/embeddings';
 export const DEFAULT_NVIDIA_RERANK_URL =
@@ -253,6 +254,61 @@ export async function embedTextsWithNvidia(params: {
 }
 
 /**
+ * Embeddings locais multilíngues via serviço FastEmbed (E5-small, 384 dimensões).
+ * O serviço aplica os prefixos query:/passage: exigidos pelo modelo.
+ */
+export async function embedTextsWithLocalService(params: {
+  texts: string[];
+  inputType: 'query' | 'passage';
+  endpointUrl?: string;
+  apiKey?: string;
+  timeoutMs?: number;
+}): Promise<{ model: string; vectors: number[][] }> {
+  const endpoint = (params.endpointUrl || process.env.EMBEDDING_SERVICE_URL || '').trim();
+  const apiKey = (params.apiKey || process.env.EMBEDDING_SERVICE_SECRET || '').trim();
+  if (!endpoint || !apiKey) throw new Error('Serviço local de embeddings não configurado.');
+  const base = validateSafeOutboundHttpsUrl(endpoint);
+  if (!base) throw new Error('URL do serviço local de embeddings bloqueada por validação SSRF.');
+  const url = new URL('/v1/embeddings', base);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs ?? 60_000);
+  try {
+    const response = await fetch(url.toString(), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model: DEFAULT_LOCAL_EMBED_MODEL,
+        input: params.texts.map((value) => value.slice(0, 24_000)),
+        input_type: params.inputType,
+      }),
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    if (!response.ok) {
+      const detail = (await response.text()).slice(0, 800);
+      throw new Error(`Serviço local de embeddings HTTP ${response.status}: ${detail}`);
+    }
+    const payload = await response.json() as {
+      model?: string;
+      data?: Array<{ index?: number; embedding?: number[] }>;
+    };
+    const data = Array.isArray(payload.data) ? [...payload.data].sort((a, b) => (a.index ?? 0) - (b.index ?? 0)) : [];
+    const vectors = data.map((item) => Array.isArray(item.embedding) ? item.embedding : []);
+    if (payload.model !== DEFAULT_LOCAL_EMBED_MODEL || vectors.length !== params.texts.length ||
+        vectors.some((vector) => vector.length !== 384 || vector.some((value) => !Number.isFinite(value)))) {
+      throw new Error('Resposta do serviço local inválida: modelo, quantidade ou dimensão divergente.');
+    }
+    return { model: DEFAULT_LOCAL_EMBED_MODEL, vectors };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * Reclassificação cross-encoder via NVIDIA NIM (`nvidia/nemotron-3.5-rerank-8b`).
  */
 export async function rerankWithNvidia(params: {
@@ -399,23 +455,29 @@ export async function retrieveGroundedEvidence(
 
   // Camada vetorial opcional (NVIDIA Nemotron Embed 1B ou função injetada)
   const apiKey = options.nvidiaApiKey ?? process.env.NVIDIA_API_KEY?.trim();
-  const embedModelName = options.nvidiaEmbedModel ?? process.env.NVIDIA_EMBED_MODEL?.trim() ?? DEFAULT_NVIDIA_EMBED_MODEL;
+  const localEmbeddingConfigured =
+    (process.env.EMBEDDING_PROVIDER?.trim() === 'local' || Boolean(process.env.EMBEDDING_SERVICE_URL?.trim())) &&
+    Boolean(process.env.EMBEDDING_SERVICE_SECRET?.trim());
+  const embedModelName = options.nvidiaEmbedModel ?? process.env.NVIDIA_EMBED_MODEL?.trim() ?? DEFAULT_LOCAL_EMBED_MODEL;
   let vectorScores: number[] | null = null;
   let usedEmbeddingModel: string | undefined;
 
-  const canTryEmbed = Boolean(options.embedFn || apiKey);
+  const canTryEmbed = Boolean(options.embedFn || localEmbeddingConfigured || apiKey);
   if (canTryEmbed) {
     try {
       const embedder =
         options.embedFn ??
-        ((texts: string[], inputType: 'query' | 'passage') =>
-          embedTextsWithNvidia({
-            texts,
-            inputType,
-            apiKey: apiKey!,
-            model: embedModelName,
-            endpointUrl: options.nvidiaEmbedUrl ?? process.env.NVIDIA_EMBED_URL?.trim(),
-          }));
+        (localEmbeddingConfigured
+          ? ((texts: string[], inputType: 'query' | 'passage') =>
+              embedTextsWithLocalService({ texts, inputType }))
+          : ((texts: string[], inputType: 'query' | 'passage') =>
+              embedTextsWithNvidia({
+                texts,
+                inputType,
+                apiKey: apiKey!,
+                model: embedModelName,
+                endpointUrl: options.nvidiaEmbedUrl ?? process.env.NVIDIA_EMBED_URL?.trim(),
+              })));
 
       const qRes = await embedder([options.query], 'query');
       const queryVec = qRes.vectors[0];
@@ -543,7 +605,7 @@ export async function retrieveGroundedEvidence(
   }
 
   return {
-    mode: usedEmbeddingModel ? 'nvidia_hybrid' : 'lexical_spatial_fallback',
+    mode: usedEmbeddingModel ? 'semantic_hybrid' : 'lexical_spatial_fallback',
     embeddingModel: usedEmbeddingModel,
     rerankModel: usedRerankModel,
     totalConsidered,
