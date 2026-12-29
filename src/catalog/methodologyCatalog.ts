@@ -652,6 +652,14 @@ export function evaluateMethodologyCandidate(
   if (criteriaEvaluations.length === 0) {
     pendingEvidence.push('Nenhum critério de aplicabilidade aprovado e versionado foi fornecido para este método.');
   }
+  const hasApprovedPrimaryNormativeCriterion = applicableCriteria.some((criterion) =>
+    criterion.kind === 'normative' &&
+    isCriterionSourceApproved(criterion) &&
+    criterion.sources.some((source) => source.authority === 'primary_normative'),
+  );
+  if (matrix.normativeApprovalRequired && !hasApprovedPrimaryNormativeCriterion) {
+    pendingEvidence.push('A matriz exige ao menos um critério normativo aprovado, sustentado por fonte primária normativa com licença liberada.');
+  }
 
   const reasons: string[] = [];
   if (context.objective && context.objective !== method.objective) {
