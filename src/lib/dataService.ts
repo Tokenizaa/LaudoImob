@@ -1246,7 +1246,9 @@ export async function saveCalculation(
   orgId: string,
   jobId: string,
   data: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'>,
+  methodologyDecisionId: string,
 ): Promise<string> {
+  if (!methodologyDecisionId?.trim()) throw new Error('Cálculo bloqueado: confirme a decisão metodológica profissional antes de registrar.');
   const user = await requireUser();
   const id = makeId('calc');
   try {
@@ -1259,6 +1261,7 @@ export async function saveCalculation(
       organization_id: orgId,
       job_id: jobId,
       created_by: user.id,
+      methodology_decision_id: methodologyDecisionId,
       ...row,
     });
     if (error) throw error;
