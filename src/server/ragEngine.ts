@@ -157,6 +157,7 @@ export async function embedTextsWithNvidia(params: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
       Authorization: `Bearer ${params.apiKey}`,
+      'NVCF-POLL-SECONDS': '20',
     };
     let response = await fetch(url.toString(), {
       method: 'POST',
@@ -181,9 +182,13 @@ export async function embedTextsWithNvidia(params: {
       };
       // NVIDIA's NVCF-REQID response header is the authoritative polling ID.
       // The JSON requestId field can identify the model function rather than this invocation.
-      const requestId =
+      const headerRequestId =
         response.headers.get('nvcf-reqid') ||
-        response.headers.get('NVCF-REQID') ||
+        response.headers.get('x-nvcf-reqid') ||
+        response.headers.get('request-id') ||
+        response.headers.get('x-request-id');
+      const requestId =
+        headerRequestId ||
         pending.requestId ||
         pending.request_id ||
         pending.id;
@@ -207,7 +212,10 @@ export async function embedTextsWithNvidia(params: {
         if (response.status === 202) continue;
         if (!response.ok) {
           const detail = (await response.text()).slice(0, 1200);
-          throw new Error(`NVIDIA status HTTP ${response.status}: ${detail}`);
+          const responseHeaders = Object.fromEntries(
+            [...response.headers.entries()].filter(([key]) => /req|status|poll/i.test(key)),
+          );
+          throw new Error(`NVIDIA status HTTP ${response.status} (requestIdSource=${headerRequestId ? 'header' : 'body'}, requestId=${requestId}, headers=${JSON.stringify(responseHeaders)}): ${detail}`);
         }
         payload = await response.json();
         completed = true;
