@@ -630,7 +630,7 @@ export function evaluateMethodologyCandidate(
     decisionStatus = 'blocked';
   } else if (conflicts.length > 0 || hasUnknownCriteria || missingContext.length > 0 || hasIncompleteEvidence || pendingEvidence.length > 0) {
     decisionStatus = 'insufficient_evidence';
-  } else if (failedConditions.length > 0 || criteriaEvaluations.some((item) => item.status === 'satisfied' && item.severity === 'condition')) {
+  } else if (failedConditions.length > 0) {
     decisionStatus = 'eligible_with_conditions';
   } else if (criteriaEvaluations.length > 0 && criteriaEvaluations.every((item) => item.status === 'satisfied')) {
     decisionStatus = 'eligible';
