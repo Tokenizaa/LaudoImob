@@ -74,6 +74,19 @@ export async function invalidateProfessionalMethodologyDecision(input: {
   if (error) throw new Error(`Não foi possível invalidar a decisão metodológica: ${error.message}`);
 }
 
+export async function revalidateProfessionalMethodologyDecision(input: {
+  organizationId: string; decisionId: string; reason: string; payload?: Record<string, unknown>;
+}): Promise<void> {
+  const user = await requireDecisionActor();
+  if (input.reason.trim().length < 10) throw new Error('A justificativa da revalidação deve conter ao menos 10 caracteres.');
+  const { error } = await getSupabaseClient().from('methodology_decision_events').insert({
+    organization_id: input.organizationId, decision_id: input.decisionId,
+    event_type: 'revalidated', reason: input.reason.trim(),
+    payload: input.payload ?? {}, actor_id: user.id,
+  });
+  if (error) throw new Error(`Não foi possível registrar a revalidação: ${error.message}`);
+}
+
 export function isMethodologyDecisionCompatible(input: {
   decision: { organization_id: string; job_id: string; method_id: string; decision_status: string; candidate_status: string };
   organizationId: string; jobId: string; method: string;
