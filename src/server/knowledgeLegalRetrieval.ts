@@ -126,6 +126,7 @@ export async function searchLegalKnowledge(
   const topK = Math.max(1, Math.min(30, input.topK ?? 10));
 
   const chunks = await searchKnowledgeLegalChunks({
+    query: input.query,
     categoria: input.categoria,
     tipoAto: input.tipoAto,
     juriscao: input.juriscao,
@@ -159,6 +160,7 @@ export async function searchLegalKnowledge(
     query: input.query,
     topK,
     excludeDemo: true,
+    disableEmbeddings: true,
   });
 
   const results: KnowledgeLegalSearchResult[] = [];
@@ -210,7 +212,7 @@ export async function searchLegalKnowledge(
 
   return {
     chunks: results,
-    mode: rag.mode,
+    mode: rag.mode === 'lexical_spatial_fallback' ? 'postgres_full_text' : rag.mode,
     totalConsidered: rag.totalConsidered,
     embeddingModel: rag.embeddingModel,
     rerankModel: rag.rerankModel,
