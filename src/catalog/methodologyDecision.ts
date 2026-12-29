@@ -31,6 +31,19 @@ export function validateProfessionalDecision(input: ProfessionalDecisionInput): 
   if (input.professionalName.trim().length < 3) errors.push('Informe o nome do responsável técnico.');
   if (input.professionalCouncil.trim().length < 2 || input.professionalRegistration.trim().length < 2) errors.push('Conselho e registro profissional são obrigatórios.');
   if (!input.candidate.contextFingerprint || !input.candidate.catalogVersion) errors.push('A avaliação não contém versão e fingerprint válidos.');
+  if (input.candidate.criteriaEvaluations.length === 0) errors.push('Não há avaliações de critérios aprovados para sustentar a decisão.');
+  if (input.candidate.missingContext.length || input.candidate.missingEvidence.length
+    || input.candidate.unknownEvidence.length || input.candidate.unverifiedEvidence.length
+    || input.candidate.conflictingEvidence.length || input.candidate.pendingEvidence.length
+    || input.candidate.conflicts.length) errors.push('A avaliação ainda contém lacunas, conflitos ou evidências pendentes.');
+  const invalidCriteria = input.candidate.criteriaEvaluations.some((criterion) =>
+    criterion.status !== 'satisfied'
+    && !(input.candidate.decisionStatus === 'eligible_with_conditions'
+      && input.conditionsReviewed === true
+      && criterion.severity === 'condition'
+      && criterion.status === 'not_satisfied'),
+  );
+  if (invalidCriteria) errors.push('Existem critérios não satisfeitos que não podem ser aceitos nesta decisão.');
   return errors;
 }
 
