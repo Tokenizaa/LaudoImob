@@ -341,8 +341,8 @@ export function runComparativeFactorEngine(input: FactorEngineInput): FactorEngi
     engineVersion: FACTOR_ENGINE_VERSION,
     status,
     inputFingerprint,
-    estimateUnitValue,
-    estimateTotalValue: estimateUnitValue * subject.area,
+    estimateUnitValue: status === 'calculated' ? estimateUnitValue : null,
+    estimateTotalValue: status === 'calculated' ? estimateUnitValue * subject.area : null,
     sampleLedger: ledger,
     estimateStatistics: {
       count: homogenizedValues.length,
