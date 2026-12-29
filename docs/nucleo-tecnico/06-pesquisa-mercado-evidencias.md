@@ -201,3 +201,20 @@ A 3.P não exige cobertura nacional completa, integração de todos os portais o
 O módulo só estará concluído quando as fases 6.0–6.10 forem aceitas individualmente, fontes estiverem documentadas, coletores permitidos funcionarem com cobertura real demonstrada, evidências estiverem preservadas e isoladas por RLS, revisão profissional estiver auditada, amostras aprovadas integrarem os motores e o fluxo ponta a ponta tiver evidência autenticada.
 
 A existência de conectores no código, testes com fixtures, quantidade de anúncios ou uma coleta isolada não prova a conclusão integral.
+
+## 13. Registro de execução antecipada 3.P — 29/12/2026
+
+**Status: parcialmente implementada; o módulo completo 6.0–6.10 permanece não iniciado/concluído como trilha integral.**
+
+Já implementado para suportar a validação da Fase 3:
+- orquestração de pesquisa em passagem única;
+- snapshot estruturado com hash SHA-256;
+- classificação explícita de tipo de área e bloqueio de incorporação quando não identificado;
+- exigência de município/UF explícitos e campos inequívocos para registros ITBI individualizados;
+- histórico append-only de observações, com RLS e escopo por organização;
+- verificação de permissão e vínculo do imóvel no endpoint de pesquisa;
+- migration aplicada no Supabase do projeto.
+
+**Evidência automatizada:** [GitHub Actions 52637424502](https://github.com/Tokenizaa/LaudoImob/actions/runs/52637424502), com TypeScript, 44 arquivos/396 testes e build aprovados.
+
+**Ainda pendente:** pesquisa real executada em sessão autenticada, persistência demonstrada por leitura autenticada, revisão profissional e incorporação controlada. Os 27 candidatos existentes permanecem sem promoção e nenhuma amostra foi criada automaticamente. A aprovação do CI não substitui a prova operacional.
