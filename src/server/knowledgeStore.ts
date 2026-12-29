@@ -39,6 +39,13 @@ function requireAdmin(): ReturnType<typeof getSupabaseAdminClient> {
   return getSupabaseAdminClient();
 }
 
+function buildKnowledgeTsQuery(query: string): string {
+  const stopWords = new Set(['de', 'do', 'da', 'dos', 'das', 'em', 'no', 'na', 'nos', 'nas', 'para', 'por', 'com', 'sem', 'uma', 'uns', 'umas', 'que', 'como', 'sobre', 'entre', 'este', 'esta', 'isso', 'esse', 'essa', 'mais', 'menos', 'muito', 'muita', 'tambem', 'qual', 'quais', 'sao']);
+  const terms = (query.toLocaleLowerCase('pt-BR').match(/[\\p{L}\\p{N}]{2,}/gu) ?? [])
+    .filter((term) => !stopWords.has(term));
+  return [...new Set(terms)].slice(0, 12).map((term) => `${term}:*`).join(' | ');
+}
+
 function rowToCamel<T>(row: Record<string, unknown>): T {
   const mapped: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(row)) {
@@ -411,7 +418,10 @@ export async function searchKnowledgeChunks(opts: {
       document:knowledge_documents(id, titulo, instituicao, versao, tipo_documental, url_original, sha256, status_processamento, condicoes_uso, indexado_em)`,
     );
   if (opts.sourceId) query = query.eq('document_id', opts.sourceId);
-  if (opts.query?.trim()) query = query.textSearch('search_vector', opts.query.trim(), { type: 'websearch', config: 'portuguese' });
+  if (opts.query?.trim()) {
+    const tsQuery = buildKnowledgeTsQuery(opts.query);
+    if (tsQuery) query = query.textSearch('search_vector', tsQuery, { type: 'raw', config: 'portuguese' });
+  }
   // Only approved, fully classified documents participate in technical RAG by default.
   query = query.eq(
     'document:knowledge_documents.status_processamento',
