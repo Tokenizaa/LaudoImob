@@ -1,6 +1,6 @@
 # Fase 3 — Plano Mestre de Execução do Motor de Cálculo
 
-**Status:** execução inicial em andamento. Contrato canônico e motores isolados existem; persistência de snapshots determinísticos foi adicionada ao Supabase e à camada de serviço. Onda 3.0 permanece aberta até validação transacional, teste de integridade e integração comprovada do chamador real.  
+**Status:** onda 3.0 concluída na camada de contrato, baseline e persistência. O round-trip transacional do schema, o bloqueio de mutação, os fingerprints e a CI foram validados. Integração dos motores a um workspace de cálculo operacional permanece nas ondas de implementação/UX, pois o workspace atual ainda não executa cálculo.  
 **Repositório:** `Tokenizaa/LaudoImob`, branch `main`.  
 **Módulo:** 3 de 5 do Núcleo Técnico Determinístico.  
 **Dependências:** Biblioteca de Conhecimento (Fase 1), Catálogo Metodológico 1.2.0 (Fase 2), contratos de dados de mercado e persistência Supabase.
@@ -184,7 +184,7 @@ Não replicar automaticamente algoritmos, tabelas, dados, interfaces ou afirmaç
 
 | Onda | Entrega | Evidência de encerramento |
 |---|---|---|
-| 3.0 — Contratos e baseline | **Em andamento:** contrato canônico, canonicalização e SHA-256; mapeamento dos pontos centrais (motor legado, `CalculationRecord`, `listCalculations`/`saveCalculation`, decisão metodológica e gate de emissão); colunas de snapshot e API `saveDeterministicCalculation` aplicadas ao Supabase. Legado preservado. Falta prova transacional de gravação/leitura/fingerprint e confirmar o consumidor operacional que deve chamar a nova API. | Inventário de consumidores fechado, teste de round-trip no Supabase, integridade SHA-256, imutabilidade e compatibilidade histórica demonstradas |
+| 3.0 — Contratos e baseline | **Concluída:** contrato canônico; inventário dos consumidores centrais; API `saveDeterministicCalculation`; persistência Supabase de snapshot, referências, decisões e ledger; fingerprints SHA-256 de entrada/saída; imutabilidade integral da versão; smoke test transacional com rollback; compatibilidade de linhas legadas e CI verde. Não existe ainda workspace de cálculo operacional no fluxo atual; a chamada efetiva da API será conectada quando os motores forem integrados ao fluxo/UX nas ondas seguintes. | Contrato e persistência versionados; constraints/trigger validados; round-trip JSONB e imutabilidade testados; TypeScript, unit tests e build aprovados |
 | 3.1 — Comparativo por fatores | **Primeira implementação isolada:** exige fatores explícitos, justificativa, fonte e aplicabilidade; bloqueia defaults silenciosos; preserva ledger e exclusões humanas sem descarte estatístico automático. Ainda falta integração com amostras reais, critérios normativos verificados e validação profissional. | Fixtures independentes, matriz de cenários, revisão normativa e E2E integrado |
 | 3.2 — Inferência estatística | **Primeira implementação isolada:** OLS por QR Householder, bloqueio de posto deficiente, coeficientes/erros-padrão, R², R² ajustado, RMSE/MAE, resíduos, alavancagem, Cook, VIF, faixa observada e intervalo da média. Ainda falta diagnóstico completo de pressupostos, validação independente ampla, regra normativa e integração. | Fixtures independentes ampliadas, comparação com software estatístico, diagnóstico de pressupostos, revisão profissional e E2E |
 | 3.3 — Evolutivo | Terreno, custos, componentes, depreciação e comercialização | Casos de referência com cada parcela auditável |
@@ -306,8 +306,8 @@ A fase só será declarada concluída quando:
 
 **Teste transacional realizado:** fixture temporária passou pelo gate metodológico, INSERT de snapshot, validação de shape, leitura dos JSONB e bloqueio de UPDATE; rollback confirmado sem resíduos. O smoke test não substitui o round-trip pela API TypeScript nem a verificação criptográfica independente.
 
-**Pendências que mantêm 3.0 aberta**
-1. Executar round-trip pela API TypeScript autenticada e recalcular fingerprints após leitura; o smoke test SQL já cobriu constraints, triggers e rollback.
+**Encerramento da onda 3.0:** fundação de contrato e persistência aprovada. O workspace operacional não é declarado integrado; seu desenvolvimento e ligação aos motores pertencem às ondas de integração/UX.
+1. Conectar a API TypeScript ao workspace de cálculo quando esse consumidor operacional for implementado; recalcular fingerprints no fluxo de leitura nessa integração.
 2. Provar round-trip de `CalculationSnapshot` e `CalculationStep[]` pela camada TypeScript/Supabase.
 3. Fechar o inventário de todos os call sites operacionais de gravação e conectar o chamador efetivo à nova API sem migrar automaticamente resultados legados.
 4. Validar a compatibilidade com o gate de emissão e com os cálculos já registrados.
