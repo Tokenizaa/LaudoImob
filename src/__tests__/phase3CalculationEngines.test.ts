@@ -109,6 +109,19 @@ describe('Fase 3.1 — tratamento por fatores com estudo explícito', () => {
     expect(result.formulaTrace).toHaveLength(6);
   });
 
+  it('uses the median only when the confirmed factor study selects it', () => {
+    const rows = [
+      sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(1.05, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Padrão equivalente.' } }),
+      sample('B', 110000),
+      sample('C', 120000, { location: factor(0.95, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Padrão equivalente.' } }),
+    ];
+    const result = runComparativeFactorEngine({ ...input(rows), study: { ...study, centralTendency: 'median' } });
+    expect(result.status).toBe('calculated');
+    expect(result.estimateUnitValue).toBeCloseTo(1100);
+    expect(result.estimateTotalValue).toBeCloseTo(110000);
+    expect(result.estimateStatistics?.centralTendency).toBe('median');
+  });
+
   it('matches the source-specific sum-of-deviations formula after the explicit offer adjustment', () => {
     const rows = [
       sample('A', 100000, { location: factor(1.1, 'factor-location'), condition: factor(0.95, 'factor-condition'), standard: { status: 'not_applicable', reason: 'Equivalente.' } }),
