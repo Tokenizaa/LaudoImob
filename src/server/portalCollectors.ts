@@ -222,7 +222,20 @@ export function extractListingFromHtml(
   const about = candidate.about && typeof candidate.about === 'object' ? candidate.about : {};
 
   // --- Preço: apenas do JSON-LD (compatibilidade com teste "sem preço") ---
-  const price = parsePortalNumber(offer.price ?? offer.lowPrice ?? candidate.price ?? offeredItem.price);
+  const structuredPrice = offer.price ?? offer.lowPrice ?? candidate.price ?? offeredItem.price;
+  const htmlSalePrice = providerId === 'imovelweb'
+    ? metaContent(html, 'product:price:amount') ||
+      metaContent(html, 'og:price:amount') ||
+      (() => {
+        const text = html.replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ')
+          .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\\s+/g, ' ');
+        const labeled = text.match(/(?:pre[cç]o|valor\\s+de\\s+venda|valor\\s+do\\s+im[oó]vel)[^R$]{0,80}R?\\s*\\$?\\s*([0-9][0-9.]*,[0-9]{2}|[0-9][0-9.]*)/i);
+        return labeled?.[1];
+      })()
+    : undefined;
+  const price = parsePortalNumber(structuredPrice ?? htmlSalePrice);
   // Moeda: do JSON-LD ou meta tags Og
   const currencyFromLd = offer.priceCurrency ?? candidate.priceCurrency;
   const ogPriceCurrency = metaContent(html, 'og:priceCurrency');
@@ -699,7 +712,7 @@ function extractPortalFields(
     return match?.[1] || match?.[2];
   };
 
-  if (providerId === 'quintoandar' || providerId === 'chavesnamao') {
+  if (providerId === 'quintoandar' || providerId === 'imovelweb' || providerId === 'chavesnamao') {
     result.garageSpaces = extractGarage();
     result.floor = extractFloor();
     result.furnished = extractFurnished();
