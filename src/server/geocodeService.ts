@@ -1,9 +1,9 @@
 import { normalizeText } from '../engine/marketResearchEngine.ts';
 import type { GeocodeResult } from '../types/domain.ts';
-import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 
 const TIMEOUT_MS = 8_000;
-const USER_AGENT = 'BaseTecnica/1.0 (plataforma-avaliacao-imobiliaria; contato: suporte)';
+const USER_AGENT = 'LaudoImob/2.0 (+https://laudoimob.vercel.app)';
 
 interface CacheEntry {
   expiresAt: number;
@@ -15,7 +15,7 @@ const ibgeCityCache = new Map<string, { expiresAt: number; cities: Array<{ id: n
 
 const CACHE_TTL_MS = 1000 * 60 * 60 * 6; // 6 horas
 
-async function fetchJsonSafe(url: URL, timeoutMs = TIMEOUT_MS): Promise<unknown> {
+async function fetchJsonSafe(url: URL, timeoutMs = TIMEOUT_MS, extraHeaders: Record<string, string> = {}): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -24,6 +24,7 @@ async function fetchJsonSafe(url: URL, timeoutMs = TIMEOUT_MS): Promise<unknown>
       headers: {
         Accept: 'application/json',
         'User-Agent': USER_AGENT,
+        ...extraHeaders,
       },
       redirect: 'error',
       signal: controller.signal,
@@ -195,54 +196,42 @@ export async function lookupAndGeocodeBrazilianAddress(
     }
   }
 
-  // 3. Georreferenciamento gratuito via Nominatim (OpenStreetMap)
+  // 3. Geocodificação OSM somente por proxy centralizado e deliberadamente configurado.
+  // O endpoint público do Nominatim não é chamado diretamente por funções serverless distribuídas.
+  let attribution: string | undefined;
   if (latitude === undefined && city && state) {
-    const queryParts = [
-      street ? `${street}${streetNumber ? `, ${streetNumber}` : ''}` : '',
-      neighborhood || '',
-      city,
-      state,
-      'Brasil',
-    ].filter(Boolean);
-
-    const nomUrl = validateSafeOutboundHttpsUrl(
-      'https://nominatim.openstreetmap.org/search',
-      ['nominatim.openstreetmap.org'],
-    );
-    if (nomUrl) {
-      nomUrl.searchParams.set('format', 'jsonv2');
-      nomUrl.searchParams.set('limit', '1');
-      nomUrl.searchParams.set('countrycodes', 'br');
-      nomUrl.searchParams.set('q', queryParts.join(', '));
+    const proxyRaw = process.env.NOMINATIM_PROXY_URL?.trim();
+    const proxyHost = process.env.NOMINATIM_PROXY_HOST?.trim().toLowerCase();
+    const policyAck = process.env.NOMINATIM_PROXY_POLICY_ACK === 'single-worker-1rps';
+    const proxyUrl = proxyRaw && proxyHost ? validateSafeOutboundHttpsUrl(proxyRaw, [proxyHost]) : null;
+    if (proxyUrl && policyAck) {
+      const streetQuery = street ? street + (streetNumber ? ', ' + streetNumber : '') : '';
+      const queryParts = [streetQuery, neighborhood || '', city, state, 'Brasil'].filter(Boolean);
+      proxyUrl.searchParams.set('format', 'jsonv2');
+      proxyUrl.searchParams.set('limit', '1');
+      proxyUrl.searchParams.set('countrycodes', 'br');
+      proxyUrl.searchParams.set('q', queryParts.join(', '));
       try {
-        const items = (await fetchJsonSafe(nomUrl)) as Array<{
-          lat?: string;
-          lon?: string;
-          addresstype?: string;
-          type?: string;
-        }>;
+        const token = process.env.NOMINATIM_PROXY_TOKEN?.trim();
+        const items = (await fetchJsonSafe(proxyUrl, TIMEOUT_MS, token ? { Authorization: 'Bearer ' + token } : {})) as Array<{ lat?: string; lon?: string; addresstype?: string; type?: string }>;
         const first = Array.isArray(items) ? items[0] : undefined;
         const lat = Number(first?.lat);
         const lon = Number(first?.lon);
         if (first && Number.isFinite(lat) && Number.isFinite(lon)) {
           latitude = Number(lat.toFixed(6));
           longitude = Number(lon.toFixed(6));
-          if (streetNumber && (first.addresstype === 'building' || first.addresstype === 'house' || first.type === 'house')) {
-            precision = 'exata';
-          } else if (street) {
-            precision = 'logradouro';
-          } else if (neighborhood) {
-            precision = 'bairro';
-          } else {
-            precision = 'municipio';
-          }
-          sources.push('OpenStreetMap Nominatim');
-        } else {
-          warnings.push('Endereço não localizado automaticamente no OpenStreetMap; você pode informar coordenadas manualmente.');
-        }
+          if (streetNumber && (first.addresstype === 'building' || first.addresstype === 'house' || first.type === 'house')) precision = 'exata';
+          else if (street) precision = 'logradouro';
+          else if (neighborhood) precision = 'bairro';
+          else precision = 'municipio';
+          sources.push('OpenStreetMap Nominatim (proxy centralizado)');
+          attribution = '© OpenStreetMap contributors (ODbL)';
+        } else warnings.push('Endereço não localizado pelo provedor de geocodificação configurado.');
       } catch {
-        warnings.push('Serviço gratuito de geocodificação (Nominatim) temporariamente indisponível.');
+        warnings.push('Proxy centralizado de geocodificação temporariamente indisponível.');
       }
+    } else {
+      warnings.push('Nominatim público direto desabilitado: configure um proxy único com cache e limite global de 1 requisição por segundo, conforme a política OSM.');
     }
   }
 
@@ -267,6 +256,7 @@ export async function lookupAndGeocodeBrazilianAddress(
     precision,
     sources,
     warnings,
+    attribution,
     queriedAtIso: new Date().toISOString(),
   };
 

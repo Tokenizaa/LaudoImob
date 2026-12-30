@@ -748,6 +748,7 @@ export interface GeocodeResult {
   precision: 'exata' | 'logradouro' | 'bairro' | 'municipio' | 'manual' | 'nenhuma';
   sources: string[];
   warnings: string[];
+  attribution?: string;
   queriedAtIso: string;
 }
 

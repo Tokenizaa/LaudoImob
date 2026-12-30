@@ -5,7 +5,7 @@ import type {
   MarketSearchCriteria,
 } from '../types/domain.ts';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
-import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
+import { validateSafeOutboundHttpsUrl, validateSafeOutboundHttpsUrlResolved } from './marketResearchSafety.ts';
 
 /**
  * Coleta de anúncios por HTTP/Firecrawl.
@@ -400,9 +400,11 @@ function escapeRegex(value: string): string {
 
 export async function robotsAllows(url: URL): Promise<boolean> {
   const robotsUrl = new URL('/robots.txt', url.origin);
+  const safeRobotsUrl = await validateSafeOutboundHttpsUrlResolved(robotsUrl.toString(), [url.hostname]);
+  if (!safeRobotsUrl) return false;
   const timeout = timeoutSignal(ROBOTS_TIMEOUT_MS);
   try {
-    const response = await fetch(robotsUrl, {
+    const response = await fetch(safeRobotsUrl, {
       headers: { 'User-Agent': USER_AGENT, Accept: 'text/plain' },
       redirect: 'error',
       signal: timeout.signal,

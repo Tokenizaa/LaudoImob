@@ -1,15 +1,14 @@
 import type { MarketProviderExecutionResult, MarketSearchCriteria } from '../types/domain.ts';
 import { normalizeText, type RawMarketListing } from '../engine/marketResearchEngine.ts';
-import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
-import { collectNationalPortalListings } from './portalCollectors.ts';
+import { validateSafeOutboundHttpsUrl, validateSafeOutboundHttpsUrlResolved } from './marketResearchSafety.ts';
+import { collectNationalPortalListings, robotsAllows } from './portalCollectors.ts';
 
-const UA = 'LaudoFacilMarketResearch/2.0 (+pesquisa-publica; contato: suporte)';
+const UA = 'LaudoImob/2.0 (+https://laudoimob.vercel.app)';
 const MAX_RESOURCE_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS_PER_RESOURCE = 2500;
 const MAX_ITBI_DATASETS = 4;
 const MAX_LISTING_PAGES = 3;
 const requestCache = new Map<string, { at: number; value: string }>();
-const robotsCache = new Map<string, { at: number; rules: string[] }>();
 
 function safeText(value: unknown, max = 500): string {
   return typeof value === 'string' ? value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max) : '';
@@ -123,12 +122,14 @@ function rowToItbiListing(headers: string[], values: string[], criteria: MarketS
 }
 
 async function fetchText(url: URL, maxBytes = MAX_RESOURCE_BYTES): Promise<string> {
-  const cached = requestCache.get(url.toString());
+  const safeUrl = await validateSafeOutboundHttpsUrlResolved(url.toString());
+  if (!safeUrl) throw new Error('URL bloqueada por política de segurança ou resolução DNS.');
+  const cached = requestCache.get(safeUrl.toString());
   if (cached && Date.now() - cached.at < 30 * 60_000) return cached.value;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 3500);
   try {
-    const response = await fetch(url.toString(), {
+    const response = await fetch(safeUrl.toString(), {
       headers: { 'User-Agent': UA, Accept: 'text/html,application/json,text/csv,*/*' },
       redirect: 'error',
       signal: controller.signal,
@@ -138,7 +139,7 @@ async function fetchText(url: URL, maxBytes = MAX_RESOURCE_BYTES): Promise<strin
     if (declared > maxBytes) throw new Error('Arquivo excede o limite de coleta.');
     const text = await response.text();
     if (new TextEncoder().encode(text).byteLength > maxBytes) throw new Error('Resposta excede o limite de coleta.');
-    requestCache.set(url.toString(), { at: Date.now(), value: text });
+    requestCache.set(safeUrl.toString(), { at: Date.now(), value: text });
     return text;
   } finally {
     clearTimeout(timer);
@@ -182,7 +183,7 @@ async function collectCkanItbi(criteria: MarketSearchCriteria): Promise<{ listin
     for (const resource of resources.slice(0, 3)) {
       if (inspected >= 4 || listings.length >= 1200) break;
       const rawUrl = safeText(resource.url, 1200);
-      const resourceUrl = validateSafeOutboundHttpsUrl(rawUrl);
+      const resourceUrl = await validateSafeOutboundHttpsUrlResolved(rawUrl);
       if (!resourceUrl) continue;
       const format = safeText(resource.format, 20).toLowerCase();
       if (!/csv|json|geojson/.test(format) && !/\.(csv|json|geojson)(\?|$)/i.test(resourceUrl.pathname + resourceUrl.search)) continue;
@@ -327,46 +328,6 @@ function listingFromPage(url: URL, html: string, criteria: MarketSearchCriteria)
   };
 }
 
-async function robotsAllows(url: URL): Promise<boolean> {
-  const base = url.origin;
-  let rules = robotsCache.get(base);
-  if (!rules || Date.now() - rules.at > 6 * 60 * 60_000) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 2500);
-    try {
-      const response = await fetch(new URL('/robots.txt', base), {
-        headers: { 'User-Agent': UA, Accept: 'text/plain' },
-        redirect: 'error',
-        signal: controller.signal,
-      });
-      if (response.status === 404 || response.status === 410) {
-        rules = { at: Date.now(), rules: [] };
-      } else if (!response.ok) {
-        return false;
-      } else {
-        const text = await response.text();
-        const lines = text.slice(0, 256 * 1024).split(/\r?\n/);
-        let applies = false;
-        const blocked: string[] = [];
-        for (const line of lines) {
-          const [key, ...rest] = line.split(':');
-          const k = (key || '').trim().toLowerCase();
-          const v = rest.join(':').trim();
-          if (k === 'user-agent') applies = v === '*' || /laudofacil/i.test(v);
-          else if (applies && k === 'disallow' && v) blocked.push(v);
-        }
-        rules = { at: Date.now(), rules: blocked };
-      }
-      robotsCache.set(base, rules);
-    } catch {
-      return false;
-    } finally {
-      clearTimeout(timer);
-    }
-  }
-  return !rules.rules.some(rule => url.pathname.startsWith(rule));
-}
-
 async function searchDuckDuckGo(query: string): Promise<string[]> {
   const url = validateSafeOutboundHttpsUrl('https://html.duckduckgo.com/html/', ['html.duckduckgo.com']);
   if (!url) return [];
@@ -396,7 +357,7 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
   const listings: RawMarketListing[] = [];
   let resourcesRead = 0;
   for (const raw of Array.from(discovered).slice(0, 3)) {
-    const pageUrl = validateSafeOutboundHttpsUrl(raw);
+    const pageUrl = await validateSafeOutboundHttpsUrlResolved(raw);
     if (!pageUrl || !await robotsAllows(pageUrl)) continue;
     try {
       let resources: string[] = [];
@@ -419,7 +380,7 @@ async function collectItbiFromWebDiscovery(criteria: MarketSearchCriteria): Prom
       }
       for (const resourceRaw of resources.slice(0, 1)) {
         if (resourcesRead >= 3 || listings.length >= 1000) break;
-        const resourceUrl = validateSafeOutboundHttpsUrl(resourceRaw);
+        const resourceUrl = await validateSafeOutboundHttpsUrlResolved(resourceRaw);
         if (!resourceUrl || !await robotsAllows(resourceUrl)) continue;
         resourcesRead++;
         try {
@@ -457,7 +418,7 @@ async function collectInternetListings(criteria: MarketSearchCriteria): Promise<
   for (const item of queryResults) if (item.status === 'fulfilled') item.value.forEach(value => urls.add(value));
   const listings: RawMarketListing[] = [];
   for (const raw of Array.from(urls).slice(0, MAX_LISTING_PAGES)) {
-    const url = validateSafeOutboundHttpsUrl(raw);
+    const url = await validateSafeOutboundHttpsUrlResolved(raw);
     if (!url || !await robotsAllows(url)) continue;
     try {
       const html = await fetchText(url, 2 * 1024 * 1024);
