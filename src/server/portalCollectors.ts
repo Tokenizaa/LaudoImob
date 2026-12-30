@@ -239,9 +239,9 @@ export function extractListingFromHtml(
   const addressValue = candidate.address ?? offeredItem.address ?? about.address ?? {};
   // Separa logradouro/número do restante do endereço
   const addressRaw = typeof addressValue === 'string' ? addressValue : clean(addressValue.streetAddress || addressValue.name, 240);
-  const addressMatch = addressRaw.match(/^(.+?)\s*(\d+)?\s*$/);
-  const street = addressMatch ? addressMatch[1].trim() : addressRaw;
-  const number = addressMatch ? addressMatch[2] : undefined;
+  const addressMatch = addressRaw.match(/^(.+?)(?:,?\s+(\d+|s\/n))?\s*$/i);
+  const street = addressMatch ? addressMatch[1].trim().replace(/,$/, '') : addressRaw;
+  const number = addressMatch?.[2];
 
   const city = clean(typeof addressValue === 'object' ? addressValue.addressLocality || addressValue.city : '', 100);
   const stateRaw = clean(typeof addressValue === 'object' ? addressValue.addressRegion || addressValue.state : '', 80);
