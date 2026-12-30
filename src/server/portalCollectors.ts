@@ -227,11 +227,11 @@ export function extractListingFromHtml(
     ? metaContent(html, 'product:price:amount') ||
       metaContent(html, 'og:price:amount') ||
       (() => {
-        const text = html.replace(/<script\\b[\\s\\S]*?<\\/script>/gi, ' ')
-          .replace(/<style\\b[\\s\\S]*?<\\/style>/gi, ' ')
+        const text = html.replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
           .replace(/<[^>]+>/g, ' ')
-          .replace(/\\s+/g, ' ');
-        const labeled = text.match(/(?:pre[cç]o|valor\\s+de\\s+venda|valor\\s+do\\s+im[oó]vel)[^R$]{0,80}R?\\s*\\$?\\s*([0-9][0-9.]*,[0-9]{2}|[0-9][0-9.]*)/i);
+          .replace(/\s+/g, ' ');
+        const labeled = text.match(/(?:pre[cç]o|valor\s+de\s+venda|valor\s+do\s+im[oó]vel)[^R$]{0,80}R?\s*\$?\s*([0-9][0-9.]*,[0-9]{2}|[0-9][0-9.]*)/i);
         return labeled?.[1];
       })()
     : undefined;
