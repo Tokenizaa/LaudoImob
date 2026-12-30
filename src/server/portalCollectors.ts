@@ -272,8 +272,9 @@ export function extractListingFromHtml(
   ) || undefined;
 
   // --- Vagas de garagem (do HTML quando não no JSON-LD) ---
-  const garageSpaces = portalFields.garageSpaces
-    ? parsePortalNumber(portalFields.garageSpaces)
+  const garageValue = portalFields.garageSpaces === undefined ? undefined : Number(portalFields.garageSpaces);
+  const garageSpaces = garageValue !== undefined && Number.isInteger(garageValue) && garageValue >= 0
+    ? garageValue
     : undefined;
 
   // --- Andar do imóvel (do HTML) ---
