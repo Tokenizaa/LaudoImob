@@ -253,14 +253,43 @@ export function extractListingFromHtml(
   const street = addressMatch ? addressMatch[1].trim().replace(/,$/, '') : addressRaw;
   const number = addressMatch?.[2];
 
-  const city = clean(typeof addressValue === 'object' ? addressValue.addressLocality || addressValue.city : '', 100);
-  const stateRaw = clean(typeof addressValue === 'object' ? addressValue.addressRegion || addressValue.state : '', 80);
-  const state = stateCodes[normalizeText(stateRaw)] || stateRaw.toUpperCase();
-
-  // Bairro: tenta do JSON-LD primeiro, depois do HTML
-  const neighborhood = clean(typeof addressValue === 'object'
+  let city = clean(typeof addressValue === 'object' ? addressValue.addressLocality || addressValue.city : '', 100);
+  let stateRaw = clean(typeof addressValue === 'object' ? addressValue.addressRegion || addressValue.state : '', 80);
+  let neighborhood = clean(typeof addressValue === 'object'
     ? addressValue.addressNeighborhood || addressValue.sublocality || addressValue.addressSuburb
     : '', 120);
+
+  // Imovelweb: addressRegion costuma representar o bairro; addressLocality pode
+  // trazer município, UF e país concatenados.
+  if (providerId === 'imovelweb') {
+    const localityParts = city.split(',').map((part) => clean(part, 100)).filter(Boolean);
+    if (localityParts.length > 1) {
+      city = localityParts[0];
+      const localityState = localityParts.find((part) => Boolean(stateCodes[normalizeText(part)]));
+      if (localityState) stateRaw = localityState;
+    }
+    if (stateRaw && !stateCodes[normalizeText(stateRaw)] && !/^[A-Z]{2}$/i.test(stateRaw)) {
+      neighborhood = neighborhood || stateRaw;
+      stateRaw = localityParts.find((part) => Boolean(stateCodes[normalizeText(part)])) || '';
+    }
+  }
+
+  // Chaves na Mão: addressLocality é frequentemente o bairro; containedInPlace
+  // identifica o município.
+  if (providerId === 'chavesnamao') {
+    const contained = candidate.containedInPlace;
+    const containedName = typeof contained === 'string'
+      ? contained
+      : contained && typeof contained === 'object'
+        ? contained.name || contained.addressLocality || contained.name
+        : '';
+    if (containedName) {
+      neighborhood = neighborhood || city;
+      city = clean(containedName, 100);
+    }
+  }
+
+  const state = stateCodes[normalizeText(stateRaw)] || stateRaw.toUpperCase();
 
   const title = clean(candidate.name || offeredItem.name || metaContent(html, 'og:title'), 220);
   const description = clean(candidate.description || offeredItem.description || metaContent(html, 'og:description'), 900);
