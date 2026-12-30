@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown, robotsAllows } from '../server/portalCollectors';
-import type { RawMarketListing } from '../engine/marketResearchEngine';
+import { normalizeAndScoreCandidate, type RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
   const htmlQuintoAndar = `
@@ -140,6 +140,105 @@ describe('portalCollectors — utilitários de extração pura', () => {
     });
     expect(listing?.images?.length).toBeGreaterThanOrEqual(2);
     expect(listing?.images?.[0].isMain).toBe(true);
+  });
+
+  it('extrai campos complementares do Imovelweb sem misturar município, bairro, condomínio e IPTU', () => {
+    const html = htmlQuintoAndar
+      .replace('"price": 480000, ', '"price": null, ')
+      .replace('"addressLocality": "São Paulo"', '"addressLocality": "Porto Alegre, Rio Grande do Sul, Brasil"')
+      .replace('"addressRegion": "SP"', '"addressRegion": "Bom Fim"')
+      .replace('</body>', '<p>Preço de venda R$ 320.000</p><p>2 vagas</p><p>3º andar</p><p>Não mobiliado</p><p>Condomínio: R$ 350</p><p>IPTU: R$ 45 por mês</p><p>Idade do imóvel: 75 anos</p></body>');
+    const listing = extractListingFromHtml(html, 'https://www.imovelweb.com.br/propriedades/apartamento-3021379240.html', 'imovelweb', 'Imovelweb', {
+      propertyCategory: 'urbano', propertyType: 'Apartamento', city: 'Porto Alegre', state: 'RS',
+      radiusKm: 5, minSamples: 6, transactionFilter: 'todos',
+    });
+    expect(listing).toMatchObject({
+      totalPrice: 320000,
+      city: 'Porto Alegre',
+      state: 'RS',
+      neighborhood: 'Bom Fim',
+      garageSpaces: 2,
+      floor: '3',
+      furnished: false,
+      condominiumFee: 350,
+      propertyTax: 45,
+      propertyTaxPeriod: 'mês',
+      ageYears: 75,
+    });
+  });
+
+  it('extrai CEP, município, bairro, endereço s/n e campos do Chaves na Mão', () => {
+    const html = htmlQuintoAndar
+      .replace('"addressLocality": "São Paulo"', '"addressLocality": "Cidade Baixa"')
+      .replace('"addressRegion": "SP"', '"addressRegion": "RS"')
+      .replace('"addressCountry": "BR"', '"addressCountry": "BR"')
+      .replace('"about": {', '"containedInPlace": { "name": "Porto Alegre" }, "datePosted": "2026-12-10", "dateModified": "2026-12-20", "about": {')
+      .replace('"streetAddress": "Rua Amadis, Vila Independência"', '"streetAddress": "Rua Catuaí, s/n"')
+      .replace('</body>', '<p>CEP: 90020-000</p><p>0 vagas</p><p>3º andar</p><p>Não mobiliado</p><p>Condomínio: R$ 580</p><p>IPTU: R$ 38 por mês</p></body>');
+    const listing = extractListingFromHtml(html, 'https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-cidade-baixa-62m2/id-36912087', 'chavesnamao', 'Chaves na Mão', {
+      propertyCategory: 'urbano', propertyType: 'Apartamento', city: 'Porto Alegre', state: 'RS',
+      radiusKm: 5, minSamples: 6, transactionFilter: 'todos',
+    });
+    expect(listing).toMatchObject({
+      city: 'Porto Alegre',
+      state: 'RS',
+      neighborhood: 'Cidade Baixa',
+      street: 'Rua Catuaí',
+      streetNumber: 's/n',
+      address: 'Rua Catuaí, s/n',
+      postalCode: '90020-000',
+      garageSpaces: 0,
+      floor: '3',
+      furnished: false,
+      condominiumFee: 580,
+      propertyTax: 38,
+      propertyTaxPeriod: 'mês',
+      publishedAtOriginal: '2026-12-10',
+    });
+  });
+
+  it('preserva os campos complementares ao normalizar o anúncio para candidato', () => {
+    const raw: RawMarketListing = {
+      providerId: 'quintoandar',
+      sourceName: 'QuintoAndar',
+      listingUrl: 'https://www.quintoandar.com.br/imovel/894399000/comprar/x',
+      transactionType: 'oferta',
+      totalPrice: 480000,
+      area: 45,
+      areaType: 'util',
+      address: 'Rua Amadis, 123',
+      street: 'Rua Amadis',
+      streetNumber: '123',
+      postalCode: '90000-000',
+      garageSpaces: 2,
+      floor: '3',
+      furnished: false,
+      condominiumFee: 850,
+      propertyTax: 200,
+      propertyTaxPeriod: 'mês',
+      advertiserReference: 'Anunciado pelo QuintoAndar',
+      publishedAtOriginal: '2026-12-15',
+      amenities: ['Varanda'],
+    };
+    const candidate = normalizeAndScoreCandidate(raw, {
+      propertyCategory: 'urbano', propertyType: 'Apartamento', city: 'Porto Alegre', state: 'RS',
+      radiusKm: 5, minSamples: 6, transactionFilter: 'todos',
+    }, 'test-search', '2026-12-30T12:00:00.000Z');
+    expect(candidate).toMatchObject({
+      address: 'Rua Amadis, 123',
+      street: 'Rua Amadis',
+      streetNumber: '123',
+      postalCode: '90000-000',
+      garageSpaces: 2,
+      floor: '3',
+      furnished: false,
+      condominiumFee: 850,
+      propertyTax: 200,
+      propertyTaxPeriod: 'mês',
+      advertiserReference: 'Anunciado pelo QuintoAndar',
+      publishedAtOriginal: '2026-12-15',
+      amenities: ['Varanda'],
+    });
   });
 
   it('respects the most specific robots Allow/Disallow rule including query strings', async () => {
