@@ -595,6 +595,10 @@ export interface MarketProviderStatus {
   configured: boolean;
   coverageNote: string;
   requiresContract: boolean;
+  /** Technical access observed; this does not imply permission to reuse the data. */
+  accessStatus?: 'public_api' | 'authenticated_api' | 'public_endpoint_observed' | 'public_page_observed' | 'partial' | 'blocked_without_bypass' | 'credentials_required' | 'not_configured' | 'unknown';
+  /** Legal/reuse status for the source or individual dataset. */
+  reuseStatus?: 'open_license_verified' | 'dataset_license_review' | 'source_terms_review' | 'contract_review' | 'not_authorized';
   envVarsRequired: string[];
   limitations: string;
   usageTerms?: string;

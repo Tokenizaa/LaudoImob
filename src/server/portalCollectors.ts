@@ -517,7 +517,7 @@ async function scrapeWithFirecrawl(url: string): Promise<{ html: string; usedFir
         formats: ['html', 'rawHtml'],
         onlyMainContent: false,
         maxAge: 0,
-        proxy: 'auto',
+        proxy: 'basic',
         location: { country: 'BR', languages: ['pt-BR'] },
         removeBase64Images: true,
       }),

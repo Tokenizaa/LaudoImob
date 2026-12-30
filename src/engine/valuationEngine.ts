@@ -346,12 +346,17 @@ export function classifyPrecision(intervalAmplitudePct: number): string {
   return 'Sem grau de precisão (amplitude > 50% — justificar no diagnóstico de mercado)';
 }
 
+export function isDemoMarketSample(sample: Pick<MarketSample, 'isDemo' | 'source'>): boolean {
+  return sample.isDemo === true || String(sample.source || '').trim().toUpperCase().startsWith('[DEMO]');
+}
+
 export function runFactorHomogenization(
   samples: MarketSample[],
   subjectArea: number,
 ): ComparativeDirectResult {
   const warnings: string[] = [];
-  const active = samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
+  const demoSamplesCount = samples.filter(isDemoMarketSample).length;
+  const active = samples.filter((s) => !isDemoMarketSample(s) && !s.excluded && s.totalPrice > 0 && s.area > 0);
   const excludedCount = samples.length - active.length;
   const inputHash = computeInputHash({
     mode: 'fatores',
@@ -361,11 +366,13 @@ export function runFactorHomogenization(
       transactionType: sample.transactionType, factorOffer: sample.factorOffer,
       factorOfferJustification: sample.factorOfferJustification, factorLocation: sample.factorLocation,
       factorConservation: sample.factorConservation, factorArea: sample.factorArea,
-      source: sample.source, listingUrl: sample.listingUrl, sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256,
+      source: sample.source, listingUrl: sample.listingUrl, sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256, isDemo: sample.isDemo, isDemo: sample.isDemo,
     })),
   });
   const prov = countSampleProvenance(active);
+  prov.demoSamplesCount = demoSamplesCount;
   warnings.push(...prov.warnings);
+  if (demoSamplesCount > 0) warnings.push(`${demoSamplesCount} amostra(s) demonstrativa(s) [DEMO] foram excluídas do conjunto de cálculo real.`);
   const subjectAreaValid = Number.isFinite(subjectArea) && subjectArea > 0;
   if (!subjectAreaValid) warnings.push('Informe a área técnica válida do imóvel avaliando antes de calcular.');
 
@@ -381,8 +388,9 @@ export function runFactorHomogenization(
       rawUnitPrice,
       homogenizedUnitPrice: rawUnitPrice * totalFactor,
       totalFactor,
-      excluded: Boolean(s.excluded),
-      withinSanitization: true,
+      excluded: Boolean(s.excluded) || isDemoMarketSample(s),
+      withinSanitization: !isDemoMarketSample(s),
+      sanitizationReason: isDemoMarketSample(s) ? 'Amostra demonstrativa [DEMO] excluída de avaliações reais.' : undefined,
     };
   });
 
@@ -434,7 +442,9 @@ export function runFactorHomogenization(
   const iqrUpper = q3 + 1.5 * iqr;
   const chauvenetLimit = chauvenetThresholdForN(activeItems.length);
   const chauvenetFlaggedCodes: string[] = [];
-  const excludedItems: SanitizationExcludedItem[] = [];
+  const excludedItems: SanitizationExcludedItem[] = homogenizedAll
+    .filter((item) => Boolean(item.sanitizationReason))
+    .map((item) => ({ code: item.code, unitPrice: item.homogenizedUnitPrice, reason: item.sanitizationReason! }));
 
   const sanMin = initialMean * 0.7;
   const sanMax = initialMean * 1.3;
@@ -599,7 +609,8 @@ export function runMultipleLinearRegression(
   subject: RegressionSubjectInput,
 ): ComparativeDirectResult {
   const warnings: string[] = [];
-  const active = samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
+  const demoSamplesCount = samples.filter(isDemoMarketSample).length;
+  const active = samples.filter((s) => !isDemoMarketSample(s) && !s.excluded && s.totalPrice > 0 && s.area > 0);
   const excludedCount = samples.length - active.length;
   const inputHash = computeInputHash({
     mode: 'ols',
@@ -613,7 +624,9 @@ export function runMultipleLinearRegression(
     })),
   });
   const prov = countSampleProvenance(active);
+  prov.demoSamplesCount = demoSamplesCount;
   warnings.push(...prov.warnings);
+  if (demoSamplesCount > 0) warnings.push(`${demoSamplesCount} amostra(s) demonstrativa(s) [DEMO] foram excluídas do conjunto de cálculo real.`);
 
   const baseHom = samples.map((s) => {
     const offerFactor = s.transactionType === 'transacao' ? 1 : (s.factorOffer && s.factorOffer > 0 ? s.factorOffer : 1);
@@ -623,8 +636,9 @@ export function runMultipleLinearRegression(
     rawUnitPrice,
     homogenizedUnitPrice: rawUnitPrice * offerFactor,
     totalFactor: offerFactor,
-    excluded: Boolean(s.excluded),
-    withinSanitization: true,
+    excluded: Boolean(s.excluded) || isDemoMarketSample(s),
+    withinSanitization: !isDemoMarketSample(s),
+    sanitizationReason: isDemoMarketSample(s) ? 'Amostra demonstrativa [DEMO] excluída de avaliações reais.' : undefined,
   }; });
 
   // Active independent variables only if they vary across the sample (prevents constant collinearity)

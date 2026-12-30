@@ -37,7 +37,8 @@ import type {
   TechnicalReport,
 } from '../types/domain.ts';
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
-import { executeMarketSearch, listMarketProviderStatuses } from './marketResearch.ts';
+import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
+import { isDemoMarketSample } from '../engine/valuationEngine.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 import { searchKnowledge } from './knowledgeRetrieval.ts';
 import { searchLegalKnowledge } from './knowledgeLegalRetrieval.ts';
@@ -101,12 +102,12 @@ export async function runAuthorizedAgentTool(
 
   switch (toolId) {
     case 'listMarketProviders': {
-      const providers = listMarketProviderStatuses(prop?.city, prop?.state);
+      const providers = listNationalMarketProviderStatuses(prop?.city, prop?.state);
       const activeCount = providers.filter((p) => p.configured).length;
       return {
         toolId,
         ok: true,
-        summary: `${activeCount} de ${providers.length} provedor(es) de pesquisa habilitado(s) neste ambiente.`,
+        summary: `${activeCount} de ${providers.length} conector(es) tecnicamente implementado(s); a permissão de reutilização é informada separadamente por fonte.`,
         data: { providers },
         sources: providers.map((p) => p.name),
         limitations: providers
@@ -169,7 +170,7 @@ export async function runAuthorizedAgentTool(
         };
       }
       const built = buildSearchCriteriaFromProperty(prop);
-      const searchRes = await executeMarketSearch(built.criteria);
+      const searchRes = await executeNationalMarketSearch(built.criteria);
       const segregated = searchRes.candidates.map((c) => ({
         id: c.id,
         title: c.title,
@@ -186,11 +187,15 @@ export async function runAuthorizedAgentTool(
         comparabilityScore: c.comparabilityScore,
         collectedAt: c.collectedAt,
         listingUrl: c.listingUrl,
+        dataNature: c.dataNature,
+        transactionType: c.transactionType,
+        areaType: c.areaType,
+        snapshotSha256: c.snapshotSha256,
       }));
       return {
         toolId,
         ok: true,
-        summary: `Pesquisa executada (${searchRes.lifecycleStatus}): ${searchRes.candidates.length} referência(s) coletada(s) de fontes reais.`,
+        summary: `Pesquisa executada (${searchRes.lifecycleStatus}): ${searchRes.candidates.length} candidato(s) retornado(s), com natureza e snapshot estruturado por registro.`,
         data: {
           searchId: searchRes.searchId,
           lifecycleStatus: searchRes.lifecycleStatus,
@@ -200,7 +205,7 @@ export async function runAuthorizedAgentTool(
           segregatedCandidates: segregated.slice(0, 25),
         },
         sources: searchRes.providersQueried.map((p) => p.name),
-        limitations: searchRes.warnings,
+        limitations: [...searchRes.warnings, 'A pesquisa iniciada no chat ainda depende da persistência server-side compartilhada para integrar a execução ao histórico do trabalho.'],
       };
     }
 
@@ -334,7 +339,7 @@ export async function runAuthorizedAgentTool(
         jobs: ctx.job ? [ctx.job] : [],
         researchRuns: [],
         researchCandidates: cands,
-        samplesCount: samples.filter((s) => !s.excluded).length,
+        samplesCount: samples.filter((s) => !s.excluded && !isDemoMarketSample(s)).length,
         hasCalculation: calcs.length > 0,
         reports: ctx.report ? [ctx.report] : [],
       });
@@ -438,7 +443,7 @@ export async function runAuthorizedAgentTool(
         };
       }
       const targetArea = prop?.privateArea || prop?.usefulArea || prop?.builtArea || prop?.landArea || 0;
-      const validSamples = samples.filter((s) => !s.excluded && s.totalPrice > 0 && s.area > 0);
+      const validSamples = samples.filter((s) => !s.excluded && !isDemoMarketSample(s) && s.totalPrice > 0 && s.area > 0);
 
       if (method === 'evolutivo' && args.evolutivoInput && typeof args.evolutivoInput === 'object') {
         const result = runEvolutivo(args.evolutivoInput as Parameters<typeof runEvolutivo>[0]);
@@ -650,7 +655,7 @@ export async function runAuthorizedAgentTool(
         imovel: prop ? `${prop.code || prop.id} — ${prop.title} (${prop.city}/${prop.state})` : 'Não informado',
         documentos: docs.length,
         evidencias: evs.length,
-        amostrasValidas: samples.filter((s) => !s.excluded).length,
+        amostrasValidas: samples.filter((s) => !s.excluded && !isDemoMarketSample(s)).length,
         calculosRegistrados: calcs.length,
         achadosVistoria: findings.length,
         fotosVistoria: photos.length,
@@ -681,7 +686,7 @@ export async function runAuthorizedAgentTool(
       if (unlinkedCands.length > 0) {
         contradictions.push(`${unlinkedCands.length} candidato(s) sem identificação completa de fonte ou data.`);
       }
-      const demoSamples = samples.filter((s) => s.isDemo);
+      const demoSamples = samples.filter(isDemoMarketSample);
       if (demoSamples.length > 0) {
         contradictions.push(`${demoSamples.length} amostra(s) marcada(s) como [DEMO] não podem compor laudo real.`);
       }

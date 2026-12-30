@@ -75,6 +75,30 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     expect(res.inputHash.startsWith('BT-')).toBe(true);
   });
 
+  it('excludes demo samples from factor and OLS calculations while preserving their provenance', () => {
+    const demoSample: MarketSample = {
+      ...sampleSet[0],
+      id: 'demo-1',
+      code: 'DEMO-1',
+      source: '[DEMO] Catálogo demonstrativo',
+      isDemo: true,
+      totalPrice: 999999999,
+    };
+    const factorBaseline = runFactorHomogenization(sampleSet, 110);
+    const factorWithDemo = runFactorHomogenization([...sampleSet, demoSample], 110);
+    expect(factorWithDemo.validSamplesCount).toBe(factorBaseline.validSamplesCount);
+    expect(factorWithDemo.demoSamplesCount).toBe(1);
+    expect(factorWithDemo.estimatedUnitValue).toBeCloseTo(factorBaseline.estimatedUnitValue, 6);
+    expect(factorWithDemo.homogenizedSamples.find((sample) => sample.code === 'DEMO-1')?.excluded).toBe(true);
+    const subject = { area: 110, locationIndex: 1.02, ageYears: 9 };
+    const olsBaseline = runMultipleLinearRegression(sampleSet, subject);
+    const olsWithDemo = runMultipleLinearRegression([...sampleSet, demoSample], subject);
+    expect(olsWithDemo.validSamplesCount).toBe(olsBaseline.validSamplesCount);
+    expect(olsWithDemo.demoSamplesCount).toBe(1);
+    expect(olsWithDemo.estimatedUnitValue).toBeCloseTo(olsBaseline.estimatedUnitValue, 6);
+    expect(olsWithDemo.homogenizedSamples.find((sample) => sample.code === 'DEMO-1')?.excluded).toBe(true);
+  });
+
   it('changes the calculation fingerprint when the reviewed sample set changes, including excluded samples', () => {
     const baseline = runFactorHomogenization(sampleSet, 110);
     const withExcludedRecord = runFactorHomogenization([

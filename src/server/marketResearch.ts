@@ -174,7 +174,9 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       dataNature: 'estatistica_agregada',
       transactionType: 'misto',
       configured: true,
-      coverageNote: 'Identificação territorial oficial para os municípios brasileiros.',
+      coverageNote: 'Validação de códigos e nomes municipais pela API oficial; não fornece preços individuais de imóveis.',
+      accessStatus: 'public_api',
+      reuseStatus: 'dataset_license_review',
       requiresContract: false,
       envVarsRequired: [],
       limitations: 'Fornece identificação territorial; não fornece preços individuais de imóveis.',
@@ -187,7 +189,9 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       dataNature: 'outra_referencia',
       transactionType: 'misto',
       configured: isDadosGovApiConfigured(),
-      coverageNote: 'Consulta autenticada à API REST oficial, com busca paginada de conjuntos públicos e detalhamento de metadados e recursos.',
+      coverageNote: 'Consulta à API REST oficial somente quando a chave exigida estiver configurada; metadados não equivalem a registros individualizados.',
+      accessStatus: isDadosGovApiConfigured() ? 'authenticated_api' : 'credentials_required',
+      reuseStatus: 'dataset_license_review',
       requiresContract: false,
       envVarsRequired: ['DADOS_GOV_API_KEY'],
       limitations: 'A API exige chave de perfil Consumidor ou Gestor. A descoberta retorna metadados e recursos; arquivos e dados precisam ser inspecionados separadamente. Não fornece preços imobiliários individuais por padrão.',
@@ -200,7 +204,9 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       dataNature: 'transacao',
       transactionType: 'transacao',
       configured: true,
-      coverageNote: 'Descoberta nacional de conjuntos públicos e extração de registros individualizados quando preço e área são identificáveis.',
+      coverageNote: 'Coleta parcial por conjuntos municipais encontrados; exige inspeção do dicionário, do recurso e da licença antes de classificar uma linha como transação.',
+      accessStatus: 'partial',
+      reuseStatus: 'dataset_license_review',
       requiresContract: false,
       envVarsRequired: [],
       limitations: 'A publicação varia por município. Bases de valor venal ou base de cálculo não são tratadas como preço de transação; conferir dicionário e natureza dos campos na fonte original.',
@@ -213,7 +219,9 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       dataNature: 'anuncio',
       transactionType: 'oferta',
       configured: true,
-      coverageNote: 'Busca de páginas públicas de anúncios por município e tipologia, respeitando robots.txt e limites de acesso.',
+      coverageNote: 'Descoberta genérica de páginas públicas; cobertura e permissão variam por domínio e precisam ser aprovadas individualmente.',
+      accessStatus: 'partial',
+      reuseStatus: 'source_terms_review',
       requiresContract: false,
       envVarsRequired: [],
       limitations: 'Preço anunciado não comprova transação. Páginas podem bloquear coleta ou não expor preço, área e imagens em formato estruturado.',
@@ -226,7 +234,9 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       dataNature: 'anuncio',
       transactionType: 'oferta',
       configured: true,
-      coverageNote: 'Busca nacional de anúncios públicos por município, tipologia e características do imóvel.',
+      coverageNote: 'Páginas individuais públicas foram observadas em verificações pontuais; isso não demonstra cobertura nacional nem autorização de reutilização.',
+      accessStatus: 'public_page_observed',
+      reuseStatus: 'source_terms_review',
       requiresContract: false,
       envVarsRequired: [],
       limitations: portalLimitations,
@@ -239,10 +249,12 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       dataNature: 'anuncio',
       transactionType: 'oferta',
       configured: true,
-      coverageNote: 'Busca nacional de anúncios públicos por município, tipologia e características do imóvel.',
+      coverageNote: 'Endpoint público de busca observado; a resposta não identifica necessariamente o tipo de área e não comprova cobertura nacional uniforme.',
+      accessStatus: 'public_endpoint_observed',
+      reuseStatus: 'source_terms_review',
       requiresContract: false,
       envVarsRequired: [],
-      limitations: 'Preço anunciado, não transação; disponibilidade e metadados dependem da página pública e das regras do portal.',
+      limitations: 'Preço anunciado, não transação; campos ausentes permanecem ausentes. A licença e os termos de reutilização ainda precisam ser verificados.',
       usageTerms: 'Atribuir a fonte e respeitar os termos de uso do portal. Imagens permanecem como referências externas.',
     },
     {
@@ -252,10 +264,12 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       dataNature: 'anuncio',
       transactionType: 'oferta',
       configured: true,
-      coverageNote: 'Busca nacional de anúncios públicos por município, tipologia e características do imóvel.',
+      coverageNote: 'A listagem pública pode ser descoberta, mas a coleta de páginas individuais deve permanecer bloqueada quando exigir mecanismo anti-bot.',
+      accessStatus: 'blocked_without_bypass',
+      reuseStatus: 'source_terms_review',
       requiresContract: false,
       envVarsRequired: [],
-      limitations: 'Preço anunciado, não transação; disponibilidade e metadados dependem da página pública e das regras do portal.',
+      limitations: 'Não usar proxy stealth nem contornar Cloudflare. Só reativar após demonstrar acesso básico permitido e revisar os termos de reutilização.'
       usageTerms: 'Atribuir a fonte e respeitar os termos de uso do portal. Imagens permanecem como referências externas.',
     },
   ];
@@ -422,13 +436,13 @@ export async function executeMarketSearch(
 
   const coverageNote =
     realComparableCount > 0
-      ? `${realComparableCount} referência(s) transacional(is) individual(is) encontrada(s) e ${counts.found - realComparableCount} registro(s) de catálogo/base pública.`
+      ? `${realComparableCount} anúncio(s) ou transação(ões) individual(is) com preço e área encontrados; ${counts.found - realComparableCount} registro(s) de catálogo/base pública.`
       : counts.found > 0
         ? `Foram descobertas ${counts.found} referência(s) em catálogos públicos oficiais, porém nenhum anúncio/transação individual pronto para cálculo. Complemente manualmente ou importe CSV/TSV.`
         : `Município aceito nacionalmente (${startingCriteria.city}/${startingCriteria.state}), porém nenhuma fonte pública gratuita retornou registros utilizáveis neste momento.`;
 
   warnings.push(
-    'Pesquisa executada exclusivamente em fontes públicas e gratuitas (zero APIs comerciais, zero scraping não autorizado e zero dados fictícios).',
+    'A pesquisa consultou somente endpoints e páginas públicas acessíveis. A permissão de reutilização e a licença de cada fonte/recurso permanecem sujeitas à verificação registrada no catálogo de fontes.',
   );
   if (realComparableCount === 0) {
     warnings.push(
