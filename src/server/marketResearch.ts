@@ -32,7 +32,7 @@ const PUBLIC_CKAN_CATALOGS = [
   {
     providerId: 'dados_gov_br_ckan',
     name: 'Portal Brasileiro de Dados Abertos',
-    portalBase: 'https://dados.gov.br/dados/conjuntos-dados',
+    portalBase: 'https://dados.gov.br/dados/api/publico/conjuntos-dados',
     scope: 'nacional',
   },
 ] as const;
