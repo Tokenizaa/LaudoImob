@@ -221,7 +221,7 @@ export function extractListingFromHtml(
   const offeredItem = candidate.itemOffered && typeof candidate.itemOffered === 'object' ? candidate.itemOffered : {};
   const about = candidate.about && typeof candidate.about === 'object' ? candidate.about : {};
 
-  // --- Preço: apenas do JSON-LD (compatibilidade com teste "sem preço") ---
+  // --- Preço: JSON-LD primeiro; fallback HTML rotulado apenas no Imovelweb ---
   const structuredPrice = offer.price ?? offer.lowPrice ?? candidate.price ?? offeredItem.price;
   const htmlSalePrice = providerId === 'imovelweb'
     ? metaContent(html, 'product:price:amount') ||
@@ -240,9 +240,6 @@ export function extractListingFromHtml(
   const currencyFromLd = offer.priceCurrency ?? candidate.priceCurrency;
   const ogPriceCurrency = metaContent(html, 'og:priceCurrency');
   const currency = clean(currencyFromLd || ogPriceCurrency, 8).toUpperCase() || 'BRL';
-  // Note: HTML price extraction is handled portal-specifically in
-  // extractPortalFields for Imovelweb and Chaves na Mão. Keeping the general
-  // case backward-compatible: if no price from JSON-LD, return null.
   const areaProperty = (candidate.additionalProperty || []).find?.((item: any) => /area|metragem/i.test(String(item?.name || '')));
   const areaValue = candidate.floorSize ?? offeredItem.floorSize ?? about.floorSize ?? areaProperty?.value;
   const area = parsePortalNumber(typeof areaValue === 'object' ? areaValue?.value : areaValue);
@@ -704,8 +701,8 @@ function extractPortalFields(
     return undefined;
   };
   const extractFloor = (): string | undefined => {
-    const match = html.match(/\b(?:andar|piso)\b\s*[:：-]?\s*(\d{1,3}|t[eê]rreo|sem andar)/i);
-    return match?.[1] ? clean(match[1], 40) : undefined;
+    const match = html.match(/\b(?:andar|piso)\b\s*[:：-]?\s*(\d{1,3}|t[eê]rreo|sem andar)|\b(\d{1,3})\s*[º°]?\s*(?:andar|piso)\b/i);
+    return match?.[1] || match?.[2] ? clean(match[1] || match[2], 40) : undefined;
   };
   const extractGarage = (): string | undefined => {
     const match = html.match(/\b(\d{1,2})\s+vagas?\b|\bvagas?\s*[:：-]?\s*(\d{1,2})\b/i);
