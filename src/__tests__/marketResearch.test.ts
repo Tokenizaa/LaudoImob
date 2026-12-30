@@ -347,6 +347,7 @@ describe('marketResearch server provider orchestration (free national open data)
     delete process.env.DATAZAP_API_KEY;
     delete process.env.CASAFARI_API_URL;
     delete process.env.CASAFARI_API_KEY;
+    process.env.DADOS_GOV_API_KEY = 'test-dados-gov-key';
 
     const statuses = listMarketProviderStatuses('São Paulo', 'SP');
     const ids = statuses.map((s) => s.providerId);
@@ -362,6 +363,15 @@ describe('marketResearch server provider orchestration (free national open data)
   });
 
 
+
+  it('marks the official catalog API as unconfigured when its server key is absent', () => {
+    delete process.env.DADOS_GOV_API_KEY;
+    const portal = listMarketProviderStatuses().find((status) => status.providerId === 'dados_gov_br_ckan');
+    expect(portal).toMatchObject({
+      configured: false,
+      envVarsRequired: ['DADOS_GOV_API_KEY'],
+    });
+  });
 
   it('separates aggregated/cadastral/catalog references as non-incorporable MarketSamples', () => {
     const { criteria } = buildSearchCriteriaFromProperty(sampleProperty);

@@ -15,9 +15,13 @@ vi.mock('../server/geocodeService.ts', () => ({
 import { executeMarketSearch } from '../server/marketResearch.ts';
 
 describe('executeMarketSearch public-source orchestration', () => {
+  const originalDadosGovKey = process.env.DADOS_GOV_API_KEY;
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+    if (originalDadosGovKey === undefined) delete process.env.DADOS_GOV_API_KEY;
+    else process.env.DADOS_GOV_API_KEY = originalDadosGovKey;
   });
 
   it('executes national portal/ITBI collectors and merges their real candidates into the primary result', async () => {
@@ -50,8 +54,9 @@ describe('executeMarketSearch public-source orchestration', () => {
       }],
       warnings: [],
     });
+    process.env.DADOS_GOV_API_KEY = 'test-dados-gov-key';
     vi.stubGlobal('fetch', vi.fn(async () => new Response(
-      JSON.stringify({ success: true, result: { results: [] } }),
+      JSON.stringify([]),
       { status: 200, headers: { 'Content-Type': 'application/json' } },
     )));
 
