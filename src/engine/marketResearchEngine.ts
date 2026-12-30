@@ -41,6 +41,7 @@ export interface RawMarketListing {
   publishedAt?: string;
   isDemo?: boolean;
   images?: MarketImage[];
+  amenities?: string[];
   // Campos expandidos para compatibilidade com adaptadores de portais
   postalCode?: string;
   garageSpaces?: number;
