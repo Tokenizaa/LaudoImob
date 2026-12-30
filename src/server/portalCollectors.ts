@@ -266,11 +266,14 @@ export function extractListingFromHtml(
     if (localityParts.length > 1) {
       city = localityParts[0];
       const localityState = localityParts.find((part) => Boolean(stateCodes[normalizeText(part)]));
+      if (stateRaw && !stateCodes[normalizeText(stateRaw)] && !/^[A-Z]{2}$/i.test(stateRaw)) {
+        neighborhood = neighborhood || stateRaw;
+      }
       if (localityState) stateRaw = localityState;
     }
     if (stateRaw && !stateCodes[normalizeText(stateRaw)] && !/^[A-Z]{2}$/i.test(stateRaw)) {
       neighborhood = neighborhood || stateRaw;
-      stateRaw = localityParts.find((part) => Boolean(stateCodes[normalizeText(part)])) || '';
+      stateRaw = '';
     }
   }
 
@@ -732,7 +735,15 @@ function extractPortalFields(
     return match?.[1] || match?.[2] ? clean(match[1] || match[2], 40) : undefined;
   };
   const extractGarage = (): string | undefined => {
-    const match = html.match(/\b(\d{1,2})\s+vagas?\b|\bvagas?\s*[:：-]?\s*(\d{1,2})\b/i);
+    // Prioriza o texto renderizado da página; descrições JSON-LD podem divergir
+    // das características atualizadas exibidas no anúncio.
+    const visibleText = html
+      .replace(/<script\b[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;|&#160;/gi, ' ')
+      .replace(/\s+/g, ' ');
+    const match = visibleText.match(/\b(\d{1,2})\s+vagas?\b|\bvagas?\s*[:：-]?\s*(\d{1,2})\b/i);
     return match?.[1] || match?.[2];
   };
 
