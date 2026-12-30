@@ -13,6 +13,7 @@ import {
 } from '../engine/marketResearchEngine.ts';
 import {
   classifyPrecision,
+  isDemoMarketSample,
   computeInputHash,
   runCapitalizacaoRenda,
   runEvolutivo,
@@ -38,7 +39,6 @@ import type {
 } from '../types/domain.ts';
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
-import { isDemoMarketSample } from '../engine/valuationEngine.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 import { searchKnowledge } from './knowledgeRetrieval.ts';
 import { searchLegalKnowledge } from './knowledgeLegalRetrieval.ts';

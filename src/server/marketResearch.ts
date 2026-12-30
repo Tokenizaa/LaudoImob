@@ -269,7 +269,7 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       reuseStatus: 'source_terms_review',
       requiresContract: false,
       envVarsRequired: [],
-      limitations: 'Não usar proxy stealth nem contornar Cloudflare. Só reativar após demonstrar acesso básico permitido e revisar os termos de reutilização.'
+      limitations: 'Não usar proxy stealth nem contornar Cloudflare. Só reativar após demonstrar acesso básico permitido e revisar os termos de reutilização.',
       usageTerms: 'Atribuir a fonte e respeitar os termos de uso do portal. Imagens permanecem como referências externas.',
     },
   ];
