@@ -366,7 +366,7 @@ export function runFactorHomogenization(
       transactionType: sample.transactionType, factorOffer: sample.factorOffer,
       factorOfferJustification: sample.factorOfferJustification, factorLocation: sample.factorLocation,
       factorConservation: sample.factorConservation, factorArea: sample.factorArea,
-      source: sample.source, listingUrl: sample.listingUrl, sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256, isDemo: sample.isDemo, isDemo: sample.isDemo,
+      source: sample.source, listingUrl: sample.listingUrl, sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256, isDemo: sample.isDemo,
     })),
   });
   const prov = countSampleProvenance(active);
@@ -620,7 +620,7 @@ export function runMultipleLinearRegression(
       transactionType: sample.transactionType, factorOffer: sample.factorOffer,
       factorOfferJustification: sample.factorOfferJustification, locationIndex: sample.locationIndex,
       ageYears: sample.ageYears, source: sample.source, listingUrl: sample.listingUrl,
-      sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256,
+      sourceCandidateId: sample.sourceCandidateId, snapshotSha256: sample.snapshotSha256, isDemo: sample.isDemo,
     })),
   });
   const prov = countSampleProvenance(active);
