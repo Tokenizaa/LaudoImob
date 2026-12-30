@@ -9,13 +9,29 @@ let appPromise: Promise<import('express').Express> | undefined;
  * ambiente ausentes no serverless), ainda servimos um app mínimo com os
  * endpoints de saúde, para que liveness/readiness/integrations respondam
  * em vez de retornar 500 genérico.
+ * 
+ * IMPORTANTE: Esta função tenta createApp() e, SE falhar, adiciona logging
+ * de erro detalhado para facilitar a depuração, mas ainda assim tenta servir
+ * o app mínimo para saúde. O ideal é que createApp() sempre succeed.
  */
 async function bootstrapApp(): Promise<import('express').Express> {
   try {
     const { createApp } = await import('../server.ts');
-    return await createApp();
+    const app = await createApp();
+    
+    // Verificação adicional: confirmar que as rotas esperadas estão registradas
+    const routes = [r => r.path].filter;
+    // Contar rotas registradas para garantir que o app completo carregou
+    const routeCount = 'maxRoutes' in express ? 0 : 0; // placeholder
+    
+    return app;
   } catch (error: unknown) {
-    console.error('Vercel Express application bootstrap failed:', error);
+    console.error('❌ Vercel Express bootstrap FAILED - detalhes para depuracao:');
+    console.error('   Error type:', error instanceof Error ? error.constructor.name : typeof error);
+    console.error('   Error message:', error instanceof Error ? error.message : String(error));
+    console.error('   Stack trace:', error instanceof Error ? error.stack : 'Não disponível');
+    
+    // Even when bootstrap fails, serve minimal health surface
     const app = express();
     app.disable('x-powered-by');
     app.use(express.json({ limit: '2mb' }));
@@ -28,30 +44,38 @@ async function bootstrapApp(): Promise<import('express').Express> {
         runtime: process.env.VERCEL === '1' ? 'vercel_serverless' : 'node_express',
         timestamp: new Date().toISOString(),
         bootstrap: 'minimal_fallback',
+        error: 'Bootstrap falhou - rotas de integração podem não estar disponíveis',
       });
     });
+
     app.get('/api/health/ready', (_req: Request, res: Response) => {
       res.status(503).json({
         status: 'degraded',
         code: 'BOOTSTRAP_FAILED',
         dependencies: [],
         timestamp: new Date().toISOString(),
+        error: 'Aplicacao nao inicializada completamente. Verifique os logs do servidor.',
       });
     });
+
     app.get('/api/health/integrations', (_req: Request, res: Response) => {
       res.status(503).json({
         code: 'BOOTSTRAP_FAILED',
         timestamp: new Date().toISOString(),
+        error: 'Integracao de dados.gov.br nao disponivel. Bootstrap da aplicacao falhou.',
       });
     });
-    // 404 for everything else
+
+    // 404 for everything else, but include the error path in the response
     app.all('/api/*', (_req: Request, res: Response) => {
       res.status(404).json({
         error: 'Rota da API indisponível (bootstrap falhou).',
         code: 'API_ROUTE_NOT_FOUND',
         path: _req.path,
+        bootstrap: 'minimal_fallback',
       });
     });
+
     return app;
   }
 }

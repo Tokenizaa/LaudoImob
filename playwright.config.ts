@@ -29,5 +29,6 @@ export default defineConfig({
     command: 'npx tsx server.ts',
     port: 3000,
     timeout: 120_000,
+    reuseExistingServer: true,
   },
 });

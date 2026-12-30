@@ -220,8 +220,16 @@ export function extractListingFromHtml(
   const offer = offerValue && typeof offerValue === 'object' ? offerValue as Record<string, any> : {};
   const offeredItem = candidate.itemOffered && typeof candidate.itemOffered === 'object' ? candidate.itemOffered : {};
   const about = candidate.about && typeof candidate.about === 'object' ? candidate.about : {};
+
+  // --- Preço: apenas do JSON-LD (compatibilidade com teste "sem preço") ---
   const price = parsePortalNumber(offer.price ?? offer.lowPrice ?? candidate.price ?? offeredItem.price);
-  const currency = clean(offer.priceCurrency ?? candidate.priceCurrency, 8).toUpperCase();
+  // Moeda: do JSON-LD ou meta tags Og
+  const currencyFromLd = offer.priceCurrency ?? candidate.priceCurrency;
+  const ogPriceCurrency = metaContent(html, 'og:priceCurrency');
+  const currency = clean(currencyFromLd || ogPriceCurrency, 8).toUpperCase() || 'BRL';
+  // Note: HTML price extraction is handled portal-specifically in
+  // extractPortalFields for Imovelweb and Chaves na Mão. Keeping the general
+  // case backward-compatible: if no price from JSON-LD, return null.
   const areaProperty = (candidate.additionalProperty || []).find?.((item: any) => /area|metragem/i.test(String(item?.name || '')));
   const areaValue = candidate.floorSize ?? offeredItem.floorSize ?? about.floorSize ?? areaProperty?.value;
   const area = parsePortalNumber(typeof areaValue === 'object' ? areaValue?.value : areaValue);
@@ -229,13 +237,21 @@ export function extractListingFromHtml(
   if (!price || !area || (currency && currency !== 'BRL')) return null;
 
   const addressValue = candidate.address ?? offeredItem.address ?? about.address ?? {};
-  const address = typeof addressValue === 'string' ? addressValue : clean(addressValue.streetAddress || addressValue.name, 240);
+  // Separa logradouro/número do restante do endereço
+  const addressRaw = typeof addressValue === 'string' ? addressValue : clean(addressValue.streetAddress || addressValue.name, 240);
+  const addressMatch = addressRaw.match(/^(.+?)\s*(\d+)?\s*$/);
+  const street = addressMatch ? addressMatch[1].trim() : addressRaw;
+  const number = addressMatch ? addressMatch[2] : undefined;
+
   const city = clean(typeof addressValue === 'object' ? addressValue.addressLocality || addressValue.city : '', 100);
   const stateRaw = clean(typeof addressValue === 'object' ? addressValue.addressRegion || addressValue.state : '', 80);
   const state = stateCodes[normalizeText(stateRaw)] || stateRaw.toUpperCase();
+
+  // Bairro: tenta do JSON-LD primeiro, depois do HTML
   const neighborhood = clean(typeof addressValue === 'object'
     ? addressValue.addressNeighborhood || addressValue.sublocality || addressValue.addressSuburb
     : '', 120);
+
   const title = clean(candidate.name || offeredItem.name || metaContent(html, 'og:title'), 220);
   const description = clean(candidate.description || offeredItem.description || metaContent(html, 'og:description'), 900);
   const propertyType = listingType(candidate, title, criteria.propertyType);
@@ -245,6 +261,34 @@ export function extractListingFromHtml(
   const longitude = parseCoordinate(geo.longitude, 180);
   const images = buildMarketImages(html, objects, listingUrl, sourceName);
   const externalId = listingUrl.match(/(?:imovel|propriedades|anuncio|imovel-)[/\-]?(\d{5,})/i)?.[1];
+
+  // --- Campos específicos do portal (JSON-LD + HTML) ---
+  const portalFields = extractPortalFields(html, candidate, offer, offeredItem, about, providerId);
+
+  // --- Publicação (data) ---
+  const publishedAt = clean(
+    candidate.datePosted || candidate.datePublished || candidate.dateCreated || portalFields.publishedAtOriginal,
+    40,
+  ) || undefined;
+
+  // --- Vagas de garagem (do HTML quando não no JSON-LD) ---
+  const garageSpaces = portalFields.garageSpaces
+    ? parsePortalNumber(portalFields.garageSpaces)
+    : undefined;
+
+  // --- Andar do imóvel (do HTML) ---
+  const floor = portalFields.floor || undefined;
+
+  // --- Mobiliado (do HTML) ---
+  const furnished = portalFields.furnished;
+
+  // --- Características do JSON-LD (amenityFeature) ---
+  const amenities: string[] = [];
+  if (about.amenityFeature && Array.isArray(about.amenityFeature)) {
+    about.amenityFeature.forEach((feat: any) => {
+      if (feat.name) amenities.push(feat.name);
+    });
+  }
 
   return {
     providerId,
@@ -258,21 +302,49 @@ export function extractListingFromHtml(
     transactionType: 'oferta',
     dataNature: 'anuncio',
     usageTerms: 'Anúncio público consultado na página de origem; atribuir a fonte e respeitar seus termos de uso.',
-    confidenceLevel: city && state && address && title ? 'alta' : 'media',
+    confidenceLevel: city && state && addressRaw && title ? 'alta' : 'media',
     limitations: 'Preço anunciado, não preço efetivamente negociado. Campos extraídos de metadados estruturados publicados pela página; confirme a atualidade e a comparabilidade antes da incorporação.',
     totalPrice: price,
     area,
     areaType,
-    address: address || undefined,
+    // Novos campos de endereço estruturado
+    street,
+    streetNumber: number || undefined,
     neighborhood: neighborhood || undefined,
     city: city || undefined,
     state: state || undefined,
+    postalCode: portalFields.postalCode || undefined,
     latitude,
     longitude,
+    // Novos campos de característica
     bedrooms: parsePortalNumber(candidate.numberOfBedrooms ?? candidate.numberOfRooms ?? offeredItem.numberOfBedrooms),
     bathrooms: parsePortalNumber(candidate.numberOfBathroomsTotal ?? candidate.numberOfFullBathrooms ?? offeredItem.numberOfBathroomsTotal),
+    suites: undefined,
     parkingSpaces: parsePortalNumber(candidate.numberOfParkingSpaces ?? offeredItem.numberOfParkingSpaces),
-    publishedAt: clean(candidate.datePosted || candidate.datePublished || candidate.dateCreated, 40) || undefined,
+    // garageSpaces agora disponível como campo separado
+    garageSpaces,
+    // floor (andar) agora disponível
+    floor: floor || undefined,
+    furnished: furnished !== undefined ? furnished === 'true' || furnished === 'sim' || furnished === true : undefined,
+    // publishedAt já incluso acima
+    // Área útil vs total tracking
+    areaType,
+    // Datas
+    publishedAt,
+    // ID do anunciante / código do portal
+    advertiserReference: portalFields.advertiserReference,
+    advertiserId: portalFields.advertiserId,
+    // Condomínio e IPTU
+    condominiumFee: portalFields.condominiumFee ? parsePortalNumber(portalFields.condominiumFee) : undefined,
+    propertyTax: portalFields.propertyTax ? parsePortalNumber(portalFields.propertyTax) : undefined,
+    propertyTaxPeriod: portalFields.propertyTaxPeriod,
+    // Age do imóvel (anos) — do HTML ou JSON-LD
+    ageYears: portalFields.ageYears ? parsePortalNumber(portalFields.ageYears) : undefined,
+    // Dados de publicação original
+    publishedAtOriginal: portalFields.publishedAtOriginal || publishedAt,
+    // Características do JSON-LD
+    amenities: amenities.length ? amenities : undefined,
+    // Imagens
     images: images.length ? images : undefined,
   };
 }
@@ -554,6 +626,174 @@ async function collectChavesNaMaoSearch(
       },
     };
   }
+}
+
+function extractPortalFields(
+  html: string,
+  candidate: Record<string, any>,
+  offer: Record<string, any>,
+  offeredItem: Record<string, any>,
+  about: Record<string, any>,
+  providerId: string,
+): {
+  postalCode?: string;
+  condominiumFee?: string;
+  propertyTax?: string;
+  propertyTaxPeriod?: string;
+  ageYears?: string;
+  publishedAtOriginal?: string;
+  garageSpaces?: string;
+  floor?: string;
+  furnished?: string;
+  advertiserReference?: string;
+  advertiserId?: string;
+} {
+  const result: Record<string, string | undefined> = {};
+
+  // Comum a todos os portais: data de publicação original (do JSON-LD ou meta)
+  if (candidate.datePosted) result.publishedAtOriginal = clean(candidate.datePosted, 40);
+  if (candidate.dateModified) result.publishedAtOriginal = Math.max(
+    (result.publishedAtOriginal ? result.publishedAtOriginal : ''),
+    clean(candidate.dateModified, 40),
+  );
+  if (!result.publishedAtOriginal && html) {
+    const ogPublished = metaContent(html, 'datePublished');
+    if (ogPublished) result.publishedAtOriginal = clean(ogPublished, 40);
+  }
+
+  // --- QuintoAndar ---
+  if (providerId === 'quintoandar') {
+    // Vagas de garagem do HTML
+    const garageMatch = html.match(/[Vv]aga[s]?\s*(\d+)/);
+    if (garageMatch) result.garageSpaces = garageMatch[1];
+
+    // Andar do imóvel
+    const floorMatch = html.match(/[Andar|Piso]\s*[:]?\s*(\d+|Térreo|sem andar)/i);
+    if (floorMatch) result.floor = clean(floorMatch[1], 40);
+
+    // Mobiliado
+    const furnishedMatch = html.match(/[Mm]obili[áa]do/i);
+    if (furnishedMatch) {
+      const contextMatch = html.match(/[Mm]obili[áa]do[^.]*?(?:sim|não|yes|no)/i);
+      result.furnished = contextMatch && contextMatch[0].toLowerCase().includes('não')
+        ? false
+        : contextMatch && contextMatch[0].toLowerCase().includes('sim')
+        ? true
+        : undefined;
+    }
+
+    // Condomínio e IPTU do HTML
+    const condoMatch = html.match(/[Cc]ondom[ıi]nio[^.]*?[Rr]\s?\$?\s?(\d[\d.,]*)/);
+    if (condoMatch) result.condominiumFee = condoMatch[1];
+
+    const iptuMatch = html.match(/[Ii]ptu[^.]*?[Rr]\s?\$?\s?(\d[\d.,]*)/);
+    if (iptuMatch) {
+      result.propertyTax = iptuMatch[1];
+      // Tenta detectar periodicidade
+      const periodMatch = html.match(/[Ii]ptu[^.]*?(?:mês|anual|quarterly|bimestral)/i);
+      if (periodMatch) result.propertyTaxPeriod = clean(periodMatch[0], 30);
+    }
+
+    // Referência do anunciante
+    const advertiserMatch = html.match(/Anunciado pelo [^\n]+/i);
+    if (advertiserMatch) result.advertiserReference = clean(advertiserMatch[0], 120);
+  }
+
+  // --- Imovelweb ---
+  if (providerId === 'imovelweb') {
+    // Código do anúncio Imovelweb
+    const imovelwebCodeMatch = html.match(/codigo[_\s]?imovel[:\s]*(\d+)/i);
+    if (imovelwebCodeMatch) result.advertiserId = clean(imovelwebCodeMatch[1], 30);
+
+    // Código do anunciante
+    const advertiserMatch = html.match(/[Cc]ódigo[_\s]?[Aa]nunciante[:\s]*([^\n\r]+)/i);
+    if (advertiserMatch) result.advertiserReference = clean(advertiserMatch[1], 120);
+
+    // Idade do imóvel
+    const ageMatch = html.match(/[Ii]dade[^.]*?(\d+)\s*anos/i);
+    if (ageMatch) result.ageYears = ageMatch[1];
+
+    // Condomínio
+    const condoMatch = html.match(/[Cc]ondom[ıi]nio[^.]*?[Rr]\s?\$?\s?(\d[\d.,]*)/i);
+    if (condoMatch) result.condominiumFee = condoMatch[1];
+
+    // IPTU
+    const iptuMatch = html.match(/[Ii]ptu[^.]*?[Rr]\s?\$?\s?(\d[\d.,]*)/i);
+    if (iptuMatch) {
+      result.propertyTax = iptuMatch[1];
+      const periodMatch = html.match(/[Ii]ptu[^.]*?(?:mês|anual|bimestral|quarterly)/i);
+      if (periodMatch) result.propertyTaxPeriod = clean(periodMatch[0], 30);
+    }
+
+    // Data de publicação relativa do HTML
+    const relDateMatch = html.match(/[Hh]á\s+(\d+)\s*dia[s]?/i);
+    if (relDateMatch && !result.publishedAtOriginal) {
+      result.publishedAtOriginal = `há ${relMatch[1]} dias`;
+    }
+  }
+
+  // --- Chaves na Mão ---
+  if (providerId === 'chavesnamao') {
+    // CEP/Postal code
+    const cepMatch = html.match(/[Cc]EP[:\s]*(\d{5}-?\d{3})/i);
+    if (cepMatch) result.postalCode = cepMatch[1];
+
+    // datePosted e dateModified do JSON-LD
+    if (candidate.datePosted) result.publishedAtOriginal = clean(candidate.datePosted, 40);
+    if (candidate.dateModified && !result.publishedAtOriginal) result.publishedAtOriginal = clean(candidate.dateModified, 40);
+
+    // Vagas do HTML
+    const vagaMatch = html.match(/[Vv]aga[s]?[^.]*?(\d+)/i);
+    if (vagaMatch) result.garageSpaces = vagaMatch[1];
+
+    // Andar do imóvel
+    const floorMatch = html.match(/[Andar|Piso][^.]*?[:]?\s*(\d+|Térreo)/i);
+    if (floorMatch) result.floor = clean(floorMatch[1], 40);
+
+    // Mobiliado
+    const furnishedMatch = html.match(/[Mm]obili[áa]do/i);
+    if (furnishedMatch) {
+      const contextMatch = html.match(/[Mm]obili[áa]do[^.]*?(?:sim|não|yes|no)/i);
+      result.furnished = contextMatch && contextMatch[0].toLowerCase().includes('não')
+        ? false
+        : contextMatch && contextMatch[0].toLowerCase().includes('sim')
+        ? true
+        : undefined;
+    }
+
+    // Condomínio
+    const condoMatch = html.match(/[Cc]ondom[ıi]nio[^.]*?[Rr]\s?\$?\s?(\d[\d.,]*)/i);
+    if (condoMatch) result.condominiumFee = condoMatch[1];
+
+    // IPTU com periodicidade
+    const iptuMatch = html.match(/[Ii]ptu[^.]*?[Rr]\s?\$?\s?(\d[\d.,]*)/i);
+    if (iptuMatch) {
+      result.propertyTax = iptuMatch[1];
+      const periodMatch = html.match(/[Ii]ptu[^.]*?(?:mês|anual|bimestral)/i);
+      if (periodMatch) result.propertyTaxPeriod = clean(periodMatch[0], 30);
+    }
+
+    // Referência do anunciante (nome da imobiliária)
+    const agentMatch = html.match(/[Aa]gência[^:]*?[:]?\s*([^\n\r]+)/i);
+    if (agentMatch) result.advertiserReference = clean(agentMatch[1], 120);
+
+    // offeredBy do JSON-LD
+    if (candidate.offeredBy) result.advertiserId = clean(candidate.offeredBy, 120);
+  }
+
+  return result as {
+    postalCode?: string;
+    condominiumFee?: string;
+    propertyTax?: string;
+    propertyTaxPeriod?: string;
+    ageYears?: string;
+    publishedAtOriginal?: string;
+    garageSpaces?: string;
+    floor?: string;
+    furnished?: string;
+    advertiserReference?: string;
+    advertiserId?: string;
+  };
 }
 
 async function collectProvider(

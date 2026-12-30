@@ -41,6 +41,19 @@ export interface RawMarketListing {
   publishedAt?: string;
   isDemo?: boolean;
   images?: MarketImage[];
+  // Campos expandidos para compatibilidade com adaptadores de portais
+  postalCode?: string;
+  garageSpaces?: number;
+  floor?: string | number;
+  furnished?: boolean;
+  advertiserReference?: string;
+  advertiserId?: string;
+  condominiumFee?: number;
+  propertyTax?: number;
+  propertyTaxPeriod?: string;
+  publishedAtOriginal?: string;
+  street?: string;
+  streetNumber?: string;
 }
 
 export interface SearchCriteriaBuildResult {
