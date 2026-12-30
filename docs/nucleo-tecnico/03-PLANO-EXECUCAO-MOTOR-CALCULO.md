@@ -83,9 +83,41 @@ Pendências para fechar 3.P:
 2. Confirmar candidato, snapshot e observação gravados e recuperáveis via sessão autenticada.
 3. Revisar profissionalmente a evidência e, se houver dados suficientes e tipo de área confirmado, demonstrar uma incorporação controlada e snapshot do motor.
 4. Registrar a evidência E2E e revalidar CI após eventuais correções.
-5. Publicar a correção de bootstrap ESM já commitada na main; a publicação foi bloqueada pelo limite de deploy da API Vercel (HTTP 402, `api-deployments-free-per-day`, retry após 24h). A produção ainda responde com `BOOTSTRAP_FAILED` devido a import ESM sem extensão em `methodologyDecision`; a correção (`.ts` explícito em `methodologyDecision.ts` e `supabase.ts`) está no código, mas ainda não está no deployment ativo.
-6. Depois do deploy, validar `/api/health/ready` e realizar o fluxo autenticado.
+5. Revalidar o bootstrap no deployment ativo. A auditoria de 30/12/2026 encontrou `GET /api/health/ready` respondendo HTTP 200 com `status: ok`, dependências Supabase e NVIDIA NIM configuradas e sem indicação de `minimal_fallback`; portanto, a ocorrência anterior de `BOOTSTRAP_FAILED` não foi reproduzida e este bloqueio de bootstrap está superado no deployment consultado.
+6. A versão de produção consultada está no commit `4880c76d273dda3c0a34fb8a3d8b684ff7097e7e` da `main`; o HEAD atual da `main` é `e78492628ec263b6867d0dd24c992a520da8a13e`. A diferença deve ser mantida explícita ao registrar qualquer evidência de execução, sem atribuir à produção alterações que ainda não foram implantadas.
 
 Foi confirmada externamente a existência do endpoint público documentado do Chaves na Mão (`https://www.chavesnamao.com.br/.well-known/search?q=...`), que retornou resultados de ofertas com preço, localização, tipologia e características. A inspeção de uma página individual também revelou divergência entre status textual de indisponibilidade e metadado JSON-LD `InStock`, além de área sem semântica explícita. Isso valida a necessidade dos bloqueios, mas a coleta ainda precisa ser executada pelo código implantado e persistida via sessão autenticada.
 
 Não declarar 3.P concluída até cumprir essas pendências. Não confundir aprovação de CI nem inspeção externa de fonte com comprovação de coleta autenticada e persistência.
+
+
+## Atualização de auditoria da entrega 3.P — 30/12/2026
+
+**Status: implementação estrutural e CI verificadas; coleta real autenticada e revisão profissional ainda pendentes.**
+
+### Evidências verificadas nesta auditoria
+
+- HEAD da branch `main`: `e78492628ec263b6867d0dd24c992a520da8a13e`.
+- GitHub Actions run [52654452360](https://github.com/Tokenizaa/LaudoImob/actions/runs/52654452360), execução 1186: TypeScript validation, Unit tests e Production build concluídos com sucesso.
+- Supabase `feokrnmcqfgumlhqdaov`: migrations `phase_3p_research_evidence_snapshots` e `phase_3p_observations_immutable_grants` constam no histórico aplicado.
+- A tabela `property_research_candidate_observations` está com RLS habilitado; authenticated possui somente SELECT e INSERT. As políticas permitem leitura por membro ativo da organização e inserção com `properties.write`; não há grant de UPDATE, DELETE ou TRUNCATE para authenticated.
+- Inventário atual: 27 registros em `property_research_candidates`, todos com `is_demo = true`; 15 incompletos, 11 pendentes e 1 descartado. Todos sem `source_snapshot` e sem `snapshot_sha256`. A tabela `property_research_candidate_observations` possui 0 registros e `market_samples` possui 0 registros. Nenhum registro demo foi promovido.
+- O endpoint de prontidão da produção respondeu HTTP 200 em `/api/health/ready`, com `status: ok`, Supabase e NVIDIA NIM configurados. A consulta de erros de runtime das últimas 24 horas não retornou erros.
+- Deployment de produção consultado: commit `4880c76d273dda3c0a34fb8a3d8b684ff7097e7e`, branch `main`. Ele antecede o HEAD atual `e784926`; essa diferença deve ser considerada ao validar funcionalidades introduzidas nos commits posteriores.
+
+### Revisão do caminho de snapshots
+
+- `server.ts` importa `executeNationalMarketSearch` com o alias local `executeMarketSearch`; a rota autenticada `/api/market/auto-search` chama esse alias. A função nacional anexa `sourceSnapshot` e `snapshotSha256` aos candidatos. Portanto, não há evidência para a hipótese de que essa rota esteja chamando diretamente o coletor sem snapshot.
+- `src/lib/autoResearchClient.ts` persiste a execução e chama `savePropertyResearchCandidatesBatch`.
+- `src/lib/dataService.ts` grava o candidato com `source_snapshot` e `snapshot_sha256`, e registra a observação histórica por `candidate_id,snapshot_sha256`, com duplicatas idempotentes.
+- Os 27 registros encontrados são exclusivamente dados demo; a ausência de observações não demonstra falha do fluxo real. Ainda não existe registro real persistido que permita provar o round-trip.
+
+### Pendências reais para encerrar 3.P
+
+1. Executar uma pesquisa de mercado em um imóvel real da organização, usando uma sessão autenticada da aplicação e uma fonte pública permitida.
+2. Confirmar que a execução retornou candidato real com origem, URL, natureza do dado, atributos extraídos, tipo de área explícito, limitações, timestamp e SHA-256.
+3. Confirmar no Supabase, com escopo da organização, o candidato e sua observação histórica gravados; recuperar ambos novamente pela sessão autenticada.
+4. Submeter a evidência à revisão profissional. Somente se os atributos forem suficientes e o tipo de área estiver confirmado, realizar incorporação controlada em `market_samples` e registrar o snapshot correspondente do motor. Caso contrário, manter o candidato pendente/incompleto, sem promoção.
+5. Registrar evidência E2E e executar novamente o quality gate após qualquer correção necessária.
+
+**Limite operacional desta auditoria:** não havia uma sessão autenticada do LaudoImob disponível no navegador conectado para executar a pesquisa em nome do usuário. Não foram criados candidatos artificiais, não foram alterados registros demo e não foi simulada uma aprovação profissional. A 3.P permanece aberta até a execução autenticada e a recuperação comprovada dos registros reais.
