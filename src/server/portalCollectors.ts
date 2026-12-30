@@ -680,9 +680,9 @@ function extractPortalFields(
   };
   const extractFurnished = (): boolean | undefined => {
     const patterns = [
-      /(?:não|nao)\\s+mobiliad[oa]/i,
-      /mobiliad[oa][^.!?\\n]{0,35}(?:não|nao)/i,
-      /mobiliad[oa][^.!?\\n]{0,35}(?:sim|\\bcom\\b)/i,
+      /(?:não|nao)\s+mobiliad[oa]/i,
+      /mobiliad[oa][^.!?\n]{0,35}(?:não|nao)/i,
+      /mobiliad[oa][^.!?\n]{0,35}(?:sim|\bcom\b)/i,
     ];
     const negative = html.match(patterns[0]) || html.match(patterns[1]);
     if (negative) return false;
