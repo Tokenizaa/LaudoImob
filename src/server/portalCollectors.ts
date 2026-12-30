@@ -690,11 +690,11 @@ function extractPortalFields(
     return undefined;
   };
   const extractFloor = (): string | undefined => {
-    const match = html.match(/\\b(?:andar|piso)\\b\\s*[:：-]?\\s*(\\d{1,3}|t[eê]rreo|sem andar)/i);
+    const match = html.match(/\b(?:andar|piso)\b\s*[:：-]?\s*(\d{1,3}|t[eê]rreo|sem andar)/i);
     return match?.[1] ? clean(match[1], 40) : undefined;
   };
   const extractGarage = (): string | undefined => {
-    const match = html.match(/\\b(\\d{1,2})\\s+vagas?\\b|\\bvagas?\\s*[:：-]?\\s*(\\d{1,2})\\b/i);
+    const match = html.match(/\b(\d{1,2})\s+vagas?\b|\bvagas?\s*[:：-]?\s*(\d{1,2})\b/i);
     return match?.[1] || match?.[2];
   };
 
@@ -708,33 +708,33 @@ function extractPortalFields(
   }
 
   if (providerId === 'quintoandar') {
-    const advertiser = html.match(/Anunciado\\s+pelo\\s+([^<\\n\\r]+)/i);
+    const advertiser = html.match(/Anunciado\s+pelo\s+([^<\n\r]+)/i);
     if (advertiser) result.advertiserReference = clean(advertiser[1], 120);
   }
 
   if (providerId === 'imovelweb') {
-    const code = html.match(/(?:c[oó]digo[_\\s-]?(?:do[_\\s-]?)?im[oó]vel|id[_\\s-]?im[oó]vel)[:\\s#]*(\\d{5,})/i);
+    const code = html.match(/(?:c[oó]digo[_\s-]?(?:do[_\s-]?)?im[oó]vel|id[_\s-]?im[oó]vel)[:\s#]*(\d{5,})/i);
     if (code) result.advertiserId = clean(code[1], 40);
-    const advertiser = html.match(/c[oó]digo[_\\s-]?anunciante[:\\s#]*([^<\\n\\r]+)/i);
+    const advertiser = html.match(/c[oó]digo[_\s-]?anunciante[:\s#]*([^<\n\r]+)/i);
     if (advertiser) result.advertiserReference = clean(advertiser[1], 120);
-    const age = html.match(/idade[^.!?\\n]{0,60}?(\\d{1,3})\\s*anos/i);
+    const age = html.match(/idade[^.!?\n]{0,60}?(\d{1,3})\s*anos/i);
     if (age) result.ageYears = age[1];
     result.condominiumFee = extractFee('condom[ií]nio');
     result.propertyTax = extractFee('iptu');
     result.propertyTaxPeriod = extractPeriod('iptu');
     // Mantém a publicação relativa sem inventar uma data absoluta.
-    const relative = html.match(/\\bh[aá]\\s+(\\d{1,4})\\s+dias?\\b/i);
+    const relative = html.match(/\bh[aá]\s+(\d{1,4})\s+dias?\b/i);
     if (relative && !result.publishedAtOriginal) result.publishedAtOriginal = `há ${relative[1]} dias`;
   }
 
   if (providerId === 'chavesnamao') {
-    const cep = html.match(/\\bCEP[:\\s]*(\\d{5}-?\\d{3})\\b/i);
+    const cep = html.match(/\bCEP[:\s]*(\d{5}-?\d{3})\b/i);
     if (cep) result.postalCode = cep[1];
     if (candidate.offeredBy) {
       const offeredBy = candidate.offeredBy;
       result.advertiserId = clean(typeof offeredBy === 'string' ? offeredBy : offeredBy.name || offeredBy.identifier || '', 120) || undefined;
     }
-    const agency = html.match(/(?:ag[eê]ncia|imobili[aá]ria)[^:]{0,30}[:\\s]+([^<\\n\\r]+)/i);
+    const agency = html.match(/(?:ag[eê]ncia|imobili[aá]ria)[^:]{0,30}[:\s]+([^<\n\r]+)/i);
     if (agency && !result.advertiserReference) result.advertiserReference = clean(agency[1], 120);
   }
 
