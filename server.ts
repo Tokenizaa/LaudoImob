@@ -88,6 +88,16 @@ import {
 import { getSupabasePublicRuntimeConfig } from './src/server/supabaseAdmin.ts';
 import { handleKnowledgeEmbeddingWorker } from './src/server/knowledgeEmbeddingWorker.ts';
 import { handleKnowledgeLegalReindexWorker } from './src/server/knowledgeLegalReindexWorker.ts';
+import {
+  DadosGovApiError,
+  getDadosGovIntegrationStatus,
+  getDadosGovDataset,
+  getDadosGovDatasetTags,
+  listDadosGovDatasets,
+  listDadosGovFormats,
+  listDadosGovOrganizations,
+  getDadosGovOrganization,
+} from './src/server/dadosGovApi.ts';
 
 dotenv.config();
 
@@ -305,6 +315,13 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/demo/catalog-property': ['POST'],
   '/api/market/auto-search': ['POST'],
   '/api/market/auto-search/status': ['POST'],
+  '/api/integrations/dados-gov/status': ['GET'],
+  '/api/integrations/dados-gov/datasets': ['GET'],
+  '/api/integrations/dados-gov/datasets/:id': ['GET'],
+  '/api/integrations/dados-gov/datasets/:id/tags': ['GET'],
+  '/api/integrations/dados-gov/organizations': ['GET'],
+  '/api/integrations/dados-gov/organizations/:id': ['GET'],
+  '/api/integrations/dados-gov/formats': ['GET'],
   '/api/geocode/lookup': ['POST'],
   '/api/agents/catalog': ['GET'],
   '/api/agents/plan': ['POST'],
@@ -1026,6 +1043,63 @@ export async function createApp(options: CreateAppOptions = {}) {
       console.error('[documents/extract] Falha no processamento documental:', error instanceof Error ? error.message : 'unknown');
       return res.status(500).json({ success: false, error: error instanceof Error ? error.message : 'Falha ao processar documento.' });
     }
+  });
+
+  // Integração oficial dados.gov.br: somente operações GET, com chave mantida no servidor.
+  const respondDadosGov = async (res: Response, operation: () => Promise<unknown>): Promise<void> => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    try {
+      res.json(await operation());
+    } catch (error: unknown) {
+      if (error instanceof DadosGovApiError) {
+        res.status(error.status).json({ error: error.message, code: error.code });
+        return;
+      }
+      console.error('Erro na integração dados.gov.br:', error instanceof Error ? error.message : 'unknown');
+      res.status(502).json({
+        error: 'Falha inesperada ao consultar o Portal Brasileiro de Dados Abertos.',
+        code: 'DADOS_GOV_INTEGRATION_FAILED',
+      });
+    }
+  };
+
+  app.get('/api/integrations/dados-gov/status', marketSearchAuth, async (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json(getDadosGovIntegrationStatus());
+  });
+
+  app.get('/api/integrations/dados-gov/datasets', marketSearchAuth, async (req: Request, res: Response) => {
+    const rawPage = typeof req.query.page === 'string' ? Number(req.query.page) : 1;
+    const openDataOnly = req.query.openDataOnly !== 'false';
+    await respondDadosGov(res, () => listDadosGovDatasets({
+      query: typeof req.query.query === 'string' ? req.query.query : undefined,
+      page: rawPage,
+      openDataOnly,
+    }));
+  });
+
+  app.get('/api/integrations/dados-gov/datasets/:id/tags', marketSearchAuth, async (req: Request, res: Response) => {
+    await respondDadosGov(res, () => getDadosGovDatasetTags(String(req.params.id || '')));
+  });
+
+  app.get('/api/integrations/dados-gov/datasets/:id', marketSearchAuth, async (req: Request, res: Response) => {
+    await respondDadosGov(res, () => getDadosGovDataset(String(req.params.id || '')));
+  });
+
+  app.get('/api/integrations/dados-gov/organizations', marketSearchAuth, async (req: Request, res: Response) => {
+    const rawPage = typeof req.query.page === 'string' ? Number(req.query.page) : 1;
+    await respondDadosGov(res, () => listDadosGovOrganizations({
+      query: typeof req.query.query === 'string' ? req.query.query : undefined,
+      page: rawPage,
+    }));
+  });
+
+  app.get('/api/integrations/dados-gov/organizations/:id', marketSearchAuth, async (req: Request, res: Response) => {
+    await respondDadosGov(res, () => getDadosGovOrganization(String(req.params.id || '')));
+  });
+
+  app.get('/api/integrations/dados-gov/formats', marketSearchAuth, async (_req: Request, res: Response) => {
+    await respondDadosGov(res, () => listDadosGovFormats());
   });
 
   app.post('/api/market/auto-search', marketSearchAuth, async (req: Request, res: Response) => {
