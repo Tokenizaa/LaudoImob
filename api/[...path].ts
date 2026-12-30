@@ -19,11 +19,6 @@ async function bootstrapApp(): Promise<import('express').Express> {
     const { createApp } = await import('../server.ts');
     const app = await createApp();
     
-    // Verificação adicional: confirmar que as rotas esperadas estão registradas
-    const routes = [r => r.path].filter;
-    // Contar rotas registradas para garantir que o app completo carregou
-    const routeCount = 'maxRoutes' in express ? 0 : 0; // placeholder
-    
     return app;
   } catch (error: unknown) {
     console.error('❌ Vercel Express bootstrap FAILED - detalhes para depuracao:');
