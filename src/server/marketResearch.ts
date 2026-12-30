@@ -17,6 +17,11 @@ import type {
 import { findIbgeMunicipality } from './geocodeService.ts';
 import { collectNationalMarketEvidence } from './nationalMarketCollectors.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
+import {
+  getDadosGovDataset,
+  isDadosGovApiConfigured,
+  listDadosGovDatasets,
+} from './dadosGovApi.ts';
 export { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 
 const DEFAULT_TIMEOUT_MS = 9_000;
@@ -27,9 +32,7 @@ const PUBLIC_CKAN_CATALOGS = [
   {
     providerId: 'dados_gov_br_ckan',
     name: 'Portal Brasileiro de Dados Abertos',
-    host: 'dados.gov.br',
-    portalBase: 'https://dados.gov.br/dataset',
-    packageSearchUrl: 'https://dados.gov.br/api/3/action/package_search',
+    portalBase: 'https://dados.gov.br/dados/conjuntos-dados',
     scope: 'nacional',
   },
 ] as const;
@@ -83,73 +86,75 @@ async function queryCkanCatalogDiscovery(
   catalog: (typeof PUBLIC_CKAN_CATALOGS)[number],
   criteria: MarketSearchCriteria,
 ): Promise<{ status: MarketProviderExecutionResult['status']; listings: RawMarketListing[]; message?: string }> {
-  const url = validateSafeOutboundHttpsUrl(catalog.packageSearchUrl, [catalog.host]);
-  if (!url) {
-    return { status: 'erro', listings: [], message: 'URL do catálogo CKAN bloqueada por segurança SSRF.' };
+  // O contrato atual do Portal não é CKAN package_search: usa nomeConjuntoDados e pagina.
+  // Consultamos termos separados para ampliar a descoberta sem inventar filtros não documentados.
+  const searchTerms = ['ITBI', 'IPTU', 'valor venal', criteria.city].filter(Boolean);
+  const searchResults = await Promise.all(
+    searchTerms.map((query) => listDadosGovDatasets({ query, page: 1, openDataOnly: true })),
+  );
+  const unique = new Map<string, (typeof searchResults)[number][number]>();
+  for (const results of searchResults) {
+    for (const item of results) {
+      const id = typeof item.id === 'string' ? item.id.trim() : '';
+      if (id && !unique.has(id)) unique.set(id, item);
+    }
   }
 
-  const query =
-    catalog.scope === 'nacional'
-      ? `ITBI OR IPTU OR "valor venal" OR imobiliario ${criteria.city}`
-      : 'ITBI OR IPTU OR "valor venal" OR imoveis';
-  url.searchParams.set('q', query);
-  url.searchParams.set('rows', '8');
-
-  const data = (await fetchJsonWithTimeout(url, {}, 7_500)) as {
-    success?: boolean;
-    result?: {
-      results?: Array<{
-        id?: string;
-        name?: string;
-        title?: string;
-        notes?: string;
-        license_title?: string;
-        metadata_modified?: string;
-        organization?: { title?: string };
-      }>;
-    };
-  };
-
-  const datasets = Array.isArray(data?.result?.results) ? data.result.results : [];
-  if (!data?.success || datasets.length === 0) {
+  const discovered = [...unique.values()].slice(0, 10);
+  if (discovered.length === 0) {
     return {
       status: 'vazio',
       listings: [],
-      message: `Nenhum conjunto público imobiliário localizado em ${catalog.name} para ${criteria.city}/${criteria.state}.`,
+      message: `Nenhum conjunto aberto localizado em ${catalog.name} para os termos imobiliários de ${criteria.city}/${criteria.state}.`,
     };
   }
 
-  const listings: RawMarketListing[] = datasets
-    .filter((d) => Boolean(d?.title || d?.name))
-    .map((d) => {
-      const title = String(d.title || d.name || 'Conjunto de dados aberto').trim();
-      const notes = String(d.notes || '').replace(/<[^>]+>/g, '').trim();
-      const dataNature = classifyCatalogDatasetNature(title, notes);
-      const slug = d.name || d.id || '';
-      return {
-        providerId: catalog.providerId,
-        sourceName: `${catalog.name}${d.organization?.title ? ` · ${d.organization.title}` : ''}`,
-        externalId: d.id || slug || undefined,
-        listingUrl: slug ? `${catalog.portalBase}/${encodeURIComponent(slug)}` : catalog.portalBase,
-        title: title.slice(0, 220),
-        description: notes.slice(0, 600) || 'Conjunto de dados público descoberto em catálogo oficial aberto.',
-        propertyCategory: criteria.propertyCategory,
-        transactionType: 'referencia',
-        dataNature,
-        usageTerms: d.license_title || 'Licença pública do portal oficial (verificar termos na fonte).',
-        confidenceLevel: 'informativa',
-        limitations:
-          'Referência de catálogo/base pública — NÃO é anúncio individual nem transação unitária pronta para regressão. Requer inspeção e extração do conjunto oficial.',
-        city: criteria.city,
-        state: criteria.state,
-        publishedAt: d.metadata_modified ? d.metadata_modified.slice(0, 10) : undefined,
-      };
+  const details = await Promise.allSettled(
+    discovered.map((item) => getDadosGovDataset(String(item.id))),
+  );
+  const listings: RawMarketListing[] = [];
+  details.forEach((detailResult, index) => {
+    if (detailResult.status !== 'fulfilled') return;
+    const item = discovered[index];
+    const detail = detailResult.value;
+    const title = String(detail.titulo || item.title || item.nome || 'Conjunto de dados aberto').trim();
+    const notes = String(detail.descricao || '').replace(/<[^>]+>/g, '').trim();
+    const dataNature = classifyCatalogDatasetNature(title, notes);
+    const resources = Array.isArray(detail.recursos) ? detail.recursos : [];
+    const resourceSummary = resources.slice(0, 8).map((resource) => {
+      const name = String(resource.titulo || resource.title || resource.nomeArquivo || 'Recurso');
+      const format = String(resource.formato || resource.format || 'formato não informado');
+      const link = String(resource.link || resource.url || '');
+      return [name, format, link].filter(Boolean).join(' · ');
+    }).join('\n');
+    const description = [
+      notes,
+      resourceSummary ? `Recursos catalogados:\n${resourceSummary}` : '',
+    ].filter(Boolean).join('\n\n');
+
+    listings.push({
+      providerId: catalog.providerId,
+      sourceName: `${catalog.name}${detail.organizacao || item.nomeOrganizacao ? ` · ${detail.organizacao || item.nomeOrganizacao}` : ''}`,
+      externalId: String(detail.id || item.id),
+      listingUrl: `${catalog.portalBase}/${encodeURIComponent(String(detail.id || item.id))}`,
+      title: title.slice(0, 220),
+      description: (description || 'Conjunto de dados público descoberto no catálogo oficial.').slice(0, 1800),
+      propertyCategory: criteria.propertyCategory,
+      transactionType: 'referencia',
+      dataNature,
+      usageTerms: String(detail.licenca || 'Licença não informada nos metadados; verificar as condições do conjunto original.'),
+      confidenceLevel: 'informativa',
+      limitations: 'Registro de catálogo e metadados, não é anúncio individual nem transação unitária pronta para regressão. Os recursos precisam ser inspecionados, baixados e validados antes de qualquer uso no cálculo.',
+      city: criteria.city,
+      state: criteria.state,
+      publishedAt: String(item.ultimaAlteracaoMetadados || detail.dataUltimaAtualizacaoMetadados || '').slice(0, 10) || undefined,
     });
+  });
 
   return {
     status: listings.length > 0 ? 'sucesso' : 'vazio',
     listings,
-    message: `${listings.length} fonte(s)/conjunto(s) público(s) descoberto(s) em ${catalog.name}.`,
+    message: `${listings.length} conjunto(s) oficial(is) detalhado(s) em ${catalog.name}; ${discovered.length} resultado(s) de catálogo selecionado(s). Metadados não são tratados como amostras de mercado.`,
   };
 }
 
@@ -181,12 +186,12 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       kind: 'catalogo_descoberta',
       dataNature: 'outra_referencia',
       transactionType: 'misto',
-      configured: true,
-      coverageNote: 'Pesquisa nacional de conjuntos públicos conforme o município informado.',
+      configured: isDadosGovApiConfigured(),
+      coverageNote: 'Consulta autenticada à API REST oficial, com busca paginada de conjuntos públicos e detalhamento de metadados e recursos.',
       requiresContract: false,
-      envVarsRequired: [],
-      limitations: 'A disponibilidade depende dos dados efetivamente publicados pelos órgãos responsáveis.',
-      usageTerms: 'Portal oficial do Governo Federal; verificar a licença de cada conjunto.',
+      envVarsRequired: ['DADOS_GOV_API_KEY'],
+      limitations: 'A API exige chave de perfil Consumidor ou Gestor. A descoberta retorna metadados e recursos; arquivos e dados precisam ser inspecionados separadamente. Não fornece preços imobiliários individuais por padrão.',
+      usageTerms: 'Portal oficial do Governo Federal; verificar a licença de cada conjunto e de cada recurso.',
     },
     {
       providerId: 'itbi_nacional_aberto',
