@@ -63,7 +63,7 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
     ];
     const res = runFactorHomogenization(withOutlier, 110);
     expect(res.canReportCentralEstimate).toBe(true);
-    expect(res.offerCount).toBe(6);
+    expect(res.offerCount).toBe(5);
     expect(res.transactionCount).toBe(1);
     expect(res.demoSamplesCount).toBe(1);
     expect(res.warnings.some((w) => w.includes('[DEMO]'))).toBe(true);

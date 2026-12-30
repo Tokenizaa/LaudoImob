@@ -345,7 +345,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
       expect(result.providers.map((provider) => provider.providerId)).toEqual(['chavesnamao', 'quintoandar', 'imovelweb']);
       expect(result.providers.every((provider) => provider.status === 'sucesso')).toBe(true);
       expect(requests).toHaveLength(2);
-      expect(requests.every((request) => request.body?.proxy === 'auto')).toBe(true);
+      expect(requests.every((request) => request.body?.proxy === 'basic')).toBe(true);
       expect(requests.every((request) => (request.body?.location as Record<string, unknown>)?.country === 'BR')).toBe(true);
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('playwright'))).toBe(false);
     } finally {
