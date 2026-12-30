@@ -348,6 +348,7 @@ export function extractListingFromHtml(
     area,
     areaType,
     // Novos campos de endereço estruturado
+    address: [street, number].filter(Boolean).join(', ') || addressRaw || undefined,
     street,
     streetNumber: number || undefined,
     neighborhood: neighborhood || undefined,
@@ -359,7 +360,6 @@ export function extractListingFromHtml(
     // Novos campos de característica
     bedrooms: parsePortalNumber(candidate.numberOfBedrooms ?? candidate.numberOfRooms ?? offeredItem.numberOfBedrooms),
     bathrooms: parsePortalNumber(candidate.numberOfBathroomsTotal ?? candidate.numberOfFullBathrooms ?? offeredItem.numberOfBathroomsTotal),
-    suites: undefined,
     parkingSpaces: parsePortalNumber(candidate.numberOfParkingSpaces ?? offeredItem.numberOfParkingSpaces),
     // garageSpaces agora disponível como campo separado
     garageSpaces,
@@ -367,8 +367,6 @@ export function extractListingFromHtml(
     floor: floor || undefined,
     furnished,
     // publishedAt já incluso acima
-    // Área útil vs total tracking
-    areaType,
     // Datas
     publishedAt,
     // ID do anunciante / código do portal
