@@ -19,7 +19,14 @@ export interface IbgeAggregateObservation {
   variableId: string;
   period: string;
   localityCode: string;
+  geographicLevel: 'N6';
+  aggregation: 'municipality';
+  unitLabel?: string;
+  aggregateName?: string;
+  variableName?: string;
+  sourceUrl: string;
   retrievedAt: string;
+  aggregateMetadata: unknown;
   payload: unknown;
   individualComparable: false;
 }
@@ -83,10 +90,23 @@ export async function getIbgeAggregateVariable(params: {
   if (!/^\d{7}$/.test(municipalityCode)) {
     throw new IbgeAggregateApiError('Código IBGE municipal deve conter sete dígitos.', 400, 'IBGE_INVALID_MUNICIPALITY');
   }
+  const aggregateMetadata = await getIbgeAggregateMetadata(aggregateId);
+  const metadataRecord = aggregateMetadata && typeof aggregateMetadata === 'object'
+    ? aggregateMetadata as Record<string, unknown>
+    : {};
+  const variables = Array.isArray(metadataRecord.variaveis) ? metadataRecord.variaveis : [];
+  const variableMetadata = variables.find((item) => item && typeof item === 'object' &&
+    String((item as Record<string, unknown>).id || (item as Record<string, unknown>).codigo) === variableId) as Record<string, unknown> | undefined;
   const locality = encodeURIComponent(`N6[${municipalityCode}]`);
+  const sourceUrl = `${IBGE_AGGREGATES_API_BASE}/${aggregateId}/periodos/${encodeURIComponent(period)}/variaveis/${variableId}?localidades=${locality}`;
   const payload = await getJson<unknown>(
     `/${aggregateId}/periodos/${encodeURIComponent(period)}/variaveis/${variableId}?localidades=${locality}`,
   );
+  const unitLabel = typeof variableMetadata?.unidade === 'string'
+    ? variableMetadata.unidade
+    : typeof variableMetadata?.unidadeMedida === 'string'
+      ? variableMetadata.unidadeMedida
+      : undefined;
   return {
     providerId: 'ibge_sidra_agregados',
     dataNature: 'estatistica_agregada',
@@ -94,7 +114,14 @@ export async function getIbgeAggregateVariable(params: {
     variableId,
     period,
     localityCode: municipalityCode,
+    geographicLevel: 'N6',
+    aggregation: 'municipality',
+    unitLabel,
+    aggregateName: typeof metadataRecord.nome === 'string' ? metadataRecord.nome : undefined,
+    variableName: typeof variableMetadata?.nome === 'string' ? variableMetadata.nome : undefined,
+    sourceUrl,
     retrievedAt: new Date().toISOString(),
+    aggregateMetadata,
     payload,
     individualComparable: false,
   };
