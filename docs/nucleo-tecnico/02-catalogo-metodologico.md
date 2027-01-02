@@ -1,6 +1,6 @@
 # Módulo 2 — Catálogo Metodológico
 
-[← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
+[← Índice do Núcleo Técnico](README.md) · [Plano de execução (cinco tarefas)](02-PLANO-EXECUCAO-CATALOGO.md)
 
 **Estado:** IMPLEMENTAÇÃO EXISTENTE EM REVISÃO DE CONFORMIDADE; aceite pendente. A ausência de fonte normativa primária aprovada bloqueia a confirmação profissional e a execução de cálculo. A análise exploratória pode continuar, sem ser apresentada como método aprovado.  
 **Versão do esquema:** `methodology-catalog/1.3.2`  

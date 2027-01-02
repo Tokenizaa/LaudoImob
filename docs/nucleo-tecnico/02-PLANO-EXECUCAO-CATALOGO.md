@@ -25,6 +25,8 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 ## 3. Subfases e gates
 
+> As subfases históricas 2.1–2.8 abaixo são subetapas técnicas agrupadas nas cinco tarefas da rodada de revisão registradas ao final deste documento; não representam tarefas adicionais nem ampliam o limite de cinco tarefas.
+
 ### 2.1 — Inventário e taxonomia metodológica
 
 **Entregas implementadas**
