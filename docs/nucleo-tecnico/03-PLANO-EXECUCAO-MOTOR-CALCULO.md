@@ -87,3 +87,15 @@ A pesquisa de mercado integra formalmente o Plano Mestre como **Módulo 6 — Pe
 
 ### Regra de pesquisa
 A meta de comparáveis é configurada pelo operador. A pesquisa amplia a busca de forma controlada até atingir a meta de candidatos válidos para revisão ou documentar o esgotamento das fontes permitidas. Não existe teto universal de cinco ou dez; nenhuma amostra é aprovada automaticamente.
+
+## Fechamento da rodada integrada — 2027-01-02
+
+- A remoção física do motor antigo e do teste legado está comprovada por teste arquitetural que percorre efetivamente os arquivos .ts e .tsx de src/; o matcher de extensões é validado para não aceitar varredura vazia.
+- A porta de execução dos agentes usa somente os serviços determinísticos ativos. A persistência de cálculos tem um único ponto de escrita: saveDeterministicCalculation; o teste arquitetural varre todos os arquivos da aplicação e falha diante de qualquer segundo insert direto em calculations.
+- Os serviços comparativo, regressão, evolutivo e financeiros/custo recebem cliente Supabase escopado à requisição, com JWT do usuário autenticado e RLS. Não dependem do singleton Supabase do navegador. A leitura de estudos de fatores, fontes de documentos, persistência, revisão e PDF também usa esse cliente.
+- Autorizações para cálculo, regressão, revisão e emissão chegam em body.confirmations, fora dos argumentos da IA. Identidade do revisor é obtida do cadastro profissional ligado ao usuário autenticado; nome, registro, decisão e justificativa não são aceitos como prova quando fornecidos apenas pelo modelo.
+- Os motores financeiros registram as unidades temporais das taxas e exigem compatibilidade com o período dos fluxos. O BDI é explicitamente um multiplicador (valor igual ou superior a 1), não um percentual aplicado diretamente.
+- A emissão oficial revalida o dossiê persistido, grava versão por RPC, gera PDF com arquivos de origem lidos pelo cliente autenticado, envia ao bucket de relatórios e vincula o documento ao dossiê. PDF de minuta recebe marca d'água e não pode ser armazenado como emissão oficial.
+- CI GitHub Actions #1496: TypeScript, 54 arquivos de teste / 451 testes e build de produção aprovados no commit 27d9a909a5bff004e27f589f6579c33de0f2aba3. Nenhuma dependência foi criada em Vercel para esta rodada.
+- Estado do banco: a última migration registrada no Supabase é 20270102024007. A migration 20270102024500_calculation_professional_reviews.sql (tabela de revisões append-only e triggers de emissão) está no repositório, corrigida e fail-closed, mas ainda não foi aplicada. Portanto, esses controles SQL ainda não estão ativos no banco remoto.
+- Critério restante para aceite operacional: sincronização local da main, aplicação da migration no banco local, validação de RLS/triggers, execução autenticada de cálculo → revisão → Quality Gate → emissão/PDF e round-trip do snapshot. Só depois dessas evidências L1–L6 poderão ser marcados como homologados; o CI verde, isoladamente, não substitui essa etapa.
