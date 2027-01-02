@@ -4,6 +4,7 @@ import {
   deduplicateCandidates,
   normalizeAndScoreCandidate,
   summarizeCandidatesCounts,
+  type RawMarketListing,
 } from '../engine/marketResearchEngine.ts';
 import type {
   MarketListingCandidate,
@@ -18,8 +19,41 @@ import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 import { isDadosGovApiConfigured } from './dadosGovApi.ts';
 import { discoverDadosGovDatasets } from './dadosGovCatalog.ts';
 import { persistKnownItbiDictionaries } from './itbiDictionaryAdapters.ts';
-import { getSupabaseAdminClient } from './supabaseAdmin.ts';
 export { validateSafeOutboundHttpsUrl };
+async function queryCkanCatalogDiscovery(
+  criteria: MarketSearchCriteria,
+): Promise<{ status: MarketProviderExecutionResult['status']; count: number; message: string; warnings: string[] }> {
+  const result = await discoverDadosGovDatasets(['ITBI', criteria.city]);
+  const dictionaryCatalog = await persistKnownItbiDictionaries();
+  const count = result.datasets.length;
+  const failures = result.providers.filter((provider) => provider.status === 'erro').length;
+  const status: MarketProviderExecutionResult['status'] =
+    count > 0 ? 'sucesso' : failures === result.providers.length ? 'erro' : 'vazio';
+  const warnings = [...result.warnings];
+  if (!dictionaryCatalog.available) warnings.push('Dicionários municipais ITBI identificados, mas não persistidos: Supabase service role indisponível.');
+  if (dictionaryCatalog.error) warnings.push('Falha ao persistir dicionários ITBI: ' + dictionaryCatalog.error.slice(0, 180));
+  return {
+    status,
+    count,
+    message: `${result.datasets.length} dataset(s) descoberto(s) via REST/CKAN, ${result.persisted.resources} recurso(s) de catálogo persistidos e ${dictionaryCatalog.dictionaries} dicionário(s) municipal(is) versionado(s). Metadados/dicionários não são candidatos nem amostras.`,
+    warnings,
+  };
+}
+
+export interface ExecuteMarketSearchResult {
+  searchId: string;
+  executedAtIso: string;
+  criteriaUsed: MarketSearchCriteria;
+  adjustmentsApplied: string[];
+  providersQueried: MarketProviderExecutionResult[];
+  candidates: MarketListingCandidate[];
+  counts: ReturnType<typeof summarizeCandidatesCounts>;
+  warnings: string[];
+  lifecycleStatus: MarketResearchLifecycleStatus;
+  coverageNote: string;
+  hasConfiguredCommercialProvider: boolean;
+}
+
 export async function executeMarketSearch(
   initialCriteria: MarketSearchCriteria,
 ): Promise<ExecuteMarketSearchResult> {
@@ -29,71 +63,11 @@ export async function executeMarketSearch(
   const warnings: string[] = [];
   const adjustmentsApplied: string[] = [];
 
-  // --- Supabase persistence setup for 3.2 reexecution support ---
-  // Check for existing persisted state to enable safe reexecution after failures or cold starts.
-  // If a previous search with the same criteria was interrupted, resume from where it stopped.
-  let resumeFromRound = 0;
-  let existingAppliedSteps: string[] = [];
-  let existingCounts: ReturnType<typeof summarizeCandidatesCounts> | null = null;
-  let existingRealComparableCount = 0;
-  let existingLastProvisionalProvider: { providerId: string; name: string } | undefined;
-
-  try {
-    const sb = getSupabaseAdminClient();
-    // Try to find a previous research run with the same city/state/criteria to enable resume
-    const { data: previous } = await sb
-      .from('research_progress')
-      .select('*')
-      .eq('search_id', searchId)
-      .maybeSingle();
-    if (previous && previous.expansion_rounds > 0) {
-      // Resume from the last saved state
-      resumeFromRound = previous.expansion_rounds;
-      existingAppliedSteps = previous.applied_steps || [];
-      existingCounts = {
-        found: previous.counts_found || 0,
-        valid: previous.counts_valid || 0,
-        incomplete: previous.counts_incomplete || 0,
-        duplicated: previous.counts_duplicated || 0,
-        discarded: previous.counts_discarded || 0,
-        incompatible: previous.counts_incompatible || 0,
-        incorporated: previous.counts_incorporated || 0,
-      };
-      existingRealComparableCount = previous.real_comparable_count || 0;
-      if (previous.last_provisional_provider) {
-        existingLastProvisionalProvider = JSON.parse(previous.last_provisional_provider);
-      }
-      warnings.push(
-        `Pesquisa retomada do round ${resumeFromRound} — estado persistente encontrado.`,
-      );
-    }
-  } catch (err) {
-    // If Supabase is not configured or fails, continue without resume capability
-    warnings.push(
-      `Aviso: impossível verificar estado persistente anterior: ${err instanceof Error ? err.message.slice(0, 200) : 'erro desconhecido'}`,
-    );
-  }
-  // -------------------------------------------------------------------------
-
   let normalized: MarketListingCandidate[];
   const providersQueried: MarketProviderExecutionResult[] = [];
   const rawCollected: RawMarketListing[] = [];
 
-  // Start with existing counts if resuming, otherwise start from zero
   let counts: ReturnType<typeof summarizeCandidatesCounts>;
-  if (existingCounts) {
-    counts = existingCounts;
-  } else {
-    counts = {
-      found: 0,
-      valid: 0,
-      duplicated: 0,
-      incomplete: 0,
-      discarded: 0,
-      incompatible: 0,
-      incorporated: 0,
-    };
-  }
 
   const radiusPlan = computeProgressiveRadiusPlan(
     initialCriteria.propertyCategory,
@@ -216,18 +190,9 @@ export async function executeMarketSearch(
   // Gera a sequência estável de expansão uma única vez, antes de mutar qualquer critério.
   const stableSteps = buildRelaxationSteps(startingCriteria);
   const maxExpansionRounds = stableSteps.length;
-  let expansionRounds = resumeFromRound; // Start from resume point if resuming
-  let stepIndex = existingAppliedSteps.length; // Start from last saved step index
-  const appliedSteps: string[] = [...existingAppliedSteps]; // Start with existing steps
-  // Rastreia o provedor consultado na última rodada bem-sucedida (resumo de metadata).
-  // O histórico completo de provedores aparece em providersQueried via o bloco de coleta abaixo.
-  let lastProvisionalProvider:
-    | { providerId: string; name: string }
-    | undefined =
-    existingLastProvisionalProvider !== undefined
-      ? existingLastProvisionalProvider
-      : undefined;
-
+  let expansionRounds = 0;
+  let stepIndex = 0;
+  const appliedSteps: string[] = [];
   while (
     counts.valid < startingCriteria.minSamples &&
     expansionRounds < maxExpansionRounds &&
@@ -322,14 +287,14 @@ export async function executeMarketSearch(
   }
 
   // Registra o numero de rodadas de ampliacao e o motivo do encerramento no campo de ajustes
-  if (expansionRounds > 0 || existingCounts) {
+  if (expansionRounds > 0) {
     if (counts.valid >= startingCriteria.minSamples) {
       adjustmentsApplied.push(
         `Ampliacao progressiva completada em ${expansionRounds} rodada(ens) — meta de ${startingCriteria.minSamples} amostra(s) válida(s) atingida. Etapas aplicadas: ${appliedSteps.join(', ')}.`,
       );
     } else {
       // Diferencia: etapas esgotadas vs limite de seguranca vs falha de provedores
-      const stepsAvailable = buildRelaxationSteps(startingCriteria).length;
+      const stepsAvailable = stableSteps.length;
       if (stepIndex >= stepsAvailable) {
         // Etapas esgotadas — ja nao ha mais etapas planejadas
         adjustmentsApplied.push(
@@ -347,30 +312,6 @@ export async function executeMarketSearch(
         );
       }
     }
-  }
-
-  // Persistir progresso ao Supabase para suportar reexecucao e trilha de auditoria
-  try {
-    const sb = getSupabaseAdminClient();
-    await persistResearchProgress(sb, searchId, {
-      expansionRounds,
-      stepIndex: stepIndex,
-      appliedSteps,
-      counts,
-      realComparableCount: (
-        normalized.filter(
-          (c) => (c.dataNature === 'anuncio' || c.dataNature === 'transacao') && c.totalPrice && c.area,
-        ).length
-      ).length,
-      lastProvisionalProvider,
-      warnings,
-      startedAtIso: executedAtIso,
-    });
-  } catch (err) {
-    // Silently ignore - persistence is best-effort audit trail
-    warnings.push(
-      `Aviso: falha ao persistir estado final de pesquisa: ${err instanceof Error ? err.message.slice(0, 200) : 'erro desconhecido'}`,
-    );
   }
 
   const errorCount = providersQueried.filter((p) => p.status === 'erro').length;
