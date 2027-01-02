@@ -301,7 +301,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
 
   it('uses an explicitly labelled area type from the Chaves na Mão search result and keeps absent labels unknown', () => {
     const markdown = [
-      '## Apartamento com 77,00m² privativos à venda no Passo da Areia',
+      '## Apartamento com 77,00m² privativos, bairro Passo D´areia, Porto Alegre/RS',
       '- URL: https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-passo-da-areia-RS890000/id-29960269/',
       '- Preço: R$ 890.000',
       '- Local: Passo da Areia, Porto Alegre/RS',
@@ -365,6 +365,9 @@ describe('portalCollectors — utilitários de extração pura', () => {
       expect(requests).toHaveLength(2);
       expect(requests.every((request) => request.body?.proxy === 'basic')).toBe(true);
       expect(requests.every((request) => (request.body?.location as Record<string, unknown>)?.country === 'BR')).toBe(true);
+      const chavesRequest = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/.well-known/search'));
+      expect(chavesRequest).toBeDefined();
+      expect(new URL(chavesRequest!).searchParams.get('q')).toContain('Porto Alegre');
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('playwright'))).toBe(false);
     } finally {
       vi.unstubAllGlobals();
