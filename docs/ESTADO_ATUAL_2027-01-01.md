@@ -150,3 +150,36 @@ A auditoria confirmou que o projeto Supabase oficial é `feokrnmcqfgumlhqdaov`. 
 - O backfill dos embeddings existentes permanece pendente; nenhum vetor foi contabilizado como persistido na última consulta.
 
 **Estado:** infraestrutura PGVector e cron restaurados; integração de código aplicada na `main`; aceite operacional da Fase 1 ainda aberto até CI verde, deploy com bootstrap saudável, execução efetiva do worker, backfill e consultas semânticas reais. Não declarar encerramento definitivo antes dessas evidências.
+
+---
+
+## Revisão final do Módulo 1 — 2027-01-02
+
+A revisão integral dos fluxos de indexação, persistência, reindexação jurídica, recuperação, worker, tipos e migrations encontrou e corrigiu os seguintes pontos:
+
+- Os stores técnico e jurídico recebiam embedding_vector dos indexadores, mas não o incluíam nos INSERTs. Ambos agora persistem o vetor tipado junto com JSONB e modelo.
+- Os indexadores técnico e jurídico agora validam exatamente 384 dimensões antes de substituir fragmentos, evitando perda da versão anterior por uma resposta NVIDIA incompatível.
+- Foi centralizada uma política conservadora de licença: apenas domínio público ou licença permissiva explicitamente reconhecida permite envio à NVIDIA. Licenças vagas, pendentes, NC/ND e documentos já em revisão de licença não são promovidos automaticamente nem enviados para embeddings.
+- O worker de reindexação jurídica agora respeita a mesma trava e verifica a coluna PGVector como critério de existência de embeddings.
+- Os tipos dos fragmentos técnico e jurídico agora representam embeddingVector.
+- Testes unitários cobrem aprovação de domínio público/CC BY e rejeição de licenças ausentes, vagas ou restritivas.
+- O documento técnico do Governo do RS cuja condição indicava apenas a origem governamental, sem declarar licença, foi movido para revisão de licença; seus sete fragmentos e o original foram preservados e a decisão foi registrada no histórico.
+
+### Estado verificado após a revisão
+
+| Estado | Fragmentos |
+|---|---:|
+| Biblioteca técnica total | 1.556 |
+| Biblioteca jurídica total | 14.037 |
+| Total | 15.593 |
+| Elegíveis para o worker (indexado/baixado/processado) | 14.292 |
+| Em revisão de licença | 1.295 |
+| Duplicados excluídos | 6 |
+| Embeddings JSONB persistidos | 0 |
+| Embeddings PGVector persistidos | 0 |
+
+A extensão PGVector 0.8.2, colunas tipadas, índices HNSW e RPCs técnicas/jurídicas estão presentes no Supabase oficial. As RPCs e grants foram verificados; somente service_role executa as RPCs vetoriais e as funções de lease. As políticas de leitura ampla das bibliotecas são intencionais e já constam nas migrations originais como acervo global compartilhado a usuários autenticados; escrita permanece restrita a Super Admin/service role.
+
+O cron laudoimob-global-knowledge-embeddings está ativo a cada minuto e os três segredos necessários existem no Vault. Os registros recentes de net._http_response mostram, porém, HTTP 404 API_ROUTE_NOT_FOUND com bootstrap: minimal_fallback em todas as chamadas. O deployment READY publicado continua no SHA 905b36200c6c25ea064eccbde5b46568a8d35e8e, enquanto a main está no SHA 831d94d7b7e9c17f85087fd8e6dc671b689c7383. A CI deste último SHA concluiu com sucesso (TypeScript, testes unitários e build de produção). O check Vercel segue em falha por build-rate-limit, sem deployment correspondente ao SHA atual.
+
+**Conclusão:** as pendências de código e consistência documental encontradas nesta revisão foram corrigidas e passaram pela CI. O Módulo 1 ainda não pode receber aceite de produção: falta publicar o bootstrap corrigido, comprovar a primeira execução do worker, processar os 14.292 fragmentos elegíveis e testar buscas semânticas reais técnica e jurídica. Os 1.295 fragmentos em revisão e 6 duplicados devem permanecer fora da fila de embeddings até regularização individual.
