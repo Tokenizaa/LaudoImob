@@ -92,7 +92,7 @@ export function runEvolutiveCalculation(input: EvolutiveCalculationInput): Evolu
   assertText(input.valuationId, 'Identificador da avaliação');
   assertText(input.referenceDate, 'Data de referência');
   const parsedDate = new Date(`${input.referenceDate}T00:00:00Z`);
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.referenceDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== input.referenceDate) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.referenceDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== input.referenceDate) {
     throw new TypeError('Data de referência deve usar YYYY-MM-DD válida.');
   }
   assertPositive(input.landValue, 'Valor do terreno');
