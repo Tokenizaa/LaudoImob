@@ -43,7 +43,7 @@ Não presumir vigência pela data de upload. Metadados desconhecidos devem perma
 6. Classificar documento e preencher metadados.
 7. Revisar metadados críticos e autoridade.
 8. Fragmentar preservando página, seção, tabela e contexto.
-9. Gerar embeddings com o modelo canônico `intfloat/multilingual-e5-small` (384 dimensões), registrando modelo e versão.
+9. Gerar embeddings com o modelo canônico `nvidia/nemotron-3.5-embed-1b` com saída de 384 dimensões solicitada explicitamente ao endpoint NVIDIA NIM, registrando modelo e versão.
 10. Persistir os vetores em colunas tipadas `extensions.vector(384)` no Supabase PGVector e manter os índices lexicais PostgreSQL como canal complementar.
 11. Executar testes de recuperação e cobertura.
 12. Publicar no acervo somente após validações.
@@ -59,7 +59,7 @@ Falha de extração não pode produzir status de documento plenamente indexado. 
 
 ## Fragmentos e embeddings
 
-Cada fragmento deve apontar para o documento e sua versão, com página/seção, posição, texto original extraído, hash, estratégia de chunking e versão do extrator. O vetor semântico é persistido no Supabase PostgreSQL usando a extensão PGVector, em `embedding_vector extensions.vector(384)`. O modelo canônico atual é `intfloat/multilingual-e5-small`, com 384 dimensões; geração via NVIDIA NIM e persistência/busca vetorial dentro do Supabase. O worker global processa lotes idempotentes e grava `embedding_vector` e `embedding_model`. Trocar modelo ou dimensão exige migração/reindexação controlada, sem apagar a versão anterior até a validação.
+Cada fragmento deve apontar para o documento e sua versão, com página/seção, posição, texto original extraído, hash, estratégia de chunking e versão do extrator. O vetor semântico é persistido no Supabase PostgreSQL usando a extensão PGVector, em `embedding_vector extensions.vector(384)`. O modelo canônico atual é `nvidia/nemotron-3.5-embed-1b`, com parâmetro `dimensions=384` e normalização da saída reduzida pelo endpoint NVIDIA NIM e persistência/busca vetorial dentro do Supabase. O worker global processa lotes idempotentes e grava `embedding_vector` e `embedding_model`. Trocar modelo ou dimensão exige migração/reindexação controlada, sem apagar a versão anterior até a validação.
 
 ## Recuperação híbrida
 
