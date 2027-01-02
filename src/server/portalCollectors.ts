@@ -636,15 +636,17 @@ export function parseChavesNaMaoSearchMarkdown(
 }
 
 const CHAVES_ENRICHMENT_FIELDS = [
-  'title', 'description', 'totalPrice', 'area', 'areaType', 'address', 'street', 'streetNumber',
-  'postalCode', 'neighborhood', 'city', 'state', 'latitude', 'longitude', 'bedrooms', 'bathrooms',
-  'parkingSpaces', 'ageYears', 'standard', 'conservation', 'publishedAt', 'condominiumFee',
+  'title', 'description', 'propertyCategory', 'propertyType', 'totalPrice', 'area', 'areaType', 'address', 'street', 'streetNumber',
+  'postalCode', 'zipCode', 'neighborhood', 'city', 'state', 'latitude', 'longitude', 'bedrooms', 'bathrooms',
+  'parkingSpaces', 'garageSpaces', 'floor', 'furnished', 'ageYears', 'standard', 'conservation', 'publishedAt', 'publishedAtOriginal', 'condominiumFee',
   'propertyTax', 'propertyTaxPeriod', 'advertiserReference', 'advertiserId', 'images', 'amenities',
 ] as const;
 
 const CHAVES_PAGE_FIELD_PATHS: Record<string, string> = {
   title: 'JSON-LD.name / og:title',
   description: 'JSON-LD.description / og:description',
+  propertyCategory: 'JSON-LD.additionalType / property type metadata',
+  propertyType: 'JSON-LD.additionalType / category / page type label',
   totalPrice: 'JSON-LD.offers.price',
   area: 'JSON-LD.floorSize / itemOffered.floorSize / additionalProperty.value',
   areaType: 'JSON-LD.additionalProperty.name',
@@ -652,6 +654,7 @@ const CHAVES_PAGE_FIELD_PATHS: Record<string, string> = {
   street: 'JSON-LD.address.streetAddress',
   streetNumber: 'JSON-LD.address.streetAddress',
   postalCode: 'JSON-LD.address.postalCode / HTML postal-code field',
+  zipCode: 'JSON-LD.address.postalCode / HTML postal-code field',
   neighborhood: 'JSON-LD.address.addressNeighborhood / addressSuburb',
   city: 'JSON-LD.address.addressLocality / containedInPlace.name',
   state: 'JSON-LD.address.addressRegion',
@@ -660,10 +663,14 @@ const CHAVES_PAGE_FIELD_PATHS: Record<string, string> = {
   bedrooms: 'JSON-LD.numberOfBedrooms / numberOfRooms',
   bathrooms: 'JSON-LD.numberOfBathroomsTotal / numberOfFullBathrooms',
   parkingSpaces: 'JSON-LD.numberOfParkingSpaces / HTML garage field',
+  garageSpaces: 'JSON-LD.numberOfParkingSpaces / HTML garage field',
+  floor: 'JSON-LD.floorLevel / HTML floor field',
+  furnished: 'JSON-LD.additionalProperty / HTML furnished field',
   ageYears: 'HTML age/building-age field',
   standard: 'HTML constructive-standard field',
   conservation: 'HTML conservation-condition field',
   publishedAt: 'JSON-LD.datePosted / datePublished / dateCreated',
+  publishedAtOriginal: 'JSON-LD.datePosted / datePublished / dateCreated',
   condominiumFee: 'HTML condominium-fee field',
   propertyTax: 'HTML property-tax field',
   propertyTaxPeriod: 'HTML property-tax-period field',
