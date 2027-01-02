@@ -188,6 +188,7 @@ function normalizeRestDataset(item: DadosGovDatasetListItem, detail?: DadosGovDa
   const title = text(detail?.titulo || detail?.nome || item.title || item.nome, 240);
   if (!id || !title) return null;
   const tags = asArray(detail?.temas).concat(asArray(detail?.tags)).map((entry) => {
+    if (typeof entry === 'string') return text(entry, 100);
     const record = asRecord(entry);
     return text(record.title || record.name || record.nome, 100);
   }).filter((value): value is string => Boolean(value));
@@ -201,14 +202,15 @@ function normalizeRestDataset(item: DadosGovDatasetListItem, detail?: DadosGovDa
       description: text(resource.descricao, 1200),
       format: text(resource.formato || resource.format || resource.tipo, 80),
       downloadUrl,
-      licenseLabel: text(detail?.licenca, 240),
+      licenseLabel: text(detail?.licenca, 240) || text(asRecord(detail?.licenca).nome || asRecord(detail?.licenca).titulo, 240),
       sizeBytes: typeof resource.tamanho === 'number' && resource.tamanho >= 0 ? resource.tamanho : undefined,
       sourceUpdatedAt: text(resource.dataUltimaAtualizacaoArquivo, 80),
       metadata: asRecord(resource),
     }];
   });
   const description = text(detail?.descricao, 5000);
-  const publisher = text(detail?.organizacao, 240) || text(item.nomeOrganizacao, 240);
+  const organization = asRecord(detail?.organizacao);
+  const publisher = text(detail?.organizacao, 240) || text(organization.nome || organization.name || organization.titulo, 240) || text(item.nomeOrganizacao, 240);
   return {
     catalogProvider: 'dados_gov_rest',
     externalId: id,
