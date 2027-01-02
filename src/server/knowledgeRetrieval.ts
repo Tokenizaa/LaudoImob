@@ -8,8 +8,8 @@
  */
 
 import {
-  DEFAULT_NVIDIA_EMBED_MODEL,
   embedTextsWithNvidia,
+  getKnowledgeEmbeddingModel,
   retrieveGroundedEvidence,
   type RagInputRecord,
 } from './ragEngine.ts';
@@ -122,7 +122,7 @@ export async function searchKnowledge(
         texts: [input.query],
         inputType: 'query',
         apiKey: embeddingApiKey,
-        model: process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL,
+        model: getKnowledgeEmbeddingModel(),
       });
       if (queryEmbedding.vectors.length !== 1 || queryEmbedding.vectors[0]?.length !== 384) {
         throw new Error('O provedor retornou embedding de consulta incompatível com PGVector (384 dimensões).');
