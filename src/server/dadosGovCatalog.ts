@@ -11,6 +11,7 @@ import { validateSafeOutboundHttpsUrl, validateSafeOutboundHttpsUrlResolved } fr
 
 const CKAN_ACTION_BASE = 'https://dados.gov.br/api/3/action';
 const MAX_DATASETS = 12;
+const MAX_DATASETS_PER_PROVIDER = 6;
 const MAX_DETAILS_PER_PROVIDER = 6;
 const MAX_RESOURCES_PER_DATASET = 40;
 const MAX_CKAN_ROWS = 50;
@@ -370,7 +371,7 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
     });
   });
   if (restItems.size) {
-    const selected = [...restItems.values()].slice(0, MAX_DATASETS);
+    const selected = [...restItems.values()].slice(0, MAX_DATASETS_PER_PROVIDER);
     const detailedItems = selected.slice(0, MAX_DETAILS_PER_PROVIDER);
     const details = await allSettledLimited(detailedItems, 4, (item) => getDadosGovDataset(String(item.id)));
     const detailById = new Map<string, DadosGovDataset>();
@@ -398,7 +399,7 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
       if (id) ckanItems.set(id, item);
     });
   });
-  const ckanSelected = [...ckanItems.values()].slice(0, MAX_DATASETS);
+  const ckanSelected = [...ckanItems.values()].slice(0, MAX_DATASETS_PER_PROVIDER);
   const ckanDetailItems = ckanSelected
     .filter((item) => asArray(item.resources).length === 0)
     .slice(0, MAX_DETAILS_PER_PROVIDER);
@@ -420,8 +421,8 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
   });
 
   const normalizedDatasets = [...datasets.values()].slice(0, MAX_DATASETS);
-  if (restItems.size > MAX_DATASETS || ckanItems.size > MAX_DATASETS) {
-    warnings.push(`Catálogo limitado aos primeiros ${MAX_DATASETS} datasets por execução; refinie os termos para ampliar a descoberta.`);
+  if (restItems.size > MAX_DATASETS_PER_PROVIDER || ckanItems.size > MAX_DATASETS_PER_PROVIDER) {
+    warnings.push(`Catálogo limitado aos primeiros ${MAX_DATASETS_PER_PROVIDER} datasets por catálogo e ${MAX_DATASETS} no total por execução; refinie os termos para ampliar a descoberta.`);
   }
   if (normalizedDatasets.some((dataset) => dataset.metadata.resourcesTruncated === true)) {
     warnings.push(`Recursos limitados a ${MAX_RESOURCES_PER_DATASET} por dataset nesta execução.`);
