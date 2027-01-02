@@ -5,6 +5,7 @@ import { extractDocument } from './knowledgeProcessor.ts';
 import { chunkLegalDocument } from './knowledgeLegalIndex.ts';
 import { replaceLegalDocumentChunks, updateLegalDocumentProcessing } from './knowledgeLegalStore.ts';
 import { isKnowledgeWorkerAuthorized } from './knowledgeEmbeddingWorker.ts';
+import { isKnowledgeLicenseExplicitlyApproved } from './knowledgeLicense.ts';
 
 const MAX_REINDEX_BATCH = 3;
 
@@ -54,6 +55,13 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         results.push({ documentId, status: 'skipped', error: 'Documento não encontrado.' });
         continue;
       }
+      if (document.status_processamento === 'revisao_licenca' || !isKnowledgeLicenseExplicitlyApproved(String(document.condicoes_uso ?? ''))) {
+        if (document.status_processamento !== 'revisao_licenca') {
+          await updateLegalDocumentProcessing(documentId, { status_processamento: 'revisao_licenca' });
+        }
+        results.push({ documentId, status: 'skipped', error: 'Documento retido: licença não aprovada explicitamente; reindexação e recuperação bloqueadas.' });
+        continue;
+      }
       if (document.status_processamento === 'duplicado') {
         results.push({ documentId, status: 'skipped', error: 'Documento duplicado não participa da busca.' });
         continue;
@@ -67,7 +75,7 @@ export async function handleKnowledgeLegalReindexWorker(req: Request, res: Respo
         .from('knowledge_legal_chunks')
         .select('id', { count: 'exact', head: true })
         .eq('document_id', documentId)
-        .not('embedding', 'is', null);
+        .not('embedding_vector', 'is', null);
       if (embeddingCheckError) throw new Error(embeddingCheckError.message);
       if ((existingEmbeddings ?? 0) > 0) {
         results.push({ documentId, status: 'skipped', error: 'Embeddings existentes preservados; reindexação estrutural bloqueada.' });
