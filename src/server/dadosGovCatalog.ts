@@ -73,12 +73,33 @@ export async function downloadDadosGovResource(params: {
     if (!response.ok) throw new Error(`Download do recurso respondeu HTTP ${response.status}.`);
     const declaredLength = Number(response.headers.get('content-length') || 0);
     if (declaredLength > maxBytes) throw new Error('Recurso excede o limite de bytes permitido.');
-    const bytes = new Uint8Array(await response.arrayBuffer());
-    if (bytes.byteLength > maxBytes) throw new Error('Resposta excede o limite de bytes permitido.');
+    const chunks: Uint8Array[] = [];
+    let byteLength = 0;
+    if (response.body) {
+      const reader = response.body.getReader();
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          byteLength += value.byteLength;
+          if (byteLength > maxBytes) {
+            await reader.cancel();
+            throw new Error('Resposta excede o limite de bytes permitido.');
+          }
+          chunks.push(value);
+        }
+      }
+    }
+    const bytes = new Uint8Array(byteLength);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
     return {
       url: safeUrl.toString(),
       contentType: response.headers.get('content-type') || 'application/octet-stream',
-      byteLength: bytes.byteLength,
+      byteLength,
       sha256: createHash('sha256').update(bytes).digest('hex'),
       bytes,
       downloadedAt: new Date().toISOString(),
