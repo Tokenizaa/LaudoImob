@@ -1174,7 +1174,9 @@ export async function createApp(options: CreateAppOptions = {}) {
       const persistedCandidates = result.candidates.map((candidate) =>
         snakeCase(candidate as unknown as Record<string, unknown>),
       );
-      const { error: persistenceError } = await supabase.rpc('persist_property_research_result', {
+      const persistenceAdmin = getSupabaseAdminClient();
+      const { error: persistenceError } = await persistenceAdmin.rpc('persist_property_research_result', {
+        p_actor_id: authCtx.uid,
         p_run: {
           id: runId,
           organization_id: authCtx.orgId,
