@@ -43,6 +43,17 @@ describe('desmobilização do motor legado', () => {
     expect(violations).toEqual([]);
   });
 
+
+  it('never issues a report without explicit human authorization and complete persisted context', async () => {
+    const result = await runAuthorizedAgentTool('issueReportVersion', {}, {
+      nextStatus: 'emitido', reason: 'Autorização de emissão pelo responsável técnico.',
+      professionalConfirmation: false,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_REPORT_ISSUANCE_CONFIRMATION_REQUIRED' });
+    expect(result.limitations.join(' ')).toContain('nunca emite laudo autonomamente');
+  });
+
   it('requires explicit evolutive premises and never inserts defaults', async () => {
     const result = await runAuthorizedAgentTool('calculateValuation', {
       organizationId: 'org-1', job: { id: 'job-1' } as never, methodologyDecisionVerified: true,
