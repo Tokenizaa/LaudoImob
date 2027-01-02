@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown, robotsAllows } from '../server/portalCollectors';
+import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown, mergeChavesNaMaoIndividualEvidence, robotsAllows } from '../server/portalCollectors';
 import { normalizeAndScoreCandidate, type RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
@@ -362,13 +362,21 @@ describe('portalCollectors — utilitários de extração pura', () => {
       expect(result.listings).toHaveLength(2);
       expect(result.providers.map((provider) => provider.providerId)).toEqual(['chavesnamao', 'quintoandar']);
       expect(result.providers.every((provider) => provider.status === 'sucesso')).toBe(true);
-      expect(requests).toHaveLength(1);
+      expect(requests).toHaveLength(2);
       expect(requests.every((request) => request.body?.proxy === 'basic')).toBe(true);
       expect(requests.every((request) => (request.body?.location as Record<string, unknown>)?.country === 'BR')).toBe(true);
       const chavesRequest = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/.well-known/search'));
       expect(chavesRequest).toBeDefined();
       expect(new URL(chavesRequest!).searchParams.get('q')).toContain('São Paulo');
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('playwright'))).toBe(false);
+      const chaves = result.listings.find((listing) => listing.providerId === 'chavesnamao');
+      expect(chaves?.fieldEvidence?.totalPrice?.status).toBe('conflict');
+      const normalized = normalizeAndScoreCandidate(chaves!, criteria, 'search_chaves_conflict', new Date().toISOString());
+      expect(normalized.reviewStatus).toBe('incompleto');
+      expect(() => {
+        const { candidateToMarketSampleInput } = require('../engine/marketResearchEngine');
+        return candidateToMarketSampleInput(normalized, 'A1', { factorOffer: 1, justification: 'fixture' });
+      }).toThrow('Conflitos de proveniência');
     } finally {
       vi.unstubAllGlobals();
     }
