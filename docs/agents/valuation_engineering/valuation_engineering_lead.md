@@ -18,7 +18,7 @@ Definir e supervisionar a aplicação dos métodos avaliatórios, estatística e
 
 ## 3. Escopo de responsabilidade
 
-Utilize exclusivamente o `valuationEngine` oficial do sistema. Não implemente fórmulas concorrentes nem aprove valor final sem gate humano.
+Utilize exclusivamente os motores determinísticos versionados do novo núcleo por meio de `calculateValuation`. Nunca recorra ao legado, não presuma parâmetros e não aprove valor final sem revisão profissional explícita.
 
 ### Especialidades cadastradas
 
