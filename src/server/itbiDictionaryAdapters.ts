@@ -27,6 +27,8 @@ export interface ItbiRecordInterpretation {
   datasetKey: ItbiDatasetKey;
   dictionaryVersion: string;
   sourceRowKey?: string;
+  sourceRowNumber?: number;
+  sourceRowSha256?: string;
   transactionDate?: string;
   declaredPrice?: number;
   taxBaseValue?: number;
@@ -226,7 +228,11 @@ function parseDelimitedRows(content: string): Record<string, unknown>[] {
 }
 
 export function parseItbiDelimitedResource(datasetKey: ItbiDatasetKey, content: string): ItbiRecordInterpretation[] {
-  return parseDelimitedRows(content).map((row) => interpretItbiRecord(datasetKey, row));
+  return parseDelimitedRows(content).map((row, index) => ({
+    ...interpretItbiRecord(datasetKey, row),
+    sourceRowNumber: index + 2,
+    sourceRowSha256: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
+  }));
 }
 
 export async function persistKnownItbiDictionaries(): Promise<{
