@@ -80,6 +80,26 @@ describe('desmobilização do motor legado', () => {
     expect(migration).not.toContain("v_job.valuation_method is null then return new");
   });
 
+  it('does not accept model-supplied professionalConfirmation as calculation authorization', async () => {
+    const result = await runAuthorizedAgentTool('calculateValuation', {
+      organizationId: 'org-1',
+      job: { id: 'job-1', valuationMethod: 'capitalizacao_renda', referenceDate: '2027-01-02' } as never,
+      methodologyDecisionVerified: true,
+    }, {
+      method: 'capitalizacao_renda',
+      technique: 'capitalizacao_direta',
+      financialInput: {
+        netOperatingIncome: { value: 100000, sourceRef: 'noi-source', label: 'Renda líquida anual', unit: 'BRL/year' },
+        capitalizationRate: { value: 0.08, sourceRef: 'rate-source', label: 'Taxa anual', unit: '1/year' },
+        incomePeriod: 'year',
+      },
+      professionalConfirmation: true,
+      premisesRationale: 'O responsável técnico confirmou todas as premissas apresentadas.',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_HUMAN_CALCULATION_CONFIRMATION_REQUIRED' });
+  });
+
   it('does not trust model-supplied authorization flags for report issuance', async () => {
     const result = await runAuthorizedAgentTool('issueReportVersion', {}, {
       nextStatus: 'emitido', reason: 'Autorização de emissão pelo responsável técnico.',
@@ -109,7 +129,7 @@ describe('desmobilização do motor legado', () => {
   });
 
   it('never allows an agent to approve a calculation without explicit professional confirmation', async () => {
-    const result = await runAuthorizedAgentTool('reviewCalculation', { organizationId: 'org-1', job: { id: 'job-1' } as never }, { calculationId: 'calc-1', decision: 'approved', professionalConfirmation: false });
+    const result = await runAuthorizedAgentTool('reviewCalculation', { organizationId: 'org-1', job: { id: 'job-1' } as never }, { calculationId: 'calc-1', decision: 'approved', professionalConfirmation: true, reviewerName: 'Profissional', reviewerCouncil: 'CREA', reviewerRegistration: '12345' });
     expect(result.ok).toBe(false);
     expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_PROFESSIONAL_REVIEW_REQUIRED' });
   });
