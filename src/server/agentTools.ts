@@ -728,7 +728,7 @@ export async function runAuthorizedAgentTool(
         },
       );
       try {
-        const issuedReport = { ...ctx.report, status: nextStatus, activeVersion: versionNumber };
+        const issuedReport: TechnicalReport = { ...ctx.report, status: nextStatus as TechnicalReport['status'], activeVersion: versionNumber };
         const pdf = await generateTechnicalReportPdf({
           organization: ctx.organization, job: ctx.job, report: issuedReport, client: ctx.client,
           property: ctx.property, samples, calculations: calcs, findings, photos, documents: docs,
