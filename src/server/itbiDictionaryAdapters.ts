@@ -325,13 +325,27 @@ export async function persistKnownItbiDictionaries(): Promise<{
       datasetCount++;
       let dictionaryResourceId: string | undefined;
       for (const resource of record.resources) {
+        const resourceMetadata = { kind: resource.kind, datasetKey: record.key };
+        const { data: existingResource } = await db.from('market_data_resources')
+          .select('resource_metadata,download_status,parse_status,content_sha256,downloaded_at,parsed_at,last_download_error,parse_summary')
+          .eq('dataset_id', dataset.id)
+          .eq('download_url', resource.url)
+          .maybeSingle();
+        const sameResourceMetadata = JSON.stringify(existingResource?.resource_metadata ?? null) === JSON.stringify(resourceMetadata);
         const { data: savedResource, error: resourceError } = await db.from('market_data_resources').upsert({
           dataset_id: dataset.id,
           external_resource_id: resource.id,
           title: resource.title,
           format: resource.format,
           download_url: resource.url,
-          resource_metadata: { kind: resource.kind, datasetKey: record.key },
+          resource_metadata: resourceMetadata,
+          download_status: sameResourceMetadata ? existingResource?.download_status || 'not_started' : 'not_started',
+          parse_status: sameResourceMetadata ? existingResource?.parse_status || 'not_started' : 'not_started',
+          content_sha256: sameResourceMetadata ? existingResource?.content_sha256 ?? null : null,
+          downloaded_at: sameResourceMetadata ? existingResource?.downloaded_at ?? null : null,
+          parsed_at: sameResourceMetadata ? existingResource?.parsed_at ?? null : null,
+          last_download_error: sameResourceMetadata ? existingResource?.last_download_error ?? null : null,
+          parse_summary: sameResourceMetadata ? existingResource?.parse_summary ?? {} : {},
           last_seen_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }, { onConflict: 'dataset_id,download_url' }).select('id').single();
