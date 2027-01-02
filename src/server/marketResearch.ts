@@ -286,12 +286,104 @@ export async function executeMarketSearch(
   );
   counts = summarizeCandidatesCounts(normalized);
 
-  // A ampliação é apenas sugerida aqui; não é apresentada como executada sem uma nova coleta.
-  if (startingCriteria.allowControlledRelaxation && counts.valid < startingCriteria.minSamples) {
+  // Ampliação progressiva controlada com acumulação de resultados.
+  // Repete coleta com raio alargado até alcançar minSamples ou esgotar etapas.
+  // Cada rodada acumula candidatos (rawCollected), que são normalizados e
+  // deduplicados conjuntamente no final. Não há aprovação automática de amostras.
+  let expansionRounds = 0;
+  const maxExpansionRounds = 5; // limite determinístico contra loops infinitos
+
+  while (
+    counts.valid < startingCriteria.minSamples &&
+    expansionRounds < maxExpansionRounds &&
+    startingCriteria.allowControlledRelaxation
+  ) {
     const steps = buildRelaxationSteps(startingCriteria);
-    if (steps.length > 0) {
+    if (steps.length === 0) {
+      // Nenhuma etapa disponível; registra esgotamento e interrompe
+      warnings.push(
+        'Ampliação controlada esgotada: nenhuma etapa adicional planejada para este contexto de pesquisa.',
+      );
+      break;
+    }
+
+    const firstStep = steps[0];
+    expansionRounds++;
+
+    // Aplica apenas o ajuste de raio (primeira etapa da sequência planejada)
+    // conforme definido por computeProgressiveRadiusPlan.
+    if (firstStep.adjustmentLabel.includes('Raio ampliado')) {
+      const currentRadius = startingCriteria.radiusKm ?? 0;
+      const nextRadius =
+        startingCriteria.propertyCategory === 'rural'
+          ? Math.max(currentRadius, 50)
+          : Math.max(currentRadius, 5);
+      startingCriteria.radiusKm = nextRadius;
+    } else if (
+      firstStep.adjustmentLabel.includes('Raio ampliado para') &&
+      firstStep.adjustmentLabel.includes('faixa de área')
+    ) {
+      // Segunda etapa: faixa de área flexibilizada + janela temporal
+      const target = startingCriteria.targetArea;
+      if (target && target > 0) {
+        startingCriteria.radiusKm = Math.max(
+          startingCriteria.radiusKm ?? 0,
+          startingCriteria.propertyCategory === 'rural' ? 80 : 10,
+        );
+        startingCriteria.minArea = Math.max(10, Math.round(target * 0.6));
+        startingCriteria.maxArea = Math.round(target * 1.4);
+        startingCriteria.maxAgeMonths = Math.max(
+          startingCriteria.maxAgeMonths ?? 12,
+          24,
+        );
+      }
+    } else if (firstStep.adjustmentLabel.includes('janela temporal')) {
+      // Terceira etapa: janela temporal ampliada
+      startingCriteria.maxAgeMonths = Math.max(
+        startingCriteria.maxAgeMonths ?? 12,
+        24,
+      );
+    }
+
+    // Re-colhe fontes nacionais/portais com o novo raio/critérios.
+    // Os resultados são acumulados em rawCollected (já existente acima), preservando
+    // candidatos de rodadas anteriores. Não re-colhe IBGE/CKAN que já foram
+    // contabilizados; foca nas fontes de portais/ITBI que podem variar com o raio.
+    try {
+      const publicEvidence = await collectNationalMarketEvidence(startingCriteria);
+      rawCollected.push(...publicEvidence.listings);
+      // providersQueried já inclui resultados anteriores; evita re-contar idênticos.
+      warnings.push(
+        `Rodada de ampliação #${expansionRounds}: ${publicEvidence.providers.length} provedor(es) consultados, ${publicEvidence.listings.length} novo(s) anúncio(s)/transaçãO(ões) coletados.`,
+      );
+    } catch (err) {
+      warnings.push(
+        `Falha na coleta da rodada #${expansionRounds}: ${err instanceof Error ? err.message.slice(0, 200) : 'erro desconhecido'}`,
+      );
+    }
+
+    // Re-normaliza o conjunto completo após esta rodada, preservando deduplicação
+    // entre todos os candidatos coletados (rodadas anteriores + esta).
+    normalized = deduplicateCandidates(
+      rawCollected.map((r) => normalizeAndScoreCandidate(r, startingCriteria, searchId, executedAtIso)),
+    );
+    counts = summarizeCandidatesCounts(normalized);
+
+    // Se já atingiu a meta, interrompe o loop
+    if (counts.valid >= startingCriteria.minSamples) {
+      break;
+    }
+  }
+
+  // Registra o número de rodadas de ampliação no campo de ajustes, se aplicável
+  if (expansionRounds > 0) {
+    if (counts.valid >= startingCriteria.minSamples) {
       adjustmentsApplied.push(
-        `Próxima ampliação sugerida (${radiusPlan.rationale}): ${steps[0].adjustmentLabel}`,
+        `Ampliação progressiva completada em ${expansionRounds} rodada(ens) — meta de ${startingCriteria.minSamples} amostra(s) válida(s) atingida.`,
+      );
+    } else {
+      adjustmentsApplied.push(
+        `Ampliação progressiva encerrada após ${expansionRounds} rodada(ens) — fontes esgotadas ou limite máximo atingido. Validas: ${counts.valid} de ${startingCriteria.minSamples}.`,
       );
     }
   }
