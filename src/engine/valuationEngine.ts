@@ -350,10 +350,39 @@ export function isDemoMarketSample(sample: Pick<MarketSample, 'isDemo' | 'source
   return sample.isDemo === true || String(sample.source || '').trim().toUpperCase().startsWith('[DEMO]');
 }
 
+/**
+ * Fail-closed evidence gate: non-demo samples must originate from a reviewed market
+ * candidate and retain its immutable source snapshot and explicit area classification.
+ * PostgreSQL independently enforces the reviewer decision and snapshot equality.
+ */
+export function assertApprovedMarketSampleProvenance(samples: MarketSample[]): void {
+  const invalid = samples.filter((sample) =>
+    !isDemoMarketSample(sample) &&
+    !sample.excluded &&
+    sample.totalPrice > 0 &&
+    sample.area > 0 &&
+    (
+      !sample.sourceCandidateId ||
+      !/^[a-f0-9]{64}$/i.test(String(sample.snapshotSha256 || '')) ||
+      !sample.sourceSnapshot ||
+      typeof sample.sourceSnapshot !== 'object' ||
+      !sample.areaType ||
+      sample.areaType === 'nao_identificada'
+    ),
+  );
+  if (invalid.length > 0) {
+    const codes = invalid.slice(0, 8).map((sample) => sample.code).join(', ');
+    throw new Error(
+      `Cálculo bloqueado: ${invalid.length} amostra(s) sem candidato aprovado, tipo de área e snapshot SHA-256 verificável (${codes}). Revise e incorpore as evidências pela pesquisa de mercado.`,
+    );
+  }
+}
+
 export function runFactorHomogenization(
   samples: MarketSample[],
   subjectArea: number,
 ): ComparativeDirectResult {
+  assertApprovedMarketSampleProvenance(samples);
   const warnings: string[] = [];
   const demoSamplesCount = samples.filter(isDemoMarketSample).length;
   const active = samples.filter((s) => !isDemoMarketSample(s) && !s.excluded && s.totalPrice > 0 && s.area > 0);
@@ -608,6 +637,7 @@ export function runMultipleLinearRegression(
   samples: MarketSample[],
   subject: RegressionSubjectInput,
 ): ComparativeDirectResult {
+  assertApprovedMarketSampleProvenance(samples);
   const warnings: string[] = [];
   const demoSamplesCount = samples.filter(isDemoMarketSample).length;
   const active = samples.filter((s) => !isDemoMarketSample(s) && !s.excluded && s.totalPrice > 0 && s.area > 0);
