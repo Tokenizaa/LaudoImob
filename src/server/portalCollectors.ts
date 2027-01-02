@@ -642,6 +642,50 @@ const CHAVES_ENRICHMENT_FIELDS = [
   'propertyTax', 'propertyTaxPeriod', 'advertiserReference', 'advertiserId', 'images', 'amenities',
 ] as const;
 
+const CHAVES_PAGE_FIELD_PATHS: Record<string, string> = {
+  title: 'JSON-LD.name / og:title',
+  description: 'JSON-LD.description / og:description',
+  totalPrice: 'JSON-LD.offers.price',
+  area: 'JSON-LD.floorSize / itemOffered.floorSize / additionalProperty.value',
+  areaType: 'JSON-LD.additionalProperty.name',
+  address: 'JSON-LD.address.streetAddress',
+  street: 'JSON-LD.address.streetAddress',
+  streetNumber: 'JSON-LD.address.streetAddress',
+  postalCode: 'JSON-LD.address.postalCode / HTML postal-code field',
+  neighborhood: 'JSON-LD.address.addressNeighborhood / addressSuburb',
+  city: 'JSON-LD.address.addressLocality / containedInPlace.name',
+  state: 'JSON-LD.address.addressRegion',
+  latitude: 'JSON-LD.geo.latitude',
+  longitude: 'JSON-LD.geo.longitude',
+  bedrooms: 'JSON-LD.numberOfBedrooms / numberOfRooms',
+  bathrooms: 'JSON-LD.numberOfBathroomsTotal / numberOfFullBathrooms',
+  parkingSpaces: 'JSON-LD.numberOfParkingSpaces / HTML garage field',
+  ageYears: 'HTML age/building-age field',
+  standard: 'HTML constructive-standard field',
+  conservation: 'HTML conservation-condition field',
+  publishedAt: 'JSON-LD.datePosted / datePublished / dateCreated',
+  condominiumFee: 'HTML condominium-fee field',
+  propertyTax: 'HTML property-tax field',
+  propertyTaxPeriod: 'HTML property-tax-period field',
+  advertiserReference: 'HTML advertiser-reference field',
+  advertiserId: 'HTML advertiser-id field',
+  images: 'JSON-LD.image / og:image / img[src]',
+  amenities: 'JSON-LD.amenityFeature',
+};
+
+const CHAVES_SEARCH_FIELD_PATHS: Record<string, string> = {
+  title: 'search response heading',
+  totalPrice: 'search response: Preço',
+  area: 'search response: Características',
+  areaType: 'search response: título + Características (explicit label only)',
+  neighborhood: 'search response: Local',
+  city: 'search response: Local',
+  state: 'search response: Local',
+  bedrooms: 'search response: Características',
+  bathrooms: 'search response: Características',
+  parkingSpaces: 'search response: Características',
+};
+
 function hasEvidenceValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '';
 }
@@ -666,7 +710,7 @@ export function mergeChavesNaMaoIndividualEvidence(
       (merged as unknown as Record<string, unknown>)[field] = detailValue;
       fieldEvidence[field] = {
         source: 'individual_page',
-        path: 'JSON-LD/metadados da página individual',
+        path: CHAVES_PAGE_FIELD_PATHS[field] || 'HTML/JSON-LD da página individual',
         observedAt,
         status: 'conflict',
         value: detailValue,
@@ -686,7 +730,7 @@ export function mergeChavesNaMaoIndividualEvidence(
     } else if (hasEvidenceValue(searchValue)) {
       fieldEvidence[field] = {
         source: 'search_endpoint',
-        path: 'Chaves na Mão /.well-known/search',
+        path: CHAVES_SEARCH_FIELD_PATHS[field] || 'Chaves na Mão /.well-known/search: campo ausente no payload',
         observedAt,
         status: 'observed',
         value: searchValue,
