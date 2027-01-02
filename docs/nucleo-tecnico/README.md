@@ -2,7 +2,7 @@
 
 > Documento de referência permanente para arquitetura, implementação, auditoria e evolução dos seis módulos técnicos do produto.
 
-- **Status:** Fase 1 concluída tecnicamente; Módulo 2 executado no código, Supabase e CI; Módulo 3 em execução: 3.0 concluída e 3.1 parcialmente implementada (motor comparativo 2.1.0, estudos de fatores versionados, faixa de semelhança documentada, Chauvenet v1.0.0 opcional com hipótese de normalidade explícita, estatística/valor crítico iterativos e decisões profissionais no snapshot); ainda aguarda confirmação da fonte ABNT primária/licenciada, CI da revisão atual, dados reais e execução autenticada ponta a ponta; 3.2 e ondas seguintes permanecem abertas; Módulos 4–5 aguardam execução.
+- **Status:** Fase 1 historicamente encerrada; regularização da arquitetura Supabase PGVector em andamento (extensão, colunas tipadas, índices, RPCs e integração do worker/retrieval aplicados; backfill e homologação pendentes); Módulo 2 executado no código, Supabase e CI; Módulo 3 em execução: 3.0 concluída e 3.1 parcialmente implementada (motor comparativo 2.1.0, estudos de fatores versionados, faixa de semelhança documentada, Chauvenet v1.0.0 opcional com hipótese de normalidade explícita, estatística/valor crítico iterativos e decisões profissionais no snapshot); ainda aguarda confirmação da fonte ABNT primária/licenciada, CI da revisão atual, dados reais e execução autenticada ponta a ponta; 3.2 e ondas seguintes permanecem abertas; Módulos 4–5 aguardam execução.
 - **Repositório:** `Tokenizaa/LaudoImob`
 - **Escopo:** seis módulos integrados, com IA como camada transversal de assistência.
 - **Documento-mãe complementar:** [Núcleo Técnico Determinístico](../NUCLEO_TECNICO_DETERMINISTICO.md)
@@ -143,3 +143,10 @@ A implementação está presente no código da `main`, mas migration aplicada, C
 A quantidade de comparáveis não é limitada a 3–10 nem tem default universal 5. A meta é definida pelo operador; a pesquisa continua até atingi-la ou registrar esgotamento das fontes permitidas. Ver [ADR-0004](../adr/ADR-0004-meta-de-pesquisa-definida-pelo-operador.md) e o [aditivo ao plano de fechamento](../PLANO_FECHAMENTO_INTEGRACAO_PESQUISA_2027-01-01.md).
 
 A partir deste marco, [Governança](../GOVERNANCA.md), [Estado atual auditado](../ESTADO_ATUAL_2027-01-01.md) e [Registro de ADRs](../adr/README.md) são as referências obrigatórias para mudanças. Este documento continua sendo a especificação do núcleo e dos limites dos seis módulos; não substitui o registro operacional de estado.
+
+
+---
+
+## Atualização da Biblioteca de Conhecimento — 2027-01-02
+
+A arquitetura semântica foi reconciliada para Supabase PGVector no projeto oficial `feokrnmcqfgumlhqdaov`. A extensão `vector` (0.8.2), colunas `embedding_vector vector(384)`, índices HNSW e RPCs técnicas/jurídicas foram instalados. Código de indexação, worker e recuperação foi atualizado para o modelo canônico `intfloat/multilingual-e5-small`. O backfill dos fragmentos existentes e os testes operacionais ainda precisam ser concluídos; até isso ocorrer, a regularização da Fase 1 não deve ser declarada homologada.
