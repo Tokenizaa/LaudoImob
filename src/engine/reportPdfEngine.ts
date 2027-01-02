@@ -31,6 +31,8 @@ export interface PdfBuildPayload {
   findings: InspectionFinding[];
   photos: JobPhoto[];
   documents?: PropertyDocument[];
+  templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
+  issued?: boolean;
 }
 
 function stablePdfFileId(seed: string): string {
@@ -46,6 +48,23 @@ function stablePdfFileId(seed: string): string {
 
 export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Promise<jsPDF> {
   const { organization, job, report, client, property, samples, calculations, findings, photos, documents = [] } = payload;
+  if (payload.issued) {
+    if (report.status !== 'emitido' && report.status !== 'retificado') {
+      throw new Error('PDF oficial bloqueado: o laudo ainda não possui versão emitida ou retificada.');
+    }
+    const readiness = validateReportReadinessForEmission({
+      property, samples, calculations, hasSavedCalculation: calculations.length > 0,
+      valuationMethod: job.valuationMethod, modality: job.modality,
+      findingsCount: findings.length, photoCount: photos.length,
+      sections: (report.sections ?? []).map((section) => ({ id: section.id, title: section.title, content: section.content })),
+      templateSections: payload.templateSections,
+      referenceDate: job.referenceDate, clientName: client?.name,
+      objective: job.objective, purpose: job.purpose,
+      responsibleName: report.responsibleName, responsibleCouncil: report.responsibleCouncil,
+      artRrtNumber: report.artRrtNumber ?? job.artRrtNumber,
+    });
+    if (!readiness.ready) throw new Error(`PDF oficial bloqueado: ${readiness.blockers.join(' ')}`);
+  }
   // Demonstration records must never enter a real issued valuation report.
   const reportSamples = samples.filter((sample) => !sample.isDemo);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -585,14 +604,14 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
     );
     doc.text(`Página ${i} de ${totalPages}`, pageWidth - margin, pageHeight - 9, { align: 'right' });
 
-    if (report.status === 'rascunho' || report.status === 'em_revisao') {
+    if (!payload.issued || report.status === 'rascunho' || report.status === 'em_revisao') {
       doc.setTextColor(226, 232, 240);
-      doc.setFontSize(46);
+      doc.setFontSize(42);
       doc.setFont('helvetica', 'bold');
-      doc.text(report.status === 'rascunho' ? 'RASCUNHO' : 'EM REVISÃO', pageWidth / 2, pageHeight / 2, {
-        align: 'center',
-        angle: 35,
-      });
+      const watermark = payload.issued
+        ? (report.status === 'rascunho' ? 'RASCUNHO' : 'EM REVISÃO')
+        : 'MINUTA — NÃO EMITIDO';
+      doc.text(watermark, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 35 });
     }
   }
 
