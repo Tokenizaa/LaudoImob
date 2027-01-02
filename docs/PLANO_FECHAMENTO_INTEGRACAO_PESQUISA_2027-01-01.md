@@ -1,0 +1,164 @@
+# Plano de fechamento da integração de pesquisa de mercado
+
+**Projeto:** LaudoImob  
+**Branch canônica:** `main`  
+**Data de abertura:** 2027-01-01  
+**Escopo:** integração de fontes, coleta, evidências, persistência, revisão e liberação para cálculo.  
+**Regra operacional:** durante a execução deste plano não iniciar pesquisa imobiliária real, não coletar anúncios reais e não promover dados sintéticos ou de teste para `market_samples`.
+
+## Objetivo e critério de conclusão
+
+Fechar uma única cadeia oficial de pesquisa, auditável e reproduzível, em que cada candidato tenha fonte autorizada, origem rastreável, snapshot imutável, campos com proveniência, validação determinística e decisão profissional explícita. O cálculo só poderá consumir amostras criadas a partir de candidatos oficiais aprovados.
+
+A conclusão não será declarada por compilação isolada. Exige testes automatizados, validação de persistência, CI verde, deploy da `main` e verificação de saúde. Até todos os critérios críticos serem aprovados, a pesquisa/cálculo de produção permanece bloqueada.
+
+## Princípios obrigatórios
+
+1. Não inferir silenciosamente dados ausentes nem converter área total em útil/privativa/construída.
+2. Não misturar anúncio, transação confirmada, cadastro imobiliário, estatística agregada, referência territorial e documento fornecido.
+3. IBGE Localidades é validação territorial; estatísticas do IBGE são outra integração e não são amostras imobiliárias.
+4. Dados.gov/CKAN fornece conjuntos e recursos; metadados de datasets não são candidatos nem amostras.
+5. Somente fontes explicitamente registradas, autorizadas e habilitadas podem ser consultadas.
+6. Não contornar CAPTCHA, login, paywall, robots ou mecanismos anti-bot. Fonte bloqueada permanece inativa.
+7. Cada campo extraído deve preservar valor original, valor normalizado, fonte/caminho, data, confiança/estado de validação e limitações.
+8. Amostras aprovadas devem apontar para candidato oficial, snapshot/hash e decisão de revisor. Nenhum caminho genérico de importação pode contornar isso.
+9. A pesquisa deve persistir pelo backend e ser idempotente; o navegador não é responsável por concluir a gravação.
+10. A meta configurável de 3–10 representa candidatos válidos para revisão, nunca uma quantidade garantida de amostras aprovadas.
+
+---
+
+# Etapa 1 — Integridade do fluxo e barreiras de cálculo
+
+**Resultado esperado:** um único fluxo oficial do endpoint à persistência, com evidência obrigatória e bloqueio de entradas não aprovadas.
+
+### 1.1 Unificar endpoint e pipeline de evidências
+- Fazer o endpoint oficial chamar o pipeline que anexa snapshot de evidência, hash SHA-256 e metadados de proveniência.
+- Eliminar caminhos paralelos que retornem candidatos sem evidência equivalente.
+- Manter a mesma implementação para interface e chamadas conversacionais.
+- Critério: teste de contrato comprova que todo candidato persistível possui snapshot, hash, fonte e instante de coleta; falha fechada se faltar qualquer elemento obrigatório.
+
+### 1.2 Persistência transacional no backend
+- Criar/ajustar serviço server-side para abrir a execução, persistir candidatos e observações e finalizar estado/contagens.
+- Usar idempotência por execução e canonical URL, respeitando organização, trabalho e imóvel.
+- O navegador apenas acompanha o estado; não é responsável por salvar resultados.
+- Critério: simular desconexão do navegador após a coleta e comprovar que execução, candidatos e snapshots permanecem no banco; repetir requisição não duplica dados.
+
+### 1.3 Aprovação obrigatória antes de market_samples
+- Centralizar criação de amostra em operação server-side que valida candidato, organização, trabalho, status aprovado, snapshot/hash e decisão de revisor.
+- Rejeitar amostras sem `sourceCandidateId`, candidato inexistente, pendente/rejeitado, snapshot ausente ou divergência de escopo.
+- Remover/fechar caminhos de gravação em lote que aceitem amostras livres sem vínculo aprovado.
+- Critério: testes negativos para todos os bypasses e teste positivo apenas para candidato aprovado.
+
+### 1.4 Barreira de procedência no motor determinístico
+- O motor deve validar a procedência independentemente da UI e do serviço de persistência.
+- Exigir vínculo candidato-amostra, snapshot/hash íntegro, decisão aprovada e consistência de organização/trabalho.
+- Bloquear cálculo se qualquer amostra ativa não satisfizer os requisitos; não apenas emitir warning.
+- Preservar regras de demonstração: dados `DEMO` nunca integram cálculo real.
+- Critério: testes provam que amostra manual, sem fonte, sem snapshot, demo, pendente ou de outra organização impede o cálculo.
+
+### 1.5 Corrigir catálogo e política de provedores
+- Fazer catálogo de fontes ser a única autoridade para seleção dos coletores.
+- Imovelweb com `blocked_without_bypass` não pode ser chamado pelo coletor genérico.
+- Impedir fallback para busca irrestrita na internet fora de provedores cadastrados e habilitados.
+- Critério: testes verificam que fonte desabilitada/bloqueada não é invocada e que nenhum domínio fora da allowlist entra como candidato.
+
+**Gate da Etapa 1:** nenhum cálculo real pode ser iniciado antes dos cinco itens aprovados.
+
+---
+
+# Etapa 2 — Fontes oficiais, interpretação e cobertura
+
+**Resultado esperado:** cada fonte tem adaptador explícito, contrato de dados, limitações e semântica verificável.
+
+### 2.1 Unificar Dados.gov em um adaptador oficial
+- Consolidar API REST autenticada e CKAN atrás de um único serviço de fonte, com configuração e telemetria coerentes.
+- API key somente no backend; não expor segredo ao browser/logs.
+- Separar descoberta de datasets, leitura de recursos, download e parsing em estados distintos.
+- Critério: testes com respostas simuladas comprovam descoberta, paginação, download, erro, timeout, licença e limites sem depender de pesquisa real.
+
+### 2.2 Separar catálogo de datasets de evidências imobiliárias
+- Criar contratos/tipos e persistência próprios para dataset, resource, licença, dicionário, cobertura geográfica/temporal e versão.
+- Dataset/resource nunca pode ser salvo como candidato individual nem como amostra.
+- Critério: validação de schema e testes garantem que metadados estatísticos/territoriais não são convertidos em observações de imóveis.
+
+### 2.3 Adaptadores de dicionário para ITBI
+- Cada dataset precisa de mapeamento versionado de colunas, unidades, códigos, datas e semântica de valores.
+- Distinguir preço declarado de valor venal, base tributária, valor de referência e demais campos.
+- Preservar registro original permitido, licença, hash, dataset/resource, linha/chave e transformações.
+- Não aceitar dataset sem dicionário validado.
+- Critério: fixtures por dataset e testes de contrato cobrem campos ausentes, moeda, área, datas, códigos municipais e ambiguidades sem inferência.
+
+### 2.4 Separar IBGE territorial de estatísticas oficiais
+- Manter IBGE Localidades apenas para código/nome/UF/município.
+- Criar adaptador separado para SIDRA/Censo ou outros produtos estatísticos oficiais, com período, unidade, agregação e geografia.
+- Indicadores agregados contextualizam mercado, mas não são amostras comparáveis.
+- Critério: testes demonstram que códigos territoriais e indicadores agregados não entram em `market_samples` nem no conjunto de comparáveis individuais.
+
+### 2.5 Completar enriquecimento individual do Chaves na Mão
+- Para cada resultado da busca, consultar a página individual somente quando permitido e dentro dos limites.
+- Enriquecer campos publicados: endereço, CEP, preço, áreas tipificadas, características, custos, anunciante, datas, coordenadas, imagens e descrição.
+- Guardar origem/caminho por campo, conflitos, indisponibilidade e ausência explicitamente.
+- Critério: fixtures HTML/JSON-LD representam variações reais de layout; nenhum campo não publicado é preenchido por inferência.
+
+**Gate da Etapa 2:** fonte só pode ser habilitada em produção quando adaptador, licença/acesso, contrato de extração, cobertura e testes estiverem documentados e aprovados.
+
+---
+
+# Etapa 3 — Qualidade, operação e aceite de produção
+
+**Resultado esperado:** pesquisa controlável, deduplicada, observável e comprovadamente segura para alimentar os cálculos.
+
+### 3.1 Consolidar deduplicação e identidade
+- Canonicalizar URLs e IDs externos por portal.
+- Detectar cross-posts e possíveis unidades duplicadas sem fundir registros apenas por semelhança de preço/área.
+- Manter relações de duplicidade e evidências da decisão.
+- Critério: fixtures de cross-post, URL repetida, mesmo endereço com unidades diferentes e anúncio relistado.
+
+### 3.2 Consolidar limites e execução de 3–10 candidatos
+- Persistir meta por trabalho técnico, inteiro entre 3 e 10, default 5.
+- Contabilizar candidatos válidos para revisão, não URLs, datasets, registros agregados ou duplicados.
+- Aplicar limites de páginas, requests, tempo, bytes, concorrência e orçamento por fonte.
+- Encerrar ao atingir meta ou esgotar fontes; nunca relaxar validação para atingir quantidade.
+- Critério: testes de limites, esgotamento, reexecução e meta não atingida.
+
+### 3.3 Histórico, snapshots e auditoria por fonte
+- Preservar snapshots append-only, hash, horário de coleta, data de referência, versão do parser, termos/licença, warnings e alterações.
+- Registrar proveniência por campo e decisões humanas imutáveis ou auditadas.
+- Critério: reproduzir a transformação de um candidato a partir do snapshot e identificar a versão do coletor.
+
+### 3.4 Testes integrados sem pesquisa real
+- Construir fixtures controladas para portais, IBGE, Dados.gov/CKAN, ITBI, indisponibilidade, bloqueio, duplicidade e payload malformado.
+- Testar fluxo API → coleta simulada → snapshot → persistência → revisão → aprovação → amostra → bloqueio/liberação do cálculo.
+- Garantir isolamento por organização/trabalho e RLS.
+- Critério: testes unitários, integração, E2E autenticado e regressão sem chamadas externas reais e sem dados de demonstração em tabelas produtivas.
+
+### 3.5 Liberação controlada e monitoramento
+- Confirmar CI, TypeScript, lint, testes, build e migrations.
+- Confirmar commit em `main`, deploy Vercel no mesmo SHA e health check.
+- Verificar logs, métricas por provedor, taxa de extração, falhas, latência, duplicidade e resultados vazios.
+- Ativar fontes individualmente após aceite; manter bloqueio de cálculo até os gates críticos.
+- Critério: checklist assinado com evidências e nenhum defeito crítico/alto aberto.
+
+**Gate final:** somente liberar a pesquisa e os cálculos de produção após os três gates, com evidência de CI/deploy e aceite de cada fonte.
+
+---
+
+## Ordem de execução e dependências
+
+1. Etapa 1 antes de qualquer promoção de candidatos ou cálculo.
+2. Etapa 2 em seguida; cada fonte é habilitada individualmente após homologação.
+3. Etapa 3 fecha qualidade, limites, histórico, E2E e deploy.
+4. Nenhuma etapa pode ser marcada como concluída apenas por alteração de código; exige testes e evidências.
+5. Se teste local, navegador autenticado ou operação de ambiente não puder ser executada neste ambiente, delegar somente essa parte ao agente local e retomar a auditoria aqui.
+
+## Estado inicial
+
+| Etapa | Estado |
+|---|---|
+| 1 — Integridade e barreiras | Não iniciada |
+| 2 — Fontes e interpretação | Não iniciada |
+| 3 — Qualidade e produção | Não iniciada |
+
+**Auditoria prévia:** identificou divergência entre catálogo e execução de provedores, caminho principal sem garantia de snapshot, persistência dependente do cliente e ausência de exigência universal de candidato aprovado para criação de amostras/cálculo. O banco consultado estava sem execuções/candidatos/amostras nas tabelas verificadas.
+
+**Proibição durante a execução:** não iniciar pesquisas reais, não chamar coletores externos para obter anúncios, não gravar amostras de teste em `market_samples` e não declarar produção homologada antes do gate final.
