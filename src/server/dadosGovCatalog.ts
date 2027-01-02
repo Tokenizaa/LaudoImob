@@ -247,7 +247,7 @@ function normalizeRestDataset(item: DadosGovDatasetListItem, detail?: DadosGovDa
     dataNature: classifyDatasetNature(title, description, tags),
     topicTags: tags,
     sourceUpdatedAt: dateOnly(item.ultimaAlteracaoMetadados || item.ultimaAtualizacaoDados),
-    metadata: { apiDetailUrl: `https://dados.gov.br/dados/api/publico/conjuntos-dados/${encodeURIComponent(id)}`, listItem: item, detail: detail || null },
+    metadata: { apiDetailUrl: `https://dados.gov.br/dados/api/publico/conjuntos-dados/${encodeURIComponent(id)}`, listItem: item, detail: detail || null, resourcesTruncated: rawResources.length > MAX_RESOURCES_PER_DATASET },
     resources,
   };
 }
@@ -338,7 +338,7 @@ function normalizeCkanDataset(raw: Record<string, unknown>, detail?: Record<stri
     dataNature: classifyDatasetNature(title, description, tags),
     topicTags: tags,
     sourceUpdatedAt: dateOnly(source.metadata_modified || source.revision_timestamp),
-    metadata: { apiDetailUrl: `https://dados.gov.br/api/3/action/package_show?id=${encodeURIComponent(id)}`, searchResult: raw, detail: detail || null },
+    metadata: { apiDetailUrl: `https://dados.gov.br/api/3/action/package_show?id=${encodeURIComponent(id)}`, searchResult: raw, detail: detail || null, resourcesTruncated: asArray(source.resources).length > MAX_RESOURCES_PER_DATASET },
     resources,
   };
 }
@@ -402,6 +402,12 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
   });
 
   const normalizedDatasets = [...datasets.values()].slice(0, MAX_DATASETS);
+  if (restItems.size > MAX_DATASETS || ckanItems.size > MAX_DATASETS) {
+    warnings.push(`Catálogo limitado aos primeiros ${MAX_DATASETS} datasets por execução; refinie os termos para ampliar a descoberta.`);
+  }
+  if (normalizedDatasets.some((dataset) => dataset.metadata.resourcesTruncated === true)) {
+    warnings.push(`Recursos limitados a ${MAX_RESOURCES_PER_DATASET} por dataset nesta execução.`);
+  }
   const persisted = await persistDadosGovCatalog(normalizedDatasets);
   if (!persisted.available && normalizedDatasets.length) {
     warnings.push('Catálogo descoberto, mas não persistido: Supabase service role não configurado neste ambiente.');
