@@ -1,6 +1,7 @@
 import type {
   MarketAreaType,
   MarketImage,
+  MarketFieldEvidence,
   MarketProviderExecutionResult,
   MarketSearchCriteria,
 } from '../types/domain.ts';
@@ -216,6 +217,7 @@ export function extractListingFromHtml(
   providerId: string,
   sourceName: string,
   criteria: MarketSearchCriteria,
+  options: { allowIncomplete?: boolean } = {},
 ): RawMarketListing | null {
   const objects = extractJsonLd(html);
   const candidate = firstObject(objects);
@@ -248,7 +250,8 @@ export function extractListingFromHtml(
   const areaValue = candidate.floorSize ?? offeredItem.floorSize ?? about.floorSize ?? areaProperty?.value;
   const area = parsePortalNumber(typeof areaValue === 'object' ? areaValue?.value : areaValue);
   const areaType = classifyAreaType(areaProperty?.name || (typeof areaValue === 'object' ? areaValue?.name : undefined));
-  if (!price || !area || (currency && currency !== 'BRL')) return null;
+  if ((!price || !area) && !options.allowIncomplete) return null;
+  if (currency && currency !== 'BRL') return null;
 
   const addressValue = candidate.address ?? offeredItem.address ?? about.address ?? {};
   // Separa logradouro/número do restante do endereço
@@ -632,6 +635,112 @@ export function parseChavesNaMaoSearchMarkdown(
   return listings;
 }
 
+const CHAVES_ENRICHMENT_FIELDS = [
+  'title', 'description', 'totalPrice', 'area', 'areaType', 'address', 'street', 'streetNumber',
+  'postalCode', 'neighborhood', 'city', 'state', 'latitude', 'longitude', 'bedrooms', 'bathrooms',
+  'parkingSpaces', 'ageYears', 'standard', 'conservation', 'publishedAt', 'condominiumFee',
+  'propertyTax', 'propertyTaxPeriod', 'advertiserReference', 'advertiserId', 'images', 'amenities',
+] as const;
+
+function hasEvidenceValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '';
+}
+
+function sameEvidenceValue(a: unknown, b: unknown): boolean {
+  if (typeof a === 'number' && typeof b === 'number') return Math.abs(a - b) < 0.000001;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Merges search snippet with the listing page while preserving every field conflict. */
+export function mergeChavesNaMaoIndividualEvidence(
+  searchListing: RawMarketListing,
+  pageListing: RawMarketListing | null,
+  observedAt = new Date().toISOString(),
+): RawMarketListing {
+  const merged: RawMarketListing = { ...searchListing };
+  const fieldEvidence: Record<string, MarketFieldEvidence> = {};
+  for (const field of CHAVES_ENRICHMENT_FIELDS) {
+    const searchValue = searchListing[field];
+    const detailValue = pageListing?.[field];
+    if (hasEvidenceValue(detailValue) && hasEvidenceValue(searchValue) && !sameEvidenceValue(searchValue, detailValue)) {
+      (merged as Record<string, unknown>)[field] = detailValue;
+      fieldEvidence[field] = {
+        source: 'individual_page',
+        path: 'JSON-LD/metadados da página individual',
+        observedAt,
+        status: 'conflict',
+        value: detailValue,
+        searchValue,
+        detailValue,
+      };
+    } else if (hasEvidenceValue(detailValue)) {
+      (merged as Record<string, unknown>)[field] = detailValue;
+      fieldEvidence[field] = {
+        source: 'individual_page',
+        path: 'JSON-LD/metadados da página individual',
+        observedAt,
+        status: 'observed',
+        value: detailValue,
+        ...(hasEvidenceValue(searchValue) ? { searchValue } : {}),
+      };
+    } else if (hasEvidenceValue(searchValue)) {
+      fieldEvidence[field] = {
+        source: 'search_endpoint',
+        path: 'Chaves na Mão /.well-known/search',
+        observedAt,
+        status: 'observed',
+        value: searchValue,
+        ...(pageListing ? { detailValue: undefined } : {}),
+      };
+    } else {
+      fieldEvidence[field] = {
+        source: 'individual_page',
+        path: 'JSON-LD/metadados da página individual',
+        observedAt,
+        status: 'missing',
+      };
+    }
+  }
+  const conflicts = Object.entries(fieldEvidence).filter(([, evidence]) => evidence.status === 'conflict').map(([field]) => field);
+  const limitations = [
+    searchListing.limitations,
+    pageListing ? pageListing.limitations : 'Página individual não enriquecida; os campos permanecem limitados ao endpoint de busca.',
+    conflicts.length ? `Conflito entre resultado de busca e página individual nos campos: ${conflicts.join(', ')}. Revisão humana obrigatória.` : '',
+  ].filter(Boolean).join(' ');
+  return { ...merged, fieldEvidence, limitations };
+}
+
+async function enrichChavesNaMaoListing(
+  searchListing: RawMarketListing,
+  criteria: MarketSearchCriteria,
+): Promise<RawMarketListing> {
+  const rawUrl = searchListing.listingUrl || '';
+  const url = safeUrl(rawUrl, ['chavesnamao.com.br']);
+  if (!url || !/\/id-\d+\/?$/i.test(url.pathname)) {
+    return mergeChavesNaMaoIndividualEvidence(searchListing, null);
+  }
+  if (!await robotsAllows(url)) return mergeChavesNaMaoIndividualEvidence(searchListing, null);
+  try {
+    let html: string;
+    try {
+      html = (await scrapeWithFirecrawl(url.toString())).html;
+    } catch {
+      html = await scrapeDirectFallback(url.toString());
+    }
+    const pageListing = extractListingFromHtml(
+      html,
+      url.toString(),
+      'chavesnamao',
+      'Chaves na Mão',
+      criteria,
+      { allowIncomplete: true },
+    );
+    return mergeChavesNaMaoIndividualEvidence(searchListing, pageListing);
+  } catch {
+    return mergeChavesNaMaoIndividualEvidence(searchListing, null);
+  }
+}
+
 async function collectChavesNaMaoSearch(
   criteria: MarketSearchCriteria,
 ): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
@@ -661,7 +770,17 @@ async function collectChavesNaMaoSearch(
     } finally {
       timeout.clear();
     }
-    const listings = parseChavesNaMaoSearchMarkdown(markdown, criteria);
+    const searchListings = parseChavesNaMaoSearchMarkdown(markdown, criteria).slice(0, MAX_LISTINGS_PER_PROVIDER);
+    const enrichment = await Promise.allSettled(searchListings.map((listing) => enrichChavesNaMaoListing(listing, criteria)));
+    const listings = enrichment.map((result, index) =>
+      result.status === 'fulfilled' ? result.value : mergeChavesNaMaoIndividualEvidence(searchListings[index], null),
+    );
+    const enrichedCount = listings.filter((listing) =>
+      Object.values(listing.fieldEvidence || {}).some((evidence) => evidence.source === 'individual_page' && evidence.status !== 'missing'),
+    ).length;
+    const conflictCount = listings.filter((listing) =>
+      Object.values(listing.fieldEvidence || {}).some((evidence) => evidence.status === 'conflict'),
+    ).length;
     return {
       listings,
       result: {
@@ -672,7 +791,7 @@ async function collectChavesNaMaoSearch(
         status: listings.length ? 'sucesso' : 'vazio',
         returnedCount: listings.length,
         elapsedMs: Date.now() - started,
-        message: 'Endpoint público documentado consultado; ' + listings.length + ' anúncio(s) com preço, área e município extraídos. ' + listings.filter((listing) => listing.areaType !== 'nao_identificada').length + ' têm tipo de área explicitamente identificado; os demais permanecem pendentes de confirmação.',
+        message: `Endpoint de busca consultado; ${listings.length} anúncio(s), ${enrichedCount} enriquecido(s) em página individual, ${conflictCount} com conflito(s) preservado(s). ${listings.filter((listing) => listing.areaType !== 'nao_identificada').length} têm tipo de área identificado; dados não publicados permanecem ausentes.`,
       },
     };
   } catch (error) {
