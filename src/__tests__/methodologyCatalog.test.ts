@@ -106,7 +106,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
   });
 
   it('uses the new active catalog without a legacy compatibility registry', () => {
-    expect(METHODOLOGY_CATALOG_VERSION).toBe('methodology-catalog/1.3.1');
+    expect(METHODOLOGY_CATALOG_VERSION).toBe('methodology-catalog/1.3.2');
     expect(METHODOLOGY_CATALOG.filter((item) => item.objective === 'identify_cost').map((item) => item.id)).toEqual([
       'comparacao_direta_custo',
       'quantificacao_custo',

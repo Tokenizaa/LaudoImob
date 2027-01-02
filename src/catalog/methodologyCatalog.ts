@@ -408,7 +408,11 @@ export const REQUIRED_PRIMARY_SOURCE_TARGETS: readonly RequiredPrimarySourceTarg
   { sourceId: 'abnt-nbr-14653-1', title: 'ABNT NBR 14653-1 — Avaliação de bens: procedimentos gerais', authority: 'primary_normative', status: 'not_loaded', note: 'Localizar edição vigente, confirmar licença e mapear itens aplicáveis.' },
   { sourceId: 'abnt-nbr-14653-2', title: 'ABNT NBR 14653-2 — Imóveis urbanos', authority: 'primary_normative', status: 'not_loaded', note: 'Localizar edição vigente, confirmar licença e mapear itens aplicáveis.' },
   { sourceId: 'abnt-nbr-14653-3', title: 'ABNT NBR 14653-3 — Imóveis rurais', authority: 'primary_normative', status: 'not_loaded', note: 'Localizar edição vigente, confirmar licença e mapear itens aplicáveis.' },
-  { sourceId: 'abnt-nbr-13752', title: 'ABNT NBR 13752 — Perícias de engenharia na construção civil', authority: 'primary_normative', status: 'not_loaded', note: 'Confirmar pertinência ao escopo de cada trabalho e edição vigente antes de vincular critérios.' },
+  { sourceId: 'abnt-nbr-14653-4', title: 'ABNT NBR 14653-4 — Empreendimentos', authority: 'primary_normative', status: 'not_loaded', note: 'Incluir somente quando a natureza do bem e a finalidade envolverem avaliação de empreendimentos.' },
+  { sourceId: 'abnt-nbr-14653-5', title: 'ABNT NBR 14653-5 — Máquinas, equipamentos, instalações e bens industriais', authority: 'primary_normative', status: 'not_loaded', note: 'Incluir somente quando o objeto envolver máquinas, equipamentos, instalações ou bens industriais.' },
+  { sourceId: 'abnt-nbr-14653-6', title: 'ABNT NBR 14653-6 — Recursos naturais e ambientais', authority: 'primary_normative', status: 'not_loaded', note: 'Incluir somente quando o objeto envolver recursos naturais ou ambientais.' },
+  { sourceId: 'abnt-nbr-14653-7', title: 'ABNT NBR 14653-7 — Patrimônios históricos e artísticos', authority: 'primary_normative', status: 'not_loaded', note: 'Incluir somente quando o objeto envolver patrimônio histórico ou artístico.' },
+  { sourceId: 'abnt-nbr-13752-2024', title: 'ABNT NBR 13752:2024 — Perícias de engenharia na construção civil', authority: 'primary_normative', status: 'not_loaded', note: 'Aplicar quando o escopo for perícia de engenharia na construção civil; confirmar texto licenciado e itens pertinentes.' },
 ];
 
 export interface CriterionApprovalValidation {
