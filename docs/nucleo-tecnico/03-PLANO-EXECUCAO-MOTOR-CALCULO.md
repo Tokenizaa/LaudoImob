@@ -23,9 +23,9 @@ Construir um único motor matemático ativo, versionado, explicável e reproduz�
 | 3.1 — Comparativo por fatores | Tratamento por fatores, estudos versionados, revisão profissional e validação das exclusões. | Fonte ABNT primária/licenciada, dados reais, validação independente e E2E autenticado. | Implementação parcial; pendências documentadas permanecem. |
 | 3.2 — Inferência estatística | OLS por QR, diagnósticos, significância, pressupostos, intervalos e extrapolação. | Referências independentes, comparação com software estatístico e revisão profissional. | Código e testes presentes; validação independente/homologação não declaradas. |
 | 3.3 — Evolutivo | Terreno, custos, componentes, depreciação e comercialização. | Casos independentes de referência, parcelas auditáveis, validação profissional e integração de persistência. | Implementação inicial nesta revisão; critérios de encerramento ainda não cumpridos. |
-| 3.4 — Involutivo | Aproveitamento eficiente e fluxo de caixa periódico. | Fluxos reconciliados, cenários e sensibilidade. | Não iniciada. |
-| 3.5 — Renda | Capitalização direta e FCD. | Casos independentes e reconciliação de taxas/períodos. | Não iniciada. |
-| 3.6 — Custo | Comparação direta e quantificação de custo. | Composições, fontes, unidades e memórias testadas. | Não iniciada. |
+| 3.4 — Involutivo | Motor residual descontado por fluxos explícitos, taxa/período e fontes identificadas. | Fluxos independentes reconciliados, cenários, sensibilidade, validação normativa e homologação profissional. | Núcleo aritmético inicial implementado; validação independente e normativa pendentes. |
+| 3.5 — Renda | Capitalização direta e FCD com renda líquida, taxa, períodos e valor terminal explícitos. | Casos independentes, reconciliação de taxas/períodos e validação normativa. | Núcleo aritmético inicial implementado; validação independente e normativa pendentes. |
+| 3.6 — Custo | Comparação direta de referências e quantificação de composições, custos indiretos e BDI explícitos. | Benchmarks independentes, compatibilidade de escopo/unidades, composições e validação normativa. | Núcleos aritméticos iniciais implementados; validação independente e normativa pendentes. |
 | 3.7 — Persistência e memória | Persistência única obrigatória, recuperação, imutabilidade, proveniência e reconstrução histórica. | Round-trip autenticado e reprodução de snapshot. | Contrato determinístico existente; integração completa pendente. |
 | 3.8 — Interface e revisão | Workspace operacional para executar, revisar e consultar cálculos. | Fluxos completos por papel e rastreabilidade visual. | Não iniciada. |
 | 3.9 — Quality Gate | Testes integrados, segurança, revisão profissional e aceite. | CI, E2E autenticado, evidência de emissão e checklist normativo. | Não iniciada. |
@@ -33,7 +33,19 @@ Construir um único motor matemático ativo, versionado, explicável e reproduz�
 ## Desmobilização do legado — execução obrigatória transversal\n\n- `runAuthorizedAgentTool` não executa métodos do motor legado; comparativo, OLS auxiliar e evolutivo são encaminhados exclusivamente aos novos serviços determinísticos, com entradas explícitas e persistência única. Métodos não integrados permanecem bloqueados.
 - Toda memória nova nasce `pending_review`; a aprovação profissional é registrada em `calculation_reviews`, livro append-only separado da memória imutável, e deve corresponder aos fingerprints atuais.
 - Emissão de laudo exige snapshot íntegro, revisão profissional aprovada e fingerprints coincidentes; para comparativo, as amostras, hashes, exclusões e aplicações de fatores devem continuar idênticas às utilizadas no cálculo.\n- `saveCalculation` falha explicitamente e não grava. Novas execuções devem usar `saveDeterministicCalculation`.\n- Registros antigos permanecem históricos e não podem ser reinterpretados como resultados do motor ativo.\n- Nenhum método ausente pode recorrer a implementação antiga; deve falhar fechado.\n- A remoção física dos módulos legados e a auditoria integral de referências são gates obrigatórios antes de declarar a desmobilização concluída.
-- A homologação local final deve validar round-trip Supabase, revisão, Quality Gate e emissão; não é substituída por CI.\n\n## Fase 3.3 — implementação inicial do evolutivo
+- A homologação local final deve validar round-trip Supabase, revisão, Quality Gate e emissão; não é substituída por CI.\n\n## Fases 3.4–3.6 — motores financeiros e de custo iniciais
+
+Arquivo: `src/engine/explicitFinancialEngines.ts`.
+
+- Involutivo: valor presente dos fluxos líquidos residuais por período, com receita, custos, remuneração do empreendedor e taxa de desconto explicitamente fornecidos.
+- Renda: capitalização direta da renda líquida e FCD com fluxos e valor terminal explicitamente fornecidos.
+- Custo: quantificação por serviços/quantidades/custos unitários, custos indiretos e BDI explícitos; comparação de referências com ajustes e tendência central declarados.
+- Todos os parâmetros exigem fontes identificadas; não há taxas, custos, BDI, períodos ou fatores padrão embutidos.
+- Resultados são memórias imutáveis `pending_review`; não afirmam conformidade automática com ABNT nem ficam liberados para emissão sem validação independente, revisão profissional e Quality Gate.
+
+**Limitações:** as implementações são núcleos aritméticos determinísticos para premissas explícitas, não matrizes normativas completas. Aplicabilidade, estrutura de fluxos, premissas econômicas, composição de custos e critérios de validação precisam de benchmark independente e revisão profissional antes de homologar cada método.
+
+## Fase 3.3 — implementação inicial do evolutivo
 
 Arquivo: `src/engine/evolutiveCalculationEngine.ts`.
 

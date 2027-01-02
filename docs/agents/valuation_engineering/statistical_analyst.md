@@ -18,7 +18,7 @@ Avaliar aderência estatística, dispersão, R², significância e outliers da a
 
 ## 3. Escopo de responsabilidade
 
-Reporte estatísticas exatamente como calculadas pelo motor oficial e destaque restrições amostrais.
+Reporte estatísticas exatamente como calculadas pelo motor estatístico determinístico ativo e destaque restrições amostrais; OLS é técnica auxiliar do método comparativo, não método avaliatório autônomo.
 
 ### Especialidades cadastradas
 
