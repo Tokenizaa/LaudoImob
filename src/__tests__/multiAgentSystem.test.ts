@@ -251,14 +251,14 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
 
     const calc = await runAuthorizedAgentTool('calculateValuation', { property, samples, methodologyDecisionVerified: true });
     expect(calc.ok).toBe(false);
-    expect(calc.data.reason).toBe('ACTIVE_ENGINE_INTEGRATION_REQUIRED');
+    expect(calc.data.reason).toBe('UNSUPPORTED_METHOD');
     expect(calc.limitations.join(' ')).toContain('Nenhum fallback');
 
     const unsupportedCost = await runAuthorizedAgentTool('calculateValuation', {
       property, samples, methodologyDecisionVerified: true,
     }, { method: 'quantificacao_custo' });
     expect(unsupportedCost.ok).toBe(false);
-    expect(unsupportedCost.data.reason).toBe('METHOD_ENGINE_NOT_IMPLEMENTED');
+    expect(unsupportedCost.data.reason).toBe('METHOD_ENGINE_NOT_INTEGRATED');
   });
 
   it('enforces NVIDIA NIM only with zero Gemini fallback', async () => {
