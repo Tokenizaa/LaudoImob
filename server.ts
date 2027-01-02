@@ -1354,6 +1354,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         uid: authCtx?.uid || '',
         role: authCtx?.role || '',
         accessToken: extractBearerToken(req.headers.authorization) || undefined,
+        email: authCtx?.email || '',
       });
       res.status(result.status).json(result.payload);
     } catch (error: unknown) {

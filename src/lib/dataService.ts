@@ -97,7 +97,8 @@ export interface DataExecutionContext { client: SupabaseClient; userId: string; 
 
 function dataClient(client?: SupabaseClient): SupabaseClient { return client ?? getSupabaseClient(); }
 
-async function requireUser(clientOverride?: SupabaseClient): Promise<{ id: string; email: string; displayName: string }> {
+async function requireUser(clientOverride?: SupabaseClient, identityOverride?: { id: string; email?: string; displayName?: string }): Promise<{ id: string; email: string; displayName: string }> {
+  if (identityOverride?.id) return { id: identityOverride.id, email: identityOverride.email ?? '', displayName: identityOverride.displayName ?? identityOverride.email ?? 'Profissional' };
   const client = dataClient(clientOverride);
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) {
@@ -1751,7 +1752,7 @@ export async function storeIssuedReportPdf(
   executionContext?: DataExecutionContext,
 ): Promise<string> {
   const client = dataClient(executionContext?.client);
-  const user = await requireUser(client);
+  const user = await requireUser(client, executionContext ? { id: executionContext.userId, email: executionContext.userEmail, displayName: executionContext.displayName } : undefined);
   const [versions, calculations] = await Promise.all([
     listReportVersions(orgId, jobId, reportId, client),
     listCalculations(orgId, jobId, client),

@@ -380,6 +380,7 @@ export interface AgentExecutionAuthContext {
   uid: string;
   role: string;
   accessToken?: string;
+  email?: string;
 }
 /**
  * Bloqueio de seguranca seguro: usado quando o cadastro operacional nao pode
@@ -839,7 +840,7 @@ export async function handleAgentsExecuteTask(
     explicitReviewDecision: ['approved','rejected','returned_for_correction'].includes(String(confirmations.reviewCalculationDecision)) ? confirmations.reviewCalculationDecision as 'approved' | 'rejected' | 'returned_for_correction' : undefined,
     explicitReviewReason: typeof confirmations.reviewCalculationReason === 'string' ? confirmations.reviewCalculationReason : undefined,
     reviewerIdentity,
-    executionContext: requestExecutionContext,
+    executionContext: requestExecutionContext ? { ...requestExecutionContext, userEmail: authCtx.email } : undefined,
     organization: authoritativeOrganization,
     client: clientSnapshot,
     templateSections: authoritativeTemplateSections,
