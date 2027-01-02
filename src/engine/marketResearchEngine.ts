@@ -347,8 +347,13 @@ export function normalizeAndScoreCandidate(
 
   score = Math.max(0, Math.min(100, score));
 
+  const evidenceConflicts = Object.entries(raw.fieldEvidence || {})
+    .filter(([, evidence]) => evidence.status === 'conflict')
+    .map(([field]) => field);
+  for (const field of evidenceConflicts) issues.push(`Conflito de proveniência no campo "${field}" entre resultado de busca e página individual.`);
+
   const isIncompatible = isIndividualComparable && !compat.compatible;
-  const isIncomplete = !isIndividualComparable || !totalPrice || !area || !raw.areaType || raw.areaType === 'nao_identificada';
+  const isIncomplete = !isIndividualComparable || !totalPrice || !area || !raw.areaType || raw.areaType === 'nao_identificada' || evidenceConflicts.length > 0;
   const reviewStatus: MarketListingCandidate['reviewStatus'] = isIncompatible
     ? 'descartado'
     : isIncomplete
@@ -603,6 +608,10 @@ export function candidateToMarketSampleInput(
   }
   if (!candidate.areaType || candidate.areaType === 'nao_identificada') {
     throw new Error('Confirme o tipo de área da referência antes de incorporá-la à amostra de mercado.');
+  }
+  const fieldConflicts = Object.entries(candidate.fieldEvidence || {}).filter(([, evidence]) => evidence.status === 'conflict');
+  if (fieldConflicts.length) {
+    throw new Error(`Resolva os conflitos de proveniência antes da incorporação: ${fieldConflicts.map(([field]) => field).join(', ')}.`);
   }
   const safeUrl = canonicalizeUrl(candidate.listingUrl);
   const collectedDate = (candidate.collectedAt || new Date().toISOString()).slice(0, 10);
