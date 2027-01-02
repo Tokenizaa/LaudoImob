@@ -28,7 +28,7 @@ export interface ItbiRecordInterpretation {
   dictionaryVersion: string;
   sourceRowKey?: string;
   sourceRowNumber?: number;
-  sourceRowSha256?: string;
+  canonicalRowSha256?: string;
   transactionDate?: string;
   declaredPrice?: number;
   taxBaseValue?: number;
@@ -231,7 +231,7 @@ export function parseItbiDelimitedResource(datasetKey: ItbiDatasetKey, content: 
   return parseDelimitedRows(content).map((row, index) => ({
     ...interpretItbiRecord(datasetKey, row),
     sourceRowNumber: index + 2,
-    sourceRowSha256: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
+    canonicalRowSha256: createHash('sha256').update(JSON.stringify(row)).digest('hex'),
   }));
 }
 
