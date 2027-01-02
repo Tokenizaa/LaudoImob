@@ -229,7 +229,7 @@ it('deve flexibilizar faixa de área e janela temporal na segunda etapa', () => 
   );
   expect(hasAreaFlex).toBe(true);
   const hasTimeFlex = steps.some(
-    (s) => s.criteria.maxAgeMonths > (criteria.maxAgeMonths ?? 12),
+    (s) => (s.criteria.maxAgeMonths ?? (criteria.maxAgeMonths ?? 12)) > (criteria.maxAgeMonths ?? 12),
   );
   expect(hasTimeFlex).toBe(true);
 });
@@ -252,7 +252,7 @@ it('deve aplicar expansão temporal (maxAgeMonths) nas etapas de relaxamento', (
   };
 
   const steps = buildRelaxationSteps(criteria);
-  const ageModified = steps.some((s) => s.criteria.maxAgeMonths > 12);
+  const ageModified = steps.some((s) => (s.criteria.maxAgeMonths ?? 12) > 12);
   expect(ageModified).toBe(true);
   const labelsWithTime = steps.filter((s) =>
     s.adjustmentLabel?.includes('janela temporal') || s.adjustmentLabel?.includes('24 meses'),
@@ -299,8 +299,12 @@ it('deve aplicar critérios cumulativamente: raio aumenta, área flexibiliza, te
   }
 
   expect(currentCriteria.radiusKm).toBeGreaterThan(initialCriteria.radiusKm);
-  expect(currentCriteria.minArea).toBeLessThan(initialCriteria.minArea);
-  expect(currentCriteria.maxArea).toBeGreaterThan(initialCriteria.maxArea);
+  const initialMinArea = initialCriteria.minArea ?? 0;
+  const initialMaxArea = initialCriteria.maxArea ?? 0;
+  expect(currentCriteria.minArea).toBeDefined();
+  expect(currentCriteria.maxArea).toBeDefined();
+  expect(currentCriteria.minArea ?? initialMinArea).toBeLessThan(initialMinArea);
+  expect(currentCriteria.maxArea ?? initialMaxArea).toBeGreaterThan(initialMaxArea);
   expect(appliedLabels.length).toBeGreaterThan(0);
 });
 
