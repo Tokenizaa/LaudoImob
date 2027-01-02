@@ -1353,6 +1353,7 @@ export async function createApp(options: CreateAppOptions = {}) {
         orgId: authCtx?.orgId || '',
         uid: authCtx?.uid || '',
         role: authCtx?.role || '',
+        accessToken: extractBearerToken(req.headers.authorization) || undefined,
       });
       res.status(result.status).json(result.payload);
     } catch (error: unknown) {

@@ -1,4 +1,4 @@
-import { getSupabaseAdminClient } from './supabaseAdmin.ts';
+import { createSupabaseUserClient, getSupabaseAdminClient } from './supabaseAdmin.ts';
 import { rowToCamel } from '../lib/dbMappers.ts';
 import { isLatestMethodologyDecisionInvalidated } from '../catalog/methodologyDecision.ts';
 import {
@@ -379,6 +379,7 @@ export interface AgentExecutionAuthContext {
   orgId: string;
   uid: string;
   role: string;
+  accessToken?: string;
 }
 /**
  * Bloqueio de seguranca seguro: usado quando o cadastro operacional nao pode
@@ -816,6 +817,7 @@ export async function handleAgentsExecuteTask(
     explicitReportIssuanceConfirmed: confirmations.issueReportVersion === true,
     explicitReportIssuanceReason: typeof confirmations.issueReportVersionReason === 'string' ? confirmations.issueReportVersionReason : undefined,
     explicitReportIssuanceStatus,
+    executionContext: authCtx.accessToken ? { client: createSupabaseUserClient(authCtx.accessToken), userId: authCtx.uid } : undefined,
     organization: authoritativeOrganization,
     client: clientSnapshot,
     templateSections: authoritativeTemplateSections,

@@ -60,6 +60,7 @@ export interface AgentToolContextSnapshot {
   explicitReportIssuanceConfirmed?: boolean;
   explicitReportIssuanceReason?: string;
   explicitReportIssuanceStatus?: 'emitido' | 'retificado';
+  executionContext?: DataExecutionContext;
 }
 
 export interface AgentToolExecutionResult {
@@ -460,7 +461,7 @@ export async function runAuthorizedAgentTool(
           premisesRationale: args.premisesRationale as string,
           referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
-        });
+        }, ctx.executionContext);
         return {
           toolId, ok: true,
           summary: `Cálculo ${requestedMethod} executado e persistido; valor estimado R$ ${execution.result.estimate?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; pendente de revisão profissional.`,
@@ -499,7 +500,7 @@ export async function runAuthorizedAgentTool(
           referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
           professionalConfirmation: true, predictorsRationale: args.predictorsRationale,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
-        });
+        }, ctx.executionContext);
         return {
           toolId, ok: true,
           summary: `Regressão OLS executada e persistida como tratamento estatístico do método comparativo; valor estimado R$ ${(execution.result.estimate! * args.subjectArea).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; pendente de revisão.`,
@@ -528,7 +529,7 @@ export async function runAuthorizedAgentTool(
         const execution = await executeEvolutiveCalculation({
           ...parsed, organizationId, jobId,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
-        });
+        }, ctx.executionContext);
         return {
           toolId, ok: true,
           summary: `Método evolutivo executado e persistido com valor estimado de R$ ${execution.result.estimatedTotalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; pendente de revisão profissional.`,
@@ -570,7 +571,7 @@ export async function runAuthorizedAgentTool(
           organizationId, jobId, factorStudyId, sampleIds, subjectArea, subjectAreaType: args.subjectAreaType as 'privativa' | 'util' | 'construida' | 'terreno', subjectRegionCode, referenceDate,
           professionalConfirmation: true, premisesRationale: args.premisesRationale as string,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
-        });
+        }, ctx.executionContext);
         return {
           toolId, ok: true,
           summary: `Comparativo por fatores executado e persistido. Valor estimado: R$ ${execution.result.estimateTotalValue?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`,
@@ -632,7 +633,7 @@ export async function runAuthorizedAgentTool(
         reviewerCouncil: typeof args.reviewerCouncil === 'string' ? args.reviewerCouncil : '',
         reviewerRegistration: typeof args.reviewerRegistration === 'string' ? args.reviewerRegistration : '',
         professionalConfirmation: true,
-      });
+      }, ctx.executionContext);
       return {
         toolId, ok: true,
         summary: 'Revisão profissional registrada e vinculada aos fingerprints da memória determinística.',
@@ -746,8 +747,9 @@ export async function runAuthorizedAgentTool(
         const documentId = await storeIssuedReportPdf(
           ctx.organizationId, ctx.job.id, ctx.property.id, ctx.report.id, versionNumber, pdfBlob,
           { issuedBy: 'responsible_professional_confirmation', professionalReason: reason },
+          ctx.executionContext,
         );
-        await finalizeIssuedReportPdf(ctx.organizationId, documentId, ctx.report.id, versionNumber);
+        await finalizeIssuedReportPdf(ctx.organizationId, documentId, ctx.report.id, versionNumber, ctx.executionContext);
         return {
           toolId, ok: true,
           summary: `Laudo ${nextStatus === 'emitido' ? 'emitido' : 'retificado'} na versão ${versionNumber}; PDF oficial armazenado e vinculado ao dossiê.`,
