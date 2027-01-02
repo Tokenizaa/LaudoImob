@@ -206,7 +206,7 @@ A composição é determinada por critérios aprovados e suas fontes, não por i
 - Fontes superadas podem fundamentar avaliações retrospectivas somente quando a data final de vigência estiver registrada e a data-base do trabalho estiver dentro do período aplicável; para datas posteriores, permanecem pendentes/bloqueadas.
 - Critérios legais podem ser utilizados isoladamente para análise jurídica ou combinados com critérios técnicos; nunca satisfazem o gate de fonte normativa técnica.
 - Ausência de critério normativo, fonte pendente, licença não liberada, conflito ou evidência insuficiente resulta em `insufficient_evidence` ou `blocked`. Não pode ser convertida em elegibilidade por reconhecimento de ressalva.
-- O banco deve repetir o gate no momento da persistência da decisão profissional. A camada de interface não é autoridade de segurança.
+- O banco deve repetir o gate no momento da persistência da decisão profissional. A migration `20270102144534_methodology_normative_source_historical_validity` também verifica a data-base e a vigência da fonte, admitindo fonte superada apenas em avaliação retrospectiva dentro do período documentado. A camada de interface não é autoridade de segurança.
 - Somente decisão profissional confirmada e compatível com a versão ativa pode chegar ao motor de cálculo.
 
 ### Referências institucionais identificadas
