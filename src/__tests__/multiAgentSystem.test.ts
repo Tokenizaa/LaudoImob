@@ -258,7 +258,7 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
       property, samples, methodologyDecisionVerified: true,
     }, { method: 'quantificacao_custo' });
     expect(unsupportedCost.ok).toBe(false);
-    expect(unsupportedCost.data.reason).toBe('METHOD_ENGINE_NOT_INTEGRATED');
+    expect(unsupportedCost.data.reason).toBe('EXPLICIT_FINANCIAL_INPUT_REQUIRED');
   });
 
   it('enforces NVIDIA NIM only with zero Gemini fallback', async () => {

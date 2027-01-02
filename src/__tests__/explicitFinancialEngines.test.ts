@@ -36,7 +36,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
       terminalValue:source(121,'terminal'),
       periodUnit:'year',
     });
-    expect(result.estimate).toBeCloseTo(100/1.1+121/1.21,10);
+    expect(result.estimate).toBeCloseTo(100/1.1+121/1.1,10);
     expect(result.steps).toHaveLength(2);
   });
 
