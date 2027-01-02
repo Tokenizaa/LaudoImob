@@ -546,7 +546,7 @@ export async function runAuthorizedAgentTool(
           ? args.referenceDate
           : ctx.job?.referenceDate ?? '';
         if (!organizationId || !jobId || !factorStudyId || sampleIds.length < 3
-          || !Number.isFinite(subjectArea) || !subjectRegionCode || !/^\\d{4}-\\d{2}-\\d{2}$/.test(referenceDate)) {
+          || !Number.isFinite(subjectArea) || typeof args.subjectAreaType !== 'string' || !subjectRegionCode || !/^\\d{4}-\\d{2}-\\d{2}$/.test(referenceDate)) {
           return {
             toolId, ok: false,
             summary: 'Comparativo não executado: informe estudo de fatores confirmado, ao menos três amostras selecionadas, área adotada, código regional IBGE e data de referência.',
@@ -556,7 +556,7 @@ export async function runAuthorizedAgentTool(
           };
         }
         const execution = await executeComparativeFactorCalculation({
-          organizationId, jobId, factorStudyId, sampleIds, subjectArea, subjectRegionCode, referenceDate,
+          organizationId, jobId, factorStudyId, sampleIds, subjectArea, subjectAreaType: args.subjectAreaType as 'privativa' | 'util' | 'construida' | 'terreno', subjectRegionCode, referenceDate,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
         });
         return {

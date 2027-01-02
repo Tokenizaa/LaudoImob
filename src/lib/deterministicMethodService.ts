@@ -184,9 +184,12 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
   if (!job?.propertyId || job.referenceDate !== input.referenceDate) throw new Error('Trabalho sem imóvel ou data de referência divergente.');
   const property = properties.find((item) => item.id === job.propertyId);
   if (!property || property.isDemo) throw new Error('Regressão exige imóvel real vinculado ao trabalho.');
+  if (property.category === 'rural') throw new Error('Regressão rural bloqueada até o contrato explicitar a unidade de área (m²/ha).');
+  const propertyArea = input.subjectAreaType === 'privativa' ? property.privateArea : input.subjectAreaType === 'util' ? property.usefulArea : input.subjectAreaType === 'construida' ? property.builtArea : property.landArea;
+  if (!Number.isFinite(propertyArea) || Math.abs((propertyArea ?? 0) - input.subjectArea) > 1e-6) throw new Error('Área e tipo de área do paradigma devem corresponder ao cadastro do imóvel.');
   const selected = input.sampleIds.map((id) => {
     const sample = samples.find((item) => item.id === id);
-    if (!sample || isDemoSample(sample) || sample.excluded || !sample.snapshotSha256) {
+    if (!sample || isDemoSample(sample) || sample.excluded || !sample.snapshotSha256 || sample.areaType !== input.subjectAreaType) {
       throw new Error(`Amostra ${id} ausente, demonstrativa, excluída ou sem snapshot de origem íntegro.`);
     }
     return sample;
@@ -200,9 +203,17 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
   if (names.some((name) => !Number.isFinite(input.subjectPredictors[name]))) throw new Error('Variáveis do imóvel avaliando incompletas ou inválidas.');
   const observations = selected.map((sample, index) => ({
     id: sample.id, code: sample.code,
-    unitValue: sample.totalPrice / sample.area,
+    unitValue: sample.transactionType === 'oferta'
+      ? (() => {
+          if (!Number.isFinite(sample.factorOffer) || (sample.factorOffer ?? 0) <= 0 || !sample.factorOfferJustification?.trim() || !sample.factorOfferSourceReferenceId?.trim()) throw new Error(`Oferta ${sample.code} exige fator de oferta, justificativa e fonte explícitos.`);
+          return sample.totalPrice / sample.area * sample.factorOffer;
+        })()
+      : (() => {
+          if (sample.factorOffer !== undefined && Math.abs(sample.factorOffer - 1) > 1e-9) throw new Error(`Transação ${sample.code} não pode receber fator de oferta diferente de 1,00.`);
+          return sample.totalPrice / sample.area;
+        })(),
     predictors: input.observations[index].predictors,
-    sourceReferenceIds: [`market-sample:${sample.id}`],
+    sourceReferenceIds: [`market-sample:${sample.id}`, ...(sample.transactionType === 'oferta' && sample.factorOfferSourceReferenceId ? [sample.factorOfferSourceReferenceId] : [])],
   }));
   const result = runStatisticalRegressionEngine({
     observations, subjectPredictors: input.subjectPredictors, confidenceLevel: input.confidenceLevel,
@@ -218,11 +229,11 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
   const references = [
     { id: `property:${property.id}`, kind: 'property' as const, sourceLabel: property.title, verificationStatus: 'declared' as const },
     { id: `methodology-decision:${decisionId}`, kind: 'methodology_decision' as const, sourceLabel: 'Decisão metodológica comparativa confirmada', verificationStatus: 'verified' as const },
-    ...selected.map((sample) => ({
+    ...selected.flatMap((sample) => [{
       id: `market-sample:${sample.id}`, kind: 'market_sample' as const,
       sha256: sample.snapshotSha256, sourceLabel: `${sample.code} — ${sample.source}`,
       verificationStatus: 'declared' as const, capturedAt: sample.collectionDate, unit: 'R$/m²',
-    })),
+    }, ...(sample.transactionType === 'oferta' && sample.factorOfferSourceReferenceId ? [{ id: sample.factorOfferSourceReferenceId, kind: 'parameter' as const, sourceLabel: `Fator de oferta ${sample.code}`, verificationStatus: 'declared' as const }] : [])]),
   ];
   const referenceIds = references.map((reference) => reference.id);
   const steps = [
@@ -250,7 +261,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
     modelVersion: STATISTICAL_ENGINE_VERSION, methodId: 'comparativo_direto',
     methodologyCatalogVersion: decision.catalog_version, referenceDate: input.referenceDate,
     input: {
-      observations, subjectPredictors: input.subjectPredictors, subjectArea: input.subjectArea,
+      observations, subjectPredictors: input.subjectPredictors, subjectArea: input.subjectArea, subjectAreaType: input.subjectAreaType,
       confidenceLevel: input.confidenceLevel, selectedSampleSnapshots: selected, propertySnapshot: property,
     },
     references, humanDecisions: [

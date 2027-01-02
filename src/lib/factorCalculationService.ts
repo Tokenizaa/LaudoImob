@@ -14,7 +14,7 @@ import {
   type CalculationSnapshot,
   type CalculationStep,
 } from '../engine/calculationCore.ts';
-import type { CalculationRecord, MarketSample } from '../types/domain.ts';
+import type { CalculationRecord, MarketSample, MarketAreaType } from '../types/domain.ts';
 import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodologyDecision.ts';
 import {
   listCalculations,
@@ -32,6 +32,7 @@ export interface ExecuteComparativeFactorCalculationInput {
   factorStudyId: string;
   sampleIds: string[];
   subjectArea: number;
+  subjectAreaType: Exclude<MarketAreaType, 'nao_identificada'>;
   subjectRegionCode: string;
   referenceDate: string;
   outlierCriterion?: FactorEngineInput['outlierCriterion'];
@@ -196,8 +197,9 @@ export async function getConfirmedFactorStudy(
   return study;
 }
 
-function requireSampleInput(sample: MarketSample, study: FactorStudyDefinition): FactorEngineInput['samples'][number] {
+function requireSampleInput(sample: MarketSample, study: FactorStudyDefinition, subjectAreaType: Exclude<MarketAreaType, 'nao_identificada'>): FactorEngineInput['samples'][number] {
   if (sample.factorStudyId !== study.id) throw new Error(`Amostra ${sample.code} não está vinculada ao estudo de fatores selecionado.`);
+  if (!sample.areaType || sample.areaType !== subjectAreaType || sample.areaType === 'nao_identificada') throw new Error(`Amostra ${sample.code} usa tipo de área diferente ou não identificado; áreas útil, privativa, construída e total não podem ser misturadas.`);
   if (!sample.transactionType || !sample.collectionDate || !sample.propertyCategory || !sample.propertyType || !sample.regionCode) {
     throw new Error(`Amostra ${sample.code} não possui natureza, data, tipologia ou região completos.`);
   }
@@ -248,6 +250,7 @@ export async function executeComparativeFactorCalculation(
 ): Promise<ExecuteComparativeFactorCalculationResult> {
   const userId = await authenticatedUserId();
   if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) throw new Error('Informe explicitamente a área adotada para o imóvel avaliando.');
+  if (!['privativa','util','construida','terreno'].includes(input.subjectAreaType)) throw new Error('Tipo de área adotada não suportado ou não identificado.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.referenceDate)) throw new Error('Informe uma data de referência ISO válida.');
   if (!input.subjectRegionCode.trim()) throw new Error('Código regional explícito do imóvel avaliando é obrigatório.');
   if (!Array.isArray(input.sampleIds) || input.sampleIds.length < 3 || new Set(input.sampleIds).size !== input.sampleIds.length) {
@@ -268,6 +271,12 @@ export async function executeComparativeFactorCalculation(
     throw new Error('O código regional informado deve corresponder ao código IBGE registrado no imóvel. Não será inferida região por nome de cidade.');
   }
   const study = await getConfirmedFactorStudy(input.organizationId, input.jobId, input.factorStudyId);
+  if (property.category === 'rural') throw new Error('Cálculo comparativo rural bloqueado: a unidade de área rural ainda não está explicitada no contrato ativo (m²/ha).');
+  const propertyArea = input.subjectAreaType === 'privativa' ? property.privateArea
+    : input.subjectAreaType === 'util' ? property.usefulArea
+    : input.subjectAreaType === 'construida' ? property.builtArea
+    : property.landArea;
+  if (!Number.isFinite(propertyArea) || Math.abs((propertyArea ?? 0) - input.subjectArea) > 1e-6) throw new Error('A área adotada deve corresponder ao campo de área do imóvel com o mesmo tipo declarado.');
   if (property.category !== study.propertyCategory || property.propertyType !== study.propertyType) {
     throw new Error('Tipologia do imóvel avaliando não corresponde ao campo de aplicação do estudo.');
   }
@@ -278,7 +287,7 @@ export async function executeComparativeFactorCalculation(
     if (isDemoSample(sample)) throw new Error(`Amostra de demonstração não pode integrar cálculo real: ${sample.code}`);
     return sample;
   });
-  const engineSamples = selected.map((sample) => requireSampleInput(sample, study));
+  const engineSamples = selected.map((sample) => requireSampleInput(sample, study, input.subjectAreaType));
   const subject = {
     area: input.subjectArea,
     propertyCategory: property.category,
@@ -403,6 +412,7 @@ export async function executeComparativeFactorCalculation(
   const calculationInputValues: CalculationStep['inputValues'] = [
     { name: 'sample_count', value: engineSamples.length, unit: 'amostras selecionadas' },
     { name: 'subject_area', value: input.subjectArea, unit: 'm²' },
+    { name: 'subject_area_type', value: input.subjectAreaType, unit: 'tipo de área' },
     ...engineSamples.flatMap((sample) => [
       { name: `${sample.code}.transaction_type`, value: sample.transactionType, unit: 'natureza' },
       { name: `${sample.code}.total_price`, value: sample.totalPrice, unit: 'BRL' },
@@ -442,6 +452,7 @@ export async function executeComparativeFactorCalculation(
       aggregationRule: study.aggregationRule,
       centralTendency: study.centralTendency,
       subjectArea: input.subjectArea,
+      subjectAreaType: input.subjectAreaType,
       subjectRegionCode: input.subjectRegionCode,
       sampleIds: input.sampleIds,
     },
