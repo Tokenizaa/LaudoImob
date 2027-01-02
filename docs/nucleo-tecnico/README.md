@@ -130,3 +130,16 @@ Cada fase deve terminar com evidências de execução, testes, limitações conh
 ## Estado atual
 
 A Fase 1 (Biblioteca de Conhecimento) foi encerrada tecnicamente. O Módulo 2 (Catálogo Metodológico) possui seis métodos, matriz determinística, persistência versionada, decisão profissional, integração com o cálculo e CI aprovada. A decisão profissional registra a ressalva quando não há fonte primária ABNT verificada; isso não declara conformidade normativa. O E2E autenticado permanece reservado à reconciliação local/localhost final. A Fase 3 está em execução: 3.0 concluída e 3.1 parcialmente implementada. A entrega transversal 3.P do Módulo 6 está parcialmente implementada: adaptador Chaves na Mão, snapshots, histórico append-only e controles Supabase; ainda sem coleta autenticada persistida, revisão profissional e prova integrada. A validação integrada final do comparativo permanece bloqueada até essas evidências. Consulte `03-PLANO-EXECUCAO-MOTOR-CALCULO.md` e `06-pesquisa-mercado-evidencias.md`.
+
+
+---
+
+## Atualização de estado e governança — 2027-01-01 22:55 (America/Sao_Paulo)
+
+O status resumido no início e na seção anterior é histórico e não deve ser usado isoladamente para determinar o estado atual da pesquisa. A auditoria de 01/01/2027 identificou novos commits na `main` entre aproximadamente 22h52 e 22h55 locais: persistência server-side, remoção da persistência autoritativa no browser, RPC transacional para incorporação, bloqueio de cálculo sem proveniência aprovada e recuperação de execuções após cold starts.
+
+A implementação está presente no código da `main`, mas migration aplicada, CI para o SHA atual, deploy correspondente e E2E autenticado ainda precisam de verificação específica. Portanto a Etapa 1 da integração de pesquisa continua em execução e o Módulo 6 não está homologado.
+
+A quantidade de comparáveis não é limitada a 3–10 nem tem default universal 5. A meta é definida pelo operador; a pesquisa continua até atingi-la ou registrar esgotamento das fontes permitidas. Ver [ADR-0004](../adr/ADR-0004-meta-de-pesquisa-definida-pelo-operador.md) e o [aditivo ao plano de fechamento](../PLANO_FECHAMENTO_INTEGRACAO_PESQUISA_2027-01-01.md).
+
+A partir deste marco, [Governança](../GOVERNANCA.md), [Estado atual auditado](../ESTADO_ATUAL_2027-01-01.md) e [Registro de ADRs](../adr/README.md) são as referências obrigatórias para mudanças. Este documento continua sendo a especificação do núcleo e dos limites dos seis módulos; não substitui o registro operacional de estado.
