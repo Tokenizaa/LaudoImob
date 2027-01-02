@@ -200,6 +200,51 @@ create trigger trg_require_current_calculation_snapshot_before_issue
   before insert or update of status on public.reports
   for each row execute function public.require_current_calculation_snapshot_before_issue();
 
+
+-- Only the registered responsible professional for this job may issue or rectify its report.
+create or replace function public.require_linked_responsible_professional_before_issue()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_job public.jobs;
+  v_professional public.professionals;
+begin
+  if new.status not in ('emitido', 'retificado') then return new; end if;
+  select * into v_job from public.jobs
+    where id = new.job_id and organization_id = new.organization_id;
+  if v_job.id is null or v_job.responsible_prof_id is null then
+    raise exception 'A emissão exige profissional responsável formalmente vinculado ao trabalho técnico.';
+  end if;
+  select * into v_professional from public.professionals
+    where id = v_job.responsible_prof_id
+      and organization_id = new.organization_id
+      and linked_user_id = auth.uid()
+      and deleted_at is null;
+  if v_professional.id is null then
+    raise exception 'Somente o profissional responsável vinculado à conta autenticada pode emitir ou retificar este laudo.';
+  end if;
+  if tg_table_name = 'report_versions' and new.issued_by is distinct from auth.uid() then
+    raise exception 'O emissor da versão deve corresponder ao profissional responsável autenticado.';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.require_linked_responsible_professional_before_issue() from public, anon, authenticated;
+
+drop trigger if exists trg_require_linked_responsible_professional_before_issue on public.report_versions;
+create trigger trg_require_linked_responsible_professional_before_issue
+  before insert or update of status on public.report_versions
+  for each row execute function public.require_linked_responsible_professional_before_issue();
+
+drop trigger if exists trg_require_linked_responsible_professional_before_issue on public.reports;
+create trigger trg_require_linked_responsible_professional_before_issue
+  before insert or update of status on public.reports
+  for each row execute function public.require_linked_responsible_professional_before_issue();
+
 -- Cost methods are supported by the active engine and the methodology catalog.
 alter table public.jobs drop constraint if exists jobs_valuation_method_check;
 alter table public.jobs add constraint jobs_valuation_method_check
