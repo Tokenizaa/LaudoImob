@@ -367,7 +367,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
       expect(requests.every((request) => (request.body?.location as Record<string, unknown>)?.country === 'BR')).toBe(true);
       const chavesRequest = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/.well-known/search'));
       expect(chavesRequest).toBeDefined();
-      expect(new URL(chavesRequest!).searchParams.get('q')).toContain('Porto Alegre');
+      expect(new URL(chavesRequest!).searchParams.get('q')).toContain('São Paulo');
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('playwright'))).toBe(false);
     } finally {
       vi.unstubAllGlobals();
