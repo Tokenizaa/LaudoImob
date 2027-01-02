@@ -11,11 +11,14 @@
  */
 
 import {
+  DEFAULT_NVIDIA_EMBED_MODEL,
+  embedTextsWithNvidia,
   retrieveGroundedEvidence,
   type RagInputRecord,
 } from './ragEngine.ts';
 import {
   searchKnowledgeLegalChunks,
+  searchKnowledgeLegalChunksByVector,
 } from './knowledgeLegalStore.ts';
 import {
   searchKnowledgeChunks,
@@ -42,6 +45,7 @@ function recordFromLegalChunk(chunk: {
   ordem: number;
   embedding?: number[] | null;
   embeddingModel?: string | null;
+  vectorSimilarity?: number;
   document: {
     id: string;
     titulo: string;
@@ -87,6 +91,7 @@ function recordFromLegalChunk(chunk: {
     isDemo: false,
     embeddingVector: Array.isArray(chunk.embedding) ? chunk.embedding : undefined,
     embeddingModel: chunk.embeddingModel ?? undefined,
+    vectorSimilarity: chunk.vectorSimilarity,
   };
 }
 
@@ -125,7 +130,7 @@ export async function searchLegalKnowledge(
 }> {
   const topK = Math.max(1, Math.min(30, input.topK ?? 10));
 
-  const chunks = await searchKnowledgeLegalChunks({
+  const lexicalChunks = await searchKnowledgeLegalChunks({
     query: input.query,
     categoria: input.categoria,
     tipoAto: input.tipoAto,
@@ -139,6 +144,51 @@ export async function searchLegalKnowledge(
     sourceId: input.sourceId,
     limit: 2000,
   });
+
+  const vectorWarnings: string[] = [];
+  let vectorChunks: Awaited<ReturnType<typeof searchKnowledgeLegalChunksByVector>> = [];
+  const embeddingApiKey = process.env.NVIDIA_API_KEY?.trim();
+  if (embeddingApiKey && embeddingApiKey.length > 10) {
+    try {
+      const queryEmbedding = await embedTextsWithNvidia({
+        texts: [input.query],
+        inputType: 'query',
+        apiKey: embeddingApiKey,
+        model: process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL,
+      });
+      if (queryEmbedding.vectors.length !== 1 || queryEmbedding.vectors[0]?.length !== 384) {
+        throw new Error('O provedor retornou embedding jurídico incompatível com PGVector (384 dimensões).');
+      }
+      vectorChunks = await searchKnowledgeLegalChunksByVector({
+        queryEmbedding: queryEmbedding.vectors[0],
+        limit: Math.max(50, topK * 10),
+        tipoAto: input.tipoAto,
+        juriscao: input.juriscao,
+        uf: input.uf,
+        tribunal: input.tribunal,
+        assuntoJuridico: input.assuntoJuridico,
+        ramoDireito: input.ramoDireito,
+        situacao: input.situacao,
+        textoConsolidado: input.textoConsolidado,
+        sourceId: input.sourceId,
+      });
+    } catch (error) {
+      vectorWarnings.push('Busca semântica PGVector jurídica indisponível nesta consulta; resultados lexicais foram preservados.');
+    }
+  }
+
+  type Candidate = (typeof lexicalChunks)[number] & { vectorSimilarity?: number };
+  const candidateMap = new Map<string, Candidate>();
+  for (const chunk of lexicalChunks) candidateMap.set(chunk.id, chunk as Candidate);
+  for (const chunk of vectorChunks) {
+    const existing = candidateMap.get(chunk.id);
+    candidateMap.set(chunk.id, {
+      ...(existing ?? chunk as unknown as Candidate),
+      vectorSimilarity: chunk.vectorSimilarity,
+      embeddingModel: chunk.embeddingModel ?? existing?.embeddingModel ?? undefined,
+    });
+  }
+  const chunks = [...candidateMap.values()];
 
   if (chunks.length === 0) {
     return {
@@ -216,7 +266,7 @@ export async function searchLegalKnowledge(
     totalConsidered: rag.totalConsidered,
     embeddingModel: rag.embeddingModel,
     rerankModel: rag.rerankModel,
-    warnings: rag.warnings,
+    warnings: [...vectorWarnings, ...rag.warnings],
   };
 }
 
