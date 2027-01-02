@@ -156,8 +156,8 @@ A conclusão não será declarada por compilação isolada. Exige testes automat
 
 | Etapa | Estado |
 |---|---|
-| 1 — Integridade e barreiras | Em execução — 1.1 já presente no endpoint; 1.5 corrigido e implantado; persistência server-side e gates de amostra/cálculo pendentes |
-| 2 — Fontes e interpretação | Não iniciada |
+| 1 — Integridade e barreiras | Implementação na main e migrations aplicadas; CI e E2E autenticado ainda pendentes |
+| 2 — Fontes e interpretação | Implementação na main e catálogo ITBI semeado; CI e validação autenticada/deploy ainda pendentes |
 | 3 — Qualidade e produção | Não iniciada |
 
 **Auditoria prévia (revalidada no HEAD `9bd51db`):** o endpoint principal já chama `executeNationalMarketSearch()`, que anexa `sourceSnapshot` e `snapshotSha256` à resposta. Isso corrige a ausência de snapshot no retorno, mas não comprova persistência no servidor. O endpoint ainda mantém estado em memória e não grava a execução/candidatos/observações no banco. Permanecem as lacunas de aprovação obrigatória antes de `market_samples` e de validação de procedência no motor. O catálogo declarava Imovelweb como bloqueado, mas o coletor ainda o incluía. Essa última divergência foi corrigida nesta rodada: Imovelweb saiu da lista de coletores ativos, o catálogo passou a `configured: false` e o teste de regressão foi atualizado. O banco consultado estava sem execuções/candidatos/amostras nas tabelas verificadas.
@@ -255,3 +255,71 @@ A implementação dos cinco itens está presente na branch main e as migrations 
 - Testes autenticados com servidor local ainda precisam validar pesquisa → persistência → leitura após cold start → revisão → incorporação → cálculo.
 
 **Estado:** implementação da Etapa 1 concluída; gate de homologação ainda aberto por CI e E2E autenticado. Nenhuma pesquisa imobiliária real foi iniciada. Etapas 2 e 3 continuam pendentes.
+---
+
+## Aditivo de execução — Etapa 2 (2027-01-02)
+
+**Estado de implementação:** os cinco itens da Etapa 2 foram implementados na branch `main`. A etapa ainda não deve ser declarada homologada até CI verde, deploy no mesmo SHA e validação autenticada do endpoint de catálogo. Nenhuma pesquisa imobiliária real foi executada.
+
+### 2.1 — Dados.gov REST + CKAN
+
+- Criado `src/server/dadosGovCatalog.ts`, serviço unificado para a API REST autenticada e CKAN público (`package_search`/`package_show`).
+- A API REST usa `DADOS_GOV_API_KEY` exclusivamente no backend; CKAN público não depende dessa chave.
+- Paginação limitada e concorrência limitada, detalhes separados, limite de datasets/recursos, timeout, validação HTTPS/DNS e download streaming com teto de 50 MiB.
+- Download e parsing têm estados separados; conteúdo baixado recebe SHA-256, status, data e erro. Parsing ITBI exige recurso previamente baixado e com hash.
+- Adicionado `GET /api/integrations/dados-gov/catalog`, protegido por autenticação e sem cache público.
+- Dataset e recurso nunca são convertidos em `RawMarketListing` ou `market_samples`.
+
+### 2.2 — Catálogo próprio e persistência
+
+- Criadas `market_data_datasets`, `market_data_resources` e `market_data_dictionary_versions`.
+- Persistidos metadados, publicador, licença, cobertura temporal/geográfica, tags, URLs, recursos, versões de dicionário, hashes e estados de processamento.
+- RLS habilitada; `authenticated` possui somente leitura e `service_role` realiza sincronização.
+- A sincronização preserva decisões de revisão e estados de download/parsing quando os metadados não mudam.
+- O catálogo é global e contém somente metadados públicos; não contém registros individuais de imóveis.
+
+### 2.3 — Dicionários ITBI versionados
+
+- Adaptador `porto_alegre_itbi`, versão `published-current`: `base_de_calculo` é tratado como base da guia, não como preço declarado. `data_pagamento` não é assumida como data do negócio.
+- Adaptador `belo_horizonte_itbi_reports`, versão `2025-01`: `Valor Declarado` separado de `Valor Base Cálculo`; `Área Construída Adquirida` e `Área Adquirida Unidades Somadas` não são assumidas como área integral de uma unidade.
+- Parser CSV vinculado ao dicionário selecionado; preserva campos de origem em memória, número da linha e hash canônico do registro.
+- Parsing grava somente resumo operacional; não grava linhas como candidatos nem amostras.
+- Ambos os adaptadores estão em modo contextual (`eligibleForComparable=false`) até que licença, semântica e área integral sejam comprovadas. Nenhum comparável ITBI é liberado.
+
+### 2.4 — IBGE territorial separado de estatísticas
+
+- IBGE Localidades permanece somente como referência territorial para código, nome, município e UF; sua natureza foi corrigida para `outra_referencia`.
+- Criado `src/server/ibgeOfficialData.ts` para SIDRA: metadados do agregado, períodos e valores por variável/localidade.
+- Cada observação SIDRA carrega agregado, variável, período, código municipal, nível geográfico N6, unidade quando publicada, nome do agregado/variável e URL de origem.
+- SIDRA é `estatistica_agregada`, possui `individualComparable=false` e não participa da geração de candidatos imobiliários.
+
+### 2.5 — Enriquecimento individual Chaves na Mão
+
+- O coletor consulta página individual de cada resultado elegível (até cinco por execução), respeitando robots, HTTPS, domínio permitido e timeout.
+- Campos de preço, área/tipo de área, endereço, CEP, características, custos, anunciante, datas, coordenadas, imagens e descrição recebem origem/caminho por campo.
+- Diferenças entre resultado de busca e página individual são preservadas como conflito; candidato fica incompleto e a incorporação é bloqueada.
+- O snapshot/hash inclui `fieldEvidence`; trigger PostgreSQL adicional impede incorporar amostra quando houver conflito não resolvido.
+- O fallback genérico de busca irrestrita na internet foi removido; demos usam os mesmos coletores de portais permitidos.
+
+### Evidência Supabase
+
+- Migrations remotas e nomes de arquivo reconciliados:
+  - `20270102021619_create_public_market_data_catalog`
+  - `20270102022340_version_itbi_dictionary_mapping_hashes`
+  - `20270102022826_seed_municipal_itbi_dictionary_catalog`
+  - `20270102023448_add_dataset_resource_processing_states`
+  - `20270102024007_block_conflicted_portal_field_evidence`
+- Catálogo municipal semeado: 2 datasets, 3 recursos e 2 versões de dicionário.
+- Ambos os dicionários estão `pending`; licença está `unknown`; `source_sha256` permanece nulo até download verificável do PDF; `mapping_sha256` é válido.
+- Recursos permanecem `not_started`/`not_started`; nenhum arquivo foi baixado ou processado nesta etapa.
+- Tabelas `property_research_runs`, `property_research_candidates`, `property_research_candidate_observations` e `market_samples` não receberam registros desta execução.
+
+### Gate e limitações
+
+- A etapa está implementada, mas não homologada até obter CI verde e deploy do SHA atual.
+- Testes com fixtures validam REST/CKAN, download com limites, dicionários ITBI, SIDRA, limites de fontes e enriquecimento/conflicto de página individual.
+- A integração autenticada ao endpoint `/api/integrations/dados-gov/catalog` e o teste de servidor local após cold start permanecem no gate de ambiente.
+- ITBI permanece contextual, não elegível para comparáveis; licenças ainda não foram aprovadas.
+- Não houve coleta de anúncios, download de recursos, pesquisa real ou promoção de amostras.
+
+**Status consolidado:** Etapa 1 — implementação concluída, homologação pendente; Etapa 2 — implementação concluída, homologação pendente; Etapa 3 — não iniciada.
