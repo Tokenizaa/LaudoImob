@@ -156,13 +156,12 @@ export function parseEvolutiveCalculationArguments(args: Record<string, unknown>
     };
   });
   if (parsed.some((row) => row === null)) return null;
-  if (args.professionalConfirmation !== true || typeof args.premisesRationale !== 'string' || args.premisesRationale.trim().length < 20
-    || typeof args.landValue !== 'number' || typeof args.landValueSourceRef !== 'string'
+  if (typeof args.landValue !== 'number' || typeof args.landValueSourceRef !== 'string'
     || typeof args.commercializationFactor !== 'number' || typeof args.commercializationSourceRef !== 'string'
     || typeof args.valuationArea !== 'number' || typeof args.valuationAreaUnit !== 'string'
     || typeof args.referenceDate !== 'string') return null;
   return {
-    professionalConfirmation: true, premisesRationale: args.premisesRationale as string,
+    professionalConfirmation: false, premisesRationale: '',
     landValue: args.landValue, landValueSourceRef: args.landValueSourceRef, components: parsed as EvolutiveCalculationInput['components'],
     commercializationFactor: args.commercializationFactor, commercializationSourceRef: args.commercializationSourceRef,
     valuationArea: args.valuationArea, valuationAreaUnit: args.valuationAreaUnit, referenceDate: args.referenceDate,

@@ -320,6 +320,7 @@ async function callExecuteTaskEndpoint(params: {
   task: AgentTaskRecord;
   agent: AgentRecord | undefined;
   context: AgentPropertyContextPayload;
+  confirmations?: Record<string, unknown>;
 }): Promise<{
   ok: boolean;
   summary: string;
@@ -374,6 +375,7 @@ async function callExecuteTaskEndpoint(params: {
           }
         : undefined,
       context: params.context,
+      ...(params.confirmations ? { confirmations: params.confirmations } : {}),
     }),
   });
   const data = await res.json();
@@ -922,6 +924,7 @@ export async function runProjectNextBatch(params: {
   orgId: string;
   projectId: string;
   propertyContext: AgentPropertyContextPayload;
+  confirmations?: Record<string, unknown>;
   maxConcurrency?: number;
   onProgress?: (message: string) => void;
 }): Promise<{
@@ -1019,6 +1022,7 @@ export async function runProjectNextBatch(params: {
           task: leased,
           agent: agentsMap.get(leased.agentId),
           context: params.propertyContext,
+          confirmations: params.confirmations,
         });
         const durationMs = Date.now() - t0;
 
