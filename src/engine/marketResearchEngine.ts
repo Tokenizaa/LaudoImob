@@ -1,6 +1,7 @@
 import type {
   MarketAreaType,
   MarketImage,
+  MarketFieldEvidence,
   MarketListingCandidate,
   MarketSample,
   MarketSearchCriteria,
@@ -41,6 +42,7 @@ export interface RawMarketListing {
   publishedAt?: string;
   isDemo?: boolean;
   images?: MarketImage[];
+  fieldEvidence?: Record<string, MarketFieldEvidence>;
   amenities?: string[];
   // Campos expandidos para compatibilidade com adaptadores de portais
   postalCode?: string;
@@ -407,6 +409,7 @@ export function normalizeAndScoreCandidate(
     publishedAt: raw.publishedAt,
     collectedAt: collectedAtIso,
     images: raw.images,
+    fieldEvidence: raw.fieldEvidence,
     comparabilityScore: score,
     validationIssues: issues,
     reviewStatus,
@@ -666,6 +669,7 @@ export function candidateToMarketSampleInput(
       publishedAt: candidate.publishedAt,
       collectedAt: candidate.collectedAt,
       images: candidate.images ?? [],
+      fieldEvidence: candidate.fieldEvidence ?? {},
       validationIssues: candidate.validationIssues ?? [],
       snapshotSha256: candidate.snapshotSha256,
     },
