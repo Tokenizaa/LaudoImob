@@ -751,8 +751,9 @@ export async function handleAgentsExecuteTask(
   const approvalRequired = Boolean(taskRaw.approvalRequired);
   const approvalActionType = sanitizeString(taskRaw.approvalActionType, 40) || undefined;
   const anyToolOk = toolResults.length === 0 || toolResults.some((r) => r.ok);
+  const successfulCalculation = toolResults.some((result) => result.toolId === 'calculateValuation' && result.ok);
   const hasCalcTool = toolsUsed.includes('calculateValuation');
-  const dataClassification: DataClassification = hasCalcTool ? 'resultado_calculado' : 'recomendacao_ia';
+  const dataClassification: DataClassification = successfulCalculation ? 'resultado_calculado' : 'recomendacao_ia';
 
   const memoryDrafts: AgentExecuteTaskResponse['memoryDrafts'] = [
     {
@@ -766,7 +767,7 @@ export async function handleAgentsExecuteTask(
 
   if (contextSnapshot.property?.id) {
     memoryDrafts.push({
-      layer: hasCalcTool ? 'avaliacao' : 'imovel',
+      layer: successfulCalculation ? 'avaliacao' : 'imovel',
       dataClassification,
       title: `Evidência ${agent.roleTitle} — ${contextSnapshot.property.code || contextSnapshot.property.title}`.slice(0, 200),
       content: finalSummary.slice(0, 2500),

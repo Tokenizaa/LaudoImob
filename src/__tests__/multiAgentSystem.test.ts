@@ -250,8 +250,9 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
     expect(blocked.data.reason).toBe('METHODOLOGY_DECISION_REQUIRED');
 
     const calc = await runAuthorizedAgentTool('calculateValuation', { property, samples, methodologyDecisionVerified: true });
-    expect(calc.ok).toBe(true);
-    expect(calc.sources).toContain('src/engine/valuationEngine.ts');
+    expect(calc.ok).toBe(false);
+    expect(calc.data.reason).toBe('ACTIVE_ENGINE_INTEGRATION_REQUIRED');
+    expect(calc.limitations.join(' ')).toContain('Nenhum fallback');
 
     const unsupportedCost = await runAuthorizedAgentTool('calculateValuation', {
       property, samples, methodologyDecisionVerified: true,

@@ -418,11 +418,32 @@ export async function runAuthorizedAgentTool(
     }
 
     case 'calculateValuation': {
+      const requestedMethod = typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null;
+      if (!ctx.methodologyDecisionVerified) {
+        return {
+          toolId,
+          ok: false,
+          summary: 'Cálculo bloqueado: não existe decisão metodológica profissional confirmada e vigente para este trabalho.',
+          data: { blocked: true, reason: 'METHODOLOGY_DECISION_REQUIRED', requestedMethod },
+          sources: ['src/catalog/methodologyDecision.ts'],
+          limitations: ['Confirme a decisão metodológica antes de qualquer execução. Nenhum cálculo ou gravação foi realizado.'],
+        };
+      }
+      if (requestedMethod === 'quantificacao_custo' || requestedMethod === 'comparacao_direta_custo') {
+        return {
+          toolId,
+          ok: false,
+          summary: 'Método ainda não implementado no motor determinístico ativo.',
+          data: { blocked: true, reason: 'METHOD_ENGINE_NOT_IMPLEMENTED', requestedMethod },
+          sources: ['src/engine/calculationCore.ts'],
+          limitations: ['Métodos ausentes não podem recorrer ao motor legado. Nenhum cálculo ou gravação foi realizado.'],
+        };
+      }
       return {
         toolId,
         ok: false,
-        summary: 'Cálculo bloqueado: o motor legado foi desativado. O método só poderá executar após integração comprovada ao núcleo determinístico exclusivo.',
-        data: { blocked: true, reason: 'ACTIVE_ENGINE_INTEGRATION_REQUIRED', requestedMethod: typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null },
+        summary: 'Cálculo bloqueado: a decisão metodológica foi confirmada, mas o executor exclusivo ainda não está integrado ao fluxo autenticado e à persistência.',
+        data: { blocked: true, reason: 'ACTIVE_ENGINE_INTEGRATION_REQUIRED', requestedMethod },
         sources: ['src/engine/calculationCore.ts'],
         limitations: ['Nenhum fallback para o legado é permitido. Nenhum cálculo ou gravação foi realizado.'],
       };
