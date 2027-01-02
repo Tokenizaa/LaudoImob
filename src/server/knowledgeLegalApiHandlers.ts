@@ -25,7 +25,6 @@ import {
   listLegalProcessingHistory,
   recordLegalProcessingHistory,
   setLegalSourceLastCollection,
-  updateLegalDocumentProcessing,
   updateKnowledgeLegalSource,
   upsertKnowledgeLegalDocument,
   type ListLegalDocumentFilters,
@@ -399,15 +398,9 @@ export async function handleLegalCrawlRun(
           tamanho_bytes: file.sizeBytes,
           mime_type: file.mimeType,
           condicoes_uso: src.licenca ?? undefined,
-          status_processamento: 'indexado',
         });
 
         const { chunksIndexed } = await indexLegalDocumentFile(file, src as any, executionId);
-        await updateLegalDocumentProcessing(document.id, {
-          status_processamento: 'indexado',
-          paginas: 0,
-          indexado_em: new Date().toISOString(),
-        });
         return { chunksIndexed };
       },
     );
