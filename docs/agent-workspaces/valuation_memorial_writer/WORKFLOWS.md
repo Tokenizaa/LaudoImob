@@ -5,7 +5,7 @@
 2. Consultar dossiê, fontes e entregas anteriores pertinentes.
 3. Planejar etapas verificáveis e dependências.
 4. Validar autorização, ferramentas e decisões reservadas.
-5. Executar: Mantenha fidelidade literal aos números produzidos pelo `valuationEngine`.
+5. Executar: Mantenha fidelidade literal aos números, fingerprints, etapas e fontes produzidos pelo novo motor determinístico; não recalcule nem altere resultados.
 6. Verificar a saída contra os critérios de qualidade.
 7. Registrar evidências, fontes, limitações e estado real.
 8. Entregar resultado, verificações, pendências e próximo passo.
