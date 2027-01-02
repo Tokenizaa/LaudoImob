@@ -241,6 +241,16 @@ export type ReferenceDataNature =
   | 'outra_referencia';
 
 /** Imagem de um anúncio imobiliário, capturada da galeria pública do portal de origem. */
+export interface MarketFieldEvidence {
+  source: 'search_endpoint' | 'individual_page';
+  path: string;
+  observedAt: string;
+  status: 'observed' | 'missing' | 'conflict';
+  value?: unknown;
+  searchValue?: unknown;
+  detailValue?: unknown;
+}
+
 export interface MarketImage {
   url: string;
   highResUrl?: string;
@@ -527,6 +537,7 @@ export interface MarketSample {
   sourceCandidateId?: string;
   sourceSnapshot?: Record<string, unknown>;
   images?: MarketImage[];
+  fieldEvidence?: Record<string, MarketFieldEvidence>;
   factorLocation?: number;
   factorConservation?: number;
   factorArea?: number;
@@ -667,6 +678,7 @@ export interface MarketListingCandidate {
   sourceSnapshot?: Record<string, unknown>;
   areaType?: MarketAreaType;
   images?: MarketImage[];
+  fieldEvidence?: Record<string, MarketFieldEvidence>;
   comparabilityScore?: number;
   validationIssues?: string[];
   duplicateGroupId?: string;
