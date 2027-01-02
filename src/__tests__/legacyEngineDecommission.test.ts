@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { runAuthorizedAgentTool } from '../server/agentTools';
 
@@ -14,6 +14,11 @@ describe('desmobilização do motor legado', () => {
   });
 
 
+
+  it('physically removes the legacy motor and its direct test suite', () => {
+    expect(existsSync(join(process.cwd(), 'src/engine/valuationEngine.ts'))).toBe(false);
+    expect(existsSync(join(process.cwd(), 'src/__tests__/valuationEngine.test.ts'))).toBe(false);
+  });
 
   it('contains no imports or executable references to the removed legacy motor or persistence API', () => {
     const sourceRoot = join(process.cwd(), 'src');
