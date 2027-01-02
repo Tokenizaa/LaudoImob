@@ -1,5 +1,7 @@
 # Módulo 3 — Motor de Cálculo
 
+> **Arquitetura ativa:** exclusivamente os motores determinísticos versionados em `src/engine/` e os serviços de execução/persistência correspondentes. O motor legado foi removido. Nenhuma regra, fórmula, fallback, import ou resultado do legado pode ser reutilizado. A seção de auditoria preliminar ao final é registro histórico, não especificação ativa.
+
 [← Índice do Núcleo Técnico](README.md)
 
 ## Missão
@@ -71,7 +73,7 @@ Ofertas, transações confirmadas e referências sem natureza comprovada devem p
 
 ## Auditoria do código existente
 
-Auditar `src/engine/valuationEngine.ts` e os testes associados antes de reutilizar. Para cada modelo, mapear fórmula, hipótese, variáveis, limites, unidades, exceções, fonte técnica e teste independente. Implementações sem fundamentação suficiente permanecem experimentais e não habilitadas para emissão.
+Não importar, adaptar ou reutilizar o motor legado. Cada motor ativo deve ter contrato próprio, fórmulas explícitas, unidades, limites, exceções, fonte técnica, fingerprint e testes independentes. Implementações aritméticas iniciais não equivalem a conformidade normativa.
 
 ## Testes
 
@@ -93,9 +95,9 @@ Um resultado só pode ser usado no laudo quando sua execução é reproduzível,
 O motor não pesquisa mercado, não decide o método sozinho, não escreve laudo, não atribui grau normativo automaticamente e não libera emissão.
 
 
-## Auditoria preliminar — preparação da Fase 3
+## Registro histórico — auditoria do motor legado removido
 
-A auditoria estática inicial do arquivo `src/engine/valuationEngine.ts` (1.165 linhas) e de `src/__tests__/valuationEngine.test.ts` identificou pontos que precisam ser resolvidos antes de habilitar resultados para emissão:
+**Não usar esta seção para implementar, validar ou orientar cálculos ativos.** O arquivo `src/engine/valuationEngine.ts` e seus testes foram removidos da árvore executável. Os achados abaixo explicam a decisão de desmobilização e não são regras a serem portadas para o novo núcleo:
 
 - o hash atual é FNV-1a de 32 bits sobre `JSON.stringify`, e não hash criptográfico de snapshot canônico;
 - o resultado matemático incorpora `calculatedAt`, misturando cálculo puro com metadados de execução;
@@ -109,6 +111,6 @@ A auditoria estática inicial do arquivo `src/engine/valuationEngine.ts` (1.165 
 - comparação direta de custo e quantificação de custo ainda não têm motores;
 - a memória é predominantemente uma lista de textos `formulaTrace`, insuficiente como ledger matemático estruturado.
 
-Esses pontos são achados de revisão de código, não declaração de que todo resultado atual esteja incorreto. Até a revisão matemática e normativa, os modelos devem ser tratados como implementação preliminar/experimental e não receber certificação automática.
+Esses pontos são achados históricos usados para justificar a remoção. Nenhum algoritmo, regra ou resultado do legado integra o novo motor.
 
-O documento [Plano Mestre de Execução da Fase 3](03-PLANO-EXECUCAO-MOTOR-CALCULO.md) especifica escopo, arquitetura, referências, benchmarking, ondas 3.0–3.9 e critérios de encerramento. A implementação deverá começar pelo baseline dos contratos e pela validação independente, sem refatoração cega do motor atual.
+O documento [Plano Mestre de Execução da Fase 3](03-PLANO-EXECUCAO-MOTOR-CALCULO.md) especifica escopo, arquitetura, referências, benchmarking, ondas 3.0–3.9 e critérios de encerramento. O novo núcleo deve evoluir exclusivamente a partir de especificações normativas verificadas, decisões profissionais explícitas e benchmarks independentes; não existe coexistência com o legado.
