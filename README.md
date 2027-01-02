@@ -1,20 +1,33 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# LaudoImob
 
-# Run and deploy your AI Studio app
+Plataforma SaaS para Engenharia de Avaliações e Perícias Imobiliárias, estruturada em torno de evidências rastreáveis, metodologia explícita, cálculos determinísticos, documentos versionados e revisão profissional.
 
-This contains everything you need to run your app locally.
+## Documentação oficial
 
-View your app in AI Studio: https://ai.studio/apps/885e03bc-271c-4b27-bd2c-999da86ec128
+Comece por [docs/INDICE.md](docs/INDICE.md).
 
-## Run Locally
+Documentos centrais:
+- [Governança técnica e arquitetural](docs/GOVERNANCA.md)
+- [Estado atual auditado — 01/01/2027](docs/ESTADO_ATUAL_2027-01-01.md)
+- [Registro de decisões arquiteturais (ADRs)](docs/adr/README.md)
+- [Núcleo técnico determinístico](docs/NUCLEO_TECNICO_DETERMINISTICO.md)
+- [Índice dos seis módulos técnicos](docs/nucleo-tecnico/README.md)
 
-**Prerequisites:**  Node.js
+## Arquitetura e princípios
 
+- Cliente → Projeto → Imóvel → Trabalho técnico.
+- Multiempresa com isolamento organizacional e autorização no servidor/banco.
+- Supabase/PostgreSQL como persistência oficial.
+- Pesquisa de mercado com fonte, snapshot, hash, proveniência por campo e revisão profissional.
+- Somente amostras aprovadas e rastreáveis podem alimentar cálculos reais.
+- Motor matemático determinístico; IA auxilia, mas não inventa dados nem substitui aprovação profissional.
+- Laudo e dossiê versionados, rastreáveis e sujeitos a Quality Gate.
+- Dados demonstrativos/sintéticos identificados e isolados de avaliações reais.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## Desenvolvimento
+
+Consulte o `package.json` para os scripts disponíveis e os documentos de governança antes de executar alterações estruturais. Não presumir nomes de scripts, variáveis de ambiente ou configuração de serviços a partir de documentação histórica.
+
+## Política de contribuição
+
+Toda mudança deve seguir [docs/GOVERNANCA.md](docs/GOVERNANCA.md). Mudanças arquiteturais exigem ADR aceito; toda entrega deve atualizar os documentos afetados e registrar evidências de testes, CI, migration e deploy, sem confundir estados não verificados.
