@@ -8,11 +8,14 @@
  */
 
 import {
+  DEFAULT_NVIDIA_EMBED_MODEL,
+  embedTextsWithNvidia,
   retrieveGroundedEvidence,
   type RagInputRecord,
 } from './ragEngine.ts';
 import {
   searchKnowledgeChunks,
+  searchKnowledgeChunksByVector,
 } from './knowledgeStore.ts';
 import type {
   KnowledgeProcessingStatus,
@@ -33,6 +36,7 @@ function recordFromChunk(chunk: {
   ordem: number;
   embedding?: number[] | null;
   embeddingModel?: string | null;
+  vectorSimilarity?: number;
   document: {
     id: string;
     titulo: string;
@@ -64,6 +68,7 @@ function recordFromChunk(chunk: {
     // regenera apenas os vetores ausentes ou incompatíveis com o modelo.
     embeddingVector: Array.isArray(chunk.embedding) ? chunk.embedding : undefined,
     embeddingModel: chunk.embeddingModel ?? undefined,
+    vectorSimilarity: chunk.vectorSimilarity,
   };
 }
 
@@ -97,7 +102,7 @@ export async function searchKnowledge(
 }> {
   const topK = Math.max(1, Math.min(30, input.topK ?? 10));
 
-  const chunks = await searchKnowledgeChunks({
+  const lexicalChunks = await searchKnowledgeChunks({
     query: input.query,
     tema: input.tema,
     metodo: input.metodo,
@@ -107,6 +112,47 @@ export async function searchKnowledge(
     status: 'indexado',
     limit: 2000,
   });
+
+  const vectorWarnings: string[] = [];
+  let vectorChunks: Awaited<ReturnType<typeof searchKnowledgeChunksByVector>> = [];
+  const embeddingApiKey = process.env.NVIDIA_API_KEY?.trim();
+  if (embeddingApiKey && embeddingApiKey.length > 10) {
+    try {
+      const queryEmbedding = await embedTextsWithNvidia({
+        texts: [input.query],
+        inputType: 'query',
+        apiKey: embeddingApiKey,
+        model: process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL,
+      });
+      if (queryEmbedding.vectors.length !== 1 || queryEmbedding.vectors[0]?.length !== 384) {
+        throw new Error('O provedor retornou embedding de consulta incompatível com PGVector (384 dimensões).');
+      }
+      vectorChunks = await searchKnowledgeChunksByVector({
+        queryEmbedding: queryEmbedding.vectors[0],
+        limit: Math.max(50, topK * 10),
+        tema: input.tema,
+        metodo: input.metodo,
+        tipoDocumental: input.tipoDocumental,
+        instituicao: input.instituicao,
+        sourceId: input.sourceId,
+      });
+    } catch (error) {
+      vectorWarnings.push('Busca semântica PGVector indisponível nesta consulta; resultados lexicais foram preservados.');
+    }
+  }
+
+  type Candidate = (typeof lexicalChunks)[number] & { vectorSimilarity?: number };
+  const candidateMap = new Map<string, Candidate>();
+  for (const chunk of lexicalChunks) candidateMap.set(chunk.id, chunk as Candidate);
+  for (const chunk of vectorChunks) {
+    const existing = candidateMap.get(chunk.id);
+    candidateMap.set(chunk.id, {
+      ...(existing ?? chunk as unknown as Candidate),
+      vectorSimilarity: chunk.vectorSimilarity,
+      embeddingModel: chunk.embeddingModel ?? existing?.embeddingModel ?? undefined,
+    });
+  }
+  const chunks = [...candidateMap.values()];
 
   if (chunks.length === 0) {
     return {
@@ -169,7 +215,7 @@ export async function searchKnowledge(
     totalConsidered: rag.totalConsidered,
     embeddingModel: rag.embeddingModel,
     rerankModel: rag.rerankModel,
-    warnings: rag.warnings,
+    warnings: [...vectorWarnings, ...rag.warnings],
   };
 }
 
