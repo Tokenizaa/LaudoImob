@@ -11,6 +11,13 @@ export function isKnowledgeLicenseExplicitlyApproved(license?: string | null): b
     .toLowerCase();
 
   if (!normalized) return false;
+
+  const restrictedTerms =
+    /\bcc[- ]by(?:[- ]sa)?[- ](?:nc|nd)\b/.test(normalized) ||
+    /\b(?:non[- ]commercial|noncommercial|no derivatives|non[- ]derivative|sem fins comerciais|sem uso comercial|sem obras derivadas)\b/.test(normalized);
+  const unresolvedTerms = /\b(?:verificar|a confirmar|pendente|nao comprovad[oa]|licenca desconhecida)\b/.test(normalized);
+  if (restrictedTerms || unresolvedTerms) return false;
+
   if (/\b(?:dominio publico|public domain|cc0|creative commons zero)\b/.test(normalized)) {
     return true;
   }
@@ -18,9 +25,5 @@ export function isKnowledgeLicenseExplicitlyApproved(license?: string | null): b
   const attributionLicense =
     /\bcc[- ]by(?:[- ]sa)?\b/.test(normalized) ||
     /\bcreative commons attribution(?:-sharealike)?\b/.test(normalized);
-  const restrictedTerms =
-    /\bcc[- ]by(?:[- ]sa)?[- ](?:nc|nd)\b/.test(normalized) ||
-    /\b(?:non[- ]commercial|noncommercial|no derivatives|non[- ]derivative|sem fins comerciais|sem uso comercial|sem obras derivadas)\b/.test(normalized);
-
-  return attributionLicense && !restrictedTerms;
+  return attributionLicense;
 }
