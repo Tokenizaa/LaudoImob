@@ -153,7 +153,7 @@ describe('Biblioteca Documental — processamento de documentos', () => {
       embedFn,
     });
     expect(embedFn).not.toHaveBeenCalled();
-    expect(result.mode).toBe('semantic_hybrid');
+    expect(result.mode).toBe('nvidia_hybrid');
     expect(result.chunks[0].sourceId).toBe('r2');
     expect(result.chunks[0].vectorScore).toBe(0.94);
   });
