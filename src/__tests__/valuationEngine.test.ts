@@ -12,14 +12,14 @@ import {
 } from '../engine/valuationEngine';
 import type { MarketSample } from '../types/domain';
 
-const sampleSet: MarketSample[] = [
+const sampleSet: MarketSample[] = ([
   { id: '1', code: 'A1', source: 'S1', transactionType: 'oferta', totalPrice: 1000000, area: 100, locationIndex: 1.0, ageYears: 10, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '2', code: 'A2', source: 'S2', transactionType: 'oferta', totalPrice: 1188000, area: 120, locationIndex: 1.05, ageYears: 8, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '3', code: 'A3', source: 'S3', transactionType: 'oferta', totalPrice: 891000, area: 90, locationIndex: 0.98, ageYears: 12, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '4', code: 'A4', source: 'S4', transactionType: 'oferta', totalPrice: 1320000, area: 130, locationIndex: 1.06, ageYears: 6, factorOffer: 0.92, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '5', code: 'A5', source: 'S5', transactionType: 'oferta', totalPrice: 1080000, area: 108, locationIndex: 1.01, ageYears: 9, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '6', code: 'A6', source: 'S6', transactionType: 'transacao', totalPrice: 1250000, area: 125, locationIndex: 1.04, ageYears: 7, factorOffer: 1.0, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-].map((sample, index) => ({
+] satisfies MarketSample[]).map((sample, index) => ({
   ...sample,
   sourceCandidateId: `candidate_${index + 1}`,
   snapshotSha256: 'a'.repeat(64),
