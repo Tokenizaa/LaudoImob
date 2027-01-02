@@ -2,7 +2,7 @@ import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodol
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
 import { reconcilePersistedResearchCandidate } from '../engine/marketResearchEngine.ts';
-import { fingerprintCalculationInput, fingerprintCalculationOutput, type CalculationSnapshot, type CalculationStep } from '../engine/calculationCore.ts';
+import { fingerprintCalculationInput, fingerprintCalculationOutput, isActiveCalculationEngine, type CalculationSnapshot, type CalculationStep } from '../engine/calculationCore.ts';
 import type { OnboardingDraft } from './onboarding.ts';
 import {
   buildDemoScenario,
@@ -1284,10 +1284,10 @@ export async function reviewDeterministicCalculation(
   }
   // Request-scoped RLS client for server agent calls.
   const { data: calculation, error } = await client.from('calculations')
-    .select('id,method,run_status,input_fingerprint,output_fingerprint,input_snapshot')
+    .select('id,method,engine_id,run_status,input_fingerprint,output_fingerprint,input_snapshot')
     .eq('id', calculationId).eq('organization_id', orgId).eq('job_id', jobId).maybeSingle();
   if (error) throw error;
-  if (!calculation || !calculation.input_snapshot
+  if (!calculation || !calculation.input_snapshot || !isActiveCalculationEngine(calculation.method, calculation.engine_id ?? '')
     || !/^sha256:[0-9a-f]{64}$/.test(calculation.input_fingerprint ?? '')
     || !/^sha256:[0-9a-f]{64}$/.test(calculation.output_fingerprint ?? '')) {
     throw new Error('Somente cálculos do motor determinístico ativo, com snapshot e fingerprints válidos, podem ser revisados.');
@@ -1340,6 +1340,7 @@ export async function saveDeterministicCalculation(
     throw new Error('O valor calculado precisa ser positivo e válido antes de registrar.');
   }
   if (snapshot.methodId !== data.method) throw new Error('O método do snapshot não corresponde ao método do resultado.');
+  if (!isActiveCalculationEngine(data.method, snapshot.engineId)) throw new Error('Execução bloqueada: o método não possui motor ativo homologado nesta versão do catálogo. Memórias históricas do legado não podem ser criadas ou reprocessadas.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.referenceDate) || Number.isNaN(Date.parse(`${snapshot.referenceDate}T00:00:00.000Z`))) {
     throw new Error('A data de referência do snapshot deve ser uma data ISO válida (AAAA-MM-DD).');
   }

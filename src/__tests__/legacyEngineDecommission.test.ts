@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { runAuthorizedAgentTool } from '../server/agentTools';
+import { isActiveCalculationEngine } from '../engine/calculationCore';
 
 describe('desmobilização do motor legado', () => {
   it('blocks methods when explicit financial inputs and sources are absent', async () => {
@@ -15,6 +16,16 @@ describe('desmobilização do motor legado', () => {
 
 
 
+  it('allows only the two homologated new calculation engines and their auxiliary OLS engine', () => {
+    expect(isActiveCalculationEngine('comparativo_direto', 'comparative-factor-engine')).toBe(true);
+    expect(isActiveCalculationEngine('comparativo_direto', 'statistical-regression-engine')).toBe(true);
+    expect(isActiveCalculationEngine('evolutivo', 'evolutive-calculation-engine')).toBe(true);
+    for (const method of ['involutivo','capitalizacao_renda','comparacao_direta_custo','quantificacao_custo']) {
+      expect(isActiveCalculationEngine(method, 'explicit-financial-engine')).toBe(false);
+    }
+    expect(isActiveCalculationEngine('comparativo_direto', 'valuationEngine')).toBe(false);
+  });
+
   it('physically removes the legacy motor and its direct test suite', () => {
     expect(existsSync(join(process.cwd(), 'src/engine/valuationEngine.ts'))).toBe(false);
     expect(existsSync(join(process.cwd(), 'src/__tests__/valuationEngine.test.ts'))).toBe(false);
@@ -23,6 +34,8 @@ describe('desmobilização do motor legado', () => {
   it('contains no imports or executable references to the removed legacy motor or persistence API', () => {
     const sourceRoot = join(process.cwd(), 'src');
     const forbidden = [
+      'valuation' + 'Engine',
+      'LEGACY_VALUATION_METHOD',
       'valuation' + 'Engine.ts',
       'runFactor' + 'Homogenization',
       'runMultiple' + 'LinearRegression',

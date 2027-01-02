@@ -157,3 +157,17 @@ export interface CalculationRunEnvelope {
   inputFingerprint: string;
   outputFingerprint?: string;
 }
+
+/** Only methods whose active implementation is complete enough for the current published catalog may execute. */
+export const ACTIVE_CALCULATION_ENGINE_IDS: Readonly<Record<string, readonly string[]>> = {
+  comparativo_direto: ['comparative-factor-engine', 'statistical-regression-engine'],
+  evolutivo: ['evolutive-calculation-engine'],
+  involutivo: [],
+  capitalizacao_renda: [],
+  comparacao_direta_custo: [],
+  quantificacao_custo: [],
+};
+
+export function isActiveCalculationEngine(methodId: string, engineId: string): boolean {
+  return ACTIVE_CALCULATION_ENGINE_IDS[methodId]?.includes(engineId) ?? false;
+}

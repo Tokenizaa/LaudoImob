@@ -5,7 +5,9 @@ import {
   type MethodologyContext,
   type MethodologyEvidenceItem,
   type MethodologyId,
+  METHODOLOGY_CATALOG_VERSION,
 } from './methodologyCatalog.ts';
+import { isActiveCalculationEngine } from '../engine/calculationCore.ts';
 import { getSupabaseClient } from '../lib/supabase.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -138,10 +140,21 @@ export async function requireLatestConfirmedMethodologyDecisionId(input: {
     throw new Error('Cálculo bloqueado: o identificador informado pertence a uma decisão anterior ou substituída.');
   }
 
-  const [versionResult, eventResult] = await Promise.all([
+  const [versionResult, latestPublishedResult, methodResult, eventResult] = await Promise.all([
     client.from('methodology_catalog_versions')
       .select('status')
       .eq('version', decision.catalog_version)
+      .maybeSingle(),
+    client.from('methodology_catalog_versions')
+      .select('version')
+      .eq('status', 'published')
+      .order('published_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    client.from('methodology_catalog_methods')
+      .select('definition')
+      .eq('catalog_version', METHODOLOGY_CATALOG_VERSION)
+      .eq('method_id', input.method)
       .maybeSingle(),
     client.from('methodology_decision_events')
       .select('id,event_type')
@@ -156,6 +169,17 @@ export async function requireLatestConfirmedMethodologyDecisionId(input: {
   if (versionResult.error) throw new Error(`Não foi possível validar a versão do catálogo: ${versionResult.error.message}`);
   if (versionResult.data?.status !== 'published') {
     throw new Error('Cálculo bloqueado: a versão do catálogo associada à decisão não está publicada.');
+  }
+  if (latestPublishedResult.error) throw new Error('Não foi possível identificar a versão metodológica publicada mais recente.');
+  if (latestPublishedResult.data?.version !== METHODOLOGY_CATALOG_VERSION
+    || decision.catalog_version !== METHODOLOGY_CATALOG_VERSION) {
+    throw new Error('Cálculo bloqueado: a decisão pertence a uma versão metodológica histórica. Reconfirme o método na versão ativa do catálogo.');
+  }
+  if (methodResult.error) throw new Error('Não foi possível consultar o motor associado ao método no catálogo ativo.');
+  const methodDefinition = methodResult.data?.definition as Record<string, unknown> | null;
+  const activeEngineId = typeof methodDefinition?.engineId === 'string' ? methodDefinition.engineId : '';
+  if (methodDefinition?.available !== true || !isActiveCalculationEngine(input.method, activeEngineId)) {
+    throw new Error('Cálculo bloqueado: o método não possui motor novo ativo e homologado. Nenhum fallback legado é permitido.');
   }
   if (eventResult.error) throw new Error(`Não foi possível validar o histórico da decisão: ${eventResult.error.message}`);
   if (isLatestMethodologyDecisionInvalidated(eventResult.data)) {
