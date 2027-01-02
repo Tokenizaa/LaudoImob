@@ -188,6 +188,44 @@ export function interpretItbiRecord(datasetKey: ItbiDatasetKey, row: Record<stri
   };
 }
 
+function parseDelimitedRows(content: string): Record<string, unknown>[] {
+  const text = content.replace(/^\uFEFF/, '');
+  const firstLine = text.split(/\r?\n/, 1)[0] || '';
+  const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+  for (let index = 0; index < text.length; index++) {
+    const character = text[index];
+    if (character === '"' && quoted && text[index + 1] === '"') {
+      cell += '"';
+      index++;
+    } else if (character === '"') {
+      quoted = !quoted;
+    } else if (character === delimiter && !quoted) {
+      row.push(cell);
+      cell = '';
+    } else if ((character === '\n' || character === '\r') && !quoted) {
+      if (character === '\r' && text[index + 1] === '\n') index++;
+      row.push(cell);
+      if (row.some((value) => value.trim())) rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += character;
+    }
+  }
+  row.push(cell);
+  if (row.some((value) => value.trim())) rows.push(row);
+  const headers = rows.shift()?.map((header) => header.trim()) || [];
+  return rows.map((values) => Object.fromEntries(headers.map((header, index) => [header, values[index] ?? ''])));
+}
+
+export function parseItbiDelimitedResource(datasetKey: ItbiDatasetKey, content: string): ItbiRecordInterpretation[] {
+  return parseDelimitedRows(content).map((row) => interpretItbiRecord(datasetKey, row));
+}
+
 export function getItbiDictionaryAdapter(datasetKey: ItbiDatasetKey): ItbiDictionaryAdapter {
   return ITBI_DICTIONARY_ADAPTERS[datasetKey];
 }
