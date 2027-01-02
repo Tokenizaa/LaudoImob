@@ -59,7 +59,7 @@ Falha de extração não pode produzir status de documento plenamente indexado. 
 
 ## Fragmentos e embeddings
 
-Cada fragmento deve apontar para o documento e sua versão, com página/seção, posição, texto original extraído, hash, estratégia de chunking e versão do extrator. O vetor semântico é persistido no Supabase PostgreSQL usando a extensão PGVector, em `embedding_vector extensions.vector(384)`. O modelo canônico atual é `nvidia/nemotron-3.5-embed-1b`, com parâmetro `dimensions=384` e normalização da saída reduzida pelo endpoint NVIDIA NIM e persistência/busca vetorial dentro do Supabase. O worker global processa lotes idempotentes e grava `embedding_vector` e `embedding_model`. Trocar modelo ou dimensão exige migração/reindexação controlada, sem apagar a versão anterior até a validação.
+Cada fragmento deve apontar para o documento e sua versão, com página/seção, posição, texto original extraído, hash, estratégia de chunking e versão do extrator. O vetor semântico é persistido no Supabase PostgreSQL usando a extensão PGVector, em `embedding_vector extensions.vector(384)`. O modelo canônico atual é `nvidia/nemotron-3.5-embed-1b`, com parâmetro `dimensions=384` e normalização da saída reduzida pelo endpoint NVIDIA NIM e persistência/busca vetorial dentro do Supabase. O worker global processa lotes idempotentes e grava `embedding_vector` e `embedding_model`. Trocar modelo ou dimensão exige migração/reindexação controlada, sem apagar a versão anterior até a validação. O endpoint hospedado do Nemotron 3.5 Embed 1B está documentado pela NVIDIA como Preview API sob NVIDIA API Trial Terms; antes de assumir SLA de produção, validar limites e condições comerciais do endpoint ou contratar uma implantação estável/self-hosted.
 
 ## Recuperação híbrida
 
