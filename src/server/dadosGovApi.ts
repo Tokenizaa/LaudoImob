@@ -152,8 +152,11 @@ export function getDadosGovIntegrationStatus() {
   return {
     provider: 'dados.gov.br',
     name: 'Portal Brasileiro de Dados Abertos',
-    configured: isDadosGovApiConfigured(),
-    authentication: 'api_key_header',
+    configured: true,
+    catalogProtocols: ['rest', 'ckan'],
+    restConfigured: isDadosGovApiConfigured(),
+    ckanBaseUrl: 'https://dados.gov.br/api/3/action',
+    authentication: 'api_key_header_for_rest_ckan_public',
     authHeader: DADOS_GOV_AUTH_HEADER,
     apiBaseUrl: DADOS_GOV_API_BASE_URL,
     openApiUrl: DADOS_GOV_OPENAPI_URL,
