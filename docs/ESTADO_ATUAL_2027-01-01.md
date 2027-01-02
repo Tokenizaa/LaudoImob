@@ -194,3 +194,16 @@ O código da main foi atualizado para nvidia/nemotron-3.5-embed-1b. O endpoint o
 Para evitar que a variável antiga NVIDIA_EMBED_MODEL, ainda presente no ambiente de produção e não editável pela integração Vercel nesta sessão (HTTP 403), volte a selecionar o modelo inválido, os fluxos passaram a usar KNOWLEDGE_EMBED_MODEL e o fallback canônico em código. A variável antiga deixou de ser lida. O arquivo .env.example foi atualizado.
 
 **Estado:** modelo corrigido no código, ainda aguardando deployment. O último deployment READY observado é 73b59cc; a main avançou depois dele. Os registros do worker mostram que o endpoint já alcança o handler, mas nenhum embedding foi persistido. A CI da revisão anterior passou; a nova CI após a troca do modelo precisa ser confirmada. O backfill dos 14.292 fragmentos elegíveis e as buscas semânticas reais continuam pendentes.
+---
+
+## Homologação de código após troca do modelo — 2027-01-02
+
+A main está no SHA d9db378565a9abee9e0e424cf797c49741cd196e. A CI #1612 concluiu com sucesso: TypeScript, 55 arquivos de teste / 460 testes aprovados e build de produção.
+
+Foi adicionado teste de contrato para garantir que a chamada NVIDIA use nvidia/nemotron-3.5-embed-1b, input_type passage/query e dimensions=384, além de rejeitar override incompatível com o schema PGVector. O teste passou. A recuperação lexical foi verificada diretamente no Supabase com uma consulta técnica sobre método comparativo direto e uma consulta jurídica sobre artigo/propriedade; ambas retornaram fragmentos com URL, SHA-256 e página/artigo.
+
+O deployment de produção mais recente continua sendo 73b59ccf6afcd49552de93bd69e2c072bce0b967, anterior à troca do modelo. O check Vercel da main segue em falha build-rate-limit e não existe deployment para o SHA atual. Por isso, o worker em produção ainda tenta o identificador antigo e registra HTTP 404; o código corrigido ainda não está publicado.
+
+O endpoint hospedado do Nemotron 3.5 Embed 1B é apresentado pela NVIDIA como Preview API sob Trial Terms. O modelo declara uso comercial permitido, mas a estabilidade/SLA do serviço hospedado deve ser validada antes de um compromisso de produção; se necessário, usar implantação estável ou self-hosted mantendo o contrato 384D.
+
+Após a revisão de licença do documento do Governo do RS, o estado do banco é: 15.593 fragmentos totais; 14.292 elegíveis; 1.295 em revisão de licença; 6 duplicados; zero embeddings JSONB e zero embeddings PGVector. O cron continua ativo, mas o backfill não deve ser considerado iniciado até o deployment novo executar a primeira chamada NVIDIA com sucesso.
