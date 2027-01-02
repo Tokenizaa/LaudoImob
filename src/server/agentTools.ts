@@ -68,6 +68,7 @@ export interface AgentToolContextSnapshot {
   explicitReviewDecision?: 'approved' | 'rejected' | 'returned_for_correction';
   explicitReviewReason?: string;
   reviewerIdentity?: { name: string; council: string; registration: string };
+  responsibleProfessionalVerified?: boolean;
   executionContext?: DataExecutionContext;
 }
 
@@ -725,11 +726,11 @@ export async function runAuthorizedAgentTool(
       const nextStatus = ctx.explicitReportIssuanceStatus;
       const reason = ctx.explicitReportIssuanceReason?.trim() ?? '';
       if (!ctx.organizationId || !ctx.organization || !ctx.job || !ctx.report || !ctx.property || !ctx.client
-        || ctx.explicitReportIssuanceConfirmed !== true || reason.length < 20
+        || ctx.explicitReportIssuanceConfirmed !== true || !ctx.responsibleProfessionalVerified || reason.length < 20
         || (nextStatus !== 'emitido' && nextStatus !== 'retificado')) {
         return {
           toolId, ok: false,
-          summary: 'Emissão bloqueada: exige contexto persistido completo e autorização expressa do responsável técnico, com justificativa.',
+          summary: 'Emissão bloqueada: exige contexto persistido completo, confirmação humana e que o usuário autenticado seja o profissional responsável cadastrado para este trabalho.',
           data: { blocked: true, reason: 'EXPLICIT_REPORT_ISSUANCE_CONFIRMATION_REQUIRED' },
           sources: ['src/lib/dataService.ts', 'src/engine/dossierIntelligence.ts'],
           limitations: ['A IA nunca emite laudo autonomamente. A confirmação expressa do profissional é obrigatória.'],

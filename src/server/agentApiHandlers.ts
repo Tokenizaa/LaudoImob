@@ -739,6 +739,7 @@ export async function handleAgentsExecuteTask(
     }
   }
 
+  let responsibleProfessionalVerified = false;
   let authoritativeOrganization: AgentToolContextSnapshot['organization'];
   let reviewerIdentity: AgentToolContextSnapshot['reviewerIdentity'];
   let authoritativeJob: AgentToolContextSnapshot['job'];
@@ -764,6 +765,13 @@ export async function handleAgentsExecuteTask(
         .eq('organization_id', orgId).eq('id', requestedJobId).maybeSingle();
       if (!jobError && jobRow) {
         authoritativeJob = rowToCamel<Record<string, unknown>>(jobRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['job'];
+        const responsibleProfessionalId = typeof authoritativeJob?.responsibleProfId === 'string' ? authoritativeJob.responsibleProfId : '';
+        if (responsibleProfessionalId) {
+          const { data: responsibleProfessional, error: responsibleProfessionalError } = await admin.from('professionals').select('id')
+            .eq('organization_id', orgId).eq('id', responsibleProfessionalId).eq('linked_user_id', authCtx.uid)
+            .is('deleted_at', null).maybeSingle();
+          responsibleProfessionalVerified = !responsibleProfessionalError && Boolean(responsibleProfessional?.id);
+        }
         const propertyId = typeof authoritativeJob?.propertyId === 'string' ? authoritativeJob.propertyId : '';
         if (propertyId) {
           const { data: documentRows, error: documentError } = await admin.from('documents').select('*')
@@ -840,6 +848,7 @@ export async function handleAgentsExecuteTask(
     explicitReviewDecision: ['approved','rejected','returned_for_correction'].includes(String(confirmations.reviewCalculationDecision)) ? confirmations.reviewCalculationDecision as 'approved' | 'rejected' | 'returned_for_correction' : undefined,
     explicitReviewReason: typeof confirmations.reviewCalculationReason === 'string' ? confirmations.reviewCalculationReason : undefined,
     reviewerIdentity,
+    responsibleProfessionalVerified,
     executionContext: requestExecutionContext ? { ...requestExecutionContext, userEmail: authCtx.email } : undefined,
     organization: authoritativeOrganization,
     client: clientSnapshot,
