@@ -277,6 +277,7 @@ export async function indexDocumentFile(
     conteudo_estruturado: chunk.conteudo_estruturado,
     metadados: chunk.metadados,
     embedding: vectors?.[idx] ?? null,
+    embedding_vector: vectors?.[idx] ? `[${vectors[idx].join(',')}]` : null,
     embedding_model: embeddingModel,
   }));
   await replaceDocumentChunks(documentId, chunkInputs);
