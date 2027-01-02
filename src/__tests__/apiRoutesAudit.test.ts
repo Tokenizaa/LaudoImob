@@ -404,6 +404,7 @@ describe('Auditoria integral das rotas HTTP (/api/*)', () => {
     expect(execOk.status).toBe(200);
     expect(execOk.data.ok).toBe(false);
     expect(execOk.data.toolsUsed).toEqual(['calculateValuation']);
+    expect(execOk.data.needsHumanApproval).toBe(true);
     expect(JSON.stringify(execOk.data)).toContain('METHODOLOGY_DECISION_REQUIRED');
 
     const execDenied = await reqJson('/api/agents/execute-task', {

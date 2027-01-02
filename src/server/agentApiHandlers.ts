@@ -801,7 +801,7 @@ export async function handleAgentsExecuteTask(
       modelVersion,
       promptVersion: AGENT_SYSTEM_PROMPT_VERSION,
       dataClassification,
-      needsHumanApproval: approvalRequired,
+      needsHumanApproval: approvalRequired || (hasCalcTool && !successfulCalculation),
       approvalActionType,
       auditVerifiedByAgentId: isAuditTask ? agent.id : undefined,
       memoryDrafts,
