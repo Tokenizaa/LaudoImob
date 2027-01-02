@@ -67,6 +67,13 @@ describe('desmobilização do motor legado', () => {
         .map(() => relative(sourceRoot, file));
     });
     expect(writes).toEqual(['lib/dataService.ts']);
+    const versionWrites = sourceFiles.flatMap((file) => {
+      const content = readFileSync(file, 'utf8');
+      return Array.from(content.matchAll(/\.from\(['"]report_versions['"]\)\s*\.insert\s*\(/g))
+        .map(() => relative(sourceRoot, file));
+    });
+    expect(versionWrites).toEqual([]);
+
     const persistence = readFileSync(join(sourceRoot, 'lib/dataService.ts'), 'utf8');
     expect(persistence).toContain('export async function saveDeterministicCalculation(');
     expect(persistence).not.toContain('export async function saveCalculation(');
@@ -102,6 +109,10 @@ describe('desmobilização do motor legado', () => {
     expect(migration).toContain('before insert or update of status on public.report_versions');
     expect(migration).toContain('before insert or update of status on public.reports');
     expect(migration).toContain('revoke all on function public.require_report_pdf_storage_object_before_issue() from public, anon, authenticated;');
+    expect(migration).toContain('revoke insert, update, delete on public.report_versions from anon, authenticated;');
+    expect(migration).toContain('public.require_report_version_ledger_before_report_status_update()');
+    expect(migration).toContain('v_version.issued_by is distinct from auth.uid()');
+
   });
 
   it('does not accept model-supplied professionalConfirmation as calculation authorization', async () => {
