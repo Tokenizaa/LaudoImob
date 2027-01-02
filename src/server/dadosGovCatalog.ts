@@ -114,6 +114,13 @@ export async function downloadDadosGovResource(params: {
       downloaded_at: downloadedAt,
       last_download_error: null,
     });
+    if (params.resourceId && isSupabaseAdminConfigured()) {
+      const { error: dictionaryHashError } = await getSupabaseAdminClient()
+        .from('market_data_dictionary_versions')
+        .update({ source_sha256: sha256 })
+        .eq('resource_id', params.resourceId);
+      if (dictionaryHashError) throw new Error('Não foi possível vincular o hash do dicionário original: ' + dictionaryHashError.message);
+    }
     return {
       url: safeUrl.toString(),
       contentType: response.headers.get('content-type') || 'application/octet-stream',
