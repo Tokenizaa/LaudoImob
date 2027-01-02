@@ -375,7 +375,7 @@ async function callExecuteTaskEndpoint(params: {
           }
         : undefined,
       context: params.context,
-      ...(params.confirmations ? { confirmations: params.confirmations } : {}),
+      ...(params.confirmations?.taskId === params.task.taskId ? { confirmations: params.confirmations } : {}),
     }),
   });
   const data = await res.json();
@@ -950,7 +950,9 @@ export async function runProjectNextBatch(params: {
     client.from('agents').select('*').eq('organization_id', params.orgId).limit(100),
   ]);
 
-  const tasks = (tasksRes.data ?? []).map((r) => rowToCamel<AgentTaskRecord>(r as Record<string, unknown>));
+  const allTasks = (tasksRes.data ?? []).map((r) => rowToCamel<AgentTaskRecord>(r as Record<string, unknown>));
+  const confirmationTaskId = typeof params.confirmations?.taskId === 'string' ? params.confirmations.taskId : '';
+  const tasks = confirmationTaskId ? allTasks.filter((task) => task.taskId === confirmationTaskId) : allTasks;
   const agentsMap = new Map(
     (agentsRes.data ?? []).map((r) => {
       const a = rowToCamel<AgentRecord>(r as Record<string, unknown>);

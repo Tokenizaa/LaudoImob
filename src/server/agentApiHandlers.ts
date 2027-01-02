@@ -824,7 +824,8 @@ export async function handleAgentsExecuteTask(
     authoritativeTemplateSections = undefined;
   }
 
-  const confirmations = isPlainObject(body.confirmations) ? body.confirmations : {};
+  const rawConfirmations = isPlainObject(body.confirmations) ? body.confirmations : {};
+  const confirmations = rawConfirmations.taskId === task.taskId ? rawConfirmations : {};
   const explicitReportIssuanceStatus = confirmations.issueReportVersionStatus === 'emitido' || confirmations.issueReportVersionStatus === 'retificado'
     ? confirmations.issueReportVersionStatus : undefined;
   let requestExecutionContext: AgentToolContextSnapshot['executionContext'];
