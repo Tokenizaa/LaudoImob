@@ -112,6 +112,9 @@ describe('desmobilização do motor legado', () => {
     expect(migration).toContain('revoke insert, update, delete on public.report_versions from anon, authenticated;');
     expect(migration).toContain('public.require_report_version_ledger_before_report_status_update()');
     expect(migration).toContain('v_version.issued_by is distinct from auth.uid()');
+    expect(migration).toContain("v_report_file.generation_metadata->>'calculationId' is distinct from v_calc.id");
+    expect(migration).toContain("v_report_file.generation_metadata->>'inputFingerprint' is distinct from v_calc.input_fingerprint");
+    expect(migration).toContain("v_report_file.generation_metadata->>'outputFingerprint' is distinct from v_calc.output_fingerprint");
 
   });
 
