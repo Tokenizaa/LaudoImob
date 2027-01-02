@@ -19,9 +19,25 @@ const sampleSet: MarketSample[] = [
   { id: '4', code: 'A4', source: 'S4', transactionType: 'oferta', totalPrice: 1320000, area: 130, locationIndex: 1.06, ageYears: 6, factorOffer: 0.92, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '5', code: 'A5', source: 'S5', transactionType: 'oferta', totalPrice: 1080000, area: 108, locationIndex: 1.01, ageYears: 9, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
   { id: '6', code: 'A6', source: 'S6', transactionType: 'transacao', totalPrice: 1250000, area: 125, locationIndex: 1.04, ageYears: 7, factorOffer: 1.0, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-];
+].map((sample, index) => ({
+  ...sample,
+  sourceCandidateId: `candidate_${index + 1}`,
+  snapshotSha256: 'a'.repeat(64),
+  sourceSnapshot: {
+    schemaVersion: 'laudoimob.market-evidence/1.0.0',
+    source: { providerId: 'fixture', canonicalUrl: `https://fixture.example/listing/${index + 1}` },
+    classification: { dataNature: sample.transactionType === 'transacao' ? 'transacao' : 'anuncio', areaType: 'privativa' },
+  },
+  areaType: 'privativa',
+}));
 
 describe('valuationEngine (ABNT NBR 14653)', () => {
+  it('hard-blocks factor and OLS calculations when active samples lack approved evidence provenance', () => {
+    const legacySample = { ...sampleSet[0], sourceCandidateId: undefined, snapshotSha256: undefined, sourceSnapshot: undefined };
+    expect(() => runFactorHomogenization([legacySample, ...sampleSet.slice(1)], 110)).toThrow(/Cálculo bloqueado/);
+    expect(() => runMultipleLinearRegression([legacySample, ...sampleSet.slice(1)], { area: 110, locationIndex: 1.02, ageYears: 9 })).toThrow(/Cálculo bloqueado/);
+  });
+
   it('blocks factor estimation when fewer than 3 valid samples exist', () => {
     const res = runFactorHomogenization(sampleSet.slice(0, 2), 110);
     expect(res.canReportCentralEstimate).toBe(false);
@@ -142,6 +158,14 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
       area,
       locationIndex: 1.0,
       ageYears: 10,
+      sourceCandidateId: `ref_candidate_${idx + 1}`,
+      snapshotSha256: 'b'.repeat(64),
+      sourceSnapshot: {
+        schemaVersion: 'laudoimob.market-evidence/1.0.0',
+        source: { providerId: 'fixture', canonicalUrl: `https://fixture.example/reference/${idx + 1}` },
+        classification: { dataNature: 'transacao', areaType: 'privativa' },
+      },
+      areaType: 'privativa',
       factorOffer: 1,
       factorLocation: 1,
       factorConservation: 1,
