@@ -1,5 +1,6 @@
 import type { StorageBackend } from '../types/domain.ts';
 import { getSupabaseClient, isSupabaseConfigured } from './supabase.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 const IDB_NAME = 'basetecnica_files_v1';
 const IDB_STORE = 'blobs';
@@ -278,13 +279,13 @@ export async function loadOriginalFileBlob(params: {
   storageBackend: StorageBackend;
   storageBucket?: string;
   storagePath?: string;
-}): Promise<Blob> {
+}, clientOverride?: SupabaseClient): Promise<Blob> {
   if (!params.storagePath || params.storageBackend === 'metadata_only') {
     throw new Error('Este registro não possui arquivo binário anexado.');
   }
 
   if (params.storageBackend === 'supabase_storage') {
-    const client = getSupabaseClient();
+    const client = clientOverride ?? getSupabaseClient();
     const bucket = inferBucketFromStoragePath(params.storagePath, params.storageBucket);
     const { data, error } = await client.storage.from(bucket).download(params.storagePath);
     if (error || !data) {

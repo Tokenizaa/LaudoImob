@@ -35,6 +35,7 @@ import { executeComparativeFactorCalculation } from '../lib/factorCalculationSer
 import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments, executeStatisticalRegressionCalculation, executeExplicitFinancialMethod, parseExplicitFinancialArguments } from '../lib/deterministicMethodService.ts';
 import { reviewDeterministicCalculation, issueReportVersion as persistReportIssue, storeIssuedReportPdf, finalizeIssuedReportPdf, listReportVersions } from '../lib/dataService.ts';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine.ts';
+import { loadOriginalFileBlob } from '../lib/fileStorage.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 import { searchKnowledge } from './knowledgeRetrieval.ts';
@@ -734,6 +735,7 @@ export async function runAuthorizedAgentTool(
               responsibleName: ctx.report.responsibleName, responsibleCouncil: ctx.report.responsibleCouncil,
               artRrtNumber: ctx.report.artRrtNumber ?? ctx.job.artRrtNumber,
             },
+            ctx.executionContext,
           );
       if (versionNumber <= 0) return { toolId, ok: false, summary: 'Nenhuma versão emitida existente foi encontrada para repetir o armazenamento do PDF.', data: { blocked: true, reason: 'ISSUED_VERSION_NOT_FOUND' }, sources: ['Supabase:report_versions'], limitations: ['Nenhuma nova emissão foi criada.'] };
       try {
@@ -742,6 +744,7 @@ export async function runAuthorizedAgentTool(
           organization: ctx.organization, job: ctx.job, report: issuedReport, client: ctx.client,
           property: ctx.property, samples, calculations: calcs, findings, photos, documents: docs,
           templateSections: ctx.templateSections, issued: true,
+          loadFileBlob: (params) => loadOriginalFileBlob(params as Parameters<typeof loadOriginalFileBlob>[0], ctx.executionContext?.client),
         });
         const pdfBlob = pdf.output('blob') as Blob;
         const documentId = await storeIssuedReportPdf(
