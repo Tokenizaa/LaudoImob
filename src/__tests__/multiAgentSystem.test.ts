@@ -228,11 +228,22 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
     const insufficient = await runAuthorizedAgentTool('calculateValuation', { property, samples: [] });
     expect(insufficient.ok).toBe(false);
 
-    const samples = [
+    const samples = ([
       { id: 's1', code: 'A1', totalPrice: 800000, area: 100, unitPrice: 8000, source: 'Portal', excluded: false },
       { id: 's2', code: 'A2', totalPrice: 820000, area: 100, unitPrice: 8200, source: 'Portal', excluded: false },
       { id: 's3', code: 'A3', totalPrice: 780000, area: 100, unitPrice: 7800, source: 'Portal', excluded: false },
-    ] as MarketSample[];
+    ] satisfies MarketSample[]).map((sample, index) => ({
+      ...sample,
+      transactionType: 'oferta' as const,
+      sourceCandidateId: `agent_candidate_${index + 1}`,
+      snapshotSha256: 'c'.repeat(64),
+      sourceSnapshot: {
+        schemaVersion: 'laudoimob.market-evidence/1.0.0',
+        source: { providerId: 'fixture', canonicalUrl: `https://fixture.example/agent/${index + 1}` },
+        classification: { dataNature: 'anuncio', areaType: 'privativa' },
+      },
+      areaType: 'privativa' as const,
+    }));
 
     const blocked = await runAuthorizedAgentTool('calculateValuation', { property, samples });
     expect(blocked.ok).toBe(false);
