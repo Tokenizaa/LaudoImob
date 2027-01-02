@@ -24,6 +24,24 @@ describe('Quality Gate de revisão da memória determinística',()=>{
     expect(result.blockers.some((blocker)=>blocker.includes('aprovação profissional'))).toBe(true);
   });
 
+
+  it('blocks mixed useful, private, built, and land area types in comparables',()=>{
+    const result=validateReportReadinessForEmission({
+      ...base,
+      samples:[
+        {id:'s1',code:'S1',source:'Portal A',totalPrice:100000,area:100,areaType:'privativa',transactionType:'transacao',excluded:false},
+        {id:'s2',code:'S2',source:'Portal B',totalPrice:110000,area:100,areaType:'util',transactionType:'transacao',excluded:false},
+        {id:'s3',code:'S3',source:'Portal C',totalPrice:120000,area:100,areaType:'privativa',transactionType:'transacao',excluded:false},
+      ] as never,
+      calculations:[{
+        id:'calc-1',method:'comparativo_direto',estimatedValue:100000,estimatedUnitValue:1000,
+        versionNumber:1,parameters:{subjectArea:100,subjectAreaType:'privativa'},runStatus:'pending_review',
+        professionalReview:{decision:'approved',inputFingerprint:fingerprint,outputFingerprint:fingerprint},
+      }],
+    });
+    expect(result.blockers.some((blocker)=>blocker.includes('misturam áreas úteis'))).toBe(true);
+  });
+
   it('accepts only an approval bound to the current input and output fingerprints',()=>{
     const approved=validateReportReadinessForEmission({
       ...base,
