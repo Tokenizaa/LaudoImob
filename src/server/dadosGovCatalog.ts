@@ -151,6 +151,13 @@ export interface DadosGovCatalogSearchResult {
   warnings: string[];
 }
 
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map((entry) => stableStringify(entry)).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`;
+}
+
 function text(value: unknown, max = 2000): string | undefined {
   if (typeof value !== 'string') return undefined;
   const result = value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -425,7 +432,7 @@ async function persistDadosGovCatalog(datasets: PublicDatasetMetadata[]): Promis
   let resourceCount = 0;
   try {
     for (const dataset of datasets) {
-      const hash = createHash('sha256').update(JSON.stringify(dataset.metadata)).digest('hex');
+      const hash = createHash('sha256').update(stableStringify(dataset.metadata)).digest('hex');
       const { data: existingDataset } = await db.from('market_data_datasets')
         .select('id,metadata_sha256,license_review_status')
         .eq('catalog_provider', dataset.catalogProvider)
@@ -465,7 +472,7 @@ async function persistDadosGovCatalog(datasets: PublicDatasetMetadata[]): Promis
           .eq('dataset_id', data.id)
           .eq('download_url', resource.downloadUrl)
           .maybeSingle();
-        const sameResourceMetadata = JSON.stringify(existingResource?.resource_metadata ?? null) === JSON.stringify(resource.metadata);
+        const sameResourceMetadata = stableStringify(existingResource?.resource_metadata ?? null) === stableStringify(resource.metadata);
         const { error: resourceError } = await db.from('market_data_resources').upsert({
           dataset_id: data.id,
           external_resource_id: resource.externalId || null,
