@@ -70,6 +70,7 @@ export function attachMarketEvidenceSnapshot(candidate: MarketListingCandidate):
       conservation: candidate.conservation,
       publishedAt: candidate.publishedAt,
       images: candidate.images ?? [],
+      fieldEvidence: candidate.fieldEvidence ?? {},
     },
     collection: {
       collectedAt: candidate.collectedAt,
