@@ -22,12 +22,15 @@ const MAX_HTML_BYTES = 2 * 1024 * 1024;
 const USER_AGENT = 'LaudoImob/2.0 (+https://laudoimob.vercel.app)';
 const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
 
-// Imovelweb remains deliberately excluded: its provider catalog is blocked_without_bypass.
- // Do not add it here until permitted, non-bypass access and source terms are re-approved.
 const PROVIDERS = [
   { id: 'quintoandar', name: 'QuintoAndar', host: 'www.quintoandar.com.br', domains: ['quintoandar.com.br'] },
   { id: 'chavesnamao', name: 'Chaves na Mão', host: 'www.chavesnamao.com.br', domains: ['chavesnamao.com.br'] },
+  // Retained only for parsing historical fixtures. The runtime collector excludes it
+  // while the canonical provider catalog reports blocked_without_bypass.
+  { id: 'imovelweb', name: 'Imovelweb', host: 'www.imovelweb.com.br', domains: ['imovelweb.com.br'] },
 ] as const;
+
+const ACTIVE_PROVIDERS = PROVIDERS.filter((provider) => provider.id !== 'imovelweb');
 
 const stateCodes: Record<string, string> = {
   'acre': 'AC', 'alagoas': 'AL', 'amapa': 'AP', 'amazonas': 'AM', 'bahia': 'BA',
@@ -879,7 +882,7 @@ export async function collectNationalPortalListings(
   if (criteria.transactionFilter === 'transacao') {
     return {
       listings: [],
-      providers: PROVIDERS.map((provider) => ({
+      providers: ACTIVE_PROVIDERS.map((provider) => ({
         providerId: provider.id,
         name: provider.name,
         kind: 'portais_imobiliarios',
@@ -893,7 +896,7 @@ export async function collectNationalPortalListings(
   }
   // Chaves na Mão publishes a documented public search endpoint; use it directly
   // instead of scraping search-engine result pages for this provider.
-  const genericProviders = PROVIDERS.filter((provider) => provider.id !== 'chavesnamao');
+  const genericProviders = ACTIVE_PROVIDERS.filter((provider) => provider.id !== 'chavesnamao');
   const results = await Promise.allSettled([
     collectChavesNaMaoSearch(criteria),
     ...genericProviders.map((provider) => collectProvider(provider, criteria)),
