@@ -22,10 +22,11 @@ const MAX_HTML_BYTES = 2 * 1024 * 1024;
 const USER_AGENT = 'LaudoImob/2.0 (+https://laudoimob.vercel.app)';
 const FIRECRAWL_SCRAPE_URL = 'https://api.firecrawl.dev/v2/scrape';
 
+// Imovelweb remains deliberately excluded: its provider catalog is blocked_without_bypass.
+ // Do not add it here until permitted, non-bypass access and source terms are re-approved.
 const PROVIDERS = [
   { id: 'quintoandar', name: 'QuintoAndar', host: 'www.quintoandar.com.br', domains: ['quintoandar.com.br'] },
   { id: 'chavesnamao', name: 'Chaves na Mão', host: 'www.chavesnamao.com.br', domains: ['chavesnamao.com.br'] },
-  { id: 'imovelweb', name: 'Imovelweb', host: 'www.imovelweb.com.br', domains: ['imovelweb.com.br'] },
 ] as const;
 
 const stateCodes: Record<string, string> = {
