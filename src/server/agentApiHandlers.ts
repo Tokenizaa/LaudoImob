@@ -600,6 +600,77 @@ export async function handleAgentsExecuteTask(
   }
 
   const ctxRaw = isPlainObject(body.context) ? body.context : {};
+  let authoritativeCalculations: AgentToolContextSnapshot['calculations'] = [];
+  let authoritativeSamples: AgentToolContextSnapshot['samples'] = [];
+  const contextJobId = isPlainObject(ctxRaw.job) && typeof ctxRaw.job.id === 'string' ? ctxRaw.job.id : '';
+  if (contextJobId) {
+    try {
+      const admin = getSupabaseAdminClient();
+      const [calculationResult, sampleResult] = await Promise.all([
+        admin.from('calculations')
+          .select('id,method,estimated_value,estimated_unit_value,version_number,warnings,run_status,input_fingerprint,output_fingerprint')
+          .eq('organization_id', orgId).eq('job_id', contextJobId)
+          .order('version_number', { ascending: false }),
+        admin.from('market_samples')
+          .select('id,code,source,total_price,area,transaction_type,excluded,is_demo,snapshot_sha256,area_type')
+          .eq('organization_id', orgId).eq('job_id', contextJobId),
+      ]);
+      if (!calculationResult.error) {
+        const calculationIds = (calculationResult.data ?? []).map((row) => row.id);
+        const reviewResult = calculationIds.length
+          ? await admin.from('calculation_reviews')
+              .select('id,calculation_id,decision,rationale,reviewer_name,reviewer_council,reviewer_registration,created_by,created_at,input_fingerprint,output_fingerprint')
+              .eq('organization_id', orgId).eq('job_id', contextJobId).in('calculation_id', calculationIds)
+              .order('created_at', { ascending: false }).order('id', { ascending: false })
+          : { data: [], error: null };
+        const latestReviews = new Map<string, Record<string, unknown>>();
+        if (!reviewResult.error) {
+          for (const review of reviewResult.data ?? []) {
+            if (!latestReviews.has(review.calculation_id)) latestReviews.set(review.calculation_id, review as Record<string, unknown>);
+          }
+        }
+        authoritativeCalculations = (calculationResult.data ?? []).map((row) => {
+          const review = latestReviews.get(row.id);
+          const matches = Boolean(review)
+            && review?.input_fingerprint === row.input_fingerprint
+            && review?.output_fingerprint === row.output_fingerprint;
+          return {
+            id: row.id, method: row.method,
+            estimatedValue: row.estimated_value ?? undefined,
+            estimatedUnitValue: row.estimated_unit_value ?? undefined,
+            versionNumber: row.version_number,
+            warnings: Array.isArray(row.warnings) ? row.warnings : [],
+            runStatus: row.run_status,
+            professionalReview: review ? {
+              id: String(review.id),
+              decision: matches ? String(review.decision) : 'stale',
+              rationale: String(review.rationale ?? ''),
+              reviewerName: String(review.reviewer_name ?? ''),
+              reviewerCouncil: String(review.reviewer_council ?? ''),
+              reviewerRegistration: String(review.reviewer_registration ?? ''),
+              reviewerId: String(review.created_by ?? ''),
+              reviewedAt: String(review.created_at ?? ''),
+              inputFingerprint: String(review.input_fingerprint ?? ''),
+              outputFingerprint: String(review.output_fingerprint ?? ''),
+            } : undefined,
+          } as unknown as NonNullable<AgentToolContextSnapshot['calculations']>[number];
+        });
+      }
+      if (!sampleResult.error) {
+        authoritativeSamples = (sampleResult.data ?? []).map((row) => ({
+          id: row.id, code: row.code, source: row.source,
+          totalPrice: Number(row.total_price), area: Number(row.area),
+          transactionType: row.transaction_type ?? undefined,
+          excluded: Boolean(row.excluded), isDemo: Boolean(row.is_demo),
+          snapshotSha256: row.snapshot_sha256 ?? undefined,
+          areaType: row.area_type ?? undefined,
+        })) as NonNullable<AgentToolContextSnapshot['samples']>;
+      }
+    } catch {
+      authoritativeCalculations = [];
+      authoritativeSamples = [];
+    }
+  }
   let methodologyDecisionVerified = false;
   let toolInput: Record<string, unknown> = input;
   if (toolsPlanned.includes('calculateValuation')) {
@@ -687,9 +758,9 @@ export async function handleAgentsExecuteTask(
     job: isPlainObject(ctxRaw.job) ? (ctxRaw.job as unknown as AgentToolContextSnapshot['job']) : undefined,
     documents: Array.isArray(ctxRaw.documents) ? (ctxRaw.documents as AgentToolContextSnapshot['documents']) : [],
     evidence: Array.isArray(ctxRaw.evidence) ? (ctxRaw.evidence as AgentToolContextSnapshot['evidence']) : [],
-    samples: Array.isArray(ctxRaw.samples) ? (ctxRaw.samples as AgentToolContextSnapshot['samples']) : [],
+    samples: authoritativeSamples,
     candidates: Array.isArray(ctxRaw.candidates) ? (ctxRaw.candidates as AgentToolContextSnapshot['candidates']) : [],
-    calculations: Array.isArray(ctxRaw.calculations) ? (ctxRaw.calculations as AgentToolContextSnapshot['calculations']) : [],
+    calculations: authoritativeCalculations,
     findings: Array.isArray(ctxRaw.findings) ? (ctxRaw.findings as AgentToolContextSnapshot['findings']) : [],
     photos: Array.isArray(ctxRaw.photos) ? (ctxRaw.photos as AgentToolContextSnapshot['photos']) : [],
     report: isPlainObject(ctxRaw.report) ? (ctxRaw.report as unknown as AgentToolContextSnapshot['report']) : undefined,
