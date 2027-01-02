@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { getSupabaseAdminClient, isSupabaseAdminConfigured } from './supabaseAdmin.ts';
+
 /**
  * Adaptadores versionados para interpretar datasets ITBI a partir do dicionário
  * publicado pelo órgão responsável. Este módulo nunca produz MarketSample.
@@ -224,6 +227,134 @@ function parseDelimitedRows(content: string): Record<string, unknown>[] {
 
 export function parseItbiDelimitedResource(datasetKey: ItbiDatasetKey, content: string): ItbiRecordInterpretation[] {
   return parseDelimitedRows(content).map((row) => interpretItbiRecord(datasetKey, row));
+}
+
+export async function persistKnownItbiDictionaries(): Promise<{
+  available: boolean;
+  datasets: number;
+  resources: number;
+  dictionaries: number;
+  error?: string;
+}> {
+  if (!isSupabaseAdminConfigured()) return { available: false, datasets: 0, resources: 0, dictionaries: 0 };
+  const db = getSupabaseAdminClient();
+  const records = [
+    {
+      key: 'porto_alegre_itbi' as const,
+      title: 'Dados Abertos ITBI — Porto Alegre',
+      publisher: 'Prefeitura de Porto Alegre — Receita Municipal',
+      description: 'Conjunto municipal de guias de ITBI. O dicionário descreve base_de_calculo como base de cálculo da guia, não preço declarado de aquisição.',
+      landingUrl: 'https://dadosabertos.poa.br/dataset/dd8ee5be-06f4-4107-a3bf-5e15aebba6c1',
+      resources: [{
+        id: 'b0fe9643-82bb-4b91-be26-b6292b7aeac7',
+        title: 'Dicionário de Dados — ITBI Porto Alegre',
+        format: 'PDF',
+        url: 'https://dadosabertos.poa.br/dataset/dd8ee5be-06f4-4107-a3bf-5e15aebba6c1/resource/b0fe9643-82bb-4b91-be26-b6292b7aeac7/download/dicionario-de-dados.pdf',
+        kind: 'dictionary',
+      }],
+    },
+    {
+      key: 'belo_horizonte_itbi_reports' as const,
+      title: 'ITBI Relatórios — Belo Horizonte',
+      publisher: 'Prefeitura de Belo Horizonte — Secretaria Municipal de Fazenda',
+      description: 'Relatórios mensais de ITBI quitado. O dicionário separa Valor Declarado, Valor Base Cálculo e áreas adquiridas.',
+      landingUrl: 'https://dados.pbh.gov.br/dataset/itbi-relatorios',
+      resources: [
+        {
+          id: '2e0419d2-068b-43a7-8b3b-ad3b4f3fefd9',
+          title: 'Dicionário de Dados ITBI Relatórios atualizado em 01/2025',
+          format: 'PDF',
+          url: 'https://ckan.pbh.gov.br/dataset/0e13bf71-5355-47ce-8607-966413b08c0a/resource/2e0419d2-068b-43a7-8b3b-ad3b4f3fefd9/download/dicionario_de_dados_itbi_relatorios_atualizado_2025_01.pdf',
+          kind: 'dictionary',
+        },
+        {
+          id: '7f8955aa-0b30-4157-bbc2-7dd444941728',
+          title: 'ITBI Relatórios — 01/2008 a 05/2024',
+          format: 'CSV',
+          url: 'https://dados.pbh.gov.br/dataset/itbi-relatorios/resource/7f8955aa-0b30-4157-bbc2-7dd444941728/download/pda_itbi_relatorio_200801_a_202405.csv',
+          kind: 'data_resource',
+        },
+      ],
+    },
+  ];
+  let datasetCount = 0;
+  let resourceCount = 0;
+  let dictionaryCount = 0;
+  try {
+    for (const record of records) {
+      const adapter = ITBI_DICTIONARY_ADAPTERS[record.key];
+      const sourceMetadata = {
+        datasetKey: record.key,
+        dictionaryUrl: adapter.dictionaryUrl,
+        dictionaryVersion: adapter.dictionaryVersion,
+        semanticRules: adapter.semanticRules,
+        comparabilityPolicy: adapter.comparablePolicy,
+      };
+      const metadataHash = createHash('sha256').update(JSON.stringify(sourceMetadata)).digest('hex');
+      const { data: dataset, error: datasetError } = await db.from('market_data_datasets').upsert({
+        catalog_provider: 'municipal_ckan',
+        external_dataset_id: adapter.datasetId,
+        title: record.title,
+        publisher: record.publisher,
+        description: record.description,
+        landing_url: record.landingUrl,
+        license_review_status: 'unknown',
+        data_nature: 'outra_referencia',
+        topic_tags: ['ITBI', 'transações imobiliárias'],
+        metadata_sha256: metadataHash,
+        source_metadata: sourceMetadata,
+        last_seen_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'catalog_provider,external_dataset_id' }).select('id').single();
+      if (datasetError || !dataset?.id) throw new Error(datasetError?.message || 'Dataset ITBI não persistido.');
+      datasetCount++;
+      let dictionaryResourceId: string | undefined;
+      for (const resource of record.resources) {
+        const { data: savedResource, error: resourceError } = await db.from('market_data_resources').upsert({
+          dataset_id: dataset.id,
+          external_resource_id: resource.id,
+          title: resource.title,
+          format: resource.format,
+          download_url: resource.url,
+          resource_metadata: { kind: resource.kind, datasetKey: record.key },
+          last_seen_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'dataset_id,download_url' }).select('id').single();
+        if (resourceError || !savedResource?.id) throw new Error(resourceError?.message || 'Recurso ITBI não persistido.');
+        resourceCount++;
+        if (resource.kind === 'dictionary') dictionaryResourceId = savedResource.id;
+      }
+      const mappingPayload = {
+        fieldMapping: adapter.fieldMapping,
+        semanticRules: adapter.semanticRules,
+        comparabilityPolicy: adapter.comparablePolicy,
+      };
+      const mappingHash = createHash('sha256').update(JSON.stringify(mappingPayload)).digest('hex');
+      const { error: dictionaryError } = await db.from('market_data_dictionary_versions').upsert({
+        dataset_id: dataset.id,
+        resource_id: dictionaryResourceId || null,
+        version: adapter.dictionaryVersion,
+        source_url: adapter.dictionaryUrl,
+        source_sha256: null,
+        mapping_sha256: mappingHash,
+        field_mapping: adapter.fieldMapping,
+        semantic_rules: adapter.semanticRules,
+        comparability_policy: adapter.comparablePolicy,
+        review_status: 'pending',
+      }, { onConflict: 'dataset_id,version' });
+      if (dictionaryError) throw new Error(dictionaryError.message);
+      dictionaryCount++;
+    }
+    return { available: true, datasets: datasetCount, resources: resourceCount, dictionaries: dictionaryCount };
+  } catch (error) {
+    return {
+      available: true,
+      datasets: datasetCount,
+      resources: resourceCount,
+      dictionaries: dictionaryCount,
+      error: error instanceof Error ? error.message : 'Falha ao persistir dicionários ITBI.',
+    };
+  }
 }
 
 export function getItbiDictionaryAdapter(datasetKey: ItbiDatasetKey): ItbiDictionaryAdapter {
