@@ -82,7 +82,9 @@ declare
   v_review public.calculation_reviews;
   v_property public.properties;
   v_decision public.methodology_decisions;
+  v_report public.reports;
   v_report_file public.report_files;
+  v_report_updated_at timestamptz;
   v_report_id text;
   v_version_number integer;
   v_invalidated_at timestamptz;
@@ -97,6 +99,13 @@ begin
     v_version_number := nullif(to_jsonb(new)->>'version_number', '')::integer;
   end if;
   if v_report_id is null or v_version_number is null then raise exception 'A emissão exige versão de laudo identificável.'; end if;
+  if tg_table_name = 'reports' then
+    if tg_op = 'UPDATE' then v_report_updated_at := old.updated_at; else v_report_updated_at := new.updated_at; end if;
+  else
+    select * into v_report from public.reports where id = v_report_id and organization_id = new.organization_id;
+    v_report_updated_at := v_report.updated_at;
+  end if;
+  if v_report_updated_at is null then raise exception 'A emissão exige timestamp verificável da versão do laudo.'; end if;
   select * into v_job from public.jobs
     where id = new.job_id and organization_id = new.organization_id;
   if v_job.id is null then raise exception 'O trabalho técnico vinculado ao laudo não existe na organização.'; end if;
@@ -199,7 +208,8 @@ begin
   if v_report_file.id is null
     or v_report_file.generation_metadata->>'calculationId' is distinct from v_calc.id
     or v_report_file.generation_metadata->>'inputFingerprint' is distinct from v_calc.input_fingerprint
-    or v_report_file.generation_metadata->>'outputFingerprint' is distinct from v_calc.output_fingerprint then
+    or v_report_file.generation_metadata->>'outputFingerprint' is distinct from v_calc.output_fingerprint
+    or nullif(v_report_file.generation_metadata->>'reportUpdatedAt', '')::timestamptz is distinct from v_report_updated_at then
     raise exception 'O PDF foi gerado a partir de memória diferente da última memória determinística revisada.';
   end if;
 
