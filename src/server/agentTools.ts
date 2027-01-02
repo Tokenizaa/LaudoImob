@@ -772,7 +772,7 @@ export async function runAuthorizedAgentTool(
         const pdfBlob = pdf.output('blob') as Blob;
         const latestCalculation = [...calcs].sort((left, right) => right.versionNumber - left.versionNumber)[0];
         documentId = await storeIssuedReportPdf(ctx.organizationId, ctx.job.id, ctx.property.id, ctx.report.id, versionNumber, pdfBlob,
-          { issuedBy: 'responsible_professional_confirmation', professionalReason: reason, calculationId: latestCalculation?.id, inputFingerprint: latestCalculation?.inputFingerprint, outputFingerprint: latestCalculation?.outputFingerprint },
+          { issuedBy: 'responsible_professional_confirmation', professionalReason: reason, calculationId: latestCalculation?.id, inputFingerprint: latestCalculation?.inputFingerprint, outputFingerprint: latestCalculation?.outputFingerprint, reportUpdatedAt: ctx.report.updatedAt },
           ctx.executionContext);
       } catch (error) {
         const message = error instanceof Error ? error.message : 'Falha desconhecida ao gerar ou preparar o PDF.';
