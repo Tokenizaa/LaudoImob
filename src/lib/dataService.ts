@@ -1914,10 +1914,54 @@ export async function issueReportVersion(
     artRrtNumber?: string;
   },
 ): Promise<number> {
-  const readinessResult = validateReportReadinessForEmission(readiness);
-  if (!readinessResult.ready) {
-    throw new Error(`Emissão bloqueada: ${readinessResult.blockers.join(' ')}`);
+  try {
+    const client = getSupabaseClient();
+    const [jobs, properties, clients, samples, calculations] = await Promise.all([
+      listJobs(orgId), listProperties(orgId), listClients(orgId),
+      listSamples(orgId, jobId), listCalculations(orgId, jobId),
+    ]);
+    const job = jobs.find((item) => item.id === jobId);
+    const property = job?.propertyId ? properties.find((item) => item.id === job.propertyId) : undefined;
+    const customer = job?.clientId ? clients.find((item) => item.id === job.clientId) : undefined;
+    if (!job || !property || !customer) throw new Error('Trabalho, imóvel ou contratante não encontrados na base persistida.');
+    const { data: reportRow, error: reportError } = await client.from('reports').select('*')
+      .eq('organization_id', orgId).eq('job_id', jobId).eq('id', report.id).maybeSingle();
+    if (reportError) throw reportError;
+    if (!reportRow) throw new Error('Laudo não encontrado no trabalho informado.');
+    const persistedReport = rowToCamel<TechnicalReport>(reportRow as Record<string, unknown>);
+    const { data: templateRow, error: templateError } = await client.from('report_templates').select('sections')
+      .eq('organization_id', orgId).eq('id', persistedReport.templateId).maybeSingle();
+    if (templateError) throw templateError;
+    if (!Array.isArray(templateRow?.sections) || templateRow.sections.length === 0) {
+      throw new Error('Modelo de laudo ativo não encontrado ou sem seções obrigatórias.');
+    }
+    const authoritativeReadiness = {
+      ...readiness,
+      property,
+      samples,
+      calculations,
+      hasSavedCalculation: calculations.length > 0,
+      valuationMethod: job.valuationMethod,
+      modality: job.modality,
+      referenceDate: job.referenceDate,
+      clientName: customer.name,
+      objective: job.objective,
+      purpose: job.purpose,
+      sections: (persistedReport.sections ?? []).map((section) => ({ id: section.id, title: section.title, content: section.content })),
+      templateSections: templateRow.sections as Array<{ id: string; content: string; title: string; required?: boolean }>,
+      responsibleName: persistedReport.responsibleName,
+      responsibleCouncil: persistedReport.responsibleCouncil,
+      artRrtNumber: persistedReport.artRrtNumber ?? job.artRrtNumber,
+    };
+    const readinessResult = validateReportReadinessForEmission(authoritativeReadiness);
+    if (!readinessResult.ready) {
+      throw new Error(`Emissão bloqueada: ${readinessResult.blockers.join(' ')}`);
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Falha ao validar os dados persistidos.';
+    throw new Error(`Emissão bloqueada: ${message}`);
   }
+
 
   try {
     const client = getSupabaseClient();
