@@ -3120,9 +3120,9 @@ export async function updatePropertyResearchCandidateReview(
     incorporatedSampleId?: string;
   },
 ): Promise<void> {
-  if (patch.reviewStatus === 'incorporado') {
-    throw new Error('A incorporação deve ocorrer junto à gravação transacional da amostra aprovada.');
-  }
+  // Incorporation is committed by save_market_sample_from_approved_candidate together
+  // with the sample row. Legacy UI callbacks may still notify this helper afterwards.
+  if (patch.reviewStatus === 'incorporado') return;
   try {
     const client = getSupabaseClient();
     const { error } = await client.rpc('review_property_research_candidate', {
