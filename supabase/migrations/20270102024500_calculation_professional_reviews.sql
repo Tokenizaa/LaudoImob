@@ -82,7 +82,8 @@ declare
   v_review public.calculation_reviews;
   v_property public.properties;
   v_decision public.methodology_decisions;
-  v_decision_event text;
+  v_invalidated_at timestamptz;
+  v_revalidated_at timestamptz;
 begin
   if new.status not in ('emitido', 'retificado') then return new; end if;
   select * into v_job from public.jobs
@@ -108,9 +109,13 @@ begin
     or v_decision.method_id is distinct from v_calc.method then
     raise exception 'A decisão metodológica vinculada não está confirmada ou não corresponde ao método calculado.';
   end if;
-  select event_type into v_decision_event from public.methodology_decision_events
-    where decision_id = v_decision.id order by created_at desc, id desc limit 1;
-  if v_decision_event = 'invalidated' then
+  select max(created_at) filter (where event_type = 'invalidated'),
+         max(created_at) filter (where event_type = 'revalidated')
+    into v_invalidated_at, v_revalidated_at
+    from public.methodology_decision_events
+    where decision_id = v_decision.id;
+  if v_invalidated_at is not null
+    and (v_revalidated_at is null or v_invalidated_at > v_revalidated_at) then
     raise exception 'A decisão metodológica foi invalidada após a execução do cálculo.';
   end if;
   if v_job.property_id is null then raise exception 'A emissão exige imóvel vinculado ao trabalho.'; end if;
