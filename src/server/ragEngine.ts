@@ -269,7 +269,6 @@ export async function embedTextsWithNvidia(params: {
 }
 
 /**
-/**
  * Reclassificação cross-encoder via NVIDIA NIM (`nvidia/nemotron-3.5-rerank-8b`).
  */
 export async function rerankWithNvidia(params: {
