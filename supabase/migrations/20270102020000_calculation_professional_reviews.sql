@@ -1,0 +1,93 @@
+-- Append-only professional review ledger for immutable deterministic calculation snapshots.
+create table if not exists public.calculation_reviews (
+  id text primary key,
+  organization_id text not null,
+  job_id text not null,
+  calculation_id text not null references public.calculations(id) on delete restrict,
+  decision text not null check (decision in ('approved','rejected','returned_for_correction')),
+  rationale text not null check (char_length(btrim(rationale)) >= 20),
+  reviewer_name text not null check (char_length(btrim(reviewer_name)) >= 3),
+  reviewer_council text not null check (char_length(btrim(reviewer_council)) >= 2),
+  reviewer_registration text not null check (char_length(btrim(reviewer_registration)) >= 2),
+  input_fingerprint text not null check (input_fingerprint ~ '^sha256:[0-9a-f]{64}$'),
+  output_fingerprint text not null check (output_fingerprint ~ '^sha256:[0-9a-f]{64}$'),
+  created_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists calculation_reviews_latest_idx
+  on public.calculation_reviews (organization_id, job_id, calculation_id, created_at desc, id desc);
+
+alter table public.calculation_reviews enable row level security;
+
+create policy calculation_reviews_select_org
+  on public.calculation_reviews for select to authenticated
+  using (public.is_active_org_member(organization_id));
+
+create policy calculation_reviews_insert_authorized
+  on public.calculation_reviews for insert to authenticated
+  with check (
+    public.has_org_permission(organization_id, 'valuation.execute')
+    and created_by = (select auth.uid())
+    and exists (
+      select 1 from public.calculations c
+      where c.id = calculation_id
+        and c.organization_id = organization_id
+        and c.job_id = job_id
+        and c.input_snapshot is not null
+        and c.run_status = 'pending_review'
+        and c.input_fingerprint = calculation_reviews.input_fingerprint
+        and c.output_fingerprint = calculation_reviews.output_fingerprint
+    )
+  );
+
+grant select, insert on public.calculation_reviews to authenticated;
+grant select, insert on public.calculation_reviews to service_role;
+
+-- Keep the immutable calculation row untouched; the latest signed review is a separate append-only event.
+create or replace function public.require_current_calculation_snapshot_before_issue()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+declare
+  v_job public.jobs;
+  v_calc public.calculations;
+  v_review public.calculation_reviews;
+begin
+  if new.status not in ('emitido', 'retificado') then return new; end if;
+  select * into v_job from public.jobs
+    where id = new.job_id and organization_id = new.organization_id;
+  if v_job.id is null or v_job.modality not like 'avaliacao%' then return new; end if;
+
+  select * into v_calc from public.calculations
+    where organization_id = new.organization_id and job_id = new.job_id
+    order by version_number desc limit 1;
+  if v_calc.id is null then raise exception 'A emissão exige memória de cálculo.'; end if;
+  if v_calc.input_snapshot is null
+    or v_calc.run_status <> 'pending_review'
+    or v_calc.input_fingerprint !~ '^sha256:[0-9a-f]{64}$'
+    or v_calc.output_fingerprint !~ '^sha256:[0-9a-f]{64}$'
+    or v_calc.input_snapshot->>'methodId' is distinct from v_calc.method
+    or v_calc.input_snapshot->>'engineId' is distinct from v_calc.engine_id
+    or v_calc.input_snapshot->>'engineVersion' is distinct from v_calc.engine_version
+    then raise exception 'A emissão exige snapshot determinístico íntegro do motor ativo.'; end if;
+
+  select * into v_review from public.calculation_reviews
+    where organization_id = new.organization_id and job_id = new.job_id and calculation_id = v_calc.id
+    order by created_at desc, id desc limit 1;
+  if v_review.id is null or v_review.decision <> 'approved'
+    or v_review.input_fingerprint is distinct from v_calc.input_fingerprint
+    or v_review.output_fingerprint is distinct from v_calc.output_fingerprint then
+    raise exception 'A emissão exige aprovação profissional vigente vinculada aos fingerprints da memória atual.'; end if;
+
+  if v_calc.warnings is not null and cardinality(v_calc.warnings) > 0 then
+    raise exception 'A memória de cálculo possui alertas técnicos não resolvidos.'; end if;
+
+  return new;
+end;
+$$;
+
+comment on table public.calculation_reviews is
+  'Livro append-only de revisão profissional, separado da memória determinística imutável.';

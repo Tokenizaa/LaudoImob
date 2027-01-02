@@ -823,6 +823,11 @@ export interface CalculationRecord {
   parameters?: Record<string, unknown>;
   results?: Record<string, unknown>;
   warnings?: string[];
+  professionalReview?: {
+    id: string; decision: 'approved' | 'rejected' | 'returned_for_correction' | 'stale'; rationale: string;
+    reviewerName: string; reviewerCouncil: string; reviewerRegistration: string; reviewerId: string; reviewedAt: string;
+    inputFingerprint: string; outputFingerprint: string;
+  };
   createdBy: string;
   createdAt?: unknown;
 }

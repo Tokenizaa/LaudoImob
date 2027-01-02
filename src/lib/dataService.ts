@@ -1206,10 +1206,93 @@ export async function listCalculations(orgId: string, jobId: string): Promise<Ca
       .eq('job_id', jobId)
       .order('version_number', { ascending: false });
     if (error) throw error;
-    return (data ?? []).map((row) => rowToCamel<CalculationRecord>(row as Record<string, unknown>));
+    const rows = (data ?? []).map((row) => rowToCamel<CalculationRecord>(row as Record<string, unknown>));
+    if (!rows.length) return rows;
+    const ids = rows.map((row) => row.id);
+    const { data: reviews, error: reviewError } = await client.from('calculation_reviews')
+      .select('id,calculation_id,decision,rationale,reviewer_name,reviewer_council,reviewer_registration,input_fingerprint,output_fingerprint,created_by,created_at')
+      .eq('organization_id', orgId).eq('job_id', jobId).in('calculation_id', ids)
+      .order('created_at', { ascending: false }).order('id', { ascending: false });
+    if (reviewError) {
+      // Missing migration or unavailable review permission must fail closed for emission.
+      return rows;
+    }
+    const latest = new Map<string, Record<string, unknown>>();
+    for (const review of reviews ?? []) {
+      if (!latest.has(review.calculation_id)) latest.set(review.calculation_id, review as Record<string, unknown>);
+    }
+    return rows.map((row) => {
+      const review = latest.get(row.id);
+      const fingerprintMatches = Boolean(review)
+        && review?.input_fingerprint === row.inputFingerprint
+        && review?.output_fingerprint === row.outputFingerprint;
+      return {
+        ...row,
+        professionalReview: review ? {
+          id: String(review.id),
+          decision: fingerprintMatches ? String(review.decision) : 'stale',
+          rationale: String(review.rationale ?? ''),
+          reviewerName: String(review.reviewer_name ?? ''),
+          reviewerCouncil: String(review.reviewer_council ?? ''),
+          reviewerRegistration: String(review.reviewer_registration ?? ''),
+          reviewerId: String(review.created_by ?? ''),
+          reviewedAt: String(review.created_at ?? ''),
+          inputFingerprint: String(review.input_fingerprint ?? ''),
+          outputFingerprint: String(review.output_fingerprint ?? ''),
+        } : undefined,
+      };
+    });
   } catch (err) {
     handleSupabaseError(err, OperationType.LIST, `calculations?job=${jobId}`);
   }
+}
+
+export async function reviewDeterministicCalculation(
+  orgId: string,
+  jobId: string,
+  calculationId: string,
+  input: {
+    decision: 'approved' | 'rejected' | 'returned_for_correction';
+    rationale: string;
+    reviewerName: string;
+    reviewerCouncil: string;
+    reviewerRegistration: string;
+    professionalConfirmation: boolean;
+  },
+): Promise<string> {
+  const user = await requireUser();
+  if (input.professionalConfirmation !== true) throw new Error('Confirmação expressa do responsável técnico é obrigatória.');
+  if (input.rationale.trim().length < 20) throw new Error('A justificativa da revisão deve conter ao menos 20 caracteres.');
+  if (input.reviewerName.trim().length < 3 || input.reviewerCouncil.trim().length < 2 || input.reviewerRegistration.trim().length < 2) {
+    throw new Error('Nome, conselho e registro do revisor são obrigatórios.');
+  }
+  const client = getSupabaseClient();
+  const { data: calculation, error } = await client.from('calculations')
+    .select('id,method,run_status,input_fingerprint,output_fingerprint,input_snapshot')
+    .eq('id', calculationId).eq('organization_id', orgId).eq('job_id', jobId).maybeSingle();
+  if (error) throw error;
+  if (!calculation || !calculation.input_snapshot
+    || !/^sha256:[0-9a-f]{64}$/.test(calculation.input_fingerprint ?? '')
+    || !/^sha256:[0-9a-f]{64}$/.test(calculation.output_fingerprint ?? '')) {
+    throw new Error('Somente cálculos do motor determinístico ativo, com snapshot e fingerprints válidos, podem ser revisados.');
+  }
+  if (calculation.run_status !== 'pending_review') {
+    throw new Error('O cálculo não está pendente de revisão profissional ou já foi invalidado.');
+  }
+  const id = makeId('calrev');
+  const { error: insertError } = await client.from('calculation_reviews').insert({
+    id, organization_id: orgId, job_id: jobId, calculation_id: calculationId,
+    decision: input.decision, rationale: input.rationale.trim(),
+    reviewer_name: input.reviewerName.trim(), reviewer_council: input.reviewerCouncil.trim(),
+    reviewer_registration: input.reviewerRegistration.trim(),
+    input_fingerprint: calculation.input_fingerprint,
+    output_fingerprint: calculation.output_fingerprint,
+    created_by: user.id,
+  });
+  if (insertError) throw insertError;
+  await logAudit(orgId, 'create', 'calculation_review', id,
+    `Revisão profissional ${input.decision} registrada para cálculo ${calculationId}.`);
+  return id;
 }
 
 export async function saveCalculation(
@@ -1246,7 +1329,7 @@ export async function saveDeterministicCalculation(
     decisionId: methodologyDecisionId,
   });
 
-  if (data.warnings?.length) throw new Error('A memória de cálculo contém alertas técnicos não resolvidos.');
+  if (data.warnings?.length && data.runStatus !== 'pending_review') throw new Error('Memórias com alertas técnicos devem permanecer pendentes de revisão profissional.');
   if (!Number.isFinite(data.estimatedValue) || (data.estimatedValue ?? 0) <= 0) {
     throw new Error('O valor calculado precisa ser positivo e válido antes de registrar.');
   }
@@ -1346,7 +1429,7 @@ export async function saveDeterministicCalculation(
       methodology_catalog_version: snapshot.methodologyCatalogVersion,
       reference_date: snapshot.referenceDate,
       executed_at: executedAt,
-      run_status: 'calculated',
+      run_status: data.runStatus ?? 'pending_review',
       input_fingerprint: inputFingerprint,
       output_fingerprint: outputFingerprint,
       input_snapshot: snapshot,

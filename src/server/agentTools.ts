@@ -30,6 +30,7 @@ import type {
 } from '../types/domain.ts';
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
+import { reviewDeterministicCalculation } from '../lib/dataService.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 import { searchKnowledge } from './knowledgeRetrieval.ts';
@@ -497,13 +498,33 @@ export async function runAuthorizedAgentTool(
     }
 
     case 'reviewCalculation': {
+      const calculationId = typeof args.calculationId === 'string' ? args.calculationId.trim() : '';
+      const decision = args.decision;
+      if (!ctx.organizationId || !ctx.job?.id || !calculationId
+        || !['approved', 'rejected', 'returned_for_correction'].includes(String(decision))
+        || args.professionalConfirmation !== true) {
+        return {
+          toolId, ok: false,
+          summary: 'Revisão não registrada: exige cálculo ativo identificado, decisão explícita e confirmação expressa do responsável técnico.',
+          data: { blocked: true, reason: 'EXPLICIT_PROFESSIONAL_REVIEW_REQUIRED' },
+          sources: ['src/lib/dataService.ts'],
+          limitations: ['A IA não pode aprovar nem assinar uma memória de cálculo em nome do profissional.'],
+        };
+      }
+      const reviewId = await reviewDeterministicCalculation(ctx.organizationId, ctx.job.id, calculationId, {
+        decision: decision as 'approved' | 'rejected' | 'returned_for_correction',
+        rationale: typeof args.rationale === 'string' ? args.rationale : '',
+        reviewerName: typeof args.reviewerName === 'string' ? args.reviewerName : '',
+        reviewerCouncil: typeof args.reviewerCouncil === 'string' ? args.reviewerCouncil : '',
+        reviewerRegistration: typeof args.reviewerRegistration === 'string' ? args.reviewerRegistration : '',
+        professionalConfirmation: true,
+      });
       return {
-        toolId,
-        ok: false,
-        summary: 'Revisão bloqueada: memórias históricas do motor legado não são reclassificadas pelo fluxo ativo.',
-        data: { blocked: true, reason: 'HISTORICAL_CALCULATION_NOT_REVIEWABLE_BY_ACTIVE_ENGINE' },
-        sources: ['src/engine/calculationCore.ts'],
-        limitations: ['A revisão será habilitada apenas para memórias produzidas e verificadas pelo novo motor determinístico.'],
+        toolId, ok: true,
+        summary: 'Revisão profissional registrada e vinculada aos fingerprints da memória determinística.',
+        data: { reviewId, calculationId, decision },
+        sources: ['src/lib/dataService.ts', 'Supabase:calculation_reviews'],
+        limitations: ['A aprovação não substitui as verificações normativas e o Quality Gate integral para emissão.'],
       };
     }
 

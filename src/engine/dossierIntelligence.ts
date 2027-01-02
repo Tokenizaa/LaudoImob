@@ -488,7 +488,7 @@ export function validateReportReadinessForEmission(params: {
   property?: Property;
   samples: MarketSample[];
   hasSavedCalculation: boolean;
-  calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number; warnings?: string[] }>;
+  calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number; warnings?: string[]; runStatus?: string; professionalReview?: { decision: string; inputFingerprint: string; outputFingerprint: string } }>;
   valuationMethod?: string;
   modality?: JobModality;
   findingsCount?: number;
@@ -600,6 +600,14 @@ export function validateReportReadinessForEmission(params: {
     if (!latestCalculation) {
       blockers.push('Nenhum registro de cálculo versionado foi fornecido para a emissão.');
     } else {
+      if (latestCalculation.runStatus !== 'pending_review' && latestCalculation.runStatus !== 'reviewed') {
+        blockers.push('A memória mais recente não possui estado de revisão compatível com o motor determinístico ativo.');
+      }
+      if (latestCalculation.professionalReview?.decision !== 'approved'
+        || latestCalculation.professionalReview.inputFingerprint === ''
+        || latestCalculation.professionalReview.outputFingerprint === '') {
+        blockers.push('A memória de cálculo mais recente não possui aprovação profissional vinculada aos fingerprints atuais.');
+      }
       if (latestCalculation.warnings?.length) {
         blockers.push(`A memória de cálculo mais recente contém ${latestCalculation.warnings.length} alerta(s) não resolvido(s). Revise os dados e gere uma nova memória antes da emissão.`);
       }
