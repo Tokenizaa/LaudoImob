@@ -30,6 +30,14 @@ create policy calculation_reviews_insert_authorized
     public.has_org_permission(organization_id, 'valuation.execute')
     and created_by = (select auth.uid())
     and exists (
+      select 1 from public.professionals p
+      where p.organization_id = calculation_reviews.organization_id
+        and p.linked_uid = (select auth.uid())
+        and lower(trim(p.name)) = lower(trim(calculation_reviews.reviewer_name))
+        and p.council_type = calculation_reviews.reviewer_council
+        and trim(p.registration_number) = trim(calculation_reviews.reviewer_registration)
+    )
+    and exists (
       select 1 from public.calculations c
       where c.id = calculation_id
         and c.organization_id = calculation_reviews.organization_id

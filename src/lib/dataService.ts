@@ -1261,6 +1261,13 @@ export async function reviewDeterministicCalculation(
   },
 ): Promise<string> {
   const user = await requireUser();
+  const [jobs, professionals] = await Promise.all([listJobs(orgId), listProfessionals(orgId)]);
+  const job = jobs.find((item) => item.id === jobId);
+  const reviewer = professionals.find((item) => item.linkedUid === user.id
+    && item.name.trim().toLocaleLowerCase('pt-BR') === input.reviewerName.trim().toLocaleLowerCase('pt-BR')
+    && item.councilType === input.reviewerCouncil
+    && item.registrationNumber.trim() === input.reviewerRegistration.trim());
+  if (!job || !reviewer) throw new Error('Revisor não corresponde a profissional cadastrado, vinculado à própria conta e com registro conferido na organização.');
   if (input.professionalConfirmation !== true) throw new Error('Confirmação expressa do responsável técnico é obrigatória.');
   if (input.rationale.trim().length < 20) throw new Error('A justificativa da revisão deve conter ao menos 20 caracteres.');
   if (input.reviewerName.trim().length < 3 || input.reviewerCouncil.trim().length < 2 || input.reviewerRegistration.trim().length < 2) {
