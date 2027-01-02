@@ -11,6 +11,13 @@ import type { CalculationRecord } from '../types/domain.ts';
 import { isDemoSample, listCalculations, listJobs, listProperties, listSamples, saveDeterministicCalculation } from './dataService.ts';
 import { getSupabaseClient } from './supabase.ts';
 import type { DataExecutionContext } from './dataService.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+async function authenticatedUserId(client: SupabaseClient): Promise<string> {
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) throw new Error('Usuário não autenticado.');
+  return data.user.id;
+}
 
 export interface ExecuteEvolutiveCalculationInput {
   organizationId: string;

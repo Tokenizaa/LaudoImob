@@ -33,7 +33,7 @@ import type {
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
 import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments, executeStatisticalRegressionCalculation, executeExplicitFinancialMethod, parseExplicitFinancialArguments } from '../lib/deterministicMethodService.ts';
-import { reviewDeterministicCalculation, issueReportVersion as persistReportIssue, storeIssuedReportPdf, finalizeIssuedReportPdf, listReportVersions } from '../lib/dataService.ts';
+import { reviewDeterministicCalculation, issueReportVersion as persistReportIssue, storeIssuedReportPdf, finalizeIssuedReportPdf, listReportVersions, type DataExecutionContext } from '../lib/dataService.ts';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine.ts';
 import { loadOriginalFileBlob } from '../lib/fileStorage.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';

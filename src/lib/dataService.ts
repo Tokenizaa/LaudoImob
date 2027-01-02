@@ -162,7 +162,7 @@ export async function logAudit(
   executionContext?: DataExecutionContext,
 ): Promise<void> {
   try {
-    const user = executionContext ? { id: executionContext.userId, email: executionContext.userEmail ?? '', displayName: executionContext.displayName ?? '' } : await requireUser(executionContext?.client);
+    const user = executionContext ? { id: executionContext.userId, email: executionContext.userEmail ?? '', displayName: executionContext.displayName ?? '' } : await requireUser();
     const client = dataClient(executionContext?.client);
     const logId = makeId('log');
     const { error } = await client.from('audit_logs').insert({
