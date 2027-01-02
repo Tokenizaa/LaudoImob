@@ -622,7 +622,7 @@ export function candidateToMarketSampleInput(
     totalPrice: candidate.totalPrice,
     area: candidate.area,
     areaType: candidate.areaType,
-    unitPrice: candidate.totalPrice / candidate.area,
+    unitPrice: candidate.unitPrice ?? candidate.totalPrice / candidate.area,
     standard: candidate.standard,
     conservation: candidate.conservation,
     locationIndex: undefined,
