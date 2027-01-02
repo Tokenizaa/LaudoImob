@@ -109,7 +109,7 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       name: 'ITBI — datasets e dicionários municipais (contextual)',
       kind: 'dados_abertos_publicos',
       dataNature: 'outra_referencia',
-      transactionType: 'referencia',
+      transactionType: 'misto',
       configured: false,
       coverageNote: 'Datasets e recursos são descobertos no catálogo, mas nenhuma extração individual é habilitada sem dicionário versionado aprovado e semântica compatível de preço e área integral.',
       accessStatus: 'partial',
