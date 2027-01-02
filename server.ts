@@ -1161,12 +1161,48 @@ export async function createApp(options: CreateAppOptions = {}) {
       }
 
       const startedAtIso = new Date().toISOString();
-      // Production research must contain only live public-source results.
-      // Demo catalog records are available through the explicit demo catalog flow, never merged into a real market search.
+      // Production research contains only live public-source results. Persist the run,
+      // candidates and immutable observations server-side in one PostgreSQL transaction.
       const result = await executeMarketSearch(criteria);
       const finishedAtIso = new Date().toISOString();
+      const runId = `prun_${result.searchId}`;
+      const snakeCase = (value: Record<string, unknown>) =>
+        Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+          key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
+          entry,
+        ]));
+      const persistedCandidates = result.candidates.map((candidate) =>
+        snakeCase(candidate as unknown as Record<string, unknown>),
+      );
+      const { error: persistenceError } = await supabase.rpc('persist_property_research_result', {
+        p_run: {
+          id: runId,
+          organization_id: authCtx.orgId,
+          property_id: propertyId,
+          status: result.lifecycleStatus,
+          trigger_reason: ['cadastro_inicial', 'atualizacao_cadastral', 'manual', 'retomada'].includes(String(body.triggerReason))
+            ? String(body.triggerReason)
+            : 'manual',
+          property_fingerprint: typeof body.propertyFingerprint === 'string' ? body.propertyFingerprint.slice(0, 128) : null,
+          started_at_iso: startedAtIso,
+          finished_at_iso: finishedAtIso,
+          criteria: result.criteriaUsed,
+          adjustments_applied: result.adjustmentsApplied,
+          providers_queried: result.providersQueried,
+          counts: result.counts,
+          warnings: result.warnings,
+          coverage_note: result.coverageNote,
+          error_message: null,
+          attempt_number: 1,
+        },
+        p_candidates: persistedCandidates,
+      });
+      if (persistenceError) {
+        console.error('Falha ao persistir pesquisa de mercado no PostgreSQL:', persistenceError.message);
+        throw new Error('A pesquisa foi executada, mas não pôde ser persistida integralmente. Nenhum resultado será apresentado como concluído.');
+      }
       const runRecord = {
-        runId: `prun_${result.searchId}`,
+        runId,
         propertyId,
         status: result.lifecycleStatus,
         startedAtIso,
