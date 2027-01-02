@@ -30,6 +30,7 @@ import type {
 } from '../types/domain.ts';
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
+import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments } from '../lib/deterministicMethodService.ts';
 import { reviewDeterministicCalculation } from '../lib/dataService.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
@@ -429,6 +430,38 @@ export async function runAuthorizedAgentTool(
           data: { blocked: true, reason: 'METHODOLOGY_DECISION_REQUIRED', requestedMethod },
           sources: ['src/catalog/methodologyDecision.ts'],
           limitations: ['Confirme a decisão metodológica antes de qualquer execução. Nenhum cálculo ou gravação foi realizado.'],
+        };
+      }
+      if (requestedMethod === 'evolutivo') {
+        const organizationId = ctx.organizationId;
+        const jobId = ctx.job?.id;
+        const parsed = parseEvolutiveCalculationArguments(args);
+        if (!organizationId || !jobId || !parsed) {
+          return {
+            toolId, ok: false,
+            summary: 'Método evolutivo não executado: informe valor do terreno e fonte, componentes quantificados, custos e fontes, depreciações justificadas e fonte, fator de comercialização fundamentado, área adotada e data de referência.',
+            data: { blocked: true, reason: 'EVOLUTIVE_INPUT_REQUIRED', requestedMethod },
+            sources: ['src/engine/evolutiveCalculationEngine.ts', 'src/lib/deterministicMethodService.ts'],
+            limitations: ['Nenhum custo, depreciação, fator ou área é presumido. Nenhum cálculo ou gravação foi realizado.'],
+          };
+        }
+        const execution = await executeEvolutiveCalculation({
+          ...parsed, organizationId, jobId,
+          methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
+        });
+        return {
+          toolId, ok: true,
+          summary: `Método evolutivo executado e persistido com valor estimado de R$ ${execution.result.estimatedTotalValue.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; pendente de revisão profissional.`,
+          data: {
+            calculationId: execution.id, inputFingerprint: execution.inputFingerprint,
+            outputFingerprint: execution.outputFingerprint, engineId: 'evolutive-calculation-engine',
+            engineVersion: execution.result.engineVersion, runStatus: 'pending_review',
+            estimatedTotalValue: execution.result.estimatedTotalValue,
+            estimatedUnitValue: execution.result.estimatedUnitValue,
+            components: execution.result.components, steps: execution.result.steps,
+          },
+          sources: ['src/engine/evolutiveCalculationEngine.ts', 'src/lib/deterministicMethodService.ts', 'Supabase:calculations'],
+          limitations: ['A memória permanece pendente de revisão profissional antes de integrar o laudo ou ser emitida.'],
         };
       }
       if (requestedMethod === 'comparativo_direto') {
