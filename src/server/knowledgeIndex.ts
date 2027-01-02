@@ -5,7 +5,7 @@
  * 1. Extração de texto por formato (PDF/DOCX/XLSX/PPTX/TXT)
  * 2. Fragmentação semântica preservando página, seção e ordem
  * 3. Classificação temática (títulos/métodos do domínio de avaliações)
- * 4. Geração de embeddings via NVIDIA NIM (intfloat/multilingual-e5-small)
+ * 4. Geração de embeddings via NVIDIA NIM (nvidia/nemotron-3.5-embed-1b)
  *    somente quando a licença da fonte estiver explicitamente aprovada
  * 5. Persistência de trechos em knowledge_document_chunks
  *
@@ -14,9 +14,10 @@
  */
 
 import {
-  DEFAULT_NVIDIA_EMBED_MODEL,
+  DEFAULT_NVIDIA_EMBED_DIMENSIONS,
   DEFAULT_NVIDIA_EMBED_URL,
   embedTextsWithNvidia,
+  getKnowledgeEmbeddingModel,
 } from './ragEngine.ts';
 import {
   chunkExtractedDocument,
@@ -193,11 +194,11 @@ export async function indexDocumentFile(
         result.vectors.length !== chunks.length ||
         result.vectors.some((vector) =>
           !Array.isArray(vector) ||
-          vector.length !== 384 ||
+          vector.length !== DEFAULT_NVIDIA_EMBED_DIMENSIONS ||
           vector.some((value) => !Number.isFinite(value)),
         )
       ) {
-        throw new Error('A NVIDIA retornou vetores inválidos; eram esperadas 384 dimensões e os fragmentos anteriores serão preservados.');
+        throw new Error('A NVIDIA retornou vetores inválidos; eram esperadas ${DEFAULT_NVIDIA_EMBED_DIMENSIONS} dimensões e os fragmentos anteriores serão preservados.');
       }
       vectors = result.vectors;
       embeddingModel = result.model;
@@ -389,7 +390,7 @@ async function embedTextsInBatches(
   inputType: 'query' | 'passage',
   nvidiaApiKey: string,
 ): Promise<{ model: string; vectors: number[][] }> {
-  const model = DEFAULT_NVIDIA_EMBED_MODEL;
+  const model = getKnowledgeEmbeddingModel();
   const allVectors: number[][] = [];
   for (let i = 0; i < texts.length; i += EMBED_BATCH) {
     const batch = texts.slice(i, i + EMBED_BATCH);
@@ -406,13 +407,13 @@ async function embedTextsInBatches(
   const dimensions = allVectors[0]?.length ?? 0;
   if (
     allVectors.length !== texts.length ||
-    dimensions !== 384 ||
+    dimensions !== DEFAULT_NVIDIA_EMBED_DIMENSIONS ||
     allVectors.some((vector) =>
       vector.length !== dimensions ||
       vector.some((value) => !Number.isFinite(value)),
     )
   ) {
-    throw new Error('Lotes de embeddings retornaram quantidade inconsistente ou dimensão diferente de 384.');
+    throw new Error('Lotes de embeddings retornaram quantidade inconsistente ou dimensão diferente de ${DEFAULT_NVIDIA_EMBED_DIMENSIONS}.');
   }
   return { model, vectors: allVectors };
 }
