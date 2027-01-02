@@ -207,3 +207,21 @@ O deployment de produção mais recente continua sendo 73b59ccf6afcd49552de93bd6
 O endpoint hospedado do Nemotron 3.5 Embed 1B é apresentado pela NVIDIA como Preview API sob Trial Terms. O modelo declara uso comercial permitido, mas a estabilidade/SLA do serviço hospedado deve ser validada antes de um compromisso de produção; se necessário, usar implantação estável ou self-hosted mantendo o contrato 384D.
 
 Após a revisão de licença do documento do Governo do RS, o estado do banco é: 15.593 fragmentos totais; 14.292 elegíveis; 1.295 em revisão de licença; 6 duplicados; zero embeddings JSONB e zero embeddings PGVector. O cron continua ativo, mas o backfill não deve ser considerado iniciado até o deployment novo executar a primeira chamada NVIDIA com sucesso.
+---
+
+## Fechamento da auditoria de entrypoints — 2027-01-02
+
+A última varredura de todos os arquivos de conhecimento/RAG identificou mais dois caminhos que poderiam contrariar a política de licença:
+
+- knowledgeRetrieval.ts e knowledgeLegalRetrieval.ts ainda liam a variável antiga NVIDIA_EMBED_MODEL ao gerar embeddings de consulta. Ambos agora usam getKnowledgeEmbeddingModel(), garantindo que a consulta use o mesmo modelo 384D dos vetores persistidos.
+- scripts/knowledge-crawl.ts, knowledgeApiHandlers.ts e knowledgeLegalApiHandlers.ts sobrescreviam o status devolvido pelos indexadores com indexado. Essas gravações foram removidas; agora o indexador é a única autoridade para decidir entre indexado e revisao_licenca.
+
+Com isso, o fluxo técnico, o jurídico, os crawlers CLI/API, a reindexação jurídica, o worker e as consultas usam a mesma política de licença e o mesmo modelo canônico. A varredura dos arquivos ativos não encontrou referências a Render/FastEmbed, ao modelo E5 não suportado nem leituras da variável antiga NVIDIA_EMBED_MODEL.
+
+A CI #1621 passou no SHA 8eb7301b4391db9aceab6076e4cd467014e12b00: TypeScript, 55 arquivos de teste, 460 testes aprovados e build de produção.
+
+Os testes SQL de fallback lexical técnico e jurídico retornaram resultados reais com URL, SHA-256 e localização do fragmento. Os vetores continuam ausentes: 1.556 técnicos e 14.037 jurídicos, total 15.593; 14.292 elegíveis, 1.295 em revisão de licença e 6 duplicados.
+
+O último deployment de produção continua no SHA 73b59ccf6afcd49552de93bd69e2c072bce0b967. O código 384D com Nemotron 3.5 Embed 1B está aprovado na CI, mas ainda não publicado; o check Vercel da main continua bloqueado por build-rate-limit. O cron permanece ativo e o deployment antigo continua falhando no modelo anterior. Nenhum backfill foi iniciado.
+
+**Resultado da auditoria:** os defeitos de código, persistência, elegibilidade de licença, reindexação, consultas e documentação encontrados foram corrigidos na main e passaram pela CI. O Módulo 1 ainda não recebe aceite final de produção até deploy atualizado, teste real da API NVIDIA, backfill dos 14.292 fragmentos elegíveis, validação de buscas vetoriais técnica/jurídica e decisão sobre a estabilidade/SLA do endpoint NVIDIA Preview.
