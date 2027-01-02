@@ -50,6 +50,13 @@ Não presumir vigência pela data de upload. Metadados desconhecidos devem perma
 
 Falha de extração não pode produzir status de documento plenamente indexado. PDFs digitalizados, DOCX com tabelas e documentos com imagens exigem inspeção visual quando o texto extraído não for suficiente.
 
+### Elegibilidade de uso e publicação
+
+- Documento com licença, autorização ou condição de uso ainda não verificada deve permanecer em `revisao_licenca`; seus fragmentos podem ser preservados para auditoria, mas não participam da recuperação técnica publicada.
+- O status `indexado` só pode ser atribuído depois da verificação das condições de uso e das validações de integridade, extração, classificação e indexação.
+- A recuperação de documentos técnicos deve filtrar estritamente `status_processamento = 'indexado'`. Não usar apenas a existência de fragmentos ou de índice lexical como prova de elegibilidade.
+- A revisão de licença não apaga o documento, os fragmentos, os arquivos originais nem o histórico. Após a verificação, um responsável autorizado pode atualizar o status com a decisão e a evidência correspondentes.
+
 ## Fragmentos e embeddings
 
 Cada fragmento deve apontar para o documento e sua versão, com página/seção, posição, texto original extraído, hash, estratégia de chunking e versão do extrator. Embeddings devem registrar provedor, modelo, dimensão e versão. Trocar modelo exige reindexação controlada, sem apagar a versão anterior até a validação.
