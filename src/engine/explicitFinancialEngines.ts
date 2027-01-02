@@ -106,7 +106,7 @@ export function runDiscountedIncomeCashFlowEngine(input: {
 }
 
 export function runCostQuantificationEngine(input: {
-  components:Array<{id:string;description:string;quantity:number;unit:string;unitCost:FinancialSourceValue}>;
+  components:Array<{id:string;description:string;quantity:number;quantitySourceRef:string;unit:string;unitCost:FinancialSourceValue}>;
   indirectCosts:FinancialSourceValue; bdiFactor:FinancialSourceValue;
 }): FinancialEngineResult {
   const engineVersion='cost-quantification/1.0.0';
@@ -119,11 +119,11 @@ export function runCostQuantificationEngine(input: {
   input.components.forEach((component,index)=>{
     if (!component.id.trim()||ids.has(component.id)) throw new Error('Componentes de custo devem possuir IDs únicos.');ids.add(component.id);
     requiredText(component.description,'Descrição do serviço');requiredText(component.unit,'Unidade do serviço');
-    positive(component.quantity,'Quantidade do serviço');positive(component.unitCost.value,'Custo unitário');
+    positive(component.quantity,'Quantidade do serviço');requiredText(component.quantitySourceRef,'Fonte da quantidade do serviço');positive(component.unitCost.value,'Custo unitário');
     requiredText(component.unitCost.sourceRef,'Fonte do custo unitário');
     const amount=component.quantity*component.unitCost.value;direct+=amount;
     steps.push(step(`cost-${component.id}`,index+1,'quantified_direct_cost','Custo do serviço = quantidade × custo unitário',
-      [{name:'quantidade',value:component.quantity,unit:component.unit},{name:'custo unitário',value:component.unitCost.value,unit:`BRL/${component.unit}`}],amount,'BRL',[component.unitCost.sourceRef]));
+      [{name:'quantidade',value:component.quantity,unit:component.unit},{name:'custo unitário',value:component.unitCost.value,unit:`BRL/${component.unit}`}],amount,'BRL',[component.quantitySourceRef,component.unitCost.sourceRef]));
   });
   const base=direct+input.indirectCosts.value;
   steps.push(step('cost-indirect',steps.length+1,'indirect_costs','Custo base = custos diretos + custos indiretos',
@@ -137,15 +137,18 @@ export function runCostQuantificationEngine(input: {
 
 export function runDirectCostComparisonEngine(input: {
   references:Array<{id:string;description:string;unitCost:number;unit:string;sourceRef:string;adjustmentFactor:number;adjustmentSourceRef:string}>;
-  quantity:number; centralTendency:'arithmetic_mean'|'median';
+  quantity:number; quantityUnit:string; quantitySourceRef:string; centralTendency:'arithmetic_mean'|'median';
 }): FinancialEngineResult {
   const engineVersion='direct-cost-comparison/1.0.0';
   if (input.references.length<3) throw new Error('Comparação direta de custo exige ao menos três referências independentes.');
   positive(input.quantity,'Quantidade do item avaliando');
+  requiredText(input.quantityUnit,'Unidade da quantidade avalianda');
+  requiredText(input.quantitySourceRef,'Fonte da quantidade avalianda');
   const ids=new Set<string>();
   const adjusted=input.references.map((reference)=>{
     if (!reference.id.trim()||ids.has(reference.id)) throw new Error('Referências de custo devem ser únicas.');ids.add(reference.id);
     requiredText(reference.description,'Descrição da referência');requiredText(reference.unit,'Unidade da referência');
+    if(reference.unit!==input.quantityUnit)throw new Error('Unidade da quantidade avalianda deve corresponder à unidade de todas as referências.');
     positive(reference.unitCost,'Custo unitário');positive(reference.adjustmentFactor,'Fator de ajuste');
     requiredText(reference.sourceRef,'Fonte do custo');requiredText(reference.adjustmentSourceRef,'Fonte do fator de ajuste');
     return {...reference,adjustedUnitCost:reference.unitCost*reference.adjustmentFactor};
@@ -158,9 +161,9 @@ export function runDirectCostComparisonEngine(input: {
   const steps=adjusted.map((r,index)=>step(`cost-reference-${r.id}`,index+1,'adjusted_cost_reference','Custo unitário ajustado = custo observado × fator explícito',
     [{name:'custo observado',value:r.unitCost,unit:`BRL/${r.unit}`},{name:'fator de ajuste',value:r.adjustmentFactor,unit:'ratio'}],r.adjustedUnitCost,`BRL/${r.unit}`,[r.sourceRef,r.adjustmentSourceRef]));
   steps.push(step('cost-central-tendency',steps.length+1,'cost_central_tendency',input.centralTendency==='median'?'Mediana dos custos unitários ajustados':'Média aritmética dos custos unitários ajustados',
-    values.map((v,i)=>({name:`referência ${i+1}`,value:v,unit:'BRL/unidade'})),unitEstimate,'BRL/unidade',adjusted.flatMap(r=>[r.sourceRef,r.adjustmentSourceRef])));
+    values.map((v,i)=>({name:`referência ${i+1}`,value:v,unit:`BRL/${input.quantityUnit}`})),unitEstimate,`BRL/${input.quantityUnit}`,adjusted.flatMap(r=>[r.sourceRef,r.adjustmentSourceRef])));
   steps.push(step('cost-total',steps.length+1,'cost_total','Custo estimado = custo unitário de referência × quantidade',
-    [{name:'custo unitário',value:unitEstimate,unit:'BRL/unidade'},{name:'quantidade',value:input.quantity,unit:'unidade'}],estimate,'BRL',adjusted.flatMap(r=>[r.sourceRef,r.adjustmentSourceRef])));
+    [{name:'custo unitário',value:unitEstimate,unit:`BRL/${input.quantityUnit}`},{name:'quantidade',value:input.quantity,unit:input.quantityUnit}],estimate,'BRL',[input.quantitySourceRef,...adjusted.flatMap(r=>[r.sourceRef,r.adjustmentSourceRef])]));
   if (!Number.isFinite(estimate)||estimate<=0) throw new Error('Custo comparado inválido.');
-  return finish('comparacao_direta_custo',engineVersion,input,estimate,steps,{unitEstimate,quantity:input.quantity,centralTendency:input.centralTendency,references:adjusted});
+  return finish('comparacao_direta_custo',engineVersion,input,estimate,steps,{unitEstimate,quantity:input.quantity,centralTendency:input.centralTendency,references:adjusted,quantityUnit:input.quantityUnit,quantitySourceRef:input.quantitySourceRef});
 }
