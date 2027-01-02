@@ -720,7 +720,7 @@ export async function runAuthorizedAgentTool(
           data: { blocked: true, reason: 'INVALID_REPORT_STATUS_TRANSITION' }, sources: ['src/lib/dataService.ts'],
           limitations: ['A primeira emissão deve ocorrer antes de qualquer retificação.'] };
       }
-      const existingVersions = retryingCurrentVersion ? await listReportVersions(ctx.organizationId, ctx.job.id, ctx.report.id) : [];
+      const existingVersions = retryingCurrentVersion ? await listReportVersions(ctx.organizationId, ctx.job.id, ctx.report.id, ctx.executionContext?.client) : [];
       const versionNumber = retryingCurrentVersion
         ? [...existingVersions].sort((left,right)=>right.versionNumber-left.versionNumber)[0]?.versionNumber ?? 0
         : await persistReportIssue(

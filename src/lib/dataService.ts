@@ -1751,7 +1751,7 @@ export async function storeIssuedReportPdf(
   executionContext?: DataExecutionContext,
 ): Promise<string> {
   const client = dataClient(executionContext?.client);
-  const user = executionContext ? { id: executionContext.userId, email: executionContext.userEmail ?? '', displayName: executionContext.displayName ?? '' } : await requireUser(client);
+  const user = await requireUser(client);
   const [versions, calculations] = await Promise.all([
     listReportVersions(orgId, jobId, reportId, client),
     listCalculations(orgId, jobId, client),
@@ -1949,7 +1949,6 @@ export async function issueReportVersion(
 ): Promise<number> {
   const client = dataClient(executionContext?.client);
   try {
-    const client = getSupabaseClient();
     const [jobs, properties, clients, samples, calculations, findings, photos] = await Promise.all([
       listJobs(orgId, client), listProperties(orgId, client), listClients(orgId, client),
       listSamples(orgId, jobId, client), listCalculations(orgId, jobId, client), listFindings(orgId, jobId, client), listPhotos(orgId, jobId, client),
