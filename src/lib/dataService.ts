@@ -1295,20 +1295,6 @@ export async function reviewDeterministicCalculation(
   return id;
 }
 
-export async function saveCalculation(
-  orgId: string,
-  jobId: string,
-  data: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'>,
-  methodologyDecisionId?: string,
-): Promise<string> {
-  void orgId;
-  void jobId;
-  void data;
-  void methodologyDecisionId;
-  throw new Error('Gravação legada desativada. Novas memórias devem usar exclusivamente saveDeterministicCalculation com snapshot, fingerprint e etapas verificáveis.');
-}
-
-
 /**
  * Persists a deterministic calculation run as an immutable version.
  * This is the only supported persistence path for active calculations.
