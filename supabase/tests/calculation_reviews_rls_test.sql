@@ -1,6 +1,6 @@
 begin;
 
-select plan(13);
+select plan(16);
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.calculation_reviews'::regclass),
@@ -77,8 +77,11 @@ select ok(
     select pg_get_constraintdef(oid) from pg_constraint
     where conrelid = 'public.jobs'::regclass and conname = 'jobs_valuation_method_check'
   )) > 0,
-  'job method constraint includes the active cost methods'
+  'job method constraint recognizes cost method identifiers without activating their engines'
 );
+select ok(position('comparative-factor-engine' in (select with_check from pg_policies where schemaname='public' and tablename='calculation_reviews' and policyname='calculation_reviews_insert_authorized')) > 0 and position('evolutive-calculation-engine' in (select with_check from pg_policies where schemaname='public' and tablename='calculation_reviews' and policyname='calculation_reviews_insert_authorized')) > 0,'professional review policy only accepts the active comparative and evolutive engines');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.report_versions'::regclass and tgname='trg_require_active_calculation_engine_before_issue' and not tgisinternal),'report version issuance rejects inactive and historical calculation engines');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.reports'::regclass and tgname='trg_require_active_calculation_engine_before_issue' and not tgisinternal),'report status updates reject inactive and historical calculation engines');
 
 select * from finish();
 rollback;

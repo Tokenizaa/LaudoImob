@@ -88,6 +88,8 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     const treatmentIds = METHODOLOGY_TREATMENTS.map((treatment) => treatment.id);
     expect(modelIds.some((id) => treatmentIds.includes(id as never))).toBe(false);
     expect(METHODOLOGY_TREATMENTS.map((item) => item.id)).toContain('inferencia_estatistica');
+    expect(METHODOLOGY_TREATMENTS.map((item) => item.id)).toContain('depreciation_explicit');
+    expect(METHODOLOGY_TREATMENTS.map((item) => item.id)).not.toContain('ross_heidecke');
     expect(METHODOLOGY_CATALOG.some((item) => item.id === ('inferencia_estatistica' as never))).toBe(false);
     expect(AUXILIARY_TECHNIQUES.map((item) => item.id)).toContain('regressao_linear_ols');
     expect(METHODOLOGY_CATALOG.some((item) => item.id === ('regressao_linear_ols' as never))).toBe(false);
@@ -104,7 +106,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
   });
 
   it('uses the new active catalog without a legacy compatibility registry', () => {
-    expect(METHODOLOGY_CATALOG_VERSION).toBe('methodology-catalog/1.3.0');
+    expect(METHODOLOGY_CATALOG_VERSION).toBe('methodology-catalog/1.3.1');
     expect(METHODOLOGY_CATALOG.filter((item) => item.objective === 'identify_cost').map((item) => item.id)).toEqual([
       'comparacao_direta_custo',
       'quantificacao_custo',

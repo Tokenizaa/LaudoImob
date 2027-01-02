@@ -42,17 +42,15 @@ Construir um único motor matemático ativo, versionado, explicável e reproduz�
 - A migration `20270102024500_calculation_professional_reviews.sql` está preparada após a última versão aplicada no Supabase, mas não foi aplicada. A aplicação, testes RLS/triggers e round-trip serão feitos na homologação local.
 - A homologação local final deve validar migrations, round-trip Supabase, revisão profissional, Quality Gate, emissão e PDF; CI não substitui esses testes.
 
-## Fases 3.4–3.6 — motores financeiros e de custo iniciais
+## Fases 3.4–3.6 — métodos financeiros e de custo
 
-Arquivo: `src/engine/explicitFinancialEngines.ts`.
+Os módulos em `src/engine/explicitFinancialEngines.ts` contêm protótipos aritméticos determinísticos para testar unidades, rastreabilidade e validação de premissas. Eles **não integram a allowlist ativa** e não podem gravar memórias, receber revisão ou emitir laudos.
 
-- Involutivo: valor presente dos fluxos líquidos residuais por período, com receita, custos, remuneração do empreendedor e taxa de desconto explicitamente fornecidos.
-- Renda: capitalização direta da renda líquida e FCD com fluxos e valor terminal explicitamente fornecidos.
-- Custo: quantificação por serviços/quantidades/custos unitários, custos indiretos e BDI explícitos; comparação de referências com ajustes e tendência central declarados.
-- Todos os parâmetros exigem fontes identificadas; não há taxas, custos, BDI, períodos ou fatores padrão embutidos.
-- Resultados são memórias imutáveis `pending_review`; não afirmam conformidade automática com ABNT nem ficam liberados para emissão sem validação independente, revisão profissional e Quality Gate.
-
-**Limitações:** as implementações são núcleos aritméticos determinísticos para premissas explícitas, não matrizes normativas completas. Aplicabilidade, estrutura de fluxos, premissas econômicas, composição de custos e critérios de validação precisam de benchmark independente e revisão profissional antes de homologar cada método.
+- Involutivo: protótipo residual de fluxos; bloqueado até incluir restrições do terreno, cenário viável, absorção, custos completos, riscos, prazos e fontes normativas verificadas.
+- Renda: protótipos de capitalização direta/FCD; bloqueados até validar receita sustentável, vacância, inadimplência, despesas, taxa, horizonte e valor terminal com fontes.
+- Custo: protótipos de comparação/quantificação; bloqueados até homologar escopo, composições, quantitativos, data-base, índices, custos indiretos e BDI.
+- Nenhuma decisão antiga do catálogo 1.1.0/1.2.0/1.3.0 pode reabilitar esses métodos. O executor exige decisão na versão ativa 1.3.1 e consulta `definition.available`.
+- Não declarar os métodos 3.4–3.6 concluídos até existir especificação normativa licenciada, evidência completa, benchmark independente, integração profissional e homologação autenticada.
 
 ## Fase 3.3 — implementação inicial do evolutivo
 

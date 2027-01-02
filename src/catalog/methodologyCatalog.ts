@@ -1,4 +1,4 @@
-export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.3.0' as const;
+export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.3.1' as const;
 
 export type TechnicalObjective = 'identify_value' | 'identify_cost' | 'economic_feasibility';
 export type MethodologyId =
@@ -13,7 +13,7 @@ export type MethodologyTreatmentId =
   | 'inferencia_estatistica'
   | 'residual_estatico'
   | 'residual_descontado'
-  | 'ross_heidecke'
+  | 'depreciation_explicit'
   | 'capitalizacao_direta'
   | 'comparacao_referencias_custo'
   | 'quantificacao_composicoes';
@@ -105,7 +105,7 @@ export const METHODOLOGY_CATALOG = [
     objective: 'identify_value',
     description: 'Composição entre valor do terreno e valor das benfeitorias, com custos e depreciação sustentados.',
     modelIds: ['evolutivo_composicional'],
-    treatmentIds: ['ross_heidecke'],
+    treatmentIds: ['depreciation_explicit'],
     evidenceChecklist: ['valor do terreno', 'identificação e quantificação das benfeitorias', 'fontes e data dos custos', 'idade e conservação', 'depreciação e fatores justificados'],
     hasApprovedApplicabilityRules: false,
   },
@@ -155,7 +155,7 @@ export const METHODOLOGY_TREATMENTS: readonly MethodologyTreatmentDefinition[] =
   { id: 'inferencia_estatistica', label: 'Inferência estatística', category: 'data_treatment', description: 'Tratamento estatístico dos dados; regressão/OLS permanece técnica ou implementação interna, não método avaliatório.' },
   { id: 'residual_estatico', label: 'Tratamento residual estático', category: 'residual_treatment', description: 'Tratamento residual em estrutura estática, com premissas documentadas.' },
   { id: 'residual_descontado', label: 'Tratamento residual descontado', category: 'residual_treatment', description: 'Tratamento residual com consideração temporal explicitada.' },
-  { id: 'ross_heidecke', label: 'Ross-Heidecke', category: 'depreciation', description: 'Referência de tratamento de depreciação; parâmetros e aplicação exigem fundamentação.' },
+  { id: 'depreciation_explicit', label: 'Depreciação explicitamente fundamentada', category: 'depreciation', description: 'Taxa/critério informados e justificados pelo profissional com fonte rastreável; não aplica tabelas automáticas.' },
   { id: 'capitalizacao_direta', label: 'Capitalização direta', category: 'income_treatment', description: 'Tratamento de renda líquida e taxa.' },
   { id: 'comparacao_referencias_custo', label: 'Comparação de referências de custo', category: 'cost_treatment', description: 'Tratamento de referências de custo comparáveis.' },
   { id: 'quantificacao_composicoes', label: 'Quantificação por composições', category: 'cost_treatment', description: 'Tratamento de serviços, quantitativos e composições.' },
