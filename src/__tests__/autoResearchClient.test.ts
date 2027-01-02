@@ -93,7 +93,7 @@ describe('autoResearchClient persistence', () => {
     vi.unstubAllGlobals();
   });
 
-  it('inserts the completed run even when the provider returns zero candidates', async () => {
+  it('keeps completed-run persistence on the server and updates only client presentation state', async () => {
     const result = await triggerPropertyAutoResearch({
       orgId: 'org_test',
       property,
@@ -101,13 +101,8 @@ describe('autoResearchClient persistence', () => {
       force: true,
     });
 
-    expect(mocks.savePropertyResearchRun).toHaveBeenCalledWith(
-      'org_test',
-      property.id,
-      response.runId,
-      expect.objectContaining({ status: 'sem_referencias', counts: response.result.counts }),
-      false,
-    );
+    expect(mocks.savePropertyResearchRun).not.toHaveBeenCalled();
+    expect(mocks.savePropertyResearchCandidatesBatch).not.toHaveBeenCalled();
     expect(result).toMatchObject({
       started: true,
       runId: response.runId,
@@ -116,19 +111,30 @@ describe('autoResearchClient persistence', () => {
       coverageNote: response.result.coverageNote,
     });
     expect(mocks.updatePropertyResearchState).toHaveBeenCalled();
-    expect(mocks.savePropertyResearchCandidatesBatch).not.toHaveBeenCalled();
+    expect(mocks.logPropertyHistory).toHaveBeenCalled();
   });
 
-  it('does not report a completed search when run persistence fails', async () => {
-    mocks.savePropertyResearchRun.mockRejectedValue(new Error('Falha ao persistir histórico'));
+  it('does not update completed-run state when the backend rejects persistence', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: false,
+      status: 500,
+      json: async () => ({ error: 'Falha ao persistir pesquisa no servidor.' }),
+    }));
 
-    await expect(triggerPropertyAutoResearch({
+    const result = await triggerPropertyAutoResearch({
       orgId: 'org_test',
       property,
       triggerReason: 'manual',
       force: true,
-    })).rejects.toThrow('Falha ao persistir histórico');
+    });
 
-    expect(mocks.updatePropertyResearchState).not.toHaveBeenCalled();
+    expect(result.started).toBe(false);
+    expect(result.reason).toContain('Falha ao persistir pesquisa no servidor.');
+    expect(mocks.updatePropertyResearchState).toHaveBeenCalledWith(
+      'org_test',
+      property.id,
+      expect.objectContaining({ marketResearchStatus: 'falha_temporaria' }),
+    );
+    expect(mocks.savePropertyResearchRun).not.toHaveBeenCalled();
   });
 });
