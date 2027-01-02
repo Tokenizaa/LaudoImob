@@ -87,6 +87,8 @@ describe('desmobilização do motor legado', () => {
     expect(migration).toContain("as $responsible$");
     expect(migration).toContain("$responsible$;");
     expect(migration).toContain('linked_user_id = auth.uid()');
+    expect(migration).toContain('position(lower(btrim(v_professional.name)) in lower(btrim(v_responsible_name))) = 0');
+    expect(migration).toContain('position(lower(btrim(v_professional.council_type)) in lower(btrim(v_responsible_council))) = 0');
     expect(migration).toContain('revoke all on function public.require_linked_responsible_professional_before_issue() from public, anon, authenticated;');
   });
 
