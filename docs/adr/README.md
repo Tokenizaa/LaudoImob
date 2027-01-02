@@ -10,11 +10,11 @@ ADRs são decisões versionadas, não tarefas nem relatórios de progresso. Cada
 | [ADR-0002](ADR-0002-persistencia-supabase-e-isolamento-organizacional.md) | Supabase/Postgres e isolamento por organização | Aceito | 2027-01-01 |
 | [ADR-0003](ADR-0003-pipeline-unico-e-proveniencia-de-pesquisa.md) | Pipeline único, evidência e aprovação de amostras | Aceito | 2027-01-01 |
 | [ADR-0004](ADR-0004-meta-de-pesquisa-definida-pelo-operador.md) | Meta de pesquisa definida pelo operador | Aceito | 2027-01-01 |
-| [ADR-0005](ADR-0005-governanca-de-fontes-e-bloqueios.md) | Fontes autorizadas e bloqueios fail-closed | Aceito | 2027-01-01 |
+| [ADR-0005](ADR-0005-governanca-de-fontes-e-bloqueios.md) | Fontes autorizadas e bloqueios fail-closed | Aceito | 2027-01-01 |\n| [ADR-0006](ADR-0006-biblioteca-conhecimento-pgvector-embeddings.md) | Biblioteca: PGVector, embeddings NVIDIA e recuperação híbrida | Aceito | 2027-01-02 |
 
 ## Regras
 
-- Próximo identificador disponível: **ADR-0006**.
+- Próximo identificador disponível: **ADR-0007**.
 - Estados: Proposto, Aceito, Substituído, Rejeitado ou Obsoleto.
 - Não editar decisão aceita para mudar seu significado. Criar novo ADR que a substitua.
 - Um ADR proposto não autoriza implementação estrutural.
