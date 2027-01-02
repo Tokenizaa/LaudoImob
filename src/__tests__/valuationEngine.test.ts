@@ -290,11 +290,17 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
   });
 
   it('forces offer factor to 1.00 for completed transactions and flags inconsistent inputs', () => {
-    const transactions: MarketSample[] = [
+    const transactions: MarketSample[] = ([
       { id: 't1', code: 'T1', source: 'Registro público', transactionType: 'transacao', totalPrice: 100000, area: 100, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
       { id: 't2', code: 'T2', source: 'Registro público', transactionType: 'transacao', totalPrice: 110000, area: 100, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
       { id: 't3', code: 'T3', source: 'Registro público', transactionType: 'transacao', totalPrice: 120000, area: 100, factorOffer: 0.9, factorOfferJustification: 'Ajuste sustentado por pesquisa local documentada.', factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-    ];
+    ] satisfies MarketSample[]).map((sample, index) => ({
+      ...sample,
+      sourceCandidateId: `transaction_candidate_${index + 1}`,
+      snapshotSha256: 'd'.repeat(64),
+      sourceSnapshot: { schemaVersion: 'laudoimob.market-evidence/1.0.0', source: { providerId: 'fixture', externalId: `T${index + 1}` } },
+      areaType: 'privativa' as const,
+    }));
     const res = runFactorHomogenization(transactions, 100);
     expect(res.homogenizedSamples.every((sample) => sample.totalFactor === 1)).toBe(true);
     expect(res.warnings.some((warning) => warning.includes('transação realizada não pode receber fator de oferta'))).toBe(true);
@@ -308,11 +314,18 @@ describe('valuationEngine (ABNT NBR 14653)', () => {
   });
 
   it('does not reuse unsanitized samples to produce a central estimate when fewer than three remain', () => {
-    const outlierSet: MarketSample[] = [
+    const outlierSet: MarketSample[] = ([
       { id: 's1', code: 'S1', source: 'Fonte A', totalPrice: 100000, area: 100, factorOffer: 1, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
       { id: 's2', code: 'S2', source: 'Fonte B', totalPrice: 100000, area: 100, factorOffer: 1, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
       { id: 's3', code: 'S3', source: 'Fonte C', totalPrice: 200000, area: 100, factorOffer: 1, factorLocation: 1, factorConservation: 1, factorArea: 1, createdBy: 'u1' },
-    ];
+    ] satisfies MarketSample[]).map((sample, index) => ({
+      ...sample,
+      transactionType: 'transacao' as const,
+      sourceCandidateId: `outlier_candidate_${index + 1}`,
+      snapshotSha256: 'e'.repeat(64),
+      sourceSnapshot: { schemaVersion: 'laudoimob.market-evidence/1.0.0', source: { providerId: 'fixture', externalId: `S${index + 1}` } },
+      areaType: 'privativa' as const,
+    }));
     const res = runFactorHomogenization(outlierSet, 100);
     expect(res.canReportCentralEstimate).toBe(false);
     expect(res.validSamplesCount).toBeLessThan(3);
