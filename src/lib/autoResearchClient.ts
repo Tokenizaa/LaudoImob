@@ -15,8 +15,6 @@ import type {
 } from '../types/domain.ts';
 import {
   logPropertyHistory,
-  savePropertyResearchCandidatesBatch,
-  savePropertyResearchRun,
   updatePropertyResearchState,
 } from './dataService.ts';
 import { getAccessToken } from './supabase.ts';
@@ -193,41 +191,8 @@ async function persistCompletedAutoResearch(
 ): Promise<void> {
   const result = body.result;
   const counts = result?.counts ?? summarizeCandidatesCounts(result?.candidates ?? []);
-  // The API executes the search synchronously and does not create the database row.
-  // Upsert is therefore required here; UPDATE-only silently succeeds with zero affected rows.
-  await savePropertyResearchRun(
-    orgId,
-    propertyId,
-    body.runId,
-    {
-      status: body.status,
-      triggerReason,
-      propertyFingerprint: fingerprint,
-      startedAtIso: body.startedAtIso,
-      finishedAtIso: body.finishedAtIso || new Date().toISOString(),
-      criteria: result?.criteriaUsed ?? {
-        propertyCategory: 'urbano',
-        propertyType: '',
-        city: '',
-        state: '',
-        radiusKm: 2,
-        minSamples: 6,
-        transactionFilter: 'todos',
-      },
-      adjustmentsApplied: result?.adjustmentsApplied ?? [],
-      providersQueried: result?.providersQueried ?? [],
-      counts,
-      warnings: result?.warnings ?? [],
-      coverageNote: result?.coverageNote,
-      errorMessage: body.errorMessage,
-    },
-    false,
-  );
-
-  if (result?.candidates && result.candidates.length > 0) {
-    await savePropertyResearchCandidatesBatch(orgId, propertyId, result.candidates);
-  }
-
+  // The backend already persisted the complete run, candidates and snapshots atomically.
+  // The browser only updates presentation-oriented property state and history below.
   await updatePropertyResearchState(orgId, propertyId, {
     marketResearchStatus: body.status,
     marketResearchLastRunId: body.runId,
