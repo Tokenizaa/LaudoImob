@@ -1777,10 +1777,13 @@ export async function storeIssuedReportPdf(
     || Boolean(latestCalculation.warnings?.length)) {
     throw new Error('PDF oficial bloqueado: a memória de cálculo mais recente não possui revisão profissional vigente, fingerprints coincidentes e alertas resolvidos.');
   }
-  const { data: existingFile, error: existingFileError } = await client.from('report_files').select('id')
+  const { data: existingFile, error: existingFileError } = await client.from('report_files').select('id,storage_bucket,storage_path')
     .eq('organization_id', orgId).eq('report_id', reportId).eq('report_version', versionNumber).eq('format', 'pdf').maybeSingle();
   if (existingFileError) throw existingFileError;
   if (existingFile) {
+    if (!existingFile.storage_bucket || !existingFile.storage_path) throw new Error('Arquivo PDF existente sem caminho de Storage verificável.');
+    const { error: storageCheckError } = await client.storage.from(existingFile.storage_bucket).createSignedUrl(existingFile.storage_path, 30);
+    if (storageCheckError) throw new Error(`Arquivo PDF registrado, mas ausente no Storage: ${storageCheckError.message}`);
     const { data: existingDocument, error: existingDocumentError } = await client.from('documents').select('id')
       .eq('organization_id', orgId).eq('report_id', reportId).eq('version_number', versionNumber)
       .eq('category', 'laudo_parecer').maybeSingle();
@@ -1882,11 +1885,14 @@ export async function getPendingIssuedReportPdf(
   if (!Number.isInteger(versionNumber) || versionNumber < 1) return null;
   const [versions, files] = await Promise.all([
     listReportVersions(orgId, jobId, reportId, client),
-    client.from('report_files').select('id').eq('organization_id', orgId)
+    client.from('report_files').select('id,storage_bucket,storage_path').eq('organization_id', orgId)
       .eq('report_id', reportId).eq('report_version', versionNumber).eq('format', 'pdf').limit(1),
   ]);
   const version = versions.find((item) => item.versionNumber === versionNumber);
-  if (!version || !['emitido', 'retificado'].includes(version.status) || files.error || !files.data?.length) return null;
+  const file = files.data?.[0];
+  if (!version || !['emitido', 'retificado'].includes(version.status) || files.error || !file?.storage_bucket || !file.storage_path) return null;
+  const { error: storageError } = await client.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 30);
+  if (storageError) return null;
   return { documentId: pendingDocument.id, versionNumber };
 }
 
@@ -1914,6 +1920,12 @@ export async function discardPendingIssuedReportPdf(
 
 export async function finalizeIssuedReportPdf(orgId: string, documentId: string, reportId: string, versionNumber: number, executionContext?: DataExecutionContext): Promise<void> {
   const client = dataClient(executionContext?.client);
+  const { data: file, error: fileError } = await client.from('report_files').select('storage_bucket,storage_path')
+    .eq('organization_id', orgId).eq('report_id', reportId).eq('report_version', versionNumber).eq('format', 'pdf').maybeSingle();
+  if (fileError) throw fileError;
+  if (!file?.storage_bucket || !file.storage_path) throw new Error('PDF original não possui referência de Storage válida.');
+  const { error: storageError } = await client.storage.from(file.storage_bucket).createSignedUrl(file.storage_path, 30);
+  if (storageError) throw new Error(`PDF original não está acessível no Storage: ${storageError.message}`);
   const { error } = await client
     .from('documents')
     .update({
