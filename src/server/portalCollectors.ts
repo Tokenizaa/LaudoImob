@@ -449,7 +449,7 @@ export async function robotsAllows(url: URL): Promise<boolean> {
       const sourcePattern = terminal ? rule.pattern.slice(0, -1) : rule.pattern;
       const regexSource = sourcePattern.split('*').map(escapeRegex).join('.*');
       // Robots path matching is case-sensitive; a case-insensitive match could incorrectly allow a disallowed URL.
-      const regex = new RegExp('^' + regexSource + (terminal ? '
+      const regex = new RegExp('^' + regexSource + (terminal ? String.fromCharCode(36) : ''));
       if (!regex.test(target)) return [];
       const specificity = sourcePattern.replace(/\*/g, '').length;
       return [{ ...rule, specificity }];
