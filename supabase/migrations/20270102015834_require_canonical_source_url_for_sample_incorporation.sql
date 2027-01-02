@@ -1,0 +1,2 @@
+-- Canonical source URL is required by the final save_market_sample_from_approved_candidate RPC
+-- included in 20270102015647_restrict_research_evidence_writes_to_validated_rpcs.sql.
