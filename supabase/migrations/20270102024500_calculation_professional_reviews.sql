@@ -50,8 +50,24 @@ create policy calculation_reviews_insert_authorized
     )
   );
 
+revoke all on public.calculation_reviews from anon, authenticated, service_role;
 grant select, insert on public.calculation_reviews to authenticated;
-grant select, insert on public.calculation_reviews to service_role;
+grant select on public.calculation_reviews to service_role;
+
+create or replace function public.reject_calculation_review_mutation()
+returns trigger
+language plpgsql
+set search_path = public
+as $
+begin
+  raise exception 'Professional calculation reviews are append-only.';
+end;
+$;
+
+drop trigger if exists trg_calculation_reviews_append_only on public.calculation_reviews;
+create trigger trg_calculation_reviews_append_only
+  before update or delete on public.calculation_reviews
+  for each row execute function public.reject_calculation_review_mutation();
 
 -- Keep the immutable calculation row untouched; the latest signed review is a separate append-only event.
 create or replace function public.require_current_calculation_snapshot_before_issue()
@@ -64,16 +80,47 @@ declare
   v_job public.jobs;
   v_calc public.calculations;
   v_review public.calculation_reviews;
+  v_property public.properties;
+  v_decision public.methodology_decisions;
+  v_decision_event text;
 begin
   if new.status not in ('emitido', 'retificado') then return new; end if;
   select * into v_job from public.jobs
     where id = new.job_id and organization_id = new.organization_id;
-  if v_job.id is null or v_job.modality not like 'avaliacao%' then return new; end if;
+  if v_job.id is null or v_job.valuation_method is null then return new; end if;
 
   select * into v_calc from public.calculations
     where organization_id = new.organization_id and job_id = new.job_id
     order by version_number desc limit 1;
   if v_calc.id is null then raise exception 'A emissão exige memória de cálculo.'; end if;
+  if v_job.valuation_method is distinct from v_calc.method
+    or v_job.reference_date is distinct from v_calc.reference_date then
+    raise exception 'O método ou a data-base do trabalho mudou após a memória de cálculo.';
+  end if;
+  if v_calc.methodology_decision_id is null then
+    raise exception 'A emissão exige decisão metodológica profissional vinculada.';
+  end if;
+  select * into v_decision from public.methodology_decisions
+    where id = v_calc.methodology_decision_id
+      and organization_id = new.organization_id
+      and job_id = new.job_id;
+  if v_decision.id is null or v_decision.decision_status <> 'confirmed'
+    or v_decision.method_id is distinct from v_calc.method then
+    raise exception 'A decisão metodológica vinculada não está confirmada ou não corresponde ao método calculado.';
+  end if;
+  select event_type into v_decision_event from public.methodology_decision_events
+    where decision_id = v_decision.id order by created_at desc, id desc limit 1;
+  if v_decision_event = 'invalidated' then
+    raise exception 'A decisão metodológica foi invalidada após a execução do cálculo.';
+  end if;
+  if v_job.property_id is null then raise exception 'A emissão exige imóvel vinculado ao trabalho.'; end if;
+  select * into v_property from public.properties
+    where id = v_job.property_id and organization_id = new.organization_id;
+  if v_property.id is null
+    or v_calc.input_snapshot->'input'->'propertySnapshot'->>'id' is distinct from v_property.id
+    or nullif(v_calc.input_snapshot->'input'->'propertySnapshot'->>'updatedAt', '')::timestamptz is distinct from v_property.updated_at then
+    raise exception 'O imóvel foi alterado após a memória de cálculo. Gere nova versão e solicite nova revisão.';
+  end if;
   if v_calc.input_snapshot is null
     or v_calc.run_status <> 'pending_review'
     or v_calc.input_fingerprint !~ '^sha256:[0-9a-f]{64}$'
@@ -134,3 +181,27 @@ $$;
 
 comment on table public.calculation_reviews is
   'Livro append-only de revisão profissional, separado da memória determinística imutável.';
+
+
+-- The same gate protects both the version ledger and the report's visible status.
+drop trigger if exists trg_require_current_calculation_snapshot_before_issue on public.report_versions;
+create trigger trg_require_current_calculation_snapshot_before_issue
+  before insert or update of status on public.report_versions
+  for each row execute function public.require_current_calculation_snapshot_before_issue();
+
+drop trigger if exists trg_require_current_calculation_snapshot_before_issue on public.reports;
+create trigger trg_require_current_calculation_snapshot_before_issue
+  before insert or update of status on public.reports
+  for each row execute function public.require_current_calculation_snapshot_before_issue();
+
+-- Cost methods are supported by the active engine and the methodology catalog.
+alter table public.jobs drop constraint if exists jobs_valuation_method_check;
+alter table public.jobs add constraint jobs_valuation_method_check
+  check (valuation_method is null or valuation_method = any (array[
+    'comparativo_direto',
+    'evolutivo',
+    'involutivo',
+    'capitalizacao_renda',
+    'comparacao_direta_custo',
+    'quantificacao_custo'
+  ]::text[]));
