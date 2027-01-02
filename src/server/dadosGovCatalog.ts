@@ -1,0 +1,332 @@
+import { createHash } from 'node:crypto';
+import { getSupabaseAdminClient, isSupabaseAdminConfigured } from './supabaseAdmin.ts';
+import {
+  getDadosGovDataset,
+  listDadosGovDatasets,
+  type DadosGovDataset,
+  type DadosGovDatasetResource,
+  type DadosGovDatasetListItem,
+} from './dadosGovApi.ts';
+import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
+
+const CKAN_ACTION_BASE = 'https://dados.gov.br/api/3/action';
+const MAX_DATASETS = 24;
+const MAX_RESOURCES_PER_DATASET = 40;
+const MAX_CKAN_ROWS = 50;
+const USER_AGENT = 'LaudoImob/2.0 (+https://laudoimob.vercel.app)';
+
+export interface PublicDatasetResource {
+  externalId?: string;
+  title: string;
+  description?: string;
+  format?: string;
+  downloadUrl: string;
+  licenseLabel?: string;
+  sizeBytes?: number;
+  sourceUpdatedAt?: string;
+  metadata: Record<string, unknown>;
+}
+
+export interface PublicDatasetMetadata {
+  catalogProvider: 'dados_gov_rest' | 'dados_gov_ckan';
+  externalId: string;
+  title: string;
+  publisher?: string;
+  description?: string;
+  landingUrl: string;
+  licenseLabel?: string;
+  licenseUrl?: string;
+  temporalCoverageStart?: string;
+  temporalCoverageEnd?: string;
+  spatialCoverage?: string;
+  dataNature: 'cadastro_imobiliario' | 'estatistica_agregada' | 'outra_referencia';
+  topicTags: string[];
+  sourceUpdatedAt?: string;
+  metadata: Record<string, unknown>;
+  resources: PublicDatasetResource[];
+}
+
+export interface DadosGovCatalogSearchResult {
+  datasets: PublicDatasetMetadata[];
+  providers: Array<{ providerId: string; status: 'sucesso' | 'vazio' | 'erro' | 'nao_configurado'; returnedCount: number; message: string }>;
+  persisted: { datasets: number; resources: number };
+  warnings: string[];
+}
+
+function text(value: unknown, max = 2000): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const result = value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+  return result || undefined;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function dateOnly(value: unknown): string | undefined {
+  const raw = text(value, 40);
+  if (!raw) return undefined;
+  const date = new Date(raw);
+  return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : undefined;
+}
+
+function classifyDatasetNature(title: string, description = '', tags: string[] = []): PublicDatasetMetadata['dataNature'] {
+  const value = normalizeText([title, description, ...tags].join(' '));
+  if (/\b(iptu|cadastro imobiliario|planta generica|valor venal|cadastro tecnico)\b/.test(value)) return 'cadastro_imobiliario';
+  if (/\b(ibge|sidra|censo|indice|estatistica|indicador|agregado|populacao)\b/.test(value)) return 'estatistica_agregada';
+  return 'outra_referencia';
+}
+
+function normalizeText(value: string): string {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function normalizeRestDataset(item: DadosGovDatasetListItem, detail?: DadosGovDataset): PublicDatasetMetadata | null {
+  const id = text(detail?.id || item.id, 180);
+  const title = text(detail?.titulo || detail?.nome || item.title || item.nome, 240);
+  if (!id || !title) return null;
+  const tags = asArray(detail?.temas).concat(asArray(detail?.tags)).map((entry) => {
+    const record = asRecord(entry);
+    return text(record.title || record.name || record.nome, 100);
+  }).filter((value): value is string => Boolean(value));
+  const rawResources = asArray(detail?.recursos) as DadosGovDatasetResource[];
+  const resources = rawResources.slice(0, MAX_RESOURCES_PER_DATASET).flatMap((resource) => {
+    const downloadUrl = text(resource.link || resource.url, 1800);
+    if (!downloadUrl || !validateSafeOutboundHttpsUrl(downloadUrl)) return [];
+    return [{
+      externalId: text(resource.id, 180),
+      title: text(resource.titulo || resource.title || resource.nomeArquivo, 240) || 'Recurso sem título',
+      description: text(resource.descricao, 1200),
+      format: text(resource.formato || resource.format || resource.tipo, 80),
+      downloadUrl,
+      licenseLabel: text(detail?.licenca, 240),
+      sizeBytes: typeof resource.tamanho === 'number' && resource.tamanho >= 0 ? resource.tamanho : undefined,
+      sourceUpdatedAt: text(resource.dataUltimaAtualizacaoArquivo, 80),
+      metadata: asRecord(resource),
+    }];
+  });
+  const description = text(detail?.descricao, 5000);
+  const publisher = text(detail?.organizacao, 240) || text(item.nomeOrganizacao, 240);
+  return {
+    catalogProvider: 'dados_gov_rest',
+    externalId: id,
+    title,
+    publisher,
+    description,
+    landingUrl: `https://dados.gov.br/dados/api/publico/conjuntos-dados/${encodeURIComponent(id)}`,
+    licenseLabel: text(detail?.licenca, 240),
+    temporalCoverageStart: dateOnly(detail?.coberturaTemporalInicio),
+    temporalCoverageEnd: dateOnly(detail?.coberturaTemporalFim),
+    spatialCoverage: text(detail?.valorCoberturaEspacial || detail?.coberturaEspacial, 500),
+    dataNature: classifyDatasetNature(title, description, tags),
+    topicTags: tags,
+    sourceUpdatedAt: dateOnly(item.ultimaAlteracaoMetadados || item.ultimaAtualizacaoDados),
+    metadata: { listItem: item, detail: detail || null },
+    resources,
+  };
+}
+
+async function ckanRequest<T>(action: string, params: Record<string, string>): Promise<T> {
+  const endpoint = validateSafeOutboundHttpsUrl(`${CKAN_ACTION_BASE}/${action}`, ['dados.gov.br']);
+  if (!endpoint) throw new Error('Endpoint CKAN rejeitado pela política de segurança.');
+  for (const [key, value] of Object.entries(params)) endpoint.searchParams.set(key, value);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12_000);
+  try {
+    const response = await fetch(endpoint.toString(), {
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': USER_AGENT },
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`CKAN respondeu HTTP ${response.status}.`);
+    const payload = asRecord(await response.json());
+    if (payload.success !== true) throw new Error('CKAN retornou success=false.');
+    return payload.result as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function searchCkan(query: string): Promise<Record<string, unknown>[]> {
+  const result = await ckanRequest<Record<string, unknown>>('package_search', { q: query, rows: String(MAX_CKAN_ROWS), start: '0' });
+  return asArray(result.results).map(asRecord);
+}
+
+async function showCkan(id: string): Promise<Record<string, unknown>> {
+  const result = await ckanRequest<Record<string, unknown>>('package_show', { id });
+  return asRecord(result);
+}
+
+function normalizeCkanDataset(raw: Record<string, unknown>, detail?: Record<string, unknown>): PublicDatasetMetadata | null {
+  const source = detail || raw;
+  const id = text(source.id || raw.id, 180);
+  const title = text(source.title || raw.title, 240);
+  if (!id || !title) return null;
+  const tags = asArray(source.tags).map((tag) => text(asRecord(tag).display_name || asRecord(tag).name, 100))
+    .filter((value): value is string => Boolean(value));
+  const resources = asArray(source.resources).slice(0, MAX_RESOURCES_PER_DATASET).flatMap((value) => {
+    const resource = asRecord(value);
+    const downloadUrl = text(resource.url, 1800);
+    if (!downloadUrl || !validateSafeOutboundHttpsUrl(downloadUrl)) return [];
+    return [{
+      externalId: text(resource.id, 180),
+      title: text(resource.name || resource.description, 240) || 'Recurso sem título',
+      description: text(resource.description, 1200),
+      format: text(resource.format, 80),
+      downloadUrl,
+      licenseLabel: text(source.license_title, 240),
+      sizeBytes: typeof resource.size === 'number' && resource.size >= 0 ? resource.size : undefined,
+      sourceUpdatedAt: text(resource.last_modified || resource.created, 80),
+      metadata: resource,
+    }];
+  });
+  const organization = asRecord(source.organization);
+  const description = text(source.notes, 5000);
+  const publisher = text(organization.title || organization.name, 240);
+  const tagsText = tags.join(' ');
+  return {
+    catalogProvider: 'dados_gov_ckan',
+    externalId: id,
+    title,
+    publisher,
+    description,
+    landingUrl: text(source.url, 1800) || `https://dados.gov.br/api/3/action/package_show?id=${encodeURIComponent(id)}`,
+    licenseLabel: text(source.license_title, 240),
+    licenseUrl: text(source.license_url, 1800),
+    temporalCoverageStart: dateOnly(asRecord(source.extras).temporal_coverage_start),
+    temporalCoverageEnd: dateOnly(asRecord(source.extras).temporal_coverage_end),
+    spatialCoverage: text(asRecord(source.extras).spatial_coverage, 500),
+    dataNature: classifyDatasetNature(title, description, tags),
+    topicTags: tags,
+    sourceUpdatedAt: dateOnly(source.metadata_modified || source.revision_timestamp),
+    metadata: { searchResult: raw, detail: detail || null },
+    resources,
+  };
+}
+
+export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGovCatalogSearchResult> {
+  const queries = Array.from(new Set(terms.map((term) => term.trim()).filter(Boolean))).slice(0, 8);
+  const datasets = new Map<string, PublicDatasetMetadata>();
+  const providers: DadosGovCatalogSearchResult['providers'] = [];
+  const warnings: string[] = [];
+
+  const restResults = await Promise.allSettled(queries.map((query) => listDadosGovDatasets({ query, page: 1, openDataOnly: true })));
+  const restItems = new Map<string, DadosGovDatasetListItem>();
+  restResults.forEach((result) => {
+    if (result.status === 'fulfilled') result.value.forEach((item) => {
+      const id = text(item.id, 180);
+      if (id) restItems.set(id, item);
+    });
+  });
+  if (restItems.size) {
+    const selected = [...restItems.values()].slice(0, MAX_DATASETS);
+    const details = await Promise.allSettled(selected.map((item) => getDadosGovDataset(String(item.id))));
+    details.forEach((detail, index) => {
+      if (detail.status !== 'fulfilled') {
+        warnings.push(`Não foi possível detalhar o dataset REST ${selected[index].id || ''}.`);
+        return;
+      }
+      const normalized = normalizeRestDataset(selected[index], detail.value);
+      if (normalized) datasets.set(`${normalized.catalogProvider}:${normalized.externalId}`, normalized);
+    });
+  }
+  providers.push({
+    providerId: 'dados_gov_rest',
+    status: restResults.some((result) => result.status === 'fulfilled') ? (restItems.size ? 'sucesso' : 'vazio') : 'erro',
+    returnedCount: restItems.size,
+    message: `${restItems.size} dataset(s) descoberto(s) pela API REST oficial.`,
+  });
+
+  const ckanResults = await Promise.allSettled(queries.map(searchCkan));
+  const ckanItems = new Map<string, Record<string, unknown>>();
+  ckanResults.forEach((result) => {
+    if (result.status === 'fulfilled') result.value.forEach((item) => {
+      const id = text(item.id, 180);
+      if (id) ckanItems.set(id, item);
+    });
+  });
+  const ckanSelected = [...ckanItems.values()].slice(0, MAX_DATASETS);
+  const ckanDetails = await Promise.allSettled(ckanSelected.map((item) => showCkan(String(item.id))));
+  ckanDetails.forEach((detail, index) => {
+    const normalized = normalizeCkanDataset(ckanSelected[index], detail.status === 'fulfilled' ? detail.value : undefined);
+    if (normalized) datasets.set(`${normalized.catalogProvider}:${normalized.externalId}`, normalized);
+  });
+  providers.push({
+    providerId: 'dados_gov_ckan',
+    status: ckanResults.some((result) => result.status === 'fulfilled') ? (ckanItems.size ? 'sucesso' : 'vazio') : 'erro',
+    returnedCount: ckanItems.size,
+    message: `${ckanItems.size} dataset(s) descoberto(s) pelo catálogo CKAN; recursos permanecem separados dos registros individuais.`,
+  });
+
+  const normalizedDatasets = [...datasets.values()].slice(0, MAX_DATASETS);
+  const persisted = await persistDadosGovCatalog(normalizedDatasets);
+  if (!persisted.available && normalizedDatasets.length) {
+    warnings.push('Catálogo descoberto, mas não persistido: Supabase service role não configurado neste ambiente.');
+  } else if (persisted.error) {
+    warnings.push('Falha ao persistir parte do catálogo público; a descoberta não foi promovida a candidato imobiliário.');
+  }
+  return { datasets: normalizedDatasets, providers, persisted: { datasets: persisted.datasets, resources: persisted.resources }, warnings };
+}
+
+async function persistDadosGovCatalog(datasets: PublicDatasetMetadata[]): Promise<{ available: boolean; datasets: number; resources: number; error?: string }> {
+  if (!datasets.length) return { available: isSupabaseAdminConfigured(), datasets: 0, resources: 0 };
+  if (!isSupabaseAdminConfigured()) return { available: false, datasets: 0, resources: 0 };
+  const db = getSupabaseAdminClient();
+  let datasetCount = 0;
+  let resourceCount = 0;
+  try {
+    for (const dataset of datasets) {
+      const hash = createHash('sha256').update(JSON.stringify(dataset.metadata)).digest('hex');
+      const row = {
+        catalog_provider: dataset.catalogProvider,
+        external_dataset_id: dataset.externalId,
+        title: dataset.title,
+        publisher: dataset.publisher || null,
+        description: dataset.description || null,
+        landing_url: dataset.landingUrl,
+        license_label: dataset.licenseLabel || null,
+        license_url: dataset.licenseUrl || null,
+        license_review_status: dataset.licenseLabel ? 'pending' : 'unknown',
+        temporal_coverage_start: dataset.temporalCoverageStart || null,
+        temporal_coverage_end: dataset.temporalCoverageEnd || null,
+        spatial_coverage: dataset.spatialCoverage || null,
+        data_nature: dataset.dataNature,
+        topic_tags: dataset.topicTags,
+        source_updated_at: dataset.sourceUpdatedAt || null,
+        metadata_sha256: hash,
+        source_metadata: dataset.metadata,
+        last_seen_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const { data, error } = await db.from('market_data_datasets').upsert(row, { onConflict: 'catalog_provider,external_dataset_id' }).select('id').single();
+      if (error || !data?.id) throw new Error(error?.message || 'Dataset não persistido.');
+      datasetCount++;
+      for (const resource of dataset.resources) {
+        const { error: resourceError } = await db.from('market_data_resources').upsert({
+          dataset_id: data.id,
+          external_resource_id: resource.externalId || null,
+          title: resource.title,
+          description: resource.description || null,
+          format: resource.format || null,
+          download_url: resource.downloadUrl,
+          license_label: resource.licenseLabel || dataset.licenseLabel || null,
+          size_bytes: resource.sizeBytes ?? null,
+          source_updated_at: dateOnly(resource.sourceUpdatedAt) || null,
+          resource_metadata: resource.metadata,
+          last_seen_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        }, { onConflict: 'dataset_id,download_url' });
+        if (resourceError) throw new Error(resourceError.message);
+        resourceCount++;
+      }
+    }
+    return { available: true, datasets: datasetCount, resources: resourceCount };
+  } catch (error) {
+    return { available: true, datasets: datasetCount, resources: resourceCount, error: error instanceof Error ? error.message : 'Erro ao persistir catálogo.' };
+  }
+}
