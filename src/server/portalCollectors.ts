@@ -718,10 +718,10 @@ export function mergeChavesNaMaoIndividualEvidence(
         detailValue,
       };
     } else if (hasEvidenceValue(detailValue)) {
-      (merged as Record<string, unknown>)[field] = detailValue;
+      (merged as unknown as Record<string, unknown>)[field] = detailValue;
       fieldEvidence[field] = {
         source: 'individual_page',
-        path: 'JSON-LD/metadados da página individual',
+        path: CHAVES_PAGE_FIELD_PATHS[field] || 'HTML/JSON-LD da página individual',
         observedAt,
         status: 'observed',
         value: detailValue,
