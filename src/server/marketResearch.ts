@@ -56,7 +56,7 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
     {
       providerId: 'ibge_localidades',
       name: 'IBGE Localidades',
-      kind: 'estatistica_oficial',
+      kind: 'dados_abertos_publicos',
       dataNature: 'outra_referencia',
       transactionType: 'misto',
       configured: true,
