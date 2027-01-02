@@ -91,7 +91,8 @@ function assertText(value: string, label: string): void {
 export function runEvolutiveCalculation(input: EvolutiveCalculationInput): EvolutiveCalculationResult {
   assertText(input.valuationId, 'Identificador da avaliação');
   assertText(input.referenceDate, 'Data de referência');
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.referenceDate) || Number.isNaN(Date.parse(`${input.referenceDate}T00:00:00Z`))) {
+  const parsedDate = new Date(`${input.referenceDate}T00:00:00Z`);
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(input.referenceDate) || Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== input.referenceDate) {
     throw new TypeError('Data de referência deve usar YYYY-MM-DD válida.');
   }
   assertPositive(input.landValue, 'Valor do terreno');
@@ -145,7 +146,10 @@ export function runEvolutiveCalculation(input: EvolutiveCalculationInput): Evolu
   const depreciatedBuildingValue = grossReproductionCost - totalDepreciation;
   const subtotalBeforeCommercialization = input.landValue + depreciatedBuildingValue;
   const estimatedTotalValue = subtotalBeforeCommercialization * input.commercializationFactor;
-  const estimatedUnitValue = estimatedTotalValue / input.valuationArea;\n  if (![grossReproductionCost, totalDepreciation, depreciatedBuildingValue, subtotalBeforeCommercialization, estimatedTotalValue, estimatedUnitValue].every(Number.isFinite)) {\n    throw new RangeError('Resultado do cálculo excede a faixa numérica suportada.');\n  }
+  const estimatedUnitValue = estimatedTotalValue / input.valuationArea;
+  if (![grossReproductionCost, totalDepreciation, depreciatedBuildingValue, subtotalBeforeCommercialization, estimatedTotalValue, estimatedUnitValue].every(Number.isFinite)) {
+    throw new RangeError('Resultado do cálculo excede a faixa numérica suportada.');
+  }\n  if (![grossReproductionCost, totalDepreciation, depreciatedBuildingValue, subtotalBeforeCommercialization, estimatedTotalValue, estimatedUnitValue].every(Number.isFinite)) {\n    throw new RangeError('Resultado do cálculo excede a faixa numérica suportada.');\n  }
   const steps: CalculationStep[] = [
     {
       stepId: 'land-value', sequence: 1, operation: 'input', expression: 'V_T = valor do terreno informado e revisado',
