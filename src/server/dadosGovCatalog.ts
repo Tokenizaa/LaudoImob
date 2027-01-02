@@ -7,7 +7,7 @@ import {
   type DadosGovDatasetResource,
   type DadosGovDatasetListItem,
 } from './dadosGovApi.ts';
-import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
+import { validateSafeOutboundHttpsUrl, validateSafeOutboundHttpsUrlResolved } from './marketResearchSafety.ts';
 
 const CKAN_ACTION_BASE = 'https://dados.gov.br/api/3/action';
 const MAX_DATASETS = 24;
@@ -44,6 +44,51 @@ export interface PublicDatasetMetadata {
   sourceUpdatedAt?: string;
   metadata: Record<string, unknown>;
   resources: PublicDatasetResource[];
+}
+
+export interface DownloadedPublicDatasetResource {
+  url: string;
+  contentType: string;
+  byteLength: number;
+  sha256: string;
+  bytes: Uint8Array;
+  downloadedAt: string;
+}
+
+export async function downloadDadosGovResource(params: {
+  url: string;
+  maxBytes?: number;
+}): Promise<DownloadedPublicDatasetResource> {
+  const maxBytes = Math.max(1024, Math.min(10 * 1024 * 1024, params.maxBytes ?? 5 * 1024 * 1024));
+  const safeUrl = await validateSafeOutboundHttpsUrlResolved(params.url);
+  if (!safeUrl) throw new Error('URL do recurso bloqueada pela política HTTPS/DNS.');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const response = await fetch(safeUrl.toString(), {
+      headers: { Accept: '*/*', 'User-Agent': USER_AGENT },
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Download do recurso respondeu HTTP ${response.status}.`);
+    const declaredLength = Number(response.headers.get('content-length') || 0);
+    if (declaredLength > maxBytes) throw new Error('Recurso excede o limite de bytes permitido.');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > maxBytes) throw new Error('Resposta excede o limite de bytes permitido.');
+    return {
+      url: safeUrl.toString(),
+      contentType: response.headers.get('content-type') || 'application/octet-stream',
+      byteLength: bytes.byteLength,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      bytes,
+      downloadedAt: new Date().toISOString(),
+    };
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw new Error('Download do recurso excedeu o tempo limite.');
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export interface DadosGovCatalogSearchResult {
