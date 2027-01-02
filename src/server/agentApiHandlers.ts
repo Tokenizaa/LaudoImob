@@ -1,4 +1,5 @@
 import { getSupabaseAdminClient } from './supabaseAdmin.ts';
+import { rowToCamel } from '../lib/dbMappers.ts';
 import { isLatestMethodologyDecisionInvalidated } from '../catalog/methodologyDecision.ts';
 import {
   AGENT_TALENT_CATALOG,
@@ -735,27 +736,66 @@ export async function handleAgentsExecuteTask(
     }
   }
 
-  let clientSnapshot: { name: string } | undefined = isPlainObject(ctxRaw.client) && typeof ctxRaw.client.name === 'string'
-    ? { name: ctxRaw.client.name }
-    : undefined;
-  if (!clientSnapshot && isPlainObject(ctxRaw.job) && typeof ctxRaw.job.clientId === 'string') {
-    try {
-      const admin = getSupabaseAdminClient();
-      const { data: clientRow } = await admin.from('clients').select('name')
-        .eq('organization_id', orgId).eq('id', ctxRaw.job.clientId).maybeSingle();
-      if (typeof clientRow?.name === 'string') clientSnapshot = { name: clientRow.name };
-    } catch {
-      clientSnapshot = undefined;
+  let authoritativeJob: AgentToolContextSnapshot['job'];
+  let authoritativeProperty: AgentToolContextSnapshot['property'];
+  let authoritativeReport: AgentToolContextSnapshot['report'];
+  let clientSnapshot: AgentToolContextSnapshot['client'];
+  let authoritativeTemplateSections: AgentToolContextSnapshot['templateSections'];
+  try {
+    const admin = getSupabaseAdminClient();
+    const requestedJobId = isPlainObject(ctxRaw.job) && typeof ctxRaw.job.id === 'string' ? ctxRaw.job.id : '';
+    if (requestedJobId) {
+      const { data: jobRow, error: jobError } = await admin.from('jobs').select('*')
+        .eq('organization_id', orgId).eq('id', requestedJobId).maybeSingle();
+      if (!jobError && jobRow) {
+        authoritativeJob = rowToCamel<Record<string, unknown>>(jobRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['job'];
+        const propertyId = typeof authoritativeJob?.propertyId === 'string' ? authoritativeJob.propertyId : '';
+        if (propertyId) {
+          const { data: propertyRow, error: propertyError } = await admin.from('properties').select('*')
+            .eq('organization_id', orgId).eq('id', propertyId).maybeSingle();
+          if (!propertyError && propertyRow) {
+            authoritativeProperty = rowToCamel<Record<string, unknown>>(propertyRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['property'];
+          }
+        }
+        const clientId = typeof authoritativeJob?.clientId === 'string' ? authoritativeJob.clientId : '';
+        if (clientId) {
+          const { data: clientRow, error: clientError } = await admin.from('clients').select('name')
+            .eq('organization_id', orgId).eq('id', clientId).maybeSingle();
+          if (!clientError && typeof clientRow?.name === 'string') clientSnapshot = { name: clientRow.name };
+        }
+      }
     }
+    const requestedReportId = isPlainObject(ctxRaw.report) && typeof ctxRaw.report.id === 'string' ? ctxRaw.report.id : '';
+    if (requestedReportId) {
+      const { data: reportRow, error: reportError } = await admin.from('reports').select('*')
+        .eq('organization_id', orgId).eq('id', requestedReportId).maybeSingle();
+      if (!reportError && reportRow) {
+        authoritativeReport = rowToCamel<Record<string, unknown>>(reportRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['report'];
+        const templateId = typeof authoritativeReport?.templateId === 'string' ? authoritativeReport.templateId : '';
+        if (templateId) {
+          const { data: templateRow, error: templateError } = await admin.from('report_templates').select('sections')
+            .eq('organization_id', orgId).eq('id', templateId).maybeSingle();
+          if (!templateError && Array.isArray(templateRow?.sections)) {
+            authoritativeTemplateSections = templateRow.sections as AgentToolContextSnapshot['templateSections'];
+          }
+        }
+      }
+    }
+  } catch {
+    authoritativeJob = undefined;
+    authoritativeProperty = undefined;
+    authoritativeReport = undefined;
+    clientSnapshot = undefined;
+    authoritativeTemplateSections = undefined;
   }
 
   const contextSnapshot: AgentToolContextSnapshot = {
     organizationId: orgId,
     client: clientSnapshot,
-    templateSections: Array.isArray(ctxRaw.templateSections) ? (ctxRaw.templateSections as AgentToolContextSnapshot['templateSections']) : undefined,
+    templateSections: authoritativeTemplateSections,
     methodologyDecisionVerified,
-    property: isPlainObject(ctxRaw.property) ? (ctxRaw.property as unknown as AgentToolContextSnapshot['property']) : undefined,
-    job: isPlainObject(ctxRaw.job) ? (ctxRaw.job as unknown as AgentToolContextSnapshot['job']) : undefined,
+    property: authoritativeProperty,
+    job: authoritativeJob,
     documents: Array.isArray(ctxRaw.documents) ? (ctxRaw.documents as AgentToolContextSnapshot['documents']) : [],
     evidence: Array.isArray(ctxRaw.evidence) ? (ctxRaw.evidence as AgentToolContextSnapshot['evidence']) : [],
     samples: authoritativeSamples,
@@ -763,7 +803,7 @@ export async function handleAgentsExecuteTask(
     calculations: authoritativeCalculations,
     findings: Array.isArray(ctxRaw.findings) ? (ctxRaw.findings as AgentToolContextSnapshot['findings']) : [],
     photos: Array.isArray(ctxRaw.photos) ? (ctxRaw.photos as AgentToolContextSnapshot['photos']) : [],
-    report: isPlainObject(ctxRaw.report) ? (ctxRaw.report as unknown as AgentToolContextSnapshot['report']) : undefined,
+    report: authoritativeReport,
     hasInspectionRecord: Boolean(ctxRaw.hasInspectionRecord),
   };
 
