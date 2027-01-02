@@ -99,6 +99,8 @@ describe('desmobilização do motor legado', () => {
     expect(migration).toContain('public.require_report_pdf_storage_object_before_issue()');
     expect(migration).toContain('storage.objects object');
     expect(migration).toContain('public.storage_org_id(object.name) = new.organization_id');
+    expect(migration).toContain('before insert or update of status on public.report_versions');
+    expect(migration).toContain('before insert or update of status on public.reports');
     expect(migration).toContain('revoke all on function public.require_report_pdf_storage_object_before_issue() from public, anon, authenticated;');
   });
 
