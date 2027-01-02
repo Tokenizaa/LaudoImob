@@ -320,7 +320,7 @@ export function buildWorkflowPlan(params: {
     {
       localKey: 'step_06_valuation',
       title: `Engenharia de avaliações e cálculos${label}`,
-      description: 'Departamento 02 executa e revisa cálculos com o motor oficial valuationEngine.',
+      description: 'Departamento 02 executa cálculos exclusivamente pelos motores determinísticos versionados e registra memórias imutáveis para revisão profissional.',
       agentId: 'valuation_engineering_lead',
       parentLocalKey: 'step_02_director_plan',
       priority: 'critica',
