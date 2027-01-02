@@ -82,10 +82,21 @@ declare
   v_review public.calculation_reviews;
   v_property public.properties;
   v_decision public.methodology_decisions;
+  v_report_file public.report_files;
+  v_report_id text;
+  v_version_number integer;
   v_invalidated_at timestamptz;
   v_revalidated_at timestamptz;
 begin
   if new.status not in ('emitido', 'retificado') then return new; end if;
+  if tg_table_name = 'reports' then
+    v_report_id := to_jsonb(new)->>'id';
+    v_version_number := nullif(to_jsonb(new)->>'active_version', '')::integer;
+  else
+    v_report_id := to_jsonb(new)->>'report_id';
+    v_version_number := nullif(to_jsonb(new)->>'version_number', '')::integer;
+  end if;
+  if v_report_id is null or v_version_number is null then raise exception 'A emissão exige versão de laudo identificável.'; end if;
   select * into v_job from public.jobs
     where id = new.job_id and organization_id = new.organization_id;
   if v_job.id is null then raise exception 'O trabalho técnico vinculado ao laudo não existe na organização.'; end if;
@@ -180,6 +191,17 @@ begin
 
   if v_calc.warnings is not null and cardinality(v_calc.warnings) > 0 then
     raise exception 'A memória de cálculo possui alertas técnicos não resolvidos.'; end if;
+
+  select * into v_report_file from public.report_files
+    where organization_id = new.organization_id and report_id = v_report_id
+      and report_version = v_version_number and format = 'pdf'
+    limit 1;
+  if v_report_file.id is null
+    or v_report_file.generation_metadata->>'calculationId' is distinct from v_calc.id
+    or v_report_file.generation_metadata->>'inputFingerprint' is distinct from v_calc.input_fingerprint
+    or v_report_file.generation_metadata->>'outputFingerprint' is distinct from v_calc.output_fingerprint then
+    raise exception 'O PDF foi gerado a partir de memória diferente da última memória determinística revisada.';
+  end if;
 
   return new;
 end;
