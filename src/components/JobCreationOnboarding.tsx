@@ -482,7 +482,7 @@ export function JobCreationOnboarding({
       case 5:
         return null; // documentos são opcionais
       case 6:
-        if (modality.startsWith('avaliacao') && !objective.trim()) return 'Informe o objetivo da avaliação.';
+        if ((modality.startsWith('avaliacao') || modality === 'pericia' || modality === 'exame_tecnico') && !objective.trim()) return 'Informe o objetivo do trabalho técnico.';
         return null;
       case 7:
         return null;
@@ -635,7 +635,7 @@ export function JobCreationOnboarding({
         referenceDate,
         dueDate: dueDate || undefined,
         artRrtNumber: artRrtNumber.trim() || undefined,
-        valuationMethod: modality.startsWith('avaliacao') ? valuationMethod : undefined,
+        valuationMethod: (modality.startsWith('avaliacao') || modality === 'pericia' || modality === 'exame_tecnico') ? valuationMethod : undefined,
         marketInfo: marketInfo.trim() || undefined,
         restrictions: restrictions.trim() || undefined,
         notes: `${requesterName.trim() ? `Solicitante: ${requesterName.trim()} · ` : ''}${(jobDescription.trim() || objective.trim() || '').slice(0, 300)}${demoDataUsed ? ' [Demonstração]' : ''}`,
@@ -1411,6 +1411,7 @@ export function JobCreationOnboarding({
     return (
       <div className="space-y-4">
         <div className="grid sm:grid-cols-2 gap-4">
+          {(modality.startsWith('avaliacao') || modality === 'pericia' || modality === 'exame_tecnico') && (
           <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Metodo inicialmente considerado</label>
             <select
@@ -1423,6 +1424,7 @@ export function JobCreationOnboarding({
               ))}
             </select>
           </div>
+          )}
           <div>
             <label className="block text-[14px] font-medium text-[var(--text-secondary)] mb-1">Prazo de entrega</label>
             <input
