@@ -506,6 +506,8 @@ export async function indexLegalDocumentFile(
   const ramos = classifyLegalBranches(extracted.textoIntegral);
 
   // 4. Registro/atualização do documento
+  const licenseApproved = isKnowledgeLicenseExplicitlyApproved(source.licenca);
+  const licenseStatus = licenseApproved ? 'indexado' : 'revisao_licenca';
   const { document: documentRow } = await upsertKnowledgeLegalDocument({
     source_id: source.id,
     tipo_ato: detectLegalDocumentType(file.fileName, extracted.textoIntegral),
@@ -528,8 +530,6 @@ export async function indexLegalDocumentFile(
     status_processamento: licenseStatus,
   });
   const documentId = documentRow.id;
-  const licenseApproved = isKnowledgeLicenseExplicitlyApproved(source.licenca);
-  const licenseStatus = licenseApproved ? 'indexado' : 'revisao_licenca';
 
   // 5. Embeddings (opcional)
   const apiKey = licenseApproved && process.env.KNOWLEDGE_ENABLE_EMBEDDINGS === 'true' ? apiKeyFromEnv() : undefined;
@@ -592,6 +592,14 @@ export async function indexLegalDocumentFile(
   }
 
   // Preserva a versão jurídica semântica anterior se a nova chamada NVIDIA falhar.
+  if (!licenseApproved) {
+    const previousChunks = await listKnowledgeLegalChunksByDocument(documentId);
+    if (previousChunks.length > 0) {
+      await updateLegalDocumentProcessing(documentId, { status_processamento: 'revisao_licenca' });
+      return { chunksIndexed: 0, skippedDuplicate: true };
+    }
+  }
+
   if (!vectors) {
     const previousChunks = await listKnowledgeLegalChunksByDocument(documentId);
     const previousHasEmbeddings = previousChunks.some(
