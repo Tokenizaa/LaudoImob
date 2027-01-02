@@ -1348,7 +1348,7 @@ export async function createApp(options: CreateAppOptions = {}) {
   app.post('/api/agents/execute-task', agentApiAuth, async (req: Request, res: Response) => {
     try {
       const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
-      const authCtx = res.locals.aiAuth as { orgId?: string; uid?: string; role?: string } | undefined;
+      const authCtx = res.locals.aiAuth as { orgId?: string; uid?: string; role?: string; email?: string } | undefined;
       const result = await handleAgentsExecuteTask(body, {
         orgId: authCtx?.orgId || '',
         uid: authCtx?.uid || '',
