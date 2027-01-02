@@ -447,7 +447,7 @@ export async function executeComparativeFactorCalculation(
     },
     results: result as unknown as Record<string, unknown>,
     warnings: [],
-    runStatus: 'calculated',
+    runStatus: 'pending_review',
     referenceDate: input.referenceDate,
     engineId: 'comparative-factor-engine',
     engineVersion: FACTOR_ENGINE_VERSION,

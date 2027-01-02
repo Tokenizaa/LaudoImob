@@ -32,8 +32,8 @@ create policy calculation_reviews_insert_authorized
     and exists (
       select 1 from public.calculations c
       where c.id = calculation_id
-        and c.organization_id = organization_id
-        and c.job_id = job_id
+        and c.organization_id = calculation_reviews.organization_id
+        and c.job_id = calculation_reviews.job_id
         and c.input_snapshot is not null
         and c.run_status = 'pending_review'
         and c.input_fingerprint = calculation_reviews.input_fingerprint
