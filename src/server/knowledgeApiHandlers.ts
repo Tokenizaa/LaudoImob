@@ -326,7 +326,7 @@ export async function handleKnowledgeCrawlRun(
           return { chunksIndexed: 0, skippedDuplicate: true };
         }
 
-        const { document } = await upsertKnowledgeDocument({
+        await upsertKnowledgeDocument({
           source_id: src.id,
           titulo: file.fileName,
           descricao: `Coletado automaticamente de ${src.nome} (${src.instituicao}).`,
