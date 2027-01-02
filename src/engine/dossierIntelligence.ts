@@ -488,7 +488,7 @@ export function validateReportReadinessForEmission(params: {
   property?: Property;
   samples: MarketSample[];
   hasSavedCalculation: boolean;
-  calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number; warnings?: string[]; runStatus?: string; professionalReview?: { decision: string; inputFingerprint: string; outputFingerprint: string } }>;
+  calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number; parameters?: Record<string, unknown>; warnings?: string[]; runStatus?: string; professionalReview?: { decision: string; inputFingerprint: string; outputFingerprint: string } }>;
   valuationMethod?: string;
   modality?: JobModality;
   findingsCount?: number;
@@ -547,6 +547,7 @@ export function validateReportReadinessForEmission(params: {
     }
     const hasArea = Boolean(
       params.property.privateArea ||
+        params.property.usefulArea ||
         params.property.builtArea ||
         params.property.landArea ||
         params.property.ruralAreaHa,
@@ -577,6 +578,25 @@ export function validateReportReadinessForEmission(params: {
   );
   if (params.valuationMethod === 'comparativo_direto' && uniqueSampleKeys.size < 3) {
     blockers.push('Método comparativo direto exige ao menos 3 comparáveis independentes, com origem ou identificação distinta.');
+  }
+  if (params.valuationMethod === 'comparativo_direto') {
+    const latest = [...(params.calculations ?? [])].sort((a,b)=>b.versionNumber-a.versionNumber)[0];
+    const areaType = latest?.parameters?.subjectAreaType;
+    const subjectArea = Number(latest?.parameters?.subjectArea);
+    if (!['privativa','util','construida','terreno'].includes(String(areaType))) {
+      blockers.push('A memória comparativa não declara um tipo de área único e verificável (privativa, útil, construída ou terreno).');
+    } else {
+      const propertyArea = areaType === 'privativa' ? params.property?.privateArea
+        : areaType === 'util' ? params.property?.usefulArea
+        : areaType === 'construida' ? params.property?.builtArea
+        : params.property?.landArea;
+      if (!Number.isFinite(subjectArea) || !Number.isFinite(propertyArea) || Math.abs(subjectArea - Number(propertyArea)) > 1e-6) {
+        blockers.push('A área adotada na memória não corresponde ao campo de área equivalente do imóvel avaliando.');
+      }
+      if (activeSamples.some((sample) => sample.areaType !== areaType)) {
+        blockers.push('As amostras comparativas misturam áreas úteis, privativas, construídas ou de terreno; homogeneíze a tipologia antes de emitir.');
+      }
+    }
   }
   if (params.valuationMethod === 'comparativo_direto') {
     const offersWithoutJustification = activeSamples.filter((sample) =>

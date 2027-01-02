@@ -609,7 +609,7 @@ export async function handleAgentsExecuteTask(
       const admin = getSupabaseAdminClient();
       const [calculationResult, sampleResult] = await Promise.all([
         admin.from('calculations')
-          .select('id,method,estimated_value,estimated_unit_value,version_number,warnings,run_status,input_fingerprint,output_fingerprint')
+          .select('id,method,estimated_value,estimated_unit_value,version_number,parameters,warnings,run_status,input_fingerprint,output_fingerprint')
           .eq('organization_id', orgId).eq('job_id', contextJobId)
           .order('version_number', { ascending: false }),
         admin.from('market_samples')
@@ -640,6 +640,7 @@ export async function handleAgentsExecuteTask(
             estimatedValue: row.estimated_value ?? undefined,
             estimatedUnitValue: row.estimated_unit_value ?? undefined,
             versionNumber: row.version_number,
+            parameters: row.parameters ?? {},
             warnings: Array.isArray(row.warnings) ? row.warnings : [],
             runStatus: row.run_status,
             professionalReview: review ? {
