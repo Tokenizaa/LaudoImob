@@ -64,7 +64,8 @@ describe('evolutiveCalculationEngine — phase 3.3', () => {
   });
 
   it('rejects invalid units, dates, costs, ratios and missing professional decision', () => {
-    expect(() => runEvolutiveCalculation({ ...input, referenceDate: '02/01/2027' })).toThrow(/YYYY-MM-DD/i);\n    expect(() => runEvolutiveCalculation({ ...input, referenceDate: '2027-02-31' })).toThrow(/YYYY-MM-DD/i);
+    expect(() => runEvolutiveCalculation({ ...input, referenceDate: '02/01/2027' })).toThrow(/YYYY-MM-DD/i);
+    expect(() => runEvolutiveCalculation({ ...input, referenceDate: '2027-02-31' })).toThrow(/YYYY-MM-DD/i);
     expect(() => runEvolutiveCalculation({ ...input, valuationArea: 0 })).toThrow(/Área de referência/i);
     expect(() => runEvolutiveCalculation({ ...input, commercializationFactor: 0 })).toThrow(/Fator de comercialização/i);
     expect(() => runEvolutiveCalculation({ ...input, professionalDecision: { ...input.professionalDecision, reason: '' } })).toThrow(/Justificativa/i);

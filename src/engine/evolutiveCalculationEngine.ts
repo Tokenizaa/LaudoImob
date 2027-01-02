@@ -149,7 +149,7 @@ export function runEvolutiveCalculation(input: EvolutiveCalculationInput): Evolu
   const estimatedUnitValue = estimatedTotalValue / input.valuationArea;
   if (![grossReproductionCost, totalDepreciation, depreciatedBuildingValue, subtotalBeforeCommercialization, estimatedTotalValue, estimatedUnitValue].every(Number.isFinite)) {
     throw new RangeError('Resultado do cálculo excede a faixa numérica suportada.');
-  }}
+  }
   const steps: CalculationStep[] = [
     {
       stepId: 'land-value', sequence: 1, operation: 'input', expression: 'V_T = valor do terreno informado e revisado',
