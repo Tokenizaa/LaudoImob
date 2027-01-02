@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown, mergeChavesNaMaoIndividualEvidence, robotsAllows } from '../server/portalCollectors';
-import { normalizeAndScoreCandidate, type RawMarketListing } from '../engine/marketResearchEngine';
+import { candidateToMarketSampleInput, normalizeAndScoreCandidate, type RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
   const htmlQuintoAndar = `
@@ -373,10 +373,10 @@ describe('portalCollectors — utilitários de extração pura', () => {
       expect(chaves?.fieldEvidence?.totalPrice?.status).toBe('conflict');
       const normalized = normalizeAndScoreCandidate(chaves!, criteria, 'search_chaves_conflict', new Date().toISOString());
       expect(normalized.reviewStatus).toBe('incompleto');
-      expect(() => {
-        const { candidateToMarketSampleInput } = require('../engine/marketResearchEngine');
-        return candidateToMarketSampleInput(normalized, 'A1', { factorOffer: 1, justification: 'fixture' });
-      }).toThrow('Conflitos de proveniência');
+      expect(() => candidateToMarketSampleInput(normalized, 'A1', {
+        factorOffer: 1,
+        justification: 'fixture',
+      })).toThrow('Resolva os conflitos de proveniência');
     } finally {
       vi.unstubAllGlobals();
     }
