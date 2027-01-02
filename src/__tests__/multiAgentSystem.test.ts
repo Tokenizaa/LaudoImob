@@ -230,8 +230,8 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
 
     const samples = ([
       { id: 's1', code: 'A1', totalPrice: 800000, area: 100, unitPrice: 8000, source: 'Portal', excluded: false, createdBy: 'u1' },
-      { id: 's2', code: 'A2', totalPrice: 820000, area: 100, unitPrice: 8200, source: 'Portal', excluded: false },
-      { id: 's3', code: 'A3', totalPrice: 780000, area: 100, unitPrice: 7800, source: 'Portal', excluded: false },
+      { id: 's2', code: 'A2', totalPrice: 820000, area: 100, unitPrice: 8200, source: 'Portal', excluded: false, createdBy: 'u1' },
+      { id: 's3', code: 'A3', totalPrice: 780000, area: 100, unitPrice: 7800, source: 'Portal', excluded: false, createdBy: 'u1' },
     ] satisfies MarketSample[]).map((sample, index) => ({
       ...sample,
       transactionType: 'oferta' as const,
