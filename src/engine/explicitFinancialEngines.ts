@@ -103,13 +103,13 @@ export function runDiscountedIncomeCashFlowEngine(input: {
     const pv=flow.netOperatingIncome.value/((1+input.discountRate.value)**flow.period);estimate+=pv;
     const refs=[flow.netOperatingIncome.sourceRef,input.discountRate.sourceRef];
     steps.push(step(`income-flow-${flow.id}`,index+1,'discounted_income_flow','VP_t = renda líquida_t / (1 + taxa)^período',
-      [{name:'renda líquida',value:flow.netOperatingIncome.value,unit:'BRL'},{name:'taxa',value:input.discountRate.value,unit:'ratio'},{name:'período',value:flow.period,unit:input.periodUnit}],pv,'BRL',refs));
+      [{name:'renda líquida',value:flow.netOperatingIncome.value,unit:'BRL'},{name:'taxa',value:input.discountRate.value,unit:input.discountRate.unit},{name:'período',value:flow.period,unit:input.periodUnit}],pv,'BRL',refs));
   });
   const terminalPeriod=Math.max(...input.cashFlows.map(f=>f.period));
   const terminalPv=input.terminalValue.value/((1+input.discountRate.value)**terminalPeriod);
   estimate+=terminalPv;
   steps.push(step('terminal-value',steps.length+1,'discounted_terminal_value','VP_terminal = valor terminal / (1 + taxa)^último período',
-    [{name:'valor terminal',value:input.terminalValue.value,unit:'BRL'},{name:'taxa',value:input.discountRate.value,unit:'ratio'},{name:'período',value:terminalPeriod,unit:input.periodUnit}],terminalPv,'BRL',[input.terminalValue.sourceRef,input.discountRate.sourceRef]));
+    [{name:'valor terminal',value:input.terminalValue.value,unit:'BRL'},{name:'taxa',value:input.discountRate.value,unit:input.discountRate.unit},{name:'período',value:terminalPeriod,unit:input.periodUnit}],terminalPv,'BRL',[input.terminalValue.sourceRef,input.discountRate.sourceRef]));
   if (!Number.isFinite(estimate)||estimate<=0) throw new Error('Valor presente total inválido.');
   return finish('capitalizacao_renda',engineVersion,input,estimate,steps,{cashFlows:input.cashFlows.length,discountRate:input.discountRate,terminalValue:input.terminalValue,periodUnit:input.periodUnit});
 }
@@ -121,9 +121,10 @@ export function runCostQuantificationEngine(input: {
   const engineVersion='cost-quantification/1.0.0';
   if (!input.components.length) throw new Error('Quantificação exige ao menos um serviço/componente.');
   nonNegative(input.indirectCosts.value,'Custos indiretos');
-  positive(input.bdiFactor.value,'Fator BDI');
+  positive(input.bdiFactor.value,'Multiplicador BDI');
+  if (input.bdiFactor.value < 1) throw new Error('BDI deve ser informado como multiplicador (1 + percentual), não como percentual isolado.');
   requireUnit(input.indirectCosts, 'BRL', 'Custos indiretos');
-  requireUnit(input.bdiFactor, 'ratio', 'Fator BDI');
+  requireUnit(input.bdiFactor, 'multiplier', 'Multiplicador BDI');
   const ids=new Set<string>();let direct=0;const steps:CalculationStep[]=[];
   input.components.forEach((component,index)=>{
     if (!component.id.trim()||ids.has(component.id)) throw new Error('Componentes de custo devem possuir IDs únicos.');ids.add(component.id);
@@ -139,7 +140,7 @@ export function runCostQuantificationEngine(input: {
     [{name:'custos diretos',value:direct,unit:'BRL'},{name:'custos indiretos',value:input.indirectCosts.value,unit:'BRL'}],base,'BRL',[input.indirectCosts.sourceRef]));
   const estimate=base*input.bdiFactor.value;
   steps.push(step('cost-bdi',steps.length+1,'bdi_application','Custo total = custo base × fator BDI',
-    [{name:'custo base',value:base,unit:'BRL'},{name:'fator BDI',value:input.bdiFactor.value,unit:'ratio'}],estimate,'BRL',[input.bdiFactor.sourceRef]));
+    [{name:'custo base',value:base,unit:'BRL'},{name:'fator BDI',value:input.bdiFactor.value,unit:input.bdiFactor.unit}],estimate,'BRL',[input.bdiFactor.sourceRef]));
   if (!Number.isFinite(estimate)||estimate<=0) throw new Error('Custo quantificado inválido.');
   return finish('quantificacao_custo',engineVersion,input,estimate,steps,{directCosts:direct,indirectCosts:input.indirectCosts,bdiFactor:input.bdiFactor,componentCount:input.components.length});
 }

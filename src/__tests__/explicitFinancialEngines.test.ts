@@ -44,7 +44,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
     const result=runCostQuantificationEngine({
       components:[{id:'service-1',description:'Serviço A',quantity:10,quantitySourceRef:'quantity-source',unit:'m2',unitCost:source(100,'cost-source','BRL/m2')}],
       indirectCosts:source(100,'indirect-source','BRL'),
-      bdiFactor:source(1.2,'bdi-source','ratio'),
+      bdiFactor:source(1.2,'bdi-source','multiplier'),
     });
     expect(result.estimate).toBe(1320);
     expect(result.steps).toHaveLength(3);
@@ -73,6 +73,14 @@ describe('motores financeiros determinísticos explícitos',()=>{
       netOperatingIncome:source(100000,'noi','BRL/year'),
       capitalizationRate:source(0.08,'rate','1/month'),incomePeriod:'year',
     })).toThrow(/unidade incompatível/i);
+  });
+
+
+  it('requires BDI to be an explicit multiplier, not a percentage or sub-one ratio',()=>{
+    expect(()=>runCostQuantificationEngine({
+      components:[{id:'service-1',description:'Serviço A',quantity:10,quantitySourceRef:'quantity-source',unit:'m2',unitCost:source(100,'cost-source','BRL/m2')}],
+      indirectCosts:source(100,'indirect-source','BRL'),bdiFactor:source(0.2,'bdi-source','ratio'),
+    })).toThrow(/multiplicador/i);
   });
 
   it('blocks cost inputs whose monetary unit does not match the declared service unit',()=>{
