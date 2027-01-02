@@ -27,7 +27,7 @@ describe('IBGE SIDRA aggregate adapter', () => {
       geographicLevel: 'N6',
       aggregation: 'municipality',
       unitLabel: 'R
-    expect(String(fetchMock.mock.calls[2][0])).toContain('/1705/periodos/2025/variaveis/93?localidades=N6%5B4314902%5D');
+    expect(String(fetchMock.mock.calls[3][0])).toContain('/1705/periodos/2025/variaveis/93?localidades=N6%5B4314902%5D');
   });
 
   it('rejects malformed identifiers, periods and municipality codes before network access', async () => {
