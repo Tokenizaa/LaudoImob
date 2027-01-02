@@ -88,7 +88,8 @@ begin
   if new.status not in ('emitido', 'retificado') then return new; end if;
   select * into v_job from public.jobs
     where id = new.job_id and organization_id = new.organization_id;
-  if v_job.id is null or v_job.valuation_method is null then return new; end if;
+  if v_job.id is null then raise exception 'O trabalho técnico vinculado ao laudo não existe na organização.'; end if;
+  if v_job.valuation_method is null then raise exception 'A emissão exige método de avaliação formalmente definido no trabalho técnico.'; end if;
 
   select * into v_calc from public.calculations
     where organization_id = new.organization_id and job_id = new.job_id
