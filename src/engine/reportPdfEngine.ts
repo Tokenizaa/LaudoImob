@@ -50,6 +50,7 @@ function stablePdfFileId(seed: string): string {
 export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Promise<jsPDF> {
   const { organization, job, report, client, property, samples, calculations, findings, photos, documents = [] } = payload;
   if (payload.issued) {
+    if (!client || !property) throw new Error('PDF oficial bloqueado: contratante e imóvel precisam estar vinculados.');
     if (organization.isDemo || job.isDemo || client.isDemo || property.isDemo) throw new Error('PDF oficial bloqueado: o contexto contém dados de demonstração.');
     if (report.status !== 'emitido' && report.status !== 'retificado') {
       throw new Error('PDF oficial bloqueado: o laudo ainda não possui versão emitida ou retificada.');
