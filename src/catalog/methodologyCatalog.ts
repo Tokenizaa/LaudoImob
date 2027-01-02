@@ -438,7 +438,8 @@ export function validateCriterionForApproval(criterion: ApplicabilityCriterion):
   if (criterion.sources.length === 0) reasons.push('Critério sem fonte vinculada.');
   for (const source of criterion.sources) {
     if (!source.sourceId.trim() || !source.title.trim() || !source.publisher.trim()) reasons.push('Fonte sem identificador, título ou emissor.');
-    if (source.verificationStatus !== 'verified') reasons.push(`Fonte ${source.sourceId}: verificação não concluída.`);
+    if (!['verified', 'superseded'].includes(source.verificationStatus)) reasons.push(`Fonte ${source.sourceId}: verificação não concluída.`);
+    if (source.verificationStatus === 'superseded' && !source.effectiveTo?.trim()) reasons.push(`Fonte ${source.sourceId}: fonte superada sem data final de vigência.`);
     if (source.licenseStatus !== 'cleared') reasons.push(`Fonte ${source.sourceId}: licença/condição de uso não liberada.`);
     if (!source.scope.trim()) reasons.push(`Fonte ${source.sourceId}: escopo não declarado.`);
     if (!source.documentId?.trim()) reasons.push(`Fonte ${source.sourceId}: documento de origem da Biblioteca não vinculado.`);

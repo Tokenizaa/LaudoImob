@@ -203,6 +203,7 @@ A composição é determinada por critérios aprovados e suas fontes, não por i
 
 - Cada método exige ao menos um critério normativo aprovado, sustentado por fonte primária normativa verificada, com licença liberada, edição, item/cláusula, página, documento e trecho da Biblioteca.
 - Critérios jurídicos exigem fonte jurídica primária, dispositivo identificável, vigência/publicação, verificação, licença e proveniência na Biblioteca Jurídica.
+- Fontes superadas podem fundamentar avaliações retrospectivas somente quando a data final de vigência estiver registrada e a data-base do trabalho estiver dentro do período aplicável; para datas posteriores, permanecem pendentes/bloqueadas.
 - Critérios legais podem ser utilizados isoladamente para análise jurídica ou combinados com critérios técnicos; nunca satisfazem o gate de fonte normativa técnica.
 - Ausência de critério normativo, fonte pendente, licença não liberada, conflito ou evidência insuficiente resulta em `insufficient_evidence` ou `blocked`. Não pode ser convertida em elegibilidade por reconhecimento de ressalva.
 - O banco deve repetir o gate no momento da persistência da decisão profissional. A camada de interface não é autoridade de segurança.

@@ -267,6 +267,26 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     expect(outOfDateLegal.sourceComposition).toBe('none');
   });
 
+  it('preserves superseded sources for historical dates only when their end of validity is documented', () => {
+    const historicalNorm = approvedCriterion({
+      sources: [{
+        ...verifiedNormativeSource,
+        verificationStatus: 'superseded',
+        effectiveTo: '2026-06-30',
+      }],
+    });
+    const historical = evaluateMethodologyCandidate('comparativo_direto', {
+      ...completeContext,
+      referenceDate: '2026-03-01',
+    }, completeEvidence, [historicalNorm]);
+    expect(historical.criteriaEvaluations[0].status).toBe('satisfied');
+    expect(historical.decisionStatus).toBe('eligible');
+
+    const current = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [historicalNorm]);
+    expect(current.criteriaEvaluations[0].status).toBe('pending_source');
+    expect(current.decisionStatus).toBe('insufficient_evidence');
+  });
+
   it('evaluates approved criteria deterministically and produces a stable fingerprint', () => {
     const criterion = approvedCriterion();
     const first = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [criterion]);
