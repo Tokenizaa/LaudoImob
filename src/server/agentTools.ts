@@ -61,6 +61,13 @@ export interface AgentToolContextSnapshot {
   explicitReportIssuanceConfirmed?: boolean;
   explicitReportIssuanceReason?: string;
   explicitReportIssuanceStatus?: 'emitido' | 'retificado';
+  explicitCalculationConfirmed?: boolean;
+  explicitCalculationReason?: string;
+  explicitRegressionSpecConfirmed?: boolean;
+  explicitReviewConfirmed?: boolean;
+  explicitReviewDecision?: 'approved' | 'rejected' | 'returned_for_correction';
+  explicitReviewReason?: string;
+  reviewerIdentity?: { name: string; council: string; registration: string };
   executionContext?: DataExecutionContext;
 }
 
@@ -434,6 +441,15 @@ export async function runAuthorizedAgentTool(
 
     case 'calculateValuation': {
       const requestedMethod = typeof args.requestedTechnique === 'string' ? args.requestedTechnique : typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null;
+      if (!ctx.explicitCalculationConfirmed || (ctx.explicitCalculationReason ?? '').trim().length < 20) {
+        return {
+          toolId, ok: false,
+          summary: 'Cálculo bloqueado: exige confirmação expressa do profissional autenticado, fora dos argumentos gerados pela IA, e justificativa das premissas.',
+          data: { blocked: true, reason: 'EXPLICIT_HUMAN_CALCULATION_CONFIRMATION_REQUIRED', requestedMethod },
+          sources: ['src/server/agentApiHandlers.ts', 'src/lib/deterministicMethodService.ts'],
+          limitations: ['A confirmação enviada pelo modelo não é aceita como autorização humana. Nenhum cálculo ou gravação foi realizado.'],
+        };
+      }
       if (!ctx.methodologyDecisionVerified) {
         return {
           toolId, ok: false,
@@ -448,7 +464,7 @@ export async function runAuthorizedAgentTool(
         const organizationId = ctx.organizationId;
         const jobId = ctx.job?.id;
         const parsed = parseExplicitFinancialArguments(requestedMethod, args);
-        if (!organizationId || !jobId || !parsed || args.professionalConfirmation !== true || typeof args.premisesRationale !== 'string' || args.premisesRationale.trim().length < 20) {
+        if (!organizationId || !jobId || !parsed) {
           return {
             toolId, ok: false,
             summary: `Método ${requestedMethod} bloqueado: faltam premissas financeiras, quantidades, taxas, períodos ou fontes explícitas.`,
@@ -459,7 +475,7 @@ export async function runAuthorizedAgentTool(
         }
         const execution = await executeExplicitFinancialMethod({
           ...parsed, organizationId, jobId, professionalConfirmation: true,
-          premisesRationale: args.premisesRationale as string,
+          premisesRationale: ctx.explicitCalculationReason!,
           referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
         }, ctx.executionContext);
@@ -482,8 +498,7 @@ export async function runAuthorizedAgentTool(
           ? args.subjectPredictors as Record<string, number> : {};
         const sampleIds = Array.isArray(args.sampleIds) ? args.sampleIds.filter((id): id is string => typeof id === 'string') : [];
         if (!organizationId || !jobId || !observations.length || !sampleIds.length
-          || args.professionalConfirmation !== true || args.predictorsReviewed !== true
-          || typeof args.predictorsRationale !== 'string' || typeof args.subjectArea !== 'number' || typeof args.subjectAreaType !== 'string') {
+          || !ctx.explicitRegressionSpecConfirmed || typeof args.subjectArea !== 'number' || typeof args.subjectAreaType !== 'string') {
           return {
             toolId, ok: false,
             summary: 'Regressão não executada: exige amostras e variáveis explícitas, área adotada e confirmação profissional da especificação do modelo.',
@@ -499,7 +514,7 @@ export async function runAuthorizedAgentTool(
           subjectAreaType: args.subjectAreaType as 'privativa' | 'util' | 'construida' | 'terreno',
           confidenceLevel: args.confidenceLevel === 0.9 || args.confidenceLevel === 0.95 ? args.confidenceLevel : 0.8,
           referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
-          professionalConfirmation: true, predictorsRationale: args.predictorsRationale,
+          professionalConfirmation: true, predictorsRationale: ctx.explicitCalculationReason!,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
         }, ctx.executionContext);
         return {
@@ -528,7 +543,8 @@ export async function runAuthorizedAgentTool(
           };
         }
         const execution = await executeEvolutiveCalculation({
-          ...parsed, organizationId, jobId,
+          ...parsed, organizationId, jobId, professionalConfirmation: true,
+          premisesRationale: ctx.explicitCalculationReason!,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
         }, ctx.executionContext);
         return {
@@ -559,7 +575,7 @@ export async function runAuthorizedAgentTool(
           ? args.referenceDate
           : ctx.job?.referenceDate ?? '';
         if (!organizationId || !jobId || !factorStudyId || sampleIds.length < 3
-          || !Number.isFinite(subjectArea) || typeof args.subjectAreaType !== 'string' || !subjectRegionCode || args.professionalConfirmation !== true || typeof args.premisesRationale !== 'string' || args.premisesRationale.trim().length < 20 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(referenceDate)) {
+          || !Number.isFinite(subjectArea) || typeof args.subjectAreaType !== 'string' || !subjectRegionCode || !/^\\d{4}-\\d{2}-\\d{2}$/.test(referenceDate)) {
           return {
             toolId, ok: false,
             summary: 'Comparativo não executado: informe estudo de fatores confirmado, ao menos três amostras selecionadas, área adotada, código regional IBGE e data de referência.',
@@ -570,7 +586,7 @@ export async function runAuthorizedAgentTool(
         }
         const execution = await executeComparativeFactorCalculation({
           organizationId, jobId, factorStudyId, sampleIds, subjectArea, subjectAreaType: args.subjectAreaType as 'privativa' | 'util' | 'construida' | 'terreno', subjectRegionCode, referenceDate,
-          professionalConfirmation: true, premisesRationale: args.premisesRationale as string,
+          professionalConfirmation: true, premisesRationale: ctx.explicitCalculationReason!,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
         }, ctx.executionContext);
         return {
@@ -593,17 +609,6 @@ export async function runAuthorizedAgentTool(
           limitations: ['Resultado sujeito à revisão profissional independente antes de integrar o laudo ou ser emitido.'],
         };
       }
-      if (requestedMethod === 'quantificacao_custo' || requestedMethod === 'comparacao_direta_custo'
-        || requestedMethod === 'regressao_linear_multipla' || requestedMethod === 'evolutivo'
-        || requestedMethod === 'involutivo' || requestedMethod === 'capitalizacao_renda') {
-        return {
-          toolId, ok: false,
-          summary: 'Método ainda não está integrado de ponta a ponta ao executor determinístico ativo.',
-          data: { blocked: true, reason: 'METHOD_ENGINE_NOT_INTEGRATED', requestedMethod },
-          sources: ['src/engine/calculationCore.ts'],
-          limitations: ['Métodos ausentes ou não integrados nunca recorrem ao legado. Nenhum cálculo ou gravação foi realizado.'],
-        };
-      }
       return {
         toolId, ok: false,
         summary: 'Método não reconhecido pelo executor determinístico ativo.',
@@ -615,10 +620,11 @@ export async function runAuthorizedAgentTool(
 
     case 'reviewCalculation': {
       const calculationId = typeof args.calculationId === 'string' ? args.calculationId.trim() : '';
-      const decision = args.decision;
+      const decision = ctx.explicitReviewDecision;
+      const reviewer = ctx.reviewerIdentity;
       if (!ctx.organizationId || !ctx.job?.id || !calculationId
-        || !['approved', 'rejected', 'returned_for_correction'].includes(String(decision))
-        || args.professionalConfirmation !== true) {
+        || !ctx.explicitReviewConfirmed || !decision || !reviewer
+        || (ctx.explicitReviewReason ?? '').trim().length < 20) {
         return {
           toolId, ok: false,
           summary: 'Revisão não registrada: exige cálculo ativo identificado, decisão explícita e confirmação expressa do responsável técnico.',
@@ -629,10 +635,10 @@ export async function runAuthorizedAgentTool(
       }
       const reviewId = await reviewDeterministicCalculation(ctx.organizationId, ctx.job.id, calculationId, {
         decision: decision as 'approved' | 'rejected' | 'returned_for_correction',
-        rationale: typeof args.rationale === 'string' ? args.rationale : '',
-        reviewerName: typeof args.reviewerName === 'string' ? args.reviewerName : '',
-        reviewerCouncil: typeof args.reviewerCouncil === 'string' ? args.reviewerCouncil : '',
-        reviewerRegistration: typeof args.reviewerRegistration === 'string' ? args.reviewerRegistration : '',
+        rationale: ctx.explicitReviewReason!,
+        reviewerName: reviewer.name,
+        reviewerCouncil: reviewer.council,
+        reviewerRegistration: reviewer.registration,
         professionalConfirmation: true,
       }, ctx.executionContext);
       return {

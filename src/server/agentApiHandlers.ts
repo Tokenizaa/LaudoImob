@@ -739,6 +739,7 @@ export async function handleAgentsExecuteTask(
   }
 
   let authoritativeOrganization: AgentToolContextSnapshot['organization'];
+  let reviewerIdentity: AgentToolContextSnapshot['reviewerIdentity'];
   let authoritativeJob: AgentToolContextSnapshot['job'];
   let authoritativeProperty: AgentToolContextSnapshot['property'];
   let authoritativeReport: AgentToolContextSnapshot['report'];
@@ -750,6 +751,11 @@ export async function handleAgentsExecuteTask(
   try {
     const admin = getSupabaseAdminClient();
     const { data: organizationRow, error: organizationError } = await admin.from('organizations').select('*').eq('id', orgId).maybeSingle();
+    const { data: professionalRow, error: professionalError } = await admin.from('professionals').select('name,council_type,registration_number')
+      .eq('organization_id', orgId).eq('linked_user_id', authCtx.uid).is('deleted_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
+    if (!professionalError && professionalRow && typeof professionalRow.name === 'string') reviewerIdentity = {
+      name: professionalRow.name, council: String(professionalRow.council_type ?? ''), registration: String(professionalRow.registration_number ?? ''),
+    };
     if (!organizationError && organizationRow) authoritativeOrganization = rowToCamel<Record<string, unknown>>(organizationRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['organization'];
     const requestedJobId = isPlainObject(ctxRaw.job) && typeof ctxRaw.job.id === 'string' ? ctxRaw.job.id : '';
     if (requestedJobId) {
@@ -817,6 +823,13 @@ export async function handleAgentsExecuteTask(
     explicitReportIssuanceConfirmed: confirmations.issueReportVersion === true,
     explicitReportIssuanceReason: typeof confirmations.issueReportVersionReason === 'string' ? confirmations.issueReportVersionReason : undefined,
     explicitReportIssuanceStatus,
+    explicitCalculationConfirmed: confirmations.calculateValuation === true,
+    explicitCalculationReason: typeof confirmations.calculateValuationReason === 'string' ? confirmations.calculateValuationReason : undefined,
+    explicitRegressionSpecConfirmed: confirmations.regressionSpecification === true,
+    explicitReviewConfirmed: confirmations.reviewCalculation === true,
+    explicitReviewDecision: ['approved','rejected','returned_for_correction'].includes(String(confirmations.reviewCalculationDecision)) ? confirmations.reviewCalculationDecision as 'approved' | 'rejected' | 'returned_for_correction' : undefined,
+    explicitReviewReason: typeof confirmations.reviewCalculationReason === 'string' ? confirmations.reviewCalculationReason : undefined,
+    reviewerIdentity,
     executionContext: authCtx.accessToken ? { client: createSupabaseUserClient(authCtx.accessToken), userId: authCtx.uid } : undefined,
     organization: authoritativeOrganization,
     client: clientSnapshot,
