@@ -202,7 +202,7 @@ export async function executeMarketSearch(
       providersQueried.push({
         providerId: 'ibge_localidades',
         name: 'IBGE Localidades (Território Oficial)',
-        kind: 'estatistica_oficial',
+        kind: 'dados_abertos_publicos',
         dataNature: 'outra_referencia',
         status: 'sucesso',
         returnedCount: 1,
@@ -213,7 +213,7 @@ export async function executeMarketSearch(
       providersQueried.push({
         providerId: 'ibge_localidades',
         name: 'IBGE Localidades (Território Oficial)',
-        kind: 'estatistica_oficial',
+        kind: 'dados_abertos_publicos',
         dataNature: 'outra_referencia',
         status: 'vazio',
         returnedCount: 0,
@@ -225,7 +225,7 @@ export async function executeMarketSearch(
     providersQueried.push({
       providerId: 'ibge_localidades',
       name: 'IBGE Localidades (Território Oficial)',
-      kind: 'estatistica_oficial',
+      kind: 'dados_abertos_publicos',
       dataNature: 'outra_referencia',
       status: 'erro',
       returnedCount: 0,
