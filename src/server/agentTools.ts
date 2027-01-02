@@ -441,15 +441,27 @@ export async function runAuthorizedAgentTool(
 
     case 'calculateValuation': {
       const requestedMethod = typeof args.requestedTechnique === 'string' ? args.requestedTechnique : typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null;
-      if (!ctx.explicitCalculationConfirmed || (ctx.explicitCalculationReason ?? '').trim().length < 20) {
-        return {
-          toolId, ok: false,
-          summary: 'Cálculo bloqueado: exige confirmação expressa do profissional autenticado, fora dos argumentos gerados pela IA, e justificativa das premissas.',
-          data: { blocked: true, reason: 'EXPLICIT_HUMAN_CALCULATION_CONFIRMATION_REQUIRED', requestedMethod },
-          sources: ['src/server/agentApiHandlers.ts', 'src/lib/deterministicMethodService.ts'],
-          limitations: ['A confirmação enviada pelo modelo não é aceita como autorização humana. Nenhum cálculo ou gravação foi realizado.'],
-        };
-      }
+      const requireHumanCalculationConfirmation = (): AgentToolExecutionResult | null => {
+        if (!ctx.explicitCalculationConfirmed || (ctx.explicitCalculationReason ?? '').trim().length < 20) {
+          return {
+            toolId, ok: false,
+            summary: 'Cálculo bloqueado: exige confirmação expressa do profissional autenticado, fora dos argumentos gerados pela IA, e justificativa das premissas.',
+            data: { blocked: true, reason: 'EXPLICIT_HUMAN_CALCULATION_CONFIRMATION_REQUIRED', requestedMethod },
+            sources: ['src/server/agentApiHandlers.ts', 'src/lib/deterministicMethodService.ts'],
+            limitations: ['A confirmação enviada pelo modelo não é aceita como autorização humana. Nenhum cálculo ou gravação foi realizado.'],
+          };
+        }
+        if (!ctx.executionContext) {
+          return {
+            toolId, ok: false,
+            summary: 'Cálculo bloqueado: não foi possível criar o cliente Supabase autenticado desta requisição.',
+            data: { blocked: true, reason: 'AUTHENTICATED_SUPABASE_CONTEXT_REQUIRED', requestedMethod },
+            sources: ['src/server/supabaseAdmin.ts'],
+            limitations: ['Nenhuma gravação é realizada com cliente global de navegador ou credencial não vinculada ao usuário.'],
+          };
+        }
+        return null;
+      };
       if (!ctx.methodologyDecisionVerified) {
         return {
           toolId, ok: false,
@@ -473,6 +485,8 @@ export async function runAuthorizedAgentTool(
             limitations: ['Nenhuma taxa, custo, receita, fator, período ou fonte é presumido. Nenhum cálculo ou gravação foi realizado.'],
           };
         }
+        const confirmationBlock = requireHumanCalculationConfirmation();
+        if (confirmationBlock) return confirmationBlock;
         const execution = await executeExplicitFinancialMethod({
           ...parsed, organizationId, jobId, professionalConfirmation: true,
           premisesRationale: ctx.explicitCalculationReason!,
@@ -507,6 +521,8 @@ export async function runAuthorizedAgentTool(
             limitations: ['OLS é técnica estatística subordinada ao método comparativo, não método avaliatório autônomo. Nenhum preditor ou valor é inferido.'],
           };
         }
+        const confirmationBlock = requireHumanCalculationConfirmation();
+        if (confirmationBlock) return confirmationBlock;
         const execution = await executeStatisticalRegressionCalculation({
           organizationId, jobId, sampleIds,
           observations: observations as Array<{ sampleId: string; predictors: Record<string, number> }>,
@@ -542,6 +558,8 @@ export async function runAuthorizedAgentTool(
             limitations: ['Nenhum custo, depreciação, fator ou área é presumido. Nenhum cálculo ou gravação foi realizado.'],
           };
         }
+        const confirmationBlock = requireHumanCalculationConfirmation();
+        if (confirmationBlock) return confirmationBlock;
         const execution = await executeEvolutiveCalculation({
           ...parsed, organizationId, jobId, professionalConfirmation: true,
           premisesRationale: ctx.explicitCalculationReason!,
@@ -584,6 +602,8 @@ export async function runAuthorizedAgentTool(
             limitations: ['A seleção de amostras e a área adotada não são inferidas pelo agente. Nenhum cálculo ou gravação foi realizado.'],
           };
         }
+        const confirmationBlock = requireHumanCalculationConfirmation();
+        if (confirmationBlock) return confirmationBlock;
         const execution = await executeComparativeFactorCalculation({
           organizationId, jobId, factorStudyId, sampleIds, subjectArea, subjectAreaType: args.subjectAreaType as 'privativa' | 'util' | 'construida' | 'terreno', subjectRegionCode, referenceDate,
           professionalConfirmation: true, premisesRationale: ctx.explicitCalculationReason!,
@@ -623,7 +643,7 @@ export async function runAuthorizedAgentTool(
       const decision = ctx.explicitReviewDecision;
       const reviewer = ctx.reviewerIdentity;
       if (!ctx.organizationId || !ctx.job?.id || !calculationId
-        || !ctx.explicitReviewConfirmed || !decision || !reviewer
+        || !ctx.explicitReviewConfirmed || !decision || !reviewer || !ctx.executionContext
         || (ctx.explicitReviewReason ?? '').trim().length < 20) {
         return {
           toolId, ok: false,

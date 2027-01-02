@@ -818,6 +818,15 @@ export async function handleAgentsExecuteTask(
   const confirmations = isPlainObject(body.confirmations) ? body.confirmations : {};
   const explicitReportIssuanceStatus = confirmations.issueReportVersionStatus === 'emitido' || confirmations.issueReportVersionStatus === 'retificado'
     ? confirmations.issueReportVersionStatus : undefined;
+  let requestExecutionContext: AgentToolContextSnapshot['executionContext'];
+  if (authCtx.accessToken) {
+    try {
+      requestExecutionContext = { client: createSupabaseUserClient(authCtx.accessToken), userId: authCtx.uid };
+    } catch {
+      requestExecutionContext = undefined;
+    }
+  }
+
   const contextSnapshot: AgentToolContextSnapshot = {
     organizationId: orgId,
     explicitReportIssuanceConfirmed: confirmations.issueReportVersion === true,
@@ -830,7 +839,7 @@ export async function handleAgentsExecuteTask(
     explicitReviewDecision: ['approved','rejected','returned_for_correction'].includes(String(confirmations.reviewCalculationDecision)) ? confirmations.reviewCalculationDecision as 'approved' | 'rejected' | 'returned_for_correction' : undefined,
     explicitReviewReason: typeof confirmations.reviewCalculationReason === 'string' ? confirmations.reviewCalculationReason : undefined,
     reviewerIdentity,
-    executionContext: authCtx.accessToken ? { client: createSupabaseUserClient(authCtx.accessToken), userId: authCtx.uid } : undefined,
+    executionContext: requestExecutionContext,
     organization: authoritativeOrganization,
     client: clientSnapshot,
     templateSections: authoritativeTemplateSections,
