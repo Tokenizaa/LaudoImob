@@ -663,6 +663,7 @@ export async function handleAgentsExecuteTask(
   }
 
   const contextSnapshot: AgentToolContextSnapshot = {
+    organizationId: orgId,
     methodologyDecisionVerified,
     property: isPlainObject(ctxRaw.property) ? (ctxRaw.property as unknown as AgentToolContextSnapshot['property']) : undefined,
     job: isPlainObject(ctxRaw.job) ? (ctxRaw.job as unknown as AgentToolContextSnapshot['job']) : undefined,

@@ -29,6 +29,7 @@ import type {
   TechnicalReport,
 } from '../types/domain.ts';
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
+import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 import { searchKnowledge } from './knowledgeRetrieval.ts';
@@ -47,6 +48,7 @@ export interface AgentToolContextSnapshot {
   report?: TechnicalReport;
   hasInspectionRecord?: boolean;
   methodologyDecisionVerified?: boolean;
+  organizationId?: string;
 }
 
 export interface AgentToolExecutionResult {
@@ -421,29 +423,74 @@ export async function runAuthorizedAgentTool(
       const requestedMethod = typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null;
       if (!ctx.methodologyDecisionVerified) {
         return {
-          toolId,
-          ok: false,
+          toolId, ok: false,
           summary: 'Cálculo bloqueado: não existe decisão metodológica profissional confirmada e vigente para este trabalho.',
           data: { blocked: true, reason: 'METHODOLOGY_DECISION_REQUIRED', requestedMethod },
           sources: ['src/catalog/methodologyDecision.ts'],
           limitations: ['Confirme a decisão metodológica antes de qualquer execução. Nenhum cálculo ou gravação foi realizado.'],
         };
       }
-      if (requestedMethod === 'quantificacao_custo' || requestedMethod === 'comparacao_direta_custo') {
+      if (requestedMethod === 'comparativo_direto') {
+        const organizationId = ctx.organizationId;
+        const jobId = ctx.job?.id;
+        const factorStudyId = typeof args.factorStudyId === 'string' ? args.factorStudyId.trim() : '';
+        const sampleIds = Array.isArray(args.sampleIds) && args.sampleIds.every((id) => typeof id === 'string')
+          ? [...new Set(args.sampleIds as string[])]
+          : [];
+        const subjectArea = typeof args.subjectArea === 'number' ? args.subjectArea : Number.NaN;
+        const subjectRegionCode = typeof args.subjectRegionCode === 'string' ? args.subjectRegionCode.trim() : '';
+        const referenceDate = typeof args.referenceDate === 'string'
+          ? args.referenceDate
+          : ctx.job?.referenceDate ?? '';
+        if (!organizationId || !jobId || !factorStudyId || sampleIds.length < 3
+          || !Number.isFinite(subjectArea) || !subjectRegionCode || !/^\\d{4}-\\d{2}-\\d{2}$/.test(referenceDate)) {
+          return {
+            toolId, ok: false,
+            summary: 'Comparativo não executado: informe estudo de fatores confirmado, ao menos três amostras selecionadas, área adotada, código regional IBGE e data de referência.',
+            data: { blocked: true, reason: 'COMPARATIVE_INPUT_REQUIRED', requestedMethod },
+            sources: ['src/lib/factorCalculationService.ts'],
+            limitations: ['A seleção de amostras e a área adotada não são inferidas pelo agente. Nenhum cálculo ou gravação foi realizado.'],
+          };
+        }
+        const execution = await executeComparativeFactorCalculation({
+          organizationId, jobId, factorStudyId, sampleIds, subjectArea, subjectRegionCode, referenceDate,
+          methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
+        });
         return {
-          toolId,
-          ok: false,
-          summary: 'Método ainda não implementado no motor determinístico ativo.',
-          data: { blocked: true, reason: 'METHOD_ENGINE_NOT_IMPLEMENTED', requestedMethod },
+          toolId, ok: true,
+          summary: `Comparativo por fatores executado e persistido. Valor estimado: R$ ${execution.result.estimateTotalValue?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`,
+          data: {
+            calculationId: execution.calculationId,
+            inputFingerprint: execution.inputFingerprint,
+            outputFingerprint: execution.outputFingerprint,
+            engineId: 'comparative-factor-engine',
+            engineVersion: execution.result.engineVersion,
+            runStatus: execution.result.status,
+            estimateTotalValue: execution.result.estimateTotalValue,
+            estimateUnitValue: execution.result.estimateUnitValue,
+            estimateStatistics: execution.result.estimateStatistics,
+            sampleLedger: execution.result.sampleLedger,
+            warnings: execution.result.warnings,
+          },
+          sources: ['src/engine/comparativeFactorEngine.ts', 'src/lib/factorCalculationService.ts', 'Supabase:calculations'],
+          limitations: ['Resultado sujeito à revisão profissional independente antes de integrar o laudo ou ser emitido.'],
+        };
+      }
+      if (requestedMethod === 'quantificacao_custo' || requestedMethod === 'comparacao_direta_custo'
+        || requestedMethod === 'regressao_linear_multipla' || requestedMethod === 'evolutivo'
+        || requestedMethod === 'involutivo' || requestedMethod === 'capitalizacao_renda') {
+        return {
+          toolId, ok: false,
+          summary: 'Método ainda não está integrado de ponta a ponta ao executor determinístico ativo.',
+          data: { blocked: true, reason: 'METHOD_ENGINE_NOT_INTEGRATED', requestedMethod },
           sources: ['src/engine/calculationCore.ts'],
-          limitations: ['Métodos ausentes não podem recorrer ao motor legado. Nenhum cálculo ou gravação foi realizado.'],
+          limitations: ['Métodos ausentes ou não integrados nunca recorrem ao legado. Nenhum cálculo ou gravação foi realizado.'],
         };
       }
       return {
-        toolId,
-        ok: false,
-        summary: 'Cálculo bloqueado: a decisão metodológica foi confirmada, mas o executor exclusivo ainda não está integrado ao fluxo autenticado e à persistência.',
-        data: { blocked: true, reason: 'ACTIVE_ENGINE_INTEGRATION_REQUIRED', requestedMethod },
+        toolId, ok: false,
+        summary: 'Método não reconhecido pelo executor determinístico ativo.',
+        data: { blocked: true, reason: 'UNSUPPORTED_METHOD', requestedMethod },
         sources: ['src/engine/calculationCore.ts'],
         limitations: ['Nenhum fallback para o legado é permitido. Nenhum cálculo ou gravação foi realizado.'],
       };
