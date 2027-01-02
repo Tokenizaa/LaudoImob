@@ -737,6 +737,7 @@ export async function handleAgentsExecuteTask(
     }
   }
 
+  let authoritativeOrganization: AgentToolContextSnapshot['organization'];
   let authoritativeJob: AgentToolContextSnapshot['job'];
   let authoritativeProperty: AgentToolContextSnapshot['property'];
   let authoritativeReport: AgentToolContextSnapshot['report'];
@@ -744,6 +745,8 @@ export async function handleAgentsExecuteTask(
   let authoritativeTemplateSections: AgentToolContextSnapshot['templateSections'];
   try {
     const admin = getSupabaseAdminClient();
+    const { data: organizationRow, error: organizationError } = await admin.from('organizations').select('*').eq('id', orgId).maybeSingle();
+    if (!organizationError && organizationRow) authoritativeOrganization = rowToCamel<Record<string, unknown>>(organizationRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['organization'];
     const requestedJobId = isPlainObject(ctxRaw.job) && typeof ctxRaw.job.id === 'string' ? ctxRaw.job.id : '';
     if (requestedJobId) {
       const { data: jobRow, error: jobError } = await admin.from('jobs').select('*')
@@ -760,9 +763,9 @@ export async function handleAgentsExecuteTask(
         }
         const clientId = typeof authoritativeJob?.clientId === 'string' ? authoritativeJob.clientId : '';
         if (clientId) {
-          const { data: clientRow, error: clientError } = await admin.from('clients').select('name')
+          const { data: clientRow, error: clientError } = await admin.from('clients').select('*')
             .eq('organization_id', orgId).eq('id', clientId).maybeSingle();
-          if (!clientError && typeof clientRow?.name === 'string') clientSnapshot = { name: clientRow.name };
+          if (!clientError && clientRow) clientSnapshot = rowToCamel<Record<string, unknown>>(clientRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['client'];
         }
       }
     }
@@ -792,6 +795,7 @@ export async function handleAgentsExecuteTask(
 
   const contextSnapshot: AgentToolContextSnapshot = {
     organizationId: orgId,
+    organization: authoritativeOrganization,
     client: clientSnapshot,
     templateSections: authoritativeTemplateSections,
     methodologyDecisionVerified,

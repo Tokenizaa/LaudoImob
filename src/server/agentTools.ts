@@ -18,6 +18,7 @@ import type {
 } from '../types/agents.ts';
 import type {
   CalculationRecord,
+  Client,
   Organization,
   InspectionFinding,
   JobPhoto,
@@ -54,7 +55,7 @@ export interface AgentToolContextSnapshot {
   methodologyDecisionVerified?: boolean;
   organizationId?: string;
   organization?: Organization;
-  client?: { name: string };
+  client?: Client;
   templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
 }
 
