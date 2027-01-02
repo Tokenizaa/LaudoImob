@@ -2,7 +2,7 @@
 
 [← Índice do Núcleo Técnico](README.md) · [Plano de execução 2.1–2.8](02-PLANO-EXECUCAO-CATALOGO.md)
 
-**Estado:** FASE 2 (Módulo 2 do Núcleo Técnico) EXECUTADA; taxonomia, matriz, motor determinístico, decisão profissional, persistência, RLS e integração ao cálculo implementados. CI pós-ajuste aprovada (42 arquivos/370 testes + build); E2E autenticado permanece reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
+**Estado:** IMPLEMENTAÇÃO EXISTENTE EM REVISÃO DE CONFORMIDADE; aceite pendente. A ausência de fonte normativa primária aprovada bloqueia a confirmação profissional e a execução de cálculo. A análise exploratória pode continuar, sem ser apresentada como método aprovado.  
 **Versão do esquema:** `methodology-catalog/1.2.0`  
 **Regra de segurança:** nenhum método é recomendado como tecnicamente conforme apenas por estar cadastrado neste catálogo.
 
@@ -174,3 +174,52 @@ A migração `20261229204500_professional_normative_acknowledgement_gate` reflet
 **Teste transacional adicional do gate:** a inserção sem `normativeBasisAcknowledged` foi recusada; a inserção com reconhecimento explícito e snapshot integral foi aceita dentro da transação de teste; `ROLLBACK` confirmou zero linhas residuais.
 
 **Versionamento final:** a migração `20261229213000_publish_methodology_catalog_v1_2_0` publicou a versão `methodology-catalog/1.2.0`; os seis métodos foram copiados da versão anterior, preservando o histórico `1.1.0` sem mutação.
+
+---
+
+## Revisão de conformidade e composição de fontes — 2027-01-02
+
+Esta seção prevalece sobre declarações históricas de aceite ou de que a ressalva normativa, isoladamente, permitiria confirmar decisões.
+
+### Estado comprovado no repositório e no Supabase
+
+- O código define seis métodos, matrizes de aplicabilidade, avaliação determinística, decisões profissionais versionadas e integração com os motores ativos.
+- A versão de código em revisão é `methodology-catalog/1.3.2`.
+- A consulta ao projeto Supabase oficial `feokrnmcqfgumlhqdaov` encontrou quatro versões publicadas (1.1.0, 1.2.0, 1.3.0 e 1.3.1), seis métodos em cada versão, zero critérios cadastrados, zero decisões e zero eventos.
+- Os métodos sem motor ativo permanecem bloqueados. Os motores ativos não são prova de conformidade normativa.
+- O gate antigo de fonte normativa primária foi removido do fluxo de confirmação em `20261229204500_professional_normative_acknowledgement_gate`. Reconhecer uma ressalva não substitui uma fonte primária nem comprova conformidade.
+
+### Composição das bibliotecas técnica e jurídica
+
+O catálogo deve permitir três composições de fundamentação:
+
+1. **Técnica:** critérios apoiados na Biblioteca Técnica, incluindo normas primárias aplicáveis e referências técnicas complementares.
+2. **Jurídica:** critérios apoiados na Biblioteca Jurídica, para análises de legislação, regulação, competência, restrições, direitos e questões jurídicas pertinentes.
+3. **Combinada:** critérios técnicos e jurídicos avaliados em conjunto, preservando a origem e a autoridade de cada fonte.
+
+A composição é determinada por critérios aprovados e suas fontes, não por inferência da IA. A fundamentação jurídica pode existir de forma independente para uma análise jurídica; contudo, nos seis métodos avaliatórios deste catálogo, a fundamentação exclusivamente jurídica não substitui a aprovação técnica normativa exigida para confirmar o método e liberar cálculo. Referência institucional ou literatura técnica também não substitui uma norma primária quando o critério é normativo.
+
+### Gate de decisão e cálculo
+
+- Cada método exige ao menos um critério normativo aprovado, sustentado por fonte primária normativa verificada, com licença liberada, edição, item/cláusula, página, documento e trecho da Biblioteca.
+- Critérios jurídicos exigem fonte jurídica primária, dispositivo identificável, vigência/publicação, verificação, licença e proveniência na Biblioteca Jurídica.
+- Critérios legais podem ser utilizados isoladamente para análise jurídica ou combinados com critérios técnicos; nunca satisfazem o gate de fonte normativa técnica.
+- Ausência de critério normativo, fonte pendente, licença não liberada, conflito ou evidência insuficiente resulta em `insufficient_evidence` ou `blocked`. Não pode ser convertida em elegibilidade por reconhecimento de ressalva.
+- O banco deve repetir o gate no momento da persistência da decisão profissional. A camada de interface não é autoridade de segurança.
+- Somente decisão profissional confirmada e compatível com a versão ativa pode chegar ao motor de cálculo.
+
+### Referências institucionais identificadas
+
+- ABNT Catálogo: [ABNT NBR 13752:2024 — Perícias de engenharia na construção civil](https://www.abntcatalogo.com.br/).
+- IBAPE Nacional: [Biblioteca de Normas Técnicas](https://biblioteca.ibape-nacional.com.br/categoria/normas/), incluindo IVS 2025 e a Norma de Avaliação em Massa IBAPE/SOBREA 2024. São referências complementares; o escopo de cada documento deve ser verificado antes de convertê-lo em critério.
+- A série ABNT NBR 14653 deve ser mapeada por parte e tipologia. Não se presume que uma parte, edição ou item se aplique indistintamente a todos os métodos e bens.
+
+### Pendências que impedem o aceite
+
+1. Obter licitamente as edições vigentes e licenciadas das partes pertinentes da ABNT NBR 14653 e da ABNT NBR 13752:2024, sem copiar material protegido de fonte não autorizada.
+2. Identificar e validar os documentos primários jurídicos pertinentes na Biblioteca Jurídica.
+3. Mapear cada requisito para método, tipologia, finalidade e dispositivo exato, com revisão profissional.
+4. Popular e aprovar os critérios no catálogo versionado.
+5. Homologar os fluxos autenticados e comprovar os gates no Supabase e no motor de cálculo.
+
+**Conclusão:** a arquitetura pode ser corrigida e os gates podem ser homologados nesta rodada, mas o aceite normativo final não pode ser concedido enquanto os textos primários licenciados e os critérios específicos não estiverem disponíveis e aprovados.

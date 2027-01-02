@@ -2,7 +2,7 @@
 
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
-**Estado:** FASE 2 EXECUTADA no código e no Supabase; CI pós-ajuste aprovada (42 arquivos/370 testes + build); E2E autenticado reservado à reconciliação localhost final. A falta de fonte primária ABNT é ressalva de conformidade, não bloqueio de execução do catálogo.  
+**Estado:** implementação existente em revisão de conformidade; aceite pendente. Ausência de fonte normativa primária aprovada bloqueia decisão profissional e cálculo; análise exploratória permanece permitida.  
 **Versão do contrato:** `methodology-catalog/1.2.0`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
@@ -18,7 +18,7 @@ Não é aceite apenas documentação, enum, checklist ou recomendação de IA. O
 
 - Executar 2.1 → 2.8 sem pular gates.
 - Não inventar cláusulas, limites amostrais, fatores, graus, taxas ou requisitos ABNT.
-- Critério sem fonte primária verificável permanece pendente e não pode ser apresentado como conformidade ABNT; a análise e a decisão profissional podem prosseguir com ressalva explícita.
+- Critério sem fonte primária verificável permanece pendente e não pode ser apresentado como conformidade ABNT; a análise exploratória pode prosseguir, mas a decisão profissional e o cálculo ficam bloqueados.
 - IA pode localizar e explicar evidências, mas não aprova critérios nem substitui o profissional.
 - Preservar dados, RLS, isolamento multiempresa e compatibilidade dos motores legados.
 - Não publicar em produção antes da validação integral.
@@ -244,3 +244,26 @@ A migração `20261229204500_professional_normative_acknowledgement_gate` e as a
 **Declaração:** Fase 2 — Catálogo Metodológico — EXECUTADA. O Módulo 2 está implementado, persistido, integrado e coberto pela CI. A revisão de fontes primárias para declarações formais de conformidade ABNT e a execução E2E localhost são atividades posteriores de validação contínua/reconciliação, não bloqueios de execução nem novo aceite do usuário.
 
 - **Versionamento:** migração `20261229213000_publish_methodology_catalog_v1_2_0` aplicada; versão `methodology-catalog/1.2.0` publicada com os seis métodos.
+
+
+---
+
+## Reconciliação da rodada de revisão — 2027-01-02
+
+As declarações anteriores de execução concluída são históricas e não representam aceite normativo. A consulta direta ao Supabase oficial encontrou quatro versões publicadas (1.1.0–1.3.1), seis métodos por versão, nenhum critério cadastrado, nenhuma decisão e nenhum evento. A versão de código em revisão passa a ser `methodology-catalog/1.3.2`.
+
+### Cinco tarefas da rodada
+
+1. **Auditoria e governança normativa:** inventariar métodos, fontes, versões, licenças, critérios, migrations, RLS, integrações e testes; registrar a hierarquia entre ABNT, legislação e referências institucionais.
+2. **Fundamentação técnica/jurídica:** permitir critérios técnicos, jurídicos ou combinados, com classificação explícita e proveniência individual. Fonte jurídica não substitui requisito técnico normativo.
+3. **Matriz de aplicabilidade:** manter as seis matrizes, validar contexto/evidências e bloquear métodos sem critérios primários aprovados.
+4. **Decisão e cálculo:** exigir fonte normativa primária verificada na confirmação profissional e preservar o mesmo gate no banco e na integração com o motor.
+5. **Homologação e documentação:** testar caminhos positivos e negativos, RLS, versionamento, integração e E2E autenticado; atualizar ADR, governança, documentação e estado atual.
+
+### Regra de aceite
+
+A confirmação de um dos seis métodos exige ao menos um critério normativo aprovado com fonte primária normativa verificada, licença liberada, edição, item/cláusula, página, documento e trecho da Biblioteca. Uma ressalva reconhecida pelo profissional não substitui esse requisito. Critérios jurídicos podem ser usados separadamente para análise jurídica ou combinados com os técnicos, mas não liberam por si só o cálculo de avaliação.
+
+A consulta do Catálogo ABNT confirma a existência da NBR 13752:2024; a Biblioteca do IBAPE Nacional disponibiliza referências como IVS 2025 e Norma de Avaliação em Massa IBAPE/SOBREA 2024. Esses registros não substituem o texto primário licenciado nem autorizam inventar itens normativos.
+
+**Estado do aceite:** pendente até que as fontes primárias pertinentes sejam obtidas licitamente, os critérios sejam revisados/aprovados por responsável habilitado e os testes autenticados comprovem os gates em produção.

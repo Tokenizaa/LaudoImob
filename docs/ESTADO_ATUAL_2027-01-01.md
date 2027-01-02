@@ -288,3 +288,16 @@ A estimativa nominal é de aproximadamente 894 lotes a 16 fragmentos por lote, c
 ### SHA documental
 
 Esta consolidação foi aplicada sequencialmente em `main`; o SHA final deve ser obtido da referência remota após a última atualização. A CI de código #1621 refere-se ao SHA `8eb7301b4391db9aceab6076e4cd467014e12b00`; não atribuir esse resultado automaticamente aos commits documentais posteriores. O deployment de produção não foi alterado por esta consolidação documental.
+
+
+---
+
+## Revisão do Módulo 2 — 2027-01-02
+
+A auditoria direta do repositório e do Supabase oficial identificou uma divergência entre a governança declarada e o gate efetivo de decisão. O catálogo tem seis métodos e versões publicadas até 1.3.1, mas o banco possui zero critérios cadastrados, zero decisões e zero eventos. A CI do SHA auditado inicialmente passou (#1633).
+
+O fluxo de decisão tinha deixado de exigir fonte normativa primária e aceitava reconhecimento de ressalva pelo responsável técnico. Essa condição não comprova conformidade. A revisão reestabelece o princípio fail-closed no código e em trigger de banco, cria a versão 1.3.2 e formaliza a composição de fundamentações técnica, jurídica ou combinada. A fonte jurídica pode ser usada isoladamente para análise jurídica, mas não libera, sozinha, os seis métodos de avaliação de engenharia.
+
+O ADR-0007 registra a hierarquia e os critérios de governança. O aceite do Módulo 2 permanece pendente até que os textos primários ABNT e as fontes jurídicas pertinentes sejam obtidos licitamente, licenciados, mapeados por dispositivo e aprovados por profissional habilitado; depois, devem passar os testes autenticados e a homologação integrada.
+
+**Estado do banco nesta auditoria:** ACTIVE_HEALTHY; quatro versões publicadas (1.1.0, 1.2.0, 1.3.0 e 1.3.1); seis métodos por versão; zero critérios; zero decisões; zero eventos. A migration de reforço deve ser aplicada e verificada separadamente da publicação do código.

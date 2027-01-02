@@ -216,7 +216,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     );
     expect(result.criteriaEvaluations[0].status).toBe('satisfied');
     expect(result.pendingEvidence).toEqual([]);
-    expect(result.reasons.some((reason) => reason.includes('Revisão normativa primária pendente'))).toBe(true);
+    expect(result.reasons.some((reason) => reason.includes('Fonte normativa técnica primária pendente'))).toBe(true);
     expect(result.decisionStatus).toBe('eligible_with_conditions');
   });
 

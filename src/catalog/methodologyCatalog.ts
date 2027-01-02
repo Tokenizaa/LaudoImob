@@ -1,4 +1,4 @@
-export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.3.1' as const;
+export const METHODOLOGY_CATALOG_VERSION = 'methodology-catalog/1.3.2' as const;
 
 export type TechnicalObjective = 'identify_value' | 'identify_cost' | 'economic_feasibility';
 export type MethodologyId =
@@ -307,6 +307,7 @@ export type SourceAuthority =
   | 'case_study';
 export type SourceVerificationStatus = 'verified' | 'unverified' | 'superseded' | 'conflicting';
 export type SourceLicenseStatus = 'cleared' | 'restricted' | 'pending' | 'unknown';
+export type MethodologySourceComposition = 'none' | 'technical_only' | 'legal_only' | 'combined';
 
 export interface CatalogSourceReference {
   sourceId: string;
@@ -385,6 +386,7 @@ export interface MethodologyCandidate {
   risksToReview: readonly string[];
   evidenceChecklist: readonly string[];
   contextFingerprint: string;
+  sourceComposition: MethodologySourceComposition;
 }
 
 export interface MethodologyCatalogEvaluation {
@@ -442,6 +444,12 @@ export function validateCriterionForApproval(criterion: ApplicabilityCriterion):
       if (!source.clauseOrItem?.trim()) reasons.push(`Fonte ${source.sourceId}: item/cláusula não localizado.`);
       if (!source.page?.trim()) reasons.push(`Fonte ${source.sourceId}: página não localizada.`);
       if (!source.verifiedAt?.trim()) reasons.push(`Fonte ${source.sourceId}: data da verificação ausente.`);
+    }
+    if (criterion.kind === 'legal_regulatory') {
+      if (source.authority !== 'primary_legal') reasons.push(`Fonte ${source.sourceId}: critério jurídico-regulatório exige fonte jurídica primária.`);
+      if (!source.clauseOrItem?.trim()) reasons.push(`Fonte ${source.sourceId}: artigo, dispositivo ou item jurídico não identificado.`);
+      if (!source.effectiveFrom?.trim()) reasons.push(`Fonte ${source.sourceId}: início de vigência ou publicação não identificado.`);
+      if (!source.verifiedAt?.trim()) reasons.push(`Fonte ${source.sourceId}: data da verificação jurídica ausente.`);
     }
   }
   if (criterion.lifecycle === 'deprecated') reasons.push('Critério obsoleto não pode ser aprovado.');
@@ -669,6 +677,18 @@ export function evaluateMethodologyCandidate(
     isCriterionSourceApproved(criterion) &&
     criterion.sources.some((source) => source.authority === 'primary_normative'),
   );
+  const approvedCriteria = applicableCriteria.filter(isCriterionSourceApproved);
+  const hasTechnicalBasis = approvedCriteria.some((criterion) =>
+    ['normative', 'technical', 'institutional'].includes(criterion.kind),
+  );
+  const hasLegalBasis = approvedCriteria.some((criterion) => criterion.kind === 'legal_regulatory');
+  const sourceComposition: MethodologySourceComposition = hasTechnicalBasis && hasLegalBasis
+    ? 'combined'
+    : hasTechnicalBasis
+      ? 'technical_only'
+      : hasLegalBasis
+        ? 'legal_only'
+        : 'none';
 
   const reasons: string[] = [];
   if (context.objective && context.objective !== method.objective) {
@@ -681,7 +701,7 @@ export function evaluateMethodologyCandidate(
   if (conflictingEvidence.length || conflicts.length) reasons.push('Há evidências ou critérios conflitantes; a avaliação exige resolução documentada.');
   if (notApplicableEvidence.length) reasons.push(`Evidências marcadas como não aplicáveis: ${notApplicableEvidence.join(', ')}; justificar no contexto do trabalho.`);
   if (pendingEvidence.length) reasons.push('Há critérios cadastrados cuja fonte ou aprovação ainda precisa ser validada.');
-  if (!hasApprovedPrimaryNormativeCriterion) reasons.push('Revisão normativa primária pendente: a decisão profissional exige reconhecimento explícito desta ressalva; isso não impede a análise metodológica do catálogo.');
+  if (!hasApprovedPrimaryNormativeCriterion) reasons.push('Fonte normativa técnica primária pendente: o catálogo pode exibir análise exploratória, mas não pode confirmar decisão profissional nem liberar cálculo. A biblioteca jurídica é complementar e não substitui a fundamentação técnica exigida.');
 
   const failedBlockers = criteriaEvaluations.filter((item) =>
     item.status === 'not_satisfied' && (item.severity === 'hard_blocker' || item.onFailure === 'blocked'),
@@ -703,7 +723,9 @@ export function evaluateMethodologyCandidate(
     decisionStatus = 'not_applicable';
   } else if (conflicts.length > 0 || hasUnknownCriteria || missingContext.length > 0 || hasIncompleteEvidence || pendingEvidence.length > 0) {
     decisionStatus = 'insufficient_evidence';
-  } else if (failedConditions.length > 0 || criteriaEvaluations.length === 0 || !hasApprovedPrimaryNormativeCriterion) {
+  } else if (criteriaEvaluations.length === 0 || !hasApprovedPrimaryNormativeCriterion) {
+    decisionStatus = 'insufficient_evidence';
+  } else if (failedConditions.length > 0) {
     decisionStatus = 'eligible_with_conditions';
   } else if (criteriaEvaluations.length > 0 && criteriaEvaluations.every((item) => item.status === 'satisfied')) {
     decisionStatus = 'eligible';
@@ -735,6 +757,7 @@ export function evaluateMethodologyCandidate(
     risksToReview: matrix.risksToReview,
     evidenceChecklist: method.evidenceChecklist,
     contextFingerprint: fingerprint,
+    sourceComposition,
   };
 }
 

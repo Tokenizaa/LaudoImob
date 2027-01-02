@@ -103,7 +103,7 @@ O registro de entrega deve informar: objetivo, escopo, arquivos, decisão aplic�
 - Pesquisa, chat e interface devem usar o mesmo pipeline oficial, não implementações paralelas.
 - A meta de comparáveis é configurada pelo operador. A pesquisa amplia a busca de forma controlada até atingir a meta de candidatos válidos para revisão ou documentar o esgotamento das fontes. Não existe teto universal de cinco ou dez.
 - Candidato não é amostra aprovada. Somente candidato elegível, com evidência, proveniência íntegra e decisão profissional auditada pode ser incorporado.
-- O motor de cálculo valida a procedência independentemente da interface.
+- O motor de cálculo valida a procedência independentemente da interface.\n- No Catálogo Metodológico, reconhecimento de ressalva profissional nunca substitui critério normativo aprovado e fonte técnica primária verificada; a decisão é bloqueada no código e no banco quando esse requisito não está satisfeito.\n- A Biblioteca Jurídica pode fundamentar análise jurídica isolada ou compor fundamentação combinada, mas não substitui a norma técnica primária exigida para liberar método avaliatório.
 - Oferta, transação confirmada, cadastro fiscal, estatística agregada, referência territorial e documento fornecido são naturezas distintas.
 - Dados ausentes não são inferidos silenciosamente. Dados DEMO/sintéticos nunca alimentam avaliações reais.
 - Fonte bloqueada, não autorizada ou sem condições verificadas permanece inativa; não contornar login, CAPTCHA, paywall, robots ou mecanismos anti-bot.
