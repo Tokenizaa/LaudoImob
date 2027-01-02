@@ -5,8 +5,8 @@
  * 1. Extração de texto por formato (PDF/DOCX/XLSX/PPTX/TXT)
  * 2. Fragmentação semântica preservando página, seção e ordem
  * 3. Classificação temática (títulos/métodos do domínio de avaliações)
- * 4. Geração de embeddings via NVIDIA NIM (nemotron-3.5-embed-8b) quando a
- *    credencial estiver disponível; senão, indexa apenas lexicalmente
+ * 4. Geração de embeddings via NVIDIA NIM (intfloat/multilingual-e5-small)
+ *    somente quando a licença da fonte estiver explicitamente aprovada
  * 5. Persistência de trechos em knowledge_document_chunks
  *
  * Reutiliza extractTextsWithNvidia/embedTextsWithNvidia de ragEngine.ts para
@@ -143,6 +143,8 @@ export async function indexDocumentFile(
   const metodos = detectMetodos(extracted.textoIntegral);
 
   // 4. Registro/atualização do documento
+  const licenseApproved = isKnowledgeLicenseExplicitlyApproved(source.licenca);
+  const licenseStatus = licenseApproved ? 'indexado' : 'revisao_licenca';
   const { document: documentRow, created } = await upsertKnowledgeDocument({
     source_id: source.id,
     titulo: file.fileName,
@@ -163,8 +165,6 @@ export async function indexDocumentFile(
     status_processamento: licenseStatus,
   });
   const documentId = documentRow.id;
-  const licenseApproved = isKnowledgeLicenseExplicitlyApproved(source.licenca);
-  const licenseStatus = licenseApproved ? 'indexado' : 'revisao_licenca';
 
   // 5. Embeddings (opcional: depende de NVIDIA_API_KEY real)
   const apiKey = licenseApproved && process.env.KNOWLEDGE_ENABLE_EMBEDDINGS === 'true' ? apiKeyFromEnv() : undefined;
@@ -261,6 +261,14 @@ export async function indexDocumentFile(
 
   // Não destrói uma versão semântica válida se a nova chamada NVIDIA falhar.
   // Para primeira ingestão ou acervo ainda sem vetores, a busca lexical continua possível.
+  if (!licenseApproved) {
+    const previousChunks = await listKnowledgeChunksByDocument(documentId);
+    if (previousChunks.length > 0) {
+      await updateDocumentProcessing(documentId, { status_processamento: 'revisao_licenca' });
+      return { chunksIndexed: 0, skippedDuplicate: true };
+    }
+  }
+
   if (!vectors) {
     const previousChunks = await listKnowledgeChunksByDocument(documentId);
     const previousHasEmbeddings = previousChunks.some(
