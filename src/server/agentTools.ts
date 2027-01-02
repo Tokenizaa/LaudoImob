@@ -1,4 +1,5 @@
 import { NORMATIVE_REFERENCES } from '../data/normativeReferences.ts';
+import { isActiveCalculationEngine } from '../engine/calculationCore.ts';
 import {
   evaluateDossierCompleteness,
   hasSufficientLocationForSearch,
@@ -474,6 +475,15 @@ export async function runAuthorizedAgentTool(
       }
       if (requestedMethod === 'involutivo' || requestedMethod === 'capitalizacao_renda'
         || requestedMethod === 'quantificacao_custo' || requestedMethod === 'comparacao_direta_custo') {
+        if (!isActiveCalculationEngine(requestedMethod, 'explicit-financial-engine')) {
+          return {
+            toolId, ok: false,
+            summary: `Método ${requestedMethod} bloqueado: não existe motor ativo homologado para esta metodologia.`,
+            data: { blocked: true, reason: 'METHOD_ENGINE_NOT_ACTIVE', requestedMethod, engineId: 'explicit-financial-engine' },
+            sources: ['src/engine/calculationCore.ts', 'src/engine/explicitFinancialEngines.ts'],
+            limitations: ['O motor financeiro explícito permanece inativo no catálogo. Nenhuma operação matemática, consulta de dados ou gravação foi executada. Não existe fallback para o legado.'],
+          };
+        }
         const organizationId = ctx.organizationId;
         const jobId = ctx.job?.id;
         const parsed = parseExplicitFinancialArguments(requestedMethod, args);

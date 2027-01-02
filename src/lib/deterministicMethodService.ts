@@ -5,7 +5,7 @@ import type { MarketSample, ValuationMethod } from '../types/domain.ts';
 import { runResidualCashFlowEngine, runDirectIncomeCapitalizationEngine, runDiscountedIncomeCashFlowEngine, runCostQuantificationEngine, runDirectCostComparisonEngine, type FinancialEngineResult } from '../engine/explicitFinancialEngines.ts';
 import {
   CALCULATION_CONTRACT_VERSION, CANONICALIZATION_VERSION, HASH_ALGORITHM,
-  fingerprintCalculationInput, type CalculationInputReference, type CalculationSnapshot,
+  fingerprintCalculationInput, isActiveCalculationEngine, type CalculationInputReference, type CalculationSnapshot,
 } from '../engine/calculationCore.ts';
 import type { CalculationRecord } from '../types/domain.ts';
 import { isDemoSample, listCalculations, listJobs, listProperties, listSamples, saveDeterministicCalculation } from './dataService.ts';
@@ -332,6 +332,9 @@ function collectFinancialSources(value: unknown, path = 'premissa', output: Calc
 export async function executeExplicitFinancialMethod(input: {
   organizationId:string; jobId:string; referenceDate:string; methodologyDecisionId?:string; professionalConfirmation:boolean; premisesRationale:string; area?:number; quantity?:number;
 } & ExplicitFinancialMethodInput, executionContext?: DataExecutionContext) {
+  if (!isActiveCalculationEngine(input.method, 'explicit-financial-engine')) {
+    throw new Error(`Execução bloqueada: não existe motor financeiro ativo homologado para o método ${input.method}.`);
+  }
   const client=executionContext?.client ?? getSupabaseClient();
   const actorId=executionContext?.userId ?? await authenticatedUserId(client);
   if(input.professionalConfirmation!==true||input.premisesRationale.trim().length<20)throw new Error('Confirmação profissional expressa e justificativa das premissas são obrigatórias.');

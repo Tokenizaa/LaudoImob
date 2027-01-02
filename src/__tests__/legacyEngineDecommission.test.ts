@@ -134,6 +134,24 @@ describe('desmobilização do motor legado', () => {
 
   });
 
+  it('blocks inactive financial engines before parsing inputs or performing any database work', async () => {
+    for (const method of ['involutivo', 'capitalizacao_renda', 'quantificacao_custo', 'comparacao_direta_custo']) {
+      const result = await runAuthorizedAgentTool('calculateValuation', {
+        organizationId: 'org-1',
+        job: { id: 'job-1', valuationMethod: method, referenceDate: '2027-01-02' } as never,
+        methodologyDecisionVerified: true,
+      }, { method });
+      expect(result.ok).toBe(false);
+      expect(result.data).toMatchObject({
+        blocked: true,
+        reason: 'METHOD_ENGINE_NOT_ACTIVE',
+        requestedMethod: method,
+        engineId: 'explicit-financial-engine',
+      });
+      expect(result.limitations.join(' ')).toContain('Nenhuma operação matemática, consulta de dados ou gravação');
+    }
+  });
+
   it('does not accept model-supplied professionalConfirmation as calculation authorization', async () => {
     const result = await runAuthorizedAgentTool('calculateValuation', {
       organizationId: 'org-1',
