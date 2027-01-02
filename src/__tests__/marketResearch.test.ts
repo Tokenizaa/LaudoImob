@@ -351,10 +351,12 @@ describe('marketResearch server provider orchestration (free national open data)
 
     const statuses = listMarketProviderStatuses('São Paulo', 'SP');
     const ids = statuses.map((s) => s.providerId);
-    expect(ids).toEqual(['ibge_localidades', 'dados_gov_br_ckan', 'itbi_nacional_aberto', 'internet_anuncios', 'quintoandar', 'chavesnamao', 'imovelweb']);
+    expect(ids).toEqual(['ibge_localidades', 'ibge_sidra_agregados', 'dados_gov_br_ckan', 'itbi_nacional_aberto', 'quintoandar', 'chavesnamao', 'imovelweb']);
     expect(statuses.filter((s) => s.kind === 'portais_imobiliarios').map((s) => s.providerId)).toEqual(['quintoandar', 'chavesnamao', 'imovelweb']);
     expect(statuses.every((s) => s.requiresContract === false)).toBe(true);
-    expect(statuses.filter((s) => s.providerId !== 'imovelweb').every((s) => s.configured)).toBe(true);
+    expect(statuses.filter((s) => ['ibge_localidades', 'ibge_sidra_agregados', 'dados_gov_br_ckan', 'quintoandar', 'chavesnamao'].includes(s.providerId)).every((s) => s.configured)).toBe(true);
+    expect(statuses.find((s) => s.providerId === 'itbi_nacional_aberto')).toMatchObject({ configured: false, reuseStatus: 'dataset_license_review' });
+    expect(ids).not.toContain('internet_anuncios');
     expect(statuses.find((s) => s.providerId === 'imovelweb')).toMatchObject({ configured: false, accessStatus: 'blocked_without_bypass' });
 
     // A lista de fontes não muda conforme a cidade: não existe whitelist municipal.
@@ -369,8 +371,8 @@ describe('marketResearch server provider orchestration (free national open data)
     delete process.env.DADOS_GOV_API_KEY;
     const portal = listMarketProviderStatuses().find((status) => status.providerId === 'dados_gov_br_ckan');
     expect(portal).toMatchObject({
-      configured: false,
-      envVarsRequired: ['DADOS_GOV_API_KEY'],
+      configured: true,
+      envVarsRequired: [],
     });
   });
 
