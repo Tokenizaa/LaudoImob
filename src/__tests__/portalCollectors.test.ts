@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown, mergeChavesNaMaoIndividualEvidence, robotsAllows } from '../server/portalCollectors';
+import { collectNationalPortalListings, extractJsonLd, extractOg, extractImageUrls, extractListingFromHtml, parsePortalNumber, parseChavesNaMaoSearchMarkdown, robotsAllows } from '../server/portalCollectors';
 import { candidateToMarketSampleInput, normalizeAndScoreCandidate, type RawMarketListing } from '../engine/marketResearchEngine';
 
 describe('portalCollectors — utilitários de extração pura', () => {
