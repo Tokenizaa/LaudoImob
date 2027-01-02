@@ -1,5 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { validateReportReadinessForEmission } from './dossierIntelligence.ts';
 import {
   MODALITY_LABELS,
   REPORT_STATUS_LABELS,

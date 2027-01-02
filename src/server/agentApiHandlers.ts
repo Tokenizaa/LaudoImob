@@ -816,8 +816,6 @@ export async function handleAgentsExecuteTask(
     samples: authoritativeSamples,
     candidates: Array.isArray(ctxRaw.candidates) ? (ctxRaw.candidates as AgentToolContextSnapshot['candidates']) : [],
     calculations: authoritativeCalculations,
-    findings: Array.isArray(ctxRaw.findings) ? (ctxRaw.findings as AgentToolContextSnapshot['findings']) : [],
-    photos: Array.isArray(ctxRaw.photos) ? (ctxRaw.photos as AgentToolContextSnapshot['photos']) : [],
     report: authoritativeReport,
     findings: authoritativeFindings,
     photos: authoritativePhotos,
