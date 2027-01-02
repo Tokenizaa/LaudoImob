@@ -2,14 +2,15 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { Request, Response } from 'express';
 import { getSupabaseAdminClient } from './supabaseAdmin.ts';
 import {
-  DEFAULT_NVIDIA_EMBED_MODEL,
+  DEFAULT_NVIDIA_EMBED_DIMENSIONS,
   DEFAULT_NVIDIA_EMBED_URL,
   embedTextsWithNvidia,
+  getKnowledgeEmbeddingModel,
 } from './ragEngine.ts';
 
 const BATCH_SIZE = 16;
 const EMBED_TIMEOUT_MS = 35_000;
-const EMBEDDING_DIMENSIONS = 384;
+const EMBEDDING_DIMENSIONS = DEFAULT_NVIDIA_EMBED_DIMENSIONS;
 
 function toPgVectorLiteral(vector: number[]): string {
   if (vector.length !== EMBEDDING_DIMENSIONS || vector.some((value) => !Number.isFinite(value))) {
@@ -123,7 +124,7 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
             texts: rows.map((row) => row.conteudo),
             inputType: 'passage',
             apiKey: nvidiaApiKey!,
-            model: process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL,
+            model: getKnowledgeEmbeddingModel(),
             endpointUrl: process.env.NVIDIA_EMBED_URL?.trim() || DEFAULT_NVIDIA_EMBED_URL,
             timeoutMs: EMBED_TIMEOUT_MS,
           });
