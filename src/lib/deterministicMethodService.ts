@@ -315,11 +315,12 @@ function collectFinancialSources(value: unknown, path = 'premissa', output: Calc
 }
 
 export async function executeExplicitFinancialMethod(input: {
-  organizationId:string; jobId:string; referenceDate:string; methodologyDecisionId?:string; area?:number; quantity?:number;
+  organizationId:string; jobId:string; referenceDate:string; methodologyDecisionId?:string; professionalConfirmation:boolean; premisesRationale:string; area?:number; quantity?:number;
 } & ExplicitFinancialMethodInput) {
   const client=getSupabaseClient();
   const {data:auth,error:authError}=await client.auth.getUser();
   if(authError||!auth.user)throw new Error('Usuário não autenticado.');
+  if(input.professionalConfirmation!==true||input.premisesRationale.trim().length<20)throw new Error('Confirmação profissional expressa e justificativa das premissas são obrigatórias.');
   const decisionId=await requireLatestConfirmedMethodologyDecisionId({
     organizationId:input.organizationId,jobId:input.jobId,method:input.method,decisionId:input.methodologyDecisionId,
   });
@@ -361,7 +362,7 @@ export async function executeExplicitFinancialMethod(input: {
     methodId:input.method,methodologyCatalogVersion:decision.catalog_version,referenceDate:input.referenceDate,
     input:{methodInput:input.input,propertySnapshot:property,technique,area:input.area??null,quantity:'quantity' in input?input.quantity??null:null},
     references:[...refs.values()].sort((x,y)=>x.id.localeCompare(y.id)),
-    humanDecisions:[{id:decisionId,decision:'confirm_methodology_and_explicit_financial_premises',reason:decision.rationale,actorId:decision.confirmed_by,decidedAt:decision.confirmed_at??new Date().toISOString()}],
+    humanDecisions:[{id:decisionId,decision:'confirm_methodology',reason:decision.rationale,actorId:decision.confirmed_by,decidedAt:decision.confirmed_at??new Date().toISOString()},{id:'explicit-financial-premises-confirmation',decision:'confirm_explicit_financial_premises',reason:input.premisesRationale,actorId:auth.user.id,decidedAt:new Date().toISOString()}],
   };
   // Each formula step must resolve only to references included in this snapshot.
   for(const calculationStep of steps)if([...calculationStep.inputRefs,...calculationStep.sourceRefs].some(id=>!referenceIds.includes(id)))throw new Error('A memória financeira contém referência não cadastrada no snapshot.');
@@ -393,7 +394,7 @@ export function parseExplicitFinancialArguments(method:string,args:Record<string
     const rate=sourceValue(raw.discountRate);if(!rate||!Array.isArray(raw.periods))return null;
     const periods=raw.periods.map(v=>{const row=object(v);const revenue=sourceValue(row?.grossRevenue),costs=sourceValue(row?.developmentCosts),profit=sourceValue(row?.developerProfit);if(!row||typeof row.id!=='string'||typeof row.period!=='number'||!revenue||!costs||!profit)return null;return {id:row.id,period:row.period,grossRevenue:revenue,developmentCosts:costs,developerProfit:profit};});
     if(periods.some(v=>v===null)||!(raw.periodUnit==='month'||raw.periodUnit==='year'))return null;
-    return {method:'involutivo',input:{periods:periods as NonNullable<typeof periods[number]>[],discountRate:rate,periodUnit:raw.periodUnit},area:typeof args.subjectArea==='number'?args.subjectArea:undefined};
+    return {method:'involutivo',input:{periods:periods as NonNullable<typeof periods[number]>[],discountRate:rate,periodUnit:raw.periodUnit}};
   }
   if(method==='capitalizacao_renda'&&args.technique==='capitalizacao_direta'){
     const income=sourceValue(raw.netOperatingIncome),rate=sourceValue(raw.capitalizationRate);
@@ -409,15 +410,15 @@ export function parseExplicitFinancialArguments(method:string,args:Record<string
   }
   if(method==='quantificacao_custo'){
     const indirect=sourceValue(raw.indirectCosts),bdi=sourceValue(raw.bdiFactor);if(!indirect||!bdi||!Array.isArray(raw.components))return null;
-    const components=raw.components.map(v=>{const row=object(v),cost=sourceValue(row?.unitCost);if(!row||typeof row.id!=='string'||typeof row.description!=='string'||typeof row.quantity!=='number'||typeof row.unit!=='string'||!cost)return null;return {id:row.id,description:row.description,quantity:row.quantity,unit:row.unit,unitCost:cost};});
+    const components=raw.components.map(v=>{const row=object(v),cost=sourceValue(row?.unitCost);if(!row||typeof row.id!=='string'||typeof row.description!=='string'||typeof row.quantity!=='number'||typeof row.quantitySourceRef!=='string'||typeof row.unit!=='string'||!cost)return null;return {id:row.id,description:row.description,quantity:row.quantity,quantitySourceRef:row.quantitySourceRef,unit:row.unit,unitCost:cost};});
     if(components.some(v=>v===null))return null;
-    return {method,input:{components:components as NonNullable<typeof components[number]>[],indirectCosts:indirect,bdiFactor:bdi},quantity:typeof args.quantity==='number'?args.quantity:undefined};
+    return {method,input:{components:components as NonNullable<typeof components[number]>[],indirectCosts:indirect,bdiFactor:bdi}};
   }
   if(method==='comparacao_direta_custo'){
-    if(!Array.isArray(raw.references)||typeof args.quantity!=='number'||!(raw.centralTendency==='median'||raw.centralTendency==='arithmetic_mean'))return null;
+    if(!Array.isArray(raw.references)||typeof args.quantity!=='number'||typeof args.quantityUnit!=='string'||typeof args.quantitySourceRef!=='string'||!(raw.centralTendency==='median'||raw.centralTendency==='arithmetic_mean'))return null;
     const refs=raw.references.map(v=>{const row=object(v);if(!row||typeof row.id!=='string'||typeof row.description!=='string'||typeof row.unitCost!=='number'||typeof row.unit!=='string'||typeof row.sourceRef!=='string'||typeof row.adjustmentFactor!=='number'||typeof row.adjustmentSourceRef!=='string')return null;return {id:row.id,description:row.description,unitCost:row.unitCost,unit:row.unit,sourceRef:row.sourceRef,adjustmentFactor:row.adjustmentFactor,adjustmentSourceRef:row.adjustmentSourceRef};});
     if(refs.some(v=>v===null))return null;
-    return {method,quantity:args.quantity,input:{references:refs as NonNullable<typeof refs[number]>[],quantity:args.quantity,centralTendency:raw.centralTendency}};
+    return {method,quantity:args.quantity,input:{references:refs as NonNullable<typeof refs[number]>[],quantity:args.quantity,quantityUnit:args.quantityUnit,quantitySourceRef:args.quantitySourceRef,centralTendency:raw.centralTendency}};
   }
   return null;
 }

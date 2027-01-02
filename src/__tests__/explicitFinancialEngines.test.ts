@@ -42,7 +42,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
 
   it('quantifica custos por composição e BDI informados',()=>{
     const result=runCostQuantificationEngine({
-      components:[{id:'service-1',description:'Serviço A',quantity:10,unit:'m2',unitCost:source(100,'cost-source','BRL/m2')}],
+      components:[{id:'service-1',description:'Serviço A',quantity:10,quantitySourceRef:'quantity-source',unit:'m2',unitCost:source(100,'cost-source','BRL/m2')}],
       indirectCosts:source(100,'indirect-source'),
       bdiFactor:source(1.2,'bdi-source','ratio'),
     });
@@ -57,7 +57,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
         {id:'b',description:'B',unitCost:120,unit:'m2',sourceRef:'s2',adjustmentFactor:1,adjustmentSourceRef:'a2'},
         {id:'c',description:'C',unitCost:140,unit:'m2',sourceRef:'s3',adjustmentFactor:1,adjustmentSourceRef:'a3'},
       ],
-      quantity:10,centralTendency:'median',
+      quantity:10,quantityUnit:'m2',quantitySourceRef:'quantity-source',centralTendency:'median',
     });
     expect(result.estimate).toBe(1200);
     expect(result.methodId).toBe('comparacao_direta_custo');

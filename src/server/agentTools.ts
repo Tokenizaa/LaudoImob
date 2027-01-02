@@ -437,7 +437,7 @@ export async function runAuthorizedAgentTool(
         const organizationId = ctx.organizationId;
         const jobId = ctx.job?.id;
         const parsed = parseExplicitFinancialArguments(requestedMethod, args);
-        if (!organizationId || !jobId || !parsed) {
+        if (!organizationId || !jobId || !parsed || args.professionalConfirmation !== true || typeof args.premisesRationale !== 'string' || args.premisesRationale.trim().length < 20) {
           return {
             toolId, ok: false,
             summary: `Método ${requestedMethod} bloqueado: faltam premissas financeiras, quantidades, taxas, períodos ou fontes explícitas.`,
@@ -447,7 +447,8 @@ export async function runAuthorizedAgentTool(
           };
         }
         const execution = await executeExplicitFinancialMethod({
-          ...parsed, organizationId, jobId,
+          ...parsed, organizationId, jobId, professionalConfirmation: true,
+          premisesRationale: args.premisesRationale as string,
           referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
         });
