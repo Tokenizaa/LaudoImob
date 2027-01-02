@@ -264,7 +264,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
     methodologyCatalogVersion: decision.catalog_version, referenceDate: input.referenceDate,
     input: {
       observations, subjectPredictors: input.subjectPredictors, subjectArea: input.subjectArea, subjectAreaType: input.subjectAreaType,
-      confidenceLevel: input.confidenceLevel, selectedSampleSnapshots: selected, propertySnapshot: property,
+      confidenceLevel: input.confidenceLevel, marketSampleSnapshots: selected, propertySnapshot: property,
     },
     references, humanDecisions: [
       { id: decisionId, decision: 'confirm_comparative_method', reason: decision.rationale,
