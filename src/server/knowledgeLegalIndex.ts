@@ -390,6 +390,9 @@ export async function indexLegalDocumentFile(
   const existingId = await documentExistsByLegalSha256(file.sha256);
   if (existingId) {
     const existing = await getKnowledgeLegalDocument(existingId);
+    if (existing?.status_processamento === 'revisao_licenca') {
+      return { chunksIndexed: 0, skippedDuplicate: true };
+    }
     if (existing?.status_processamento === 'indexado') {
       const persistedChunks = await listKnowledgeLegalChunksByDocument(existingId);
       // Embeddings são opcionais: chunks existentes já tornam o documento pesquisável.
