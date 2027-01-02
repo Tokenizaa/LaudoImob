@@ -1755,6 +1755,17 @@ export async function storeIssuedReportPdf(
     || Boolean(latestCalculation.warnings?.length)) {
     throw new Error('PDF oficial bloqueado: a memória de cálculo mais recente não possui revisão profissional vigente, fingerprints coincidentes e alertas resolvidos.');
   }
+  const { data: existingFile, error: existingFileError } = await client.from('report_files').select('id')
+    .eq('organization_id', orgId).eq('report_id', reportId).eq('report_version', versionNumber).eq('format', 'pdf').maybeSingle();
+  if (existingFileError) throw existingFileError;
+  if (existingFile) {
+    const { data: existingDocument, error: existingDocumentError } = await client.from('documents').select('id')
+      .eq('organization_id', orgId).eq('report_id', reportId).eq('version_number', versionNumber)
+      .eq('category', 'laudo_parecer').maybeSingle();
+    if (existingDocumentError) throw existingDocumentError;
+    if (!existingDocument?.id) throw new Error('Existe arquivo PDF sem documento correspondente; reconciliação necessária antes de nova gravação.');
+    return String(existingDocument.id);
+  }
   const documentId = makeId('report_pdf');
   const fileName = `laudo_${reportId}_v${versionNumber}.pdf`;
   const file = new File([blob], fileName, { type: 'application/pdf' });
@@ -1900,7 +1911,20 @@ export async function listIssuedReportFiles(orgId: string, reportIds: string[]):
       sha256: typeof row.sha256 === 'string' ? row.sha256 : undefined,
     }));
   } catch (err) {
-    handleSupabaseError(err, OperationType.LIST, 'report_files');
+    // Compensate partial writes so an interrupted PDF storage does not leave a dangling file/metadata pair.
+    try {
+      await client.from('documents').delete().eq('id', documentId).eq('organization_id', orgId);
+      await client.from('report_files').delete().eq('organization_id', orgId).eq('report_id', reportId)
+        .eq('report_version', versionNumber).eq('format', 'pdf');
+      await removeOriginalFile({
+        storageBackend: stored.storageBackend,
+        storageBucket: stored.storageBucket,
+        storagePath: stored.storagePath,
+      });
+    } catch {
+      // Preserve the original failure; reconciliation can inspect the report_files/documents pair.
+    }
+    handleSupabaseError(err, OperationType.WRITE, 'report_files');
   }
 }
 
