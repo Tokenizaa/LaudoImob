@@ -31,7 +31,7 @@ import {
   type MarketSample,
   type MarketListingCandidate,
 } from '../types/domain.ts';
-import { formatBRL, formatNumber } from './valuationEngine.ts';
+import { formatBRL, formatNumber } from '../lib/numberFormat.ts';
 import { computeSha256Hex } from '../lib/fileStorage.ts';
 
 const DEMO_DOCUMENT_BANNER = 'DOCUMENTO DE DEMONSTRAÇÃO — DADOS FICTÍCIOS — SEM VALIDADE OFICIAL.';

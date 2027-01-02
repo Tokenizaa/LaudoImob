@@ -11,7 +11,7 @@ import {
   type ReportSectionContent,
   type TechnicalJob,
 } from '../types/domain.ts';
-import { formatBRL, formatNumber } from './valuationEngine.ts';
+import { formatBRL, formatNumber } from '../lib/numberFormat.ts';
 
 const textValue = (value: string | number | undefined | null) =>
   value === undefined || value === null || value === '' ? 'Não informado' : String(value);

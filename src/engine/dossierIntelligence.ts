@@ -3,7 +3,7 @@ import {
   normalizeText,
   type PropertyFamily,
 } from './marketResearchEngine.ts';
-import { computeInputHash } from './valuationEngine.ts';
+import { fingerprintCalculationInput } from './calculationCore.ts';
 import type {
   CalculationRecord,
   JobModality,
@@ -248,7 +248,7 @@ export function computePropertyResearchFingerprint(property: Partial<Property>):
     constructiveStandard: normalizeText(property.constructiveStandard),
     conservationState: normalizeText(property.conservationState),
   };
-  return computeInputHash(payload);
+  return fingerprintCalculationInput(payload);
 }
 
 export function shouldAutoRefreshResearch(

@@ -17,7 +17,7 @@ import {
   type TechnicalJob,
   type TechnicalReport,
 } from '../types/domain.ts';
-import { formatBRL, formatNumber } from './valuationEngine.ts';
+import { formatBRL, formatNumber } from '../lib/numberFormat.ts';
 import { loadOriginalFileBlob, blobToDataUrl } from '../lib/fileStorage.ts';
 
 export interface PdfBuildPayload {
