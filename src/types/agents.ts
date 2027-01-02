@@ -23,6 +23,7 @@ export type AgentToolId =
   | 'calculateValuation'
   | 'reviewCalculation'
   | 'checkTechnicalCompliance'
+  | 'issueReportVersion'
   | 'analyzeInspectionEvidence'
   | 'prepareTechnicalReport'
   | 'auditValuation'

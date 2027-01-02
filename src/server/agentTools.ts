@@ -18,6 +18,7 @@ import type {
 } from '../types/agents.ts';
 import type {
   CalculationRecord,
+  Organization,
   InspectionFinding,
   JobPhoto,
   MarketListingCandidate,
@@ -31,7 +32,8 @@ import type {
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
 import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments, executeStatisticalRegressionCalculation, executeExplicitFinancialMethod, parseExplicitFinancialArguments } from '../lib/deterministicMethodService.ts';
-import { reviewDeterministicCalculation } from '../lib/dataService.ts';
+import { reviewDeterministicCalculation, issueReportVersion as persistReportIssue, storeIssuedReportPdf } from '../lib/dataService.ts';
+import { generateTechnicalReportPdf } from '../engine/reportPdfEngine.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
 import { searchKnowledge } from './knowledgeRetrieval.ts';
@@ -51,6 +53,7 @@ export interface AgentToolContextSnapshot {
   hasInspectionRecord?: boolean;
   methodologyDecisionVerified?: boolean;
   organizationId?: string;
+  organization?: Organization;
   client?: { name: string };
   templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
 }
@@ -684,6 +687,74 @@ export async function runAuthorizedAgentTool(
           'Verificação automatizada não substitui avaliação normativa integral pelo profissional habilitado (CREA/CAU).',
         ],
       };
+    }
+
+    case 'issueReportVersion': {
+      const nextStatus = args.nextStatus;
+      const reason = typeof args.reason === 'string' ? args.reason.trim() : '';
+      if (!ctx.organizationId || !ctx.organization || !ctx.job || !ctx.report || !ctx.property || !ctx.client
+        || args.professionalConfirmation !== true || reason.length < 20
+        || (nextStatus !== 'emitido' && nextStatus !== 'retificado')) {
+        return {
+          toolId, ok: false,
+          summary: 'Emissão bloqueada: exige contexto persistido completo e autorização expressa do responsável técnico, com justificativa.',
+          data: { blocked: true, reason: 'EXPLICIT_REPORT_ISSUANCE_CONFIRMATION_REQUIRED' },
+          sources: ['src/lib/dataService.ts', 'src/engine/dossierIntelligence.ts'],
+          limitations: ['A IA nunca emite laudo autonomamente. A confirmação expressa do profissional é obrigatória.'],
+        };
+      }
+      if (nextStatus === 'emitido' && ctx.report.status !== 'rascunho' && ctx.report.status !== 'em_revisao') {
+        return { toolId, ok: false, summary: 'Transição inválida: somente minuta em rascunho ou revisão pode receber primeira emissão.',
+          data: { blocked: true, reason: 'INVALID_REPORT_STATUS_TRANSITION' }, sources: ['src/lib/dataService.ts'],
+          limitations: ['Use retificação somente para laudo previamente emitido.'] };
+      }
+      if (nextStatus === 'retificado' && ctx.report.status !== 'emitido' && ctx.report.status !== 'retificado') {
+        return { toolId, ok: false, summary: 'Retificação bloqueada: não existe versão previamente emitida.',
+          data: { blocked: true, reason: 'INVALID_REPORT_STATUS_TRANSITION' }, sources: ['src/lib/dataService.ts'],
+          limitations: ['A primeira emissão deve ocorrer antes de qualquer retificação.'] };
+      }
+      const versionNumber = await persistReportIssue(
+        ctx.organizationId, ctx.job.id, ctx.report, nextStatus, reason,
+        {
+          property: ctx.property, samples, calculations: calcs,
+          hasSavedCalculation: calcs.length > 0, valuationMethod: ctx.job.valuationMethod,
+          modality: ctx.job.modality, findingsCount: findings.length, photoCount: photos.length,
+          sections: (ctx.report.sections ?? []).map((section) => ({ id: section.id, title: section.title, content: section.content })),
+          templateSections: ctx.templateSections, referenceDate: ctx.job.referenceDate,
+          clientName: ctx.client.name, objective: ctx.job.objective, purpose: ctx.job.purpose,
+          responsibleName: ctx.report.responsibleName, responsibleCouncil: ctx.report.responsibleCouncil,
+          artRrtNumber: ctx.report.artRrtNumber ?? ctx.job.artRrtNumber,
+        },
+      );
+      try {
+        const issuedReport = { ...ctx.report, status: nextStatus, activeVersion: versionNumber };
+        const pdf = await generateTechnicalReportPdf({
+          organization: ctx.organization, job: ctx.job, report: issuedReport, client: ctx.client,
+          property: ctx.property, samples, calculations: calcs, findings, photos, documents: docs,
+          templateSections: ctx.templateSections, issued: true,
+        });
+        const pdfBlob = pdf.output('blob') as Blob;
+        const documentId = await storeIssuedReportPdf(
+          ctx.organizationId, ctx.job.id, ctx.property.id, ctx.report.id, versionNumber, pdfBlob,
+          { issuedBy: 'responsible_professional_confirmation', professionalReason: reason },
+        );
+        return {
+          toolId, ok: true,
+          summary: `Laudo ${nextStatus === 'emitido' ? 'emitido' : 'retificado'} na versão ${versionNumber}; PDF oficial armazenado e vinculado ao dossiê.`,
+          data: { reportId: ctx.report.id, versionNumber, status: nextStatus, pdfStored: true, documentId },
+          sources: ['src/lib/dataService.ts', 'src/engine/reportPdfEngine.ts', 'Supabase:report_versions', 'Supabase:report_files'],
+          limitations: ['A emissão registra a versão; assinatura digital e validação de ART/RRT permanecem sob responsabilidade do profissional.'],
+        };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Falha desconhecida ao gerar/armazenar PDF.';
+        return {
+          toolId, ok: true,
+          summary: `Versão ${versionNumber} registrada, mas o PDF oficial não foi armazenado. É necessário concluir o armazenamento antes de distribuir o documento.`,
+          data: { reportId: ctx.report.id, versionNumber, status: nextStatus, pdfStored: false, pdfError: message },
+          sources: ['src/lib/dataService.ts', 'src/engine/reportPdfEngine.ts'],
+          limitations: [message, 'Não distribua a versão até que o PDF oficial esteja armazenado e conferido.'],
+        };
+      }
     }
 
     case 'analyzeInspectionEvidence': {
