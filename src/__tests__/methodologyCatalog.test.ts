@@ -227,6 +227,46 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     expect(result.reasons.some((reason) => reason.includes('Fonte normativa técnica primária pendente'))).toBe(true);
   });
 
+  it('supports legal-only and combined source compositions without letting legal sources replace technical norms', () => {
+    const legalCriterion: ApplicabilityCriterion = {
+      ...approvedCriterion(),
+      criterionId: 'legal-only-criterion',
+      kind: 'legal_regulatory',
+      sources: [{
+        sourceId: 'legal-primary-test',
+        title: 'Lei fictícia apenas para teste',
+        publisher: 'Diário Oficial de teste',
+        authority: 'primary_legal',
+        clauseOrItem: 'art. 1º',
+        effectiveFrom: '2026-01-01',
+        scope: 'escopo jurídico sintético',
+        documentId: 'legal-document-test',
+        excerptId: 'legal-excerpt-test',
+        verificationStatus: 'verified',
+        licenseStatus: 'cleared',
+        verifiedAt: '2026-12-29T00:00:00.000Z',
+      }],
+    };
+    const legalOnly = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [legalCriterion]);
+    expect(legalOnly.sourceComposition).toBe('legal_only');
+    expect(legalOnly.decisionStatus).toBe('insufficient_evidence');
+
+    const combined = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [
+      approvedCriterion(),
+      legalCriterion,
+    ]);
+    expect(combined.sourceComposition).toBe('combined');
+    expect(combined.decisionStatus).toBe('eligible');
+
+    const outOfDateLegal = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [{
+      ...legalCriterion,
+      criterionId: 'future-legal-criterion',
+      sources: [{ ...legalCriterion.sources[0], effectiveFrom: '2027-01-01' }],
+    }]);
+    expect(outOfDateLegal.criteriaEvaluations[0].status).toBe('pending_source');
+    expect(outOfDateLegal.sourceComposition).toBe('none');
+  });
+
   it('evaluates approved criteria deterministically and produces a stable fingerprint', () => {
     const criterion = approvedCriterion();
     const first = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [criterion]);

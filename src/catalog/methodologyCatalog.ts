@@ -533,6 +533,18 @@ function hasText(value: unknown): boolean {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function isSourceEffectiveOnDate(source: CatalogSourceReference, referenceDate?: string | null): boolean {
+  if (!source.effectiveFrom && !source.effectiveTo) return true;
+  if (!referenceDate) return false;
+  const referenceTimestamp = Date.parse(referenceDate);
+  const effectiveFrom = source.effectiveFrom ? Date.parse(source.effectiveFrom) : Number.NEGATIVE_INFINITY;
+  const effectiveTo = source.effectiveTo ? Date.parse(source.effectiveTo) : Number.POSITIVE_INFINITY;
+  const validFrom = !source.effectiveFrom || Number.isFinite(effectiveFrom);
+  const validTo = !source.effectiveTo || Number.isFinite(effectiveTo);
+  return Number.isFinite(referenceTimestamp) && validFrom && validTo
+    && effectiveFrom <= referenceTimestamp && effectiveTo >= referenceTimestamp;
+}
+
 function evaluateCriterionRule(
   criterion: ApplicabilityCriterion,
   context: MethodologyContext,
@@ -546,6 +558,17 @@ function evaluateCriterionRule(
       status: 'pending_source',
       severity: criterion.severity,
       reason: 'Critério não está aprovado com fonte verificada, escopo explícito e licença liberada.',
+      sourceIds,
+      onFailure: criterion.rule.onFailure,
+    };
+  }
+  const ineffectiveSources = criterion.sources.filter((source) => !isSourceEffectiveOnDate(source, context.referenceDate));
+  if (ineffectiveSources.length) {
+    return {
+      criterionId: criterion.criterionId,
+      status: 'pending_source',
+      severity: criterion.severity,
+      reason: `Fonte(s) fora da vigência aplicável à data-base: ${ineffectiveSources.map((source) => source.sourceId).sort().join(', ')}.`,
       sourceIds,
       onFailure: criterion.rule.onFailure,
     };
@@ -677,7 +700,9 @@ export function evaluateMethodologyCandidate(
     isCriterionSourceApproved(criterion) &&
     criterion.sources.some((source) => source.authority === 'primary_normative'),
   );
-  const approvedCriteria = applicableCriteria.filter(isCriterionSourceApproved);
+  const approvedCriteria = sortedCriteria.filter((criterion, index) =>
+    isCriterionSourceApproved(criterion) && criteriaEvaluations[index]?.status !== 'pending_source',
+  );
   const hasTechnicalBasis = approvedCriteria.some((criterion) =>
     ['normative', 'technical', 'institutional'].includes(criterion.kind),
   );

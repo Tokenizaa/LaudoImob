@@ -42,10 +42,11 @@ test.describe('Catálogo metodológico — trabalho de avaliação', () => {
     await expect(dialog.getByRole('button', { name: /Quantificação de Custo/ })).toBeVisible();
   });
 
-  test('apresenta ressalva normativa sem bloquear a análise do catálogo', async ({ page }) => {
+  test('bloqueia confirmação profissional sem fonte normativa primária', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: /Análise metodológica/ });
-    await expect(dialog.getByText(/Revisão normativa complementar/)).toBeVisible();
-    await expect(dialog.getByText(/reconheço a ressalva de revisão das fontes normativas primárias/i)).toBeVisible();
+    await expect(dialog.getByText(/Gate de fonte normativa primária/)).toBeVisible();
+    await expect(dialog.getByText(/confirmação profissional e a execução de cálculo estão bloqueadas/i)).toBeVisible();
+    await expect(dialog.getByText(/confirmo que analisei a fundamentação técnica primária aprovada/i)).toBeVisible();
   });
 
   test('mostra lacunas e não usa amostras declaradas como evidência verificada', async ({ page }) => {
