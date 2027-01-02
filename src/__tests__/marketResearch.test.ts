@@ -354,7 +354,8 @@ describe('marketResearch server provider orchestration (free national open data)
     expect(ids).toEqual(['ibge_localidades', 'dados_gov_br_ckan', 'itbi_nacional_aberto', 'internet_anuncios', 'quintoandar', 'chavesnamao', 'imovelweb']);
     expect(statuses.filter((s) => s.kind === 'portais_imobiliarios').map((s) => s.providerId)).toEqual(['quintoandar', 'chavesnamao', 'imovelweb']);
     expect(statuses.every((s) => s.requiresContract === false)).toBe(true);
-    expect(statuses.every((s) => s.configured)).toBe(true);
+    expect(statuses.filter((s) => s.providerId !== 'imovelweb').every((s) => s.configured)).toBe(true);
+    expect(statuses.find((s) => s.providerId === 'imovelweb')).toMatchObject({ configured: false, accessStatus: 'blocked_without_bypass' });
 
     // A lista de fontes não muda conforme a cidade: não existe whitelist municipal.
     expect(listMarketProviderStatuses('Município Alfa', 'AA')).toEqual(statuses);
