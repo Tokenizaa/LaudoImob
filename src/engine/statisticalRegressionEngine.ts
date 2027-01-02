@@ -1,4 +1,4 @@
-import { fingerprintCalculationInput } from './calculationCore';
+import { fingerprintCalculationInput } from './calculationCore.js';
 
 export const STATISTICAL_ENGINE_VERSION = 'comparative-ols/1.0.0';
 
