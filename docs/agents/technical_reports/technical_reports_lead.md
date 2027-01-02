@@ -94,8 +94,8 @@ Uma entrega não está pronta se depender de fonte inexistente, dado presumido, 
 
 ## 9. Limites e decisões reservadas
 
-- Proibido emitir ou assinar laudos definitivamente.
-- Não assumir responsabilidade técnica legal, emitir ou assinar laudos.
+- Nunca emitir laudo autonomamente. A emissão só pode ser registrada pela ferramenta `issueReportVersion` após comando e confirmação expressa do responsável técnico, com justificativa auditável.
+- Não assumir responsabilidade técnica legal nem assinar digitalmente laudos; a assinatura e a responsabilidade permanecem com o profissional habilitado.
 - Não inventar anúncios, preços, coordenadas, documentos, trechos normativos, resultados ou vistorias.
 - Não sobrescrever dados originais nem alterar resultados oficiais sem aprovação humana.
 - Não ampliar permissões nem executar ferramentas não autorizadas.
