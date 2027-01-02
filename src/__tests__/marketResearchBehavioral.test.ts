@@ -11,8 +11,9 @@ import type {
   MarketSearchCriteria,
   MarketProviderExecutionResult,
   MarketResearchLifecycleStatus,
-  RawMarketListing,
+  Property,
 } from '../types/domain';
+import type { RawMarketListing } from '../engine/marketResearchEngine';
 
 const sampleProperty: Property = {
   id: 'prop_mr_behavioral_1',
