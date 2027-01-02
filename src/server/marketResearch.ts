@@ -21,9 +21,6 @@ import { discoverDadosGovDatasets } from './dadosGovCatalog.ts';
 import { persistKnownItbiDictionaries } from './itbiDictionaryAdapters.ts';
 export { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 
-const DEFAULT_TIMEOUT_MS = 9_000;
-const USER_AGENT = 'BaseTecnica/1.0 (pesquisa-publica-gratuita)';
-
 async function queryCkanCatalogDiscovery(
   criteria: MarketSearchCriteria,
 ): Promise<{ status: MarketProviderExecutionResult['status']; count: number; message: string; warnings: string[] }> {
