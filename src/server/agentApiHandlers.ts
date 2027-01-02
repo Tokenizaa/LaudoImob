@@ -741,6 +741,7 @@ export async function handleAgentsExecuteTask(
   let authoritativeJob: AgentToolContextSnapshot['job'];
   let authoritativeProperty: AgentToolContextSnapshot['property'];
   let authoritativeReport: AgentToolContextSnapshot['report'];
+  let authoritativeDocuments: AgentToolContextSnapshot['documents'] = [];
   let authoritativeFindings: AgentToolContextSnapshot['findings'] = [];
   let authoritativePhotos: AgentToolContextSnapshot['photos'] = [];
   let clientSnapshot: AgentToolContextSnapshot['client'];
@@ -757,6 +758,9 @@ export async function handleAgentsExecuteTask(
         authoritativeJob = rowToCamel<Record<string, unknown>>(jobRow as Record<string, unknown>) as unknown as AgentToolContextSnapshot['job'];
         const propertyId = typeof authoritativeJob?.propertyId === 'string' ? authoritativeJob.propertyId : '';
         if (propertyId) {
+          const { data: documentRows, error: documentError } = await admin.from('documents').select('*')
+            .eq('organization_id', orgId).eq('property_id', propertyId).is('deleted_at', null).order('created_at', { ascending: false });
+          if (!documentError) authoritativeDocuments = (documentRows ?? []).map((row) => rowToCamel<Record<string, unknown>>(row as Record<string, unknown>) as unknown as NonNullable<AgentToolContextSnapshot['documents']>[number]);
           const { data: propertyRow, error: propertyError } = await admin.from('properties').select('*')
             .eq('organization_id', orgId).eq('id', propertyId).maybeSingle();
           if (!propertyError && propertyRow) {
@@ -797,6 +801,7 @@ export async function handleAgentsExecuteTask(
     authoritativeJob = undefined;
     authoritativeProperty = undefined;
     authoritativeReport = undefined;
+    authoritativeDocuments = [];
     authoritativeFindings = [];
     authoritativePhotos = [];
     clientSnapshot = undefined;
@@ -817,7 +822,7 @@ export async function handleAgentsExecuteTask(
     methodologyDecisionVerified,
     property: authoritativeProperty,
     job: authoritativeJob,
-    documents: Array.isArray(ctxRaw.documents) ? (ctxRaw.documents as AgentToolContextSnapshot['documents']) : [],
+    documents: authoritativeDocuments,
     evidence: Array.isArray(ctxRaw.evidence) ? (ctxRaw.evidence as AgentToolContextSnapshot['evidence']) : [],
     samples: authoritativeSamples,
     candidates: Array.isArray(ctxRaw.candidates) ? (ctxRaw.candidates as AgentToolContextSnapshot['candidates']) : [],
