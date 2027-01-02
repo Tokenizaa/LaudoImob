@@ -140,7 +140,7 @@ export function buildRagTextForRecord(rec: RagInputRecord): string {
 }
 
 /**
- * Geração real de embeddings via NVIDIA NeMo Retriever (`llama-3.2-nemoretriever-300m-embed-v2`).
+ * Geração de embeddings do modelo canônico `intfloat/multilingual-e5-small` via NVIDIA NIM; a persistência e a busca vetorial das bibliotecas são realizadas pelo Supabase PGVector.
  */
 export async function embedTextsWithNvidia(params: {
   texts: string[];
@@ -313,7 +313,7 @@ export async function rerankWithNvidia(params: {
 /**
  * Recuperação híbrida de evidências persistidas para RAG:
  * 1. Filtros técnicos de comparabilidade (categoria, família, natureza de preço, raio e exclusão DEMO).
- * 2. Busca lexical + geográfica/comparabilidade + similaridade vetorial (NVIDIA Nemotron Embed quando disponível).
+ * 2. Busca lexical + geográfica/comparabilidade + similaridade vetorial pré-calculada pelo Supabase PGVector.
  * 3. Reclassificação opcional (NVIDIA Nemotron Rerank).
  */
 export async function retrieveGroundedEvidence(
@@ -405,7 +405,7 @@ export async function retrieveGroundedEvidence(
 
   const chunkTexts = eligible.map((r) => buildRagTextForRecord(r));
 
-  // Camada vetorial opcional (NVIDIA Nemotron Embed 1B ou função injetada)
+  // Compatibilidade para fluxos não-PGVector; Biblioteca Técnica/Jurídica recebe scores prontos do Supabase.
   const apiKey = options.nvidiaApiKey ?? process.env.NVIDIA_API_KEY?.trim();
   const embedModelName = options.nvidiaEmbedModel ?? process.env.NVIDIA_EMBED_MODEL?.trim() ?? DEFAULT_NVIDIA_EMBED_MODEL;
   const hasPrecomputedVectorScores = eligible.some((rec) => typeof rec.vectorSimilarity === 'number');
