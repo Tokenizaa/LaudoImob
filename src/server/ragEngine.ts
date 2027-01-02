@@ -36,6 +36,8 @@ export interface RagInputRecord {
   /** Vetor previamente persistido (evita re-geração quando modelo coincide). */
   embeddingVector?: number[];
   embeddingModel?: string;
+  /** Similaridade calculada no PostgreSQL/PGVector para esta consulta. */
+  vectorSimilarity?: number;
 }
 
 export interface RagRetrieveOptions {
@@ -461,10 +463,15 @@ export async function retrieveGroundedEvidence(
     (process.env.EMBEDDING_PROVIDER?.trim() === 'local' || Boolean(process.env.EMBEDDING_SERVICE_URL?.trim())) &&
     Boolean(process.env.EMBEDDING_SERVICE_SECRET?.trim());
   const embedModelName = options.nvidiaEmbedModel ?? process.env.NVIDIA_EMBED_MODEL?.trim() ?? DEFAULT_LOCAL_EMBED_MODEL;
-  let vectorScores: number[] | null = null;
-  let usedEmbeddingModel: string | undefined;
+  const hasPrecomputedVectorScores = eligible.some((rec) => typeof rec.vectorSimilarity === 'number');
+  let vectorScores: Array<number | undefined> | null = hasPrecomputedVectorScores
+    ? eligible.map((rec) => typeof rec.vectorSimilarity === 'number' ? rec.vectorSimilarity : undefined)
+    : null;
+  let usedEmbeddingModel: string | undefined = hasPrecomputedVectorScores
+    ? eligible.find((rec) => typeof rec.vectorSimilarity === 'number')?.embeddingModel ?? 'supabase-pgvector'
+    : undefined;
 
-  const canTryEmbed = !options.disableEmbeddings && Boolean(options.embedFn || localEmbeddingConfigured || apiKey);
+  const canTryEmbed = !hasPrecomputedVectorScores && !options.disableEmbeddings && Boolean(options.embedFn || localEmbeddingConfigured || apiKey);
   if (canTryEmbed) {
     try {
       const embedder =
