@@ -323,3 +323,16 @@ A implementação dos cinco itens está presente na branch main e as migrations 
 - Não houve coleta de anúncios, download de recursos, pesquisa real ou promoção de amostras.
 
 **Status consolidado:** Etapa 1 — implementação concluída, homologação pendente; Etapa 2 — implementação concluída, homologação pendente; Etapa 3 — não iniciada.
+---
+
+## Aditivo de validação — CI e publicação (2027-01-02)
+
+- SHA de código validado: `942be1edabb331d72fba1ec2fb0cebf5acef164e`.
+- GitHub Actions: workflow `53237806012` concluído com sucesso; TypeScript aprovado; 50 arquivos de teste e 429 testes aprovados, zero falhas.
+- Supabase: as cinco migrations de catálogo/ITBI/recursos/conflitos constam na tabela remota com as mesmas versões dos arquivos em `supabase/migrations/`.
+- Produção Vercel ainda está no deployment `dpl_GeYThrf7cxzB2VLpzymBxPJRZf7Q`, commit `7894f13d7760c98861a02ee765d73db7a084c1e5`, estado READY. Health check HTTP 200; o endpoint novo de catálogo responde 401 sem autenticação, confirmando proteção da rota.
+- Tentativa de publicar o SHA `942be1e` foi bloqueada pela Vercel com HTTP 402 `api-deployments-free-per-day`, limite de mais de 100 deployments/dia, com retry indicado de 86.400 segundos. Não há CLI Vercel instalada neste ambiente para fallback; nenhuma configuração de cobrança foi alterada.
+- Portanto, o código está na main e passou CI, mas o deployment de produção ainda precisa receber o SHA atual quando a cota permitir.
+- E2E autenticado com servidor local continua pendente; usar ambiente Supabase isolado/mock, nunca o banco produtivo para testes de escrita.
+
+**Status após CI:** Etapa 1 — implementação e CI concluídos; E2E local pendente. Etapa 2 — implementação e CI concluídos; publicação do SHA atual bloqueada pela cota Vercel e E2E local pendente. Etapa 3 — não iniciada. Nenhuma pesquisa imobiliária real ou amostra foi criada.
