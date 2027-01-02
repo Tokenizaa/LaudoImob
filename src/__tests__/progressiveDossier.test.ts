@@ -163,7 +163,7 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
       ],
       hasSavedCalculation: true,
       calculations: [{
-        id: 'calc-reviewed', method: 'comparativo_direto', versionNumber: 1,
+        id: 'calc-reviewed', method: 'comparativo_direto', estimatedValue: 500000, estimatedUnitValue: 5000, versionNumber: 1,
         parameters: { subjectArea: 100, subjectAreaType: 'privativa' },
         runStatus: 'pending_review',
         professionalReview: { decision: 'approved', inputFingerprint: `sha256:${'a'.repeat(64)}`, outputFingerprint: `sha256:${'b'.repeat(64)}` },
@@ -222,9 +222,9 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
     const result = validateReportReadinessForEmission({
       property: { ...baseProperty, privateArea: 100, isDemo: true },
       samples: [
-        { id: 'r1', code: 'R1', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
-        { id: 'r2', code: 'R2', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
-        { id: 'r3', code: 'R3', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
+        { id: 'r1', code: 'R1', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, areaType: 'privativa' as const, externalId: 'a', providerId: 'p', totalPrice: 500000, area: 100, createdBy: 'u1' },
+        { id: 'r2', code: 'R2', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, areaType: 'privativa' as const, externalId: 'b', providerId: 'p', totalPrice: 510000, area: 100, createdBy: 'u1' },
+        { id: 'r3', code: 'R3', source: 'Fonte pública A', transactionType: 'transacao' as const, factorOffer: 1, areaType: 'privativa' as const, externalId: 'c', providerId: 'p', totalPrice: 520000, area: 100, createdBy: 'u1' },
       ],
       hasSavedCalculation: true,
       valuationMethod: 'comparativo_direto',
