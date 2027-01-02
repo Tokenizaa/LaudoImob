@@ -83,6 +83,25 @@ describe('desmobilização do motor legado', () => {
     expect(migration).toContain('revoke all on function public.require_linked_responsible_professional_before_issue() from public, anon, authenticated;');
   });
 
+  it('stages the official PDF before the atomic report-version issuance RPC', () => {
+    const toolsSource = readFileSync(join(process.cwd(), 'src/server/agentTools.ts'), 'utf8');
+    const start = toolsSource.indexOf("case 'issueReportVersion': {");
+    const end = toolsSource.indexOf("case 'analyzeInspectionEvidence': {", start);
+    const issuance = toolsSource.slice(start, end);
+    expect(start).toBeGreaterThanOrEqual(0);
+    expect(issuance.indexOf('storeIssuedReportPdf')).toBeGreaterThanOrEqual(0);
+    expect(issuance.indexOf('storeIssuedReportPdf')).toBeLessThan(issuance.indexOf('persistReportIssue'));
+    expect(issuance.indexOf('getPendingIssuedReportPdf')).toBeLessThan(issuance.indexOf('persistReportIssue'));
+  });
+
+  it('requires the actual private Storage object before creating an issued report version', () => {
+    const migration = readFileSync(join(process.cwd(), 'supabase/migrations/20270102024500_calculation_professional_reviews.sql'), 'utf8');
+    expect(migration).toContain('public.require_report_pdf_storage_object_before_issue()');
+    expect(migration).toContain('storage.objects object');
+    expect(migration).toContain('public.storage_org_id(object.name) = new.organization_id');
+    expect(migration).toContain('revoke all on function public.require_report_pdf_storage_object_before_issue() from public, anon, authenticated;');
+  });
+
   it('does not accept model-supplied professionalConfirmation as calculation authorization', async () => {
     const result = await runAuthorizedAgentTool('calculateValuation', {
       organizationId: 'org-1',
