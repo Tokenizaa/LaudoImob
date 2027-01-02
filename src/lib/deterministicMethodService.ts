@@ -23,12 +23,15 @@ export interface ExecuteEvolutiveCalculationInput {
   valuationAreaUnit: string;
   referenceDate: string;
   methodologyDecisionId?: string;
+  professionalConfirmation: boolean;
+  premisesRationale: string;
 }
 
 export async function executeEvolutiveCalculation(input: ExecuteEvolutiveCalculationInput) {
   const client = getSupabaseClient();
   const { data: auth, error: authError } = await client.auth.getUser();
   if (authError || !auth.user) throw new Error('Usuário não autenticado.');
+  if (input.professionalConfirmation !== true || input.premisesRationale.trim().length < 20) throw new Error('Confirmação profissional expressa e justificativa das premissas evolutivas são obrigatórias.');
   if (!input.organizationId.trim() || !input.jobId.trim()) throw new Error('Empresa e trabalho técnico são obrigatórios.');
   const decisionId = await requireLatestConfirmedMethodologyDecisionId({
     organizationId: input.organizationId, jobId: input.jobId, method: 'evolutivo',
@@ -78,9 +81,12 @@ export async function executeEvolutiveCalculation(input: ExecuteEvolutiveCalcula
     add({ id: component.depreciationSourceRef, kind: 'parameter', sourceLabel: `Fundamento da depreciação: ${component.description}`, verificationStatus: 'declared' });
   }
   const humanDecisions = [{
-    id: decisionId, decision: 'confirm_methodology_and_evolutive_premises',
+    id: decisionId, decision: 'confirm_methodology',
     reason: decision.rationale, actorId: decision.confirmed_by,
     decidedAt: decision.confirmed_at ?? new Date().toISOString(),
+  }, {
+    id: 'evolutive-input-confirmation', decision: 'confirm_evolutive_inputs_and_premises',
+    reason: input.premisesRationale, actorId: auth.user.id, decidedAt: new Date().toISOString(),
   }];
   const snapshot: CalculationSnapshot = {
     contractVersion: CALCULATION_CONTRACT_VERSION,
@@ -142,11 +148,13 @@ export function parseEvolutiveCalculationArguments(args: Record<string, unknown>
     };
   });
   if (parsed.some((row) => row === null)) return null;
-  if (typeof args.landValue !== 'number' || typeof args.landValueSourceRef !== 'string'
+  if (args.professionalConfirmation !== true || typeof args.premisesRationale !== 'string' || args.premisesRationale.trim().length < 20
+    || typeof args.landValue !== 'number' || typeof args.landValueSourceRef !== 'string'
     || typeof args.commercializationFactor !== 'number' || typeof args.commercializationSourceRef !== 'string'
     || typeof args.valuationArea !== 'number' || typeof args.valuationAreaUnit !== 'string'
     || typeof args.referenceDate !== 'string') return null;
   return {
+    professionalConfirmation: true, premisesRationale: args.premisesRationale as string,
     landValue: args.landValue, landValueSourceRef: args.landValueSourceRef, components: parsed as EvolutiveCalculationInput['components'],
     commercializationFactor: args.commercializationFactor, commercializationSourceRef: args.commercializationSourceRef,
     valuationArea: args.valuationArea, valuationAreaUnit: args.valuationAreaUnit, referenceDate: args.referenceDate,

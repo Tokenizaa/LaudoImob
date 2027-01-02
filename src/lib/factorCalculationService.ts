@@ -39,6 +39,8 @@ export interface ExecuteComparativeFactorCalculationInput {
   approvedExclusions?: FactorEngineInput['approvedExclusions'];
   homogenizationReview?: FactorEngineInput['homogenizationReview'];
   methodologyDecisionId?: string;
+  professionalConfirmation: boolean;
+  premisesRationale: string;
 }
 
 export interface ExecuteComparativeFactorCalculationResult {
@@ -249,6 +251,7 @@ export async function executeComparativeFactorCalculation(
   input: ExecuteComparativeFactorCalculationInput,
 ): Promise<ExecuteComparativeFactorCalculationResult> {
   const userId = await authenticatedUserId();
+  if (input.professionalConfirmation !== true || input.premisesRationale.trim().length < 20) throw new Error('Confirmação profissional expressa da seleção de amostras, área e premissas é obrigatória.');
   if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) throw new Error('Informe explicitamente a área adotada para o imóvel avaliando.');
   if (!['privativa','util','construida','terreno'].includes(input.subjectAreaType)) throw new Error('Tipo de área adotada não suportado ou não identificado.');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.referenceDate)) throw new Error('Informe uma data de referência ISO válida.');
@@ -366,6 +369,8 @@ export async function executeComparativeFactorCalculation(
   const referenceIds = [...referencesById.keys()].sort();
   const executedAt = new Date().toISOString();
   const humanDecisions: CalculationSnapshot['humanDecisions'] = [
+    { id: decisionId, decision: 'confirm_comparative_methodology', reason: decision.rationale, actorId: decision.confirmed_by, decidedAt: decision.confirmed_at ?? executedAt },
+    { id: 'comparative-input-confirmation', decision: 'confirm_selected_samples_area_and_region', reason: input.premisesRationale, actorId: userId, decidedAt: executedAt },
     ...(input.outlierCriterion ? [{ id: 'outlier-criterion', decision: 'select_outlier_criterion', reason: `Método ${input.outlierCriterion.method} v${input.outlierCriterion.version}; distribuição ${input.outlierCriterion.distribution}; normalidade aceita: ${input.outlierCriterion.acceptedNormality ? 'sim' : 'não'}. ${input.outlierCriterion.justification}`, actorId: input.outlierCriterion.actorId, decidedAt: executedAt }] : []),
     ...(input.approvedExclusions ?? []).map((entry) => ({
       id: `sample-exclusion:${entry.sampleId}`,
