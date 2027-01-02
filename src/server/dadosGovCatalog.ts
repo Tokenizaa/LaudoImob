@@ -10,7 +10,7 @@ import {
 import { validateSafeOutboundHttpsUrl, validateSafeOutboundHttpsUrlResolved } from './marketResearchSafety.ts';
 
 const CKAN_ACTION_BASE = 'https://dados.gov.br/api/3/action';
-const MAX_DATASETS = 24;
+const MAX_DATASETS = 12;
 const MAX_RESOURCES_PER_DATASET = 40;
 const MAX_CKAN_ROWS = 50;
 const USER_AGENT = 'LaudoImob/2.0 (+https://laudoimob.vercel.app)';
