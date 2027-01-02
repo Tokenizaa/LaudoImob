@@ -88,3 +88,35 @@ Esses ADRs registram decisões aceitas e regras a cumprir. A existência do docu
 ## 7. Regra para atualizar este marco
 
 Não sobrescrever esta fotografia como se fosse histórico mutável. Em uma nova auditoria, criar novo registro de estado datado ou adicionar uma seção de atualização com timestamp, SHA, evidências e diferenças. Nunca transportar status verde de um SHA para outro sem evidência.
+
+
+---
+
+## Atualização da auditoria — 2027-01-01 23:02 (America/Sao_Paulo)
+
+A branch `main` recebeu alterações adicionais após o marco de 22h55. O HEAD de código mais recente observado nesta atualização é `247ee2691c7b6a58900b97f6232dfaf9e5be252d` (GitHub timestamp 2027-01-02 02:01:26 UTC, correspondente a 23:01:26 local).
+
+### Alterações adicionais observadas
+
+- `cbe9494` e `f4da601`: migrations/documentação de gates para correspondência de campos e URL canônica da fonte na incorporação.
+- `6d293ed`: endpoint passou a invocar persistência via cliente administrativo somente no servidor, passando identidade do ator validada.
+- `93ff280`: RPC de persistência restrita à role `service_role`.
+- `3d60568` e `f96cacc`: correção de nome de migration e remoção de acesso anônimo às tabelas de evidência.
+- `247ee26`: remoção da RPC legada de persistência executável por `authenticated`.
+- `aaa321a`: correção de bloco duplicado/malformado em `marketResearchEngine.ts`, identificado pelo build Vercel.
+- `e50da57`: correção da tipagem discriminada `transactionType` nas fixtures de `valuationEngine.test.ts`.
+
+### Validação e publicação
+
+- Deployment do commit documental `1bc625c` falhou no build por erro de sintaxe em `src/engine/marketResearchEngine.ts` (linha 686 no log daquela compilação).
+- O erro sintático foi removido em `aaa321a`; o build Vercel desse SHA concluiu a etapa Vite/PWA, mas a publicação foi superada por commits posteriores.
+- A CI associada a `aaa321a` foi cancelada e seu log mostrou falha de TypeScript em `src/__tests__/valuationEngine.test.ts`: `transactionType: string` incompatível com a união literal. A fixture foi tipada em `e50da57`.
+- Novos pushes consecutivos cancelaram execuções anteriores da CI. A execução associada a `247ee26` estava pendente na consulta.
+- O deployment Vercel de `247ee26` estava em BUILDING. Não há confirmação neste registro de READY, alias de produção, health check ou teste autenticado.
+- Migrations adicionais de pesquisa/security foram criadas na `main`; aplicação no projeto Supabase não foi verificada.
+
+### Conclusão do marco
+
+A documentação e os ADRs foram criados e a linha de código evoluiu com correções e reforço de segurança durante a mesma janela. A fotografia de 22h55 continua preservada como histórico; esta atualização passa a ser o estado mais recente observado. **A regularização documental está instituída, mas o aceite técnico/produção permanece aberto** até CI verde no HEAD estável, migrations aplicadas, deploy READY no mesmo SHA e E2E autenticado.
+
+Não executar pesquisa imobiliária real nesta etapa. A revisão de fontes, persistência e bloqueios permanece pré-requisito.
