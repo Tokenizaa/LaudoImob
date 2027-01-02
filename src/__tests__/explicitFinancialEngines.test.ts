@@ -11,7 +11,7 @@ const source=(value:number,sourceRef:string,unit='BRL')=>({value,sourceRef,label
 
 describe('motores financeiros determinísticos explícitos',()=>{
   it('calcula residual descontado sem presumir taxa ou premissas',()=>{
-    const input={periods:[{id:'p1',period:1,grossRevenue:source(1000,'revenue'),developmentCosts:source(500,'cost'),developerProfit:source(100,'profit')}],discountRate:source(0.1,'rate','ratio'),periodUnit:'year' as const};
+    const input={periods:[{id:'p1',period:1,grossRevenue:source(1000,'revenue'),developmentCosts:source(500,'cost'),developerProfit:source(100,'profit')}],discountRate:source(0.1,'rate','1/year'),periodUnit:'year' as const};
     const result=runResidualCashFlowEngine(input);
     expect(result.methodId).toBe('involutivo');
     expect(result.estimate).toBeCloseTo(400/1.1,10);
@@ -22,7 +22,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
   it('capitaliza renda líquida com taxa e periodicidade explícitas',()=>{
     const result=runDirectIncomeCapitalizationEngine({
       netOperatingIncome:source(100000,'noi','BRL/year'),
-      capitalizationRate:source(0.08,'cap-rate','ratio'),
+      capitalizationRate:source(0.08,'cap-rate','1/year'),
       incomePeriod:'year',
     });
     expect(result.estimate).toBe(1250000);
@@ -31,9 +31,9 @@ describe('motores financeiros determinísticos explícitos',()=>{
 
   it('desconta fluxos e valor terminal sem taxa padrão',()=>{
     const result=runDiscountedIncomeCashFlowEngine({
-      cashFlows:[{id:'y1',period:1,netOperatingIncome:source(100,'flow-1')}],
-      discountRate:source(0.1,'discount','ratio'),
-      terminalValue:source(121,'terminal'),
+      cashFlows:[{id:'y1',period:1,netOperatingIncome:source(100,'flow-1','BRL')}],
+      discountRate:source(0.1,'discount','1/year'),
+      terminalValue:source(121,'terminal','BRL'),
       periodUnit:'year',
     });
     expect(result.estimate).toBeCloseTo(100/1.1+121/1.1,10);
@@ -43,7 +43,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
   it('quantifica custos por composição e BDI informados',()=>{
     const result=runCostQuantificationEngine({
       components:[{id:'service-1',description:'Serviço A',quantity:10,quantitySourceRef:'quantity-source',unit:'m2',unitCost:source(100,'cost-source','BRL/m2')}],
-      indirectCosts:source(100,'indirect-source'),
+      indirectCosts:source(100,'indirect-source','BRL'),
       bdiFactor:source(1.2,'bdi-source','ratio'),
     });
     expect(result.estimate).toBe(1320);
@@ -61,6 +61,25 @@ describe('motores financeiros determinísticos explícitos',()=>{
     });
     expect(result.estimate).toBe(1200);
     expect(result.methodId).toBe('comparacao_direta_custo');
+  });
+
+
+  it('blocks discount and capitalization rates whose time basis differs from the cash flow period',()=>{
+    expect(()=>runResidualCashFlowEngine({
+      periods:[{id:'p1',period:1,grossRevenue:source(1000,'r'),developmentCosts:source(500,'c'),developerProfit:source(100,'p')}],
+      discountRate:source(0.1,'rate','1/month'),periodUnit:'year',
+    })).toThrow(/unidade incompatível/i);
+    expect(()=>runDirectIncomeCapitalizationEngine({
+      netOperatingIncome:source(100000,'noi','BRL/year'),
+      capitalizationRate:source(0.08,'rate','1/month'),incomePeriod:'year',
+    })).toThrow(/unidade incompatível/i);
+  });
+
+  it('blocks cost inputs whose monetary unit does not match the declared service unit',()=>{
+    expect(()=>runCostQuantificationEngine({
+      components:[{id:'service-1',description:'Serviço A',quantity:10,quantitySourceRef:'quantity-source',unit:'m2',unitCost:source(100,'cost-source','BRL/m3')}],
+      indirectCosts:source(100,'indirect-source','BRL'),bdiFactor:source(1.2,'bdi-source','ratio'),
+    })).toThrow(/unidade incompatível/i);
   });
 
   it('bloqueia ausência de fonte, custo negativo e menos de três referências',()=>{

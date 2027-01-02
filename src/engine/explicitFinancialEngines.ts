@@ -18,6 +18,15 @@ function requiredText(value: string, label: string): void {
 function positive(value: number, label: string): void {
   if (!Number.isFinite(value) || value <= 0) throw new Error(`${label} deve ser positivo e finito.`);
 }
+function validateSource(source: FinancialSourceValue, label: string): void {
+  requiredText(source.sourceRef, `Fonte de ${label}`);
+  requiredText(source.label, `Identificação de ${label}`);
+  requiredText(source.unit, `Unidade de ${label}`);
+}
+function requireUnit(source: FinancialSourceValue, expected: string, label: string): void {
+  validateSource(source, label);
+  if (source.unit !== expected) throw new Error(`${label}: unidade incompatível; esperado ${expected}, recebido ${source.unit}.`);
+}
 function nonNegative(value: number, label: string): void {
   if (!Number.isFinite(value) || value < 0) throw new Error(`${label} deve ser não negativo e finito.`);
 }
@@ -35,7 +44,7 @@ export function runResidualCashFlowEngine(input: ResidualCashFlowInput): Financi
   requiredText(input.periodUnit,'Unidade dos períodos');
   if (!Array.isArray(input.periods) || input.periods.length < 1) throw new Error('O estudo involutivo exige ao menos um período de fluxo explícito.');
   nonNegative(input.discountRate.value,'Taxa de desconto');
-  requiredText(input.discountRate.sourceRef,'Fonte da taxa de desconto');
+  requireUnit(input.discountRate, `1/${input.periodUnit}`, 'Taxa de desconto');
   const ids = new Set<string>();
   const steps: CalculationStep[] = [];
   let presentValue = 0;
@@ -45,7 +54,7 @@ export function runResidualCashFlowEngine(input: ResidualCashFlowInput): Financi
     positive(period.grossRevenue.value,'Receita bruta do período');
     nonNegative(period.developmentCosts.value,'Custos do período');
     nonNegative(period.developerProfit.value,'Remuneração/lucro do empreendedor');
-    [period.grossRevenue,period.developmentCosts,period.developerProfit].forEach((v)=>requiredText(v.sourceRef,'Fonte de premissa do fluxo'));
+    [period.grossRevenue,period.developmentCosts,period.developerProfit].forEach((v)=>requireUnit(v,'BRL','Premissa financeira do período'));
     const net = period.grossRevenue.value - period.developmentCosts.value - period.developerProfit.value;
     const factor = (1 + input.discountRate.value) ** period.period;
     const pv = net / factor;
@@ -65,8 +74,8 @@ export function runDirectIncomeCapitalizationEngine(input: {
   const engineVersion='direct-income-capitalization/1.0.0';
   positive(input.netOperatingIncome.value,'Renda líquida operacional');
   positive(input.capitalizationRate.value,'Taxa de capitalização');
-  requiredText(input.netOperatingIncome.sourceRef,'Fonte da renda líquida');
-  requiredText(input.capitalizationRate.sourceRef,'Fonte da taxa de capitalização');
+  requireUnit(input.netOperatingIncome, `BRL/${input.incomePeriod}`, 'Renda líquida operacional');
+  requireUnit(input.capitalizationRate, `1/${input.incomePeriod}`, 'Taxa de capitalização');
   const estimate=input.netOperatingIncome.value/input.capitalizationRate.value;
   if (!Number.isFinite(estimate) || estimate<=0) throw new Error('Valor capitalizado inválido.');
   const refs=[input.netOperatingIncome.sourceRef,input.capitalizationRate.sourceRef];
@@ -83,14 +92,14 @@ export function runDiscountedIncomeCashFlowEngine(input: {
   if (!input.cashFlows.length) throw new Error('FCD exige fluxos líquidos explícitos.');
   nonNegative(input.discountRate.value,'Taxa de desconto');
   positive(input.terminalValue.value,'Valor terminal');
-  requiredText(input.discountRate.sourceRef,'Fonte da taxa de desconto');
-  requiredText(input.terminalValue.sourceRef,'Fonte do valor terminal');
+  requireUnit(input.discountRate, `1/${input.periodUnit}`, 'Taxa de desconto');
+  requireUnit(input.terminalValue, 'BRL', 'Valor terminal');
   const ids=new Set<string>();let estimate=0;const steps:CalculationStep[]=[];
   input.cashFlows.forEach((flow,index)=>{
     if (!flow.id.trim()||ids.has(flow.id)) throw new Error('Fluxos devem possuir identificadores únicos.');ids.add(flow.id);
     if (!Number.isInteger(flow.period)||flow.period<1) throw new Error('Período do fluxo deve ser inteiro positivo.');
     nonNegative(flow.netOperatingIncome.value,'Fluxo líquido');
-    requiredText(flow.netOperatingIncome.sourceRef,'Fonte do fluxo líquido');
+    requireUnit(flow.netOperatingIncome, 'BRL', 'Fluxo líquido do período');
     const pv=flow.netOperatingIncome.value/((1+input.discountRate.value)**flow.period);estimate+=pv;
     const refs=[flow.netOperatingIncome.sourceRef,input.discountRate.sourceRef];
     steps.push(step(`income-flow-${flow.id}`,index+1,'discounted_income_flow','VP_t = renda líquida_t / (1 + taxa)^período',
@@ -113,14 +122,14 @@ export function runCostQuantificationEngine(input: {
   if (!input.components.length) throw new Error('Quantificação exige ao menos um serviço/componente.');
   nonNegative(input.indirectCosts.value,'Custos indiretos');
   positive(input.bdiFactor.value,'Fator BDI');
-  requiredText(input.indirectCosts.sourceRef,'Fonte/justificativa dos custos indiretos');
-  requiredText(input.bdiFactor.sourceRef,'Fonte/decisão do BDI');
+  requireUnit(input.indirectCosts, 'BRL', 'Custos indiretos');
+  requireUnit(input.bdiFactor, 'ratio', 'Fator BDI');
   const ids=new Set<string>();let direct=0;const steps:CalculationStep[]=[];
   input.components.forEach((component,index)=>{
     if (!component.id.trim()||ids.has(component.id)) throw new Error('Componentes de custo devem possuir IDs únicos.');ids.add(component.id);
     requiredText(component.description,'Descrição do serviço');requiredText(component.unit,'Unidade do serviço');
     positive(component.quantity,'Quantidade do serviço');requiredText(component.quantitySourceRef,'Fonte da quantidade do serviço');positive(component.unitCost.value,'Custo unitário');
-    requiredText(component.unitCost.sourceRef,'Fonte do custo unitário');
+    requireUnit(component.unitCost, `BRL/${component.unit}`, 'Custo unitário do serviço');
     const amount=component.quantity*component.unitCost.value;direct+=amount;
     steps.push(step(`cost-${component.id}`,index+1,'quantified_direct_cost','Custo do serviço = quantidade × custo unitário',
       [{name:'quantidade',value:component.quantity,unit:component.unit},{name:'custo unitário',value:component.unitCost.value,unit:`BRL/${component.unit}`}],amount,'BRL',[component.quantitySourceRef,component.unitCost.sourceRef]));
