@@ -633,9 +633,9 @@ async function collectChavesNaMaoSearch(
 ): Promise<{ listings: RawMarketListing[]; result: MarketProviderExecutionResult }> {
   const started = Date.now();
   const endpoint = new URL('https://www.chavesnamao.com.br/.well-known/search');
-  const safeEndpoint = await validateSafeOutboundHttpsUrlResolved(endpoint.toString(), ['www.chavesnamao.com.br']);
   const query = (criteria.propertyType + ' à venda ' + (criteria.neighborhood || '') + ' ' + criteria.city + ' ' + criteria.state).trim();
   endpoint.searchParams.set('q', query);
+  const safeEndpoint = await validateSafeOutboundHttpsUrlResolved(endpoint.toString(), ['www.chavesnamao.com.br']);
   try {
     if (!safeEndpoint) throw new Error('Endpoint bloqueado pela política de segurança ou resolução DNS.');
     if (!await robotsAllows(safeEndpoint)) {
@@ -668,7 +668,7 @@ async function collectChavesNaMaoSearch(
         status: listings.length ? 'sucesso' : 'vazio',
         returnedCount: listings.length,
         elapsedMs: Date.now() - started,
-        message: 'Endpoint público documentado consultado; ' + listings.length + ' anúncio(s) com preço, área e município extraídos. O tipo de área permanece não identificado e exige revisão.',
+        message: 'Endpoint público documentado consultado; ' + listings.length + ' anúncio(s) com preço, área e município extraídos. ' + listings.filter((listing) => listing.areaType !== 'nao_identificada').length + ' têm tipo de área explicitamente identificado; os demais permanecem pendentes de confirmação.',
       },
     };
   } catch (error) {
