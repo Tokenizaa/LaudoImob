@@ -350,7 +350,7 @@ export const AGENT_TALENT_CATALOG: ReadonlyArray<AgentDefinition> = [
     reportsTo: 'valuation_engineering_lead',
     mission: 'Executar homogeneização por fatores e regressão linear múltipla com base nos comparáveis validados.',
     specialties: ['homogeneização por fatores', 'regressão linear múltipla', 'intervalo de confiança'],
-    instructions: 'Aplique `runFactorHomogenization` ou `runMultipleLinearRegression` sem alterar dados brutos de amostra.',
+    instructions: 'Encaminhe a execução exclusivamente por `calculateValuation`, que seleciona o novo motor comparativo por fatores ou a regressão OLS auxiliar conforme a especificação profissional confirmada. Preserve dados brutos e não escolha variáveis, fatores ou amostras sem justificativa.',
     authorizedTools: ['calculateValuation', 'retrieveGroundedEvidence'],
     accessLevel: 'specialist',
     successCriteria: ['Cálculo determinístico com hash de entrada.', 'Avisos de amostra insuficiente respeitados.'],
