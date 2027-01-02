@@ -380,7 +380,7 @@ export async function handleLegalCrawlRun(
           return { chunksIndexed: 0, skippedDuplicate: true };
         }
 
-        const { document } = await upsertKnowledgeLegalDocument({
+        await upsertKnowledgeLegalDocument({
           source_id: src.id,
           tipo_ato: 'outro',
           ementa: undefined,
