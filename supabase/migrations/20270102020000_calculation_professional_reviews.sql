@@ -82,6 +82,27 @@ begin
     or v_review.output_fingerprint is distinct from v_calc.output_fingerprint then
     raise exception 'A emissão exige aprovação profissional vigente vinculada aos fingerprints da memória atual.'; end if;
 
+  if v_calc.method = 'comparativo_direto' then
+    if jsonb_typeof(v_calc.input_snapshot->'input'->'marketSampleSnapshots') is distinct from 'array'
+      or jsonb_array_length(v_calc.input_snapshot->'input'->'marketSampleSnapshots') = 0 then
+      raise exception 'A memória comparativa não preservou os snapshots integrais das amostras utilizadas.';
+    end if;
+    if exists (
+      select 1
+      from jsonb_array_elements(v_calc.input_snapshot->'input'->'marketSampleSnapshots') as saved(item)
+      left join public.market_samples current_sample
+        on current_sample.id = saved.item->>'id'
+        and current_sample.organization_id = new.organization_id
+        and current_sample.job_id = new.job_id
+      where current_sample.id is null
+        or current_sample.snapshot_sha256 is distinct from saved.item->>'snapshotSha256'
+        or current_sample.excluded is distinct from coalesce((saved.item->>'excluded')::boolean, false)
+        or current_sample.factor_applications is distinct from coalesce(saved.item->'factorApplications', '{}'::jsonb)
+    ) then
+      raise exception 'Uma amostra, evidência ou aplicação de fatores foi alterada após a memória. Gere nova versão e solicite nova revisão.';
+    end if;
+  end if;
+
   if v_calc.warnings is not null and cardinality(v_calc.warnings) > 0 then
     raise exception 'A memória de cálculo possui alertas técnicos não resolvidos.'; end if;
 

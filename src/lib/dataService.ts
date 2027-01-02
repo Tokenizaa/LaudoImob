@@ -1329,6 +1329,7 @@ export async function saveDeterministicCalculation(
     decisionId: methodologyDecisionId,
   });
 
+  if (data.runStatus && data.runStatus !== 'pending_review') throw new Error('Novas memórias devem iniciar exclusivamente como pendentes de revisão profissional.');
   if (data.warnings?.length && data.runStatus !== 'pending_review') throw new Error('Memórias com alertas técnicos devem permanecer pendentes de revisão profissional.');
   if (!Number.isFinite(data.estimatedValue) || (data.estimatedValue ?? 0) <= 0) {
     throw new Error('O valor calculado precisa ser positivo e válido antes de registrar.');
@@ -1429,7 +1430,7 @@ export async function saveDeterministicCalculation(
       methodology_catalog_version: snapshot.methodologyCatalogVersion,
       reference_date: snapshot.referenceDate,
       executed_at: executedAt,
-      run_status: data.runStatus ?? 'pending_review',
+      run_status: 'pending_review',
       input_fingerprint: inputFingerprint,
       output_fingerprint: outputFingerprint,
       input_snapshot: snapshot,

@@ -1,6 +1,6 @@
 # Fase 3 — Plano Mestre de Execução do Motor de Cálculo
 
-**Status auditado em 02/01/2027:** 3.0 concluída; 3.P.1 e ajustes técnicos da 3.2 presentes na `main`; a 3.3 possui implementação inicial determinística, ainda pendente de validação matemática independente e homologação operacional. Nenhuma conformidade normativa automática é declarada.
+**Status de execução em 02/01/2027:** legado removido dos arquivos executáveis e novos fluxos comparativo, OLS auxiliar e evolutivo em integração com persistência determinística e revisão profissional separada. Homologação integrada e métodos 3.4–3.6 permanecem pendentes. Nenhuma conformidade normativa automática é declarada.
 **Repositório:** `Tokenizaa/LaudoImob`, branch `main`.
 
 ## Objetivo
@@ -30,7 +30,10 @@ Construir um único motor matemático ativo, versionado, explicável e reproduz�
 | 3.8 — Interface e revisão | Workspace operacional para executar, revisar e consultar cálculos. | Fluxos completos por papel e rastreabilidade visual. | Não iniciada. |
 | 3.9 — Quality Gate | Testes integrados, segurança, revisão profissional e aceite. | CI, E2E autenticado, evidência de emissão e checklist normativo. | Não iniciada. |
 
-## Desmobilização do legado — execução obrigatória transversal\n\n- `runAuthorizedAgentTool` não executa métodos do motor legado; cálculo e revisão ficam bloqueados até a integração validada do novo núcleo.\n- `saveCalculation` falha explicitamente e não grava. Novas execuções devem usar `saveDeterministicCalculation`.\n- Registros antigos permanecem históricos e não podem ser reinterpretados como resultados do motor ativo.\n- Nenhum método ausente pode recorrer a implementação antiga; deve falhar fechado.\n- A remoção física dos módulos legados e a auditoria integral de referências são gates obrigatórios antes de declarar a desmobilização concluída.\n\n## Fase 3.3 — implementação inicial do evolutivo
+## Desmobilização do legado — execução obrigatória transversal\n\n- `runAuthorizedAgentTool` não executa métodos do motor legado; comparativo, OLS auxiliar e evolutivo são encaminhados exclusivamente aos novos serviços determinísticos, com entradas explícitas e persistência única. Métodos não integrados permanecem bloqueados.
+- Toda memória nova nasce `pending_review`; a aprovação profissional é registrada em `calculation_reviews`, livro append-only separado da memória imutável, e deve corresponder aos fingerprints atuais.
+- Emissão de laudo exige snapshot íntegro, revisão profissional aprovada e fingerprints coincidentes; para comparativo, as amostras, hashes, exclusões e aplicações de fatores devem continuar idênticas às utilizadas no cálculo.\n- `saveCalculation` falha explicitamente e não grava. Novas execuções devem usar `saveDeterministicCalculation`.\n- Registros antigos permanecem históricos e não podem ser reinterpretados como resultados do motor ativo.\n- Nenhum método ausente pode recorrer a implementação antiga; deve falhar fechado.\n- A remoção física dos módulos legados e a auditoria integral de referências são gates obrigatórios antes de declarar a desmobilização concluída.
+- A homologação local final deve validar round-trip Supabase, revisão, Quality Gate e emissão; não é substituída por CI.\n\n## Fase 3.3 — implementação inicial do evolutivo
 
 Arquivo: `src/engine/evolutiveCalculationEngine.ts`.
 
