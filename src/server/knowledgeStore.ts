@@ -382,6 +382,7 @@ export async function replaceDocumentChunks(
     conteudo_estruturado: chunk.conteudo_estruturado ?? {},
     metadados: chunk.metadados ?? {},
     embedding: chunk.embedding ?? null,
+    embedding_vector: chunk.embedding_vector ?? null,
     embedding_model: chunk.embedding_model ?? null,
     criado_em: nowIso,
   }));
