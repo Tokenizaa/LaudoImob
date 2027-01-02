@@ -172,3 +172,49 @@ A conclusão não será declarada por compilação isolada. Exige testes automat
 - Commits da correção: `62c5718`, `98aeed7`, `9bd51db`, `dadd785`, `8a03725` (todos em `main`).
 
 **Proibição durante a execução:** não iniciar pesquisas reais, não chamar coletores externos para obter anúncios, não gravar amostras de teste em `market_samples` e não declarar produção homologada antes do gate final.
+
+
+---
+
+## Aditivo de governança e reconciliação — 2027-01-01 22:55 (America/Sao_Paulo)
+
+Este aditivo prevalece sobre estados e parâmetros contraditórios das seções anteriores deste plano. O histórico anterior permanece preservado para auditoria.
+
+### Meta de pesquisa — correção normativa do plano
+
+A faixa fixa **3–10**, o default **5** e qualquer interpretação de cinco/dez como teto estão supersedidos pelo [ADR-0004](adr/ADR-0004-meta-de-pesquisa-definida-pelo-operador.md). A meta de comparáveis válidos para revisão é configurada pelo operador por trabalho. A orquestração continua iterando e expande fontes/consultas/abrangência de forma controlada até alcançar a meta ou documentar o esgotamento das fontes permitidas. A meta conta candidatos válidos para revisão, não amostras aprovadas. Não relaxar validações nem inventar, duplicar ou aprovar candidatos para atingir a meta.
+
+### Reconciliação da Etapa 1 com os commits recentes
+
+Na branch `main`, foram encontrados os seguintes commits posteriores ao último diário documentado neste arquivo:
+
+- `1a8b3d5`: persistência server-side atômica dos resultados.
+- `8b5568d`: remoção da persistência autoritativa no navegador.
+- `27ddf64`: gravação de amostras encaminhada à RPC de candidato aprovado.
+- `d9b2c36`: bloqueio de cálculo sem proveniência aprovada.
+- `4addc8a`, `bd1b623`, `1c69aea`: RPC transacional, defaults e aprovação/incorporação atômicas.
+- `cb91b82`: testes de proveniência no motor.
+- `b3773ba`: persistência do cliente limitada à apresentação.
+- `36e53c8`: recuperação de pesquisas concluídas a partir do PostgreSQL após cold start.
+
+Esses commits alteram a avaliação anterior de 1.2, 1.3 e 1.4: há implementação relevante no código da `main`. Contudo, **não marcar os itens como homologados** até verificar migration aplicada no Supabase, CI do SHA correspondente, deploy no mesmo SHA, health check e fluxo autenticado ponta a ponta.
+
+| Item | Estado reconciliado neste aditivo |
+|---|---|
+| 1.1 Pipeline e snapshot | Implementação anterior documentada; revisar contrato final e consumidores após os commits recentes |
+| 1.2 Persistência server-side | Implementação presente na `main`; migration/round-trip autenticado ainda requerem prova |
+| 1.3 Promoção transacional | RPC e chamadas atualizadas na `main`; aplicação da migration e testes negativos/positivos em ambiente requerem prova |
+| 1.4 Gate no motor | bloqueio presente na `main`; validação integrada e autenticada requer prova |
+| 1.5 Catálogo/provedores | Imovelweb permanece desabilitado conforme evidência anterior; revalidar catálogo/runtime no deploy atual |
+
+**Etapa 1 permanece em execução**, até que todos os critérios acima sejam verificados no mesmo estado de código e ambiente. As Etapas 2 e 3 não são declaradas concluídas por este aditivo.
+
+### Proibição operacional mantida
+
+Não iniciar pesquisa imobiliária real nesta regularização documental. Antes disso, concluir a revisão da integração, fontes, persistência e bloqueios, conforme orientação do responsável do produto. Não promover dados sintéticos para `market_samples`.
+
+### Evidência de release
+
+A última CI/deploy historicamente registrada no texto anterior pertence ao SHA `8a03725...`, não aos commits `1a8b3d5`–`36e53c8`. O estado de CI, migrations aplicadas, Vercel e health check para `36e53c8` deve ser consultado e registrado separadamente. Não transportar a evidência verde anterior para um SHA posterior.
+
+Consulte também [Governança](GOVERNANCA.md), [Estado atual auditado](ESTADO_ATUAL_2027-01-01.md) e [ADR-0004](adr/ADR-0004-meta-de-pesquisa-definida-pelo-operador.md).
