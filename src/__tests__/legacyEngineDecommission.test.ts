@@ -49,6 +49,35 @@ describe('desmobilização do motor legado', () => {
   });
 
 
+  it('allows only one deterministic calculation persistence entry point', () => {
+    const sourceRoot = join(process.cwd(), 'src');
+    const sourceFiles: string[] = [];
+    const walk = (directory: string) => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const fullPath = join(directory, entry.name);
+        if (entry.isDirectory()) walk(fullPath);
+        else if (/\.(ts|tsx)$/.test(entry.name) && !fullPath.endsWith('legacyEngineDecommission.test.ts')) sourceFiles.push(fullPath);
+      }
+    };
+    walk(sourceRoot);
+    const writes = sourceFiles.flatMap((file) => {
+      const content = readFileSync(file, 'utf8');
+      return Array.from(content.matchAll(/\.from\(['"]calculations['"]\)\s*\.insert\s*\(/g))
+        .map(() => relative(sourceRoot, file));
+    });
+    expect(writes).toEqual(['lib/dataService.ts']);
+    const persistence = readFileSync(join(sourceRoot, 'lib/dataService.ts'), 'utf8');
+    expect(persistence).toContain('export async function saveDeterministicCalculation(');
+    expect(persistence).not.toContain('export async function saveCalculation(');
+  });
+
+  it('keeps the server-side issuance trigger fail-closed for missing valuation methods', () => {
+    const migration = readFileSync(join(process.cwd(), 'supabase/migrations/20270102024500_calculation_professional_reviews.sql'), 'utf8');
+    expect(migration).toContain("as $\nbegin\n  raise exception 'Professional calculation reviews are append-only.';\nend;\n$;");
+    expect(migration).toContain("if v_job.valuation_method is null then raise exception");
+    expect(migration).not.toContain("v_job.valuation_method is null then return new");
+  });
+
   it('does not trust model-supplied authorization flags for report issuance', async () => {
     const result = await runAuthorizedAgentTool('issueReportVersion', {}, {
       nextStatus: 'emitido', reason: 'Autorização de emissão pelo responsável técnico.',
