@@ -606,6 +606,45 @@ export async function searchKnowledgeLegalChunks(opts: {
   });
 }
 
+/** Busca os melhores dispositivos jurídicos diretamente pelo índice PGVector. */
+export async function searchKnowledgeLegalChunksByVector(opts: {
+  queryEmbedding: number[];
+  limit?: number;
+  tipoAto?: string;
+  juriscao?: string;
+  uf?: string;
+  tribunal?: string;
+  assuntoJuridico?: string;
+  ramoDireito?: string;
+  situacao?: string;
+  textoConsolidado?: boolean;
+  sourceId?: string;
+}): Promise<Array<KnowledgeLegalChunk & { document: Record<string, unknown>; vectorSimilarity: number }>> {
+  const db = requireAdmin();
+  const { data, error } = await db.rpc('search_knowledge_legal_chunks_vector', {
+    p_query_embedding: `[${opts.queryEmbedding.join(',')}]`,
+    p_limit: opts.limit ?? 100,
+    p_tipo_ato: opts.tipoAto ?? null,
+    p_juriscao: opts.juriscao ?? null,
+    p_uf: opts.uf ?? null,
+    p_tribunal: opts.tribunal ?? null,
+    p_assunto_juridico: opts.assuntoJuridico ?? null,
+    p_ramo_direito: opts.ramoDireito ?? null,
+    p_situacao: opts.situacao ?? null,
+    p_texto_consolidado: opts.textoConsolidado ?? null,
+    p_document_id: opts.sourceId ?? null,
+  });
+  if (error) throw new Error(`Falha na busca vetorial jurídica: ${error.message}`);
+  return (data ?? []).map((row) => {
+    const mapped = rowToCamel<KnowledgeLegalChunk & { document?: unknown; similarity?: number }>(row as Record<string, unknown>);
+    return {
+      ...mapped,
+      document: mapped.document && typeof mapped.document === 'object' ? mapped.document as Record<string, unknown> : {},
+      vectorSimilarity: Number(mapped.similarity ?? 0),
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Histórico e runs jurídicos
 // ---------------------------------------------------------------------------
