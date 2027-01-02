@@ -295,7 +295,7 @@ function collectFinancialSources(value: unknown, path = 'premissa', output: Calc
   }
   for (const [key,entry] of Object.entries(value as Record<string,unknown>)) {
     if (key.endsWith('sourceRef') && typeof entry === 'string' && entry.trim()) {
-      output.push({ id:entry, kind:'parameter', sourceLabel:`Fonte declarada: ${path}.${key}`, verificationStatus:'declared' });
+      output.push({ id:entry, kind:'parameter', sourceLabel:`Fonte declarada: ${entry}`, verificationStatus:'declared' });
     } else if (entry && typeof entry === 'object') collectFinancialSources(entry,`${path}.${key}`,output);
   }
   return output;
@@ -343,7 +343,7 @@ export async function executeExplicitFinancialMethod(input: {
   const steps=result.steps.map(step=>({...step,inputRefs:step.inputRefs.map(id=>id),sourceRefs:step.sourceRefs.map(id=>id)}));
   const snapshot:CalculationSnapshot={
     contractVersion:CALCULATION_CONTRACT_VERSION,canonicalizationVersion:CANONICALIZATION_VERSION,hashAlgorithm:HASH_ALGORITHM,
-    engineId:result.engineVersion,engineVersion:result.engineVersion,modelId:technique,modelVersion:result.engineVersion,
+    engineId:'explicit-financial-engine',engineVersion:result.engineVersion,modelId:technique,modelVersion:result.engineVersion,
     methodId:input.method,methodologyCatalogVersion:decision.catalog_version,referenceDate:input.referenceDate,
     input:{methodInput:input.input,propertySnapshot:property,technique,area:input.area??null,quantity:'quantity' in input?input.quantity??null:null},
     references:[...refs.values()].sort((x,y)=>x.id.localeCompare(y.id)),

@@ -455,7 +455,7 @@ export async function runAuthorizedAgentTool(
           toolId, ok: true,
           summary: `Cálculo ${requestedMethod} executado e persistido; valor estimado R$ ${execution.result.estimate?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; pendente de revisão profissional.`,
           data: { calculationId: execution.id, inputFingerprint: execution.inputFingerprint, outputFingerprint: execution.outputFingerprint,
-            engineId: execution.result.engineVersion, engineVersion: execution.result.engineVersion,
+            engineId: 'explicit-financial-engine', engineVersion: execution.result.engineVersion,
             technique: execution.technique, runStatus: 'pending_review', estimate: execution.result.estimate,
             steps: execution.result.steps, details: execution.result.details },
           sources: ['src/engine/explicitFinancialEngines.ts', 'src/lib/deterministicMethodService.ts', 'Supabase:calculations'],

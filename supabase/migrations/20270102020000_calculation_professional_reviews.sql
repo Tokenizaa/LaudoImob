@@ -83,9 +83,11 @@ begin
     raise exception 'A emissão exige aprovação profissional vigente vinculada aos fingerprints da memória atual.'; end if;
 
   if v_calc.method = 'comparativo_direto' then
-    if jsonb_typeof(v_calc.input_snapshot->'input'->'marketSampleSnapshots') is distinct from 'array'
-      or jsonb_array_length(v_calc.input_snapshot->'input'->'marketSampleSnapshots') = 0 then
+    if jsonb_typeof(v_calc.input_snapshot->'input'->'marketSampleSnapshots') is distinct from 'array' then
       raise exception 'A memória comparativa não preservou os snapshots integrais das amostras utilizadas.';
+    end if;
+    if jsonb_array_length(v_calc.input_snapshot->'input'->'marketSampleSnapshots') = 0 then
+      raise exception 'A memória comparativa não possui amostras vinculadas.';
     end if;
     if exists (
       select 1
