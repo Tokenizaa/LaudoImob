@@ -14,7 +14,7 @@ export function isKnowledgeLicenseExplicitlyApproved(license?: string | null): b
 
   const restrictedTerms =
     /\bcc[- ]by(?:[- ]sa)?[- ](?:nc|nd)\b/.test(normalized) ||
-    /\b(?:non[- ]commercial|noncommercial|no derivatives|non[- ]derivative|sem fins comerciais|sem uso comercial|sem obras derivadas)\b/.test(normalized);
+    /\b(?:non[- ]commercial|noncommercial|no[- ]derivatives|non[- ]derivative|sem fins comerciais|sem uso comercial|sem obras derivadas)\b/.test(normalized);
   const unresolvedTerms = /\b(?:verificar|a confirmar|pendente|nao comprovad[oa]|licenca desconhecida)\b/.test(normalized);
   if (restrictedTerms || unresolvedTerms) return false;
 
