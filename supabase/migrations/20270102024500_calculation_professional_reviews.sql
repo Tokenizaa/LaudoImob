@@ -213,19 +213,33 @@ set search_path = ''
 as $pdf_storage$
 declare
   v_file public.report_files;
+  v_report_id text;
+  v_version_number integer;
+  v_org_id text := to_jsonb(new)->>'organization_id';
 begin
   if new.status not in ('emitido', 'retificado') then return new; end if;
+  if tg_table_name = 'reports' then
+    v_report_id := to_jsonb(new)->>'id';
+    v_version_number := nullif(to_jsonb(new)->>'active_version', '')::integer;
+  else
+    v_report_id := to_jsonb(new)->>'report_id';
+    v_version_number := nullif(to_jsonb(new)->>'version_number', '')::integer;
+  end if;
+  if v_report_id is null or v_version_number is null then
+    raise exception 'A emissão exige identificador e número de versão válidos.';
+  end if;
   select * into v_file from public.report_files
-    where organization_id = new.organization_id and report_id = new.report_id
-      and report_version = new.version_number and format = 'pdf'
+    where organization_id = v_org_id and report_id = v_report_id
+      and report_version = v_version_number and format = 'pdf'
     limit 1;
-  if v_file.id is null or v_file.storage_bucket <> 'reports' or v_file.storage_path is null then
-    raise exception 'A emissão exige PDF original no bucket privado de relatórios.';
+  if v_file.id is null or v_file.storage_bucket <> 'reports' or v_file.storage_path is null
+    or v_file.sha256 is null or v_file.input_sha256 is null or v_file.engine_version is null then
+    raise exception 'A emissão exige PDF original com proveniência completa no bucket privado de relatórios.';
   end if;
   if not exists (
     select 1 from storage.objects object
     where object.bucket_id = v_file.storage_bucket and object.name = v_file.storage_path
-      and public.storage_org_id(object.name) = new.organization_id
+      and public.storage_org_id(object.name) = v_org_id
   ) then
     raise exception 'O objeto PDF original não existe no Storage privado da organização.';
   end if;
@@ -237,6 +251,11 @@ revoke all on function public.require_report_pdf_storage_object_before_issue() f
 drop trigger if exists trg_require_report_pdf_storage_object_before_issue on public.report_versions;
 create trigger trg_require_report_pdf_storage_object_before_issue
   before insert or update of status on public.report_versions
+  for each row execute function public.require_report_pdf_storage_object_before_issue();
+
+drop trigger if exists trg_require_report_pdf_storage_object_before_issue on public.reports;
+create trigger trg_require_report_pdf_storage_object_before_issue
+  before insert or update of status on public.reports
   for each row execute function public.require_report_pdf_storage_object_before_issue();
 
 -- Only the registered responsible professional for this job may issue or rectify its report.
