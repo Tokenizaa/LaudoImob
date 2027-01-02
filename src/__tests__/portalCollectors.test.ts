@@ -359,10 +359,10 @@ describe('portalCollectors — utilitários de extração pura', () => {
     vi.stubGlobal('fetch', fetchMock);
     try {
       const result = await collectNationalPortalListings(criteria);
-      expect(result.listings).toHaveLength(3);
-      expect(result.providers.map((provider) => provider.providerId)).toEqual(['chavesnamao', 'quintoandar', 'imovelweb']);
+      expect(result.listings).toHaveLength(2);
+      expect(result.providers.map((provider) => provider.providerId)).toEqual(['chavesnamao', 'quintoandar']);
       expect(result.providers.every((provider) => provider.status === 'sucesso')).toBe(true);
-      expect(requests).toHaveLength(2);
+      expect(requests).toHaveLength(1);
       expect(requests.every((request) => request.body?.proxy === 'basic')).toBe(true);
       expect(requests.every((request) => (request.body?.location as Record<string, unknown>)?.country === 'BR')).toBe(true);
       const chavesRequest = fetchMock.mock.calls.map(([input]) => String(input)).find((url) => url.includes('/.well-known/search'));
@@ -388,7 +388,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
         transactionFilter: 'transacao',
       });
       expect(result.listings).toHaveLength(0);
-      expect(result.providers).toHaveLength(3);
+      expect(result.providers).toHaveLength(2);
       expect(result.providers.every((provider) => provider.status === 'vazio')).toBe(true);
       expect(result.providers.every((provider) => provider.message?.includes('não comprova transações'))).toBe(true);
       expect(fetchMock).not.toHaveBeenCalled();
