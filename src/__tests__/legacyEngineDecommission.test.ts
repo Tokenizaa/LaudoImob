@@ -105,7 +105,7 @@ describe('desmobilização do motor legado', () => {
     const migration = readFileSync(join(process.cwd(), 'supabase/migrations/20270102024500_calculation_professional_reviews.sql'), 'utf8');
     expect(migration).toContain('public.require_report_pdf_storage_object_before_issue()');
     expect(migration).toContain('storage.objects object');
-    expect(migration).toContain('public.storage_org_id(object.name) = new.organization_id');
+    expect(migration).toContain('public.storage_org_id(object.name) = v_org_id');
     expect(migration).toContain('before insert or update of status on public.report_versions');
     expect(migration).toContain('before insert or update of status on public.reports');
     expect(migration).toContain('revoke all on function public.require_report_pdf_storage_object_before_issue() from public, anon, authenticated;');
