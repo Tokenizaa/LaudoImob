@@ -4,7 +4,7 @@ A documentação deve ser consultada nesta ordem:
 
 1. [Governança técnica e arquitetural](GOVERNANCA.md) — regras obrigatórias de mudança, ADR, versionamento, testes e releases.
 2. [Estado atual auditado](ESTADO_ATUAL_2027-01-01.md) — marco de referência, commits recentes, evidências e pendências.
-3. [Registro de decisões arquiteturais](adr/README.md) — decisões aceitas, propostas e substituídas.
+3. [Registro de decisões arquiteturais](adr/README.md) — decisões aceitas, propostas e substituídas; inclui ADR-0006 para a Biblioteca de Conhecimento.
 4. [Núcleo técnico determinístico](NUCLEO_TECNICO_DETERMINISTICO.md) — princípios e arquitetura integrada.
 5. [Índice dos seis módulos](nucleo-tecnico/README.md) — limites, contratos e estado dos módulos.
 6. [Plano de execução do motor](nucleo-tecnico/03-PLANO-EXECUCAO-MOTOR-CALCULO.md).
