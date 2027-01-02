@@ -78,6 +78,9 @@ describe('desmobilização do motor legado', () => {
     expect(migration).toContain(`as ${dollarQuote}\nbegin\n  raise exception 'Professional calculation reviews are append-only.';\nend;\n${dollarQuote};`);
     expect(migration).toContain("if v_job.valuation_method is null then raise exception");
     expect(migration).not.toContain("v_job.valuation_method is null then return new");
+    expect(migration).toContain('v_job.responsible_prof_id');
+    expect(migration).toContain('linked_user_id = auth.uid()');
+    expect(migration).toContain('revoke all on function public.require_linked_responsible_professional_before_issue() from public, anon, authenticated;');
   });
 
   it('does not accept model-supplied professionalConfirmation as calculation authorization', async () => {
