@@ -1898,7 +1898,7 @@ export async function issueReportVersion(
     property?: Property;
     samples: MarketSample[];
     hasSavedCalculation: boolean;
-    calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number }>;
+    calculations?: Array<{ id: string; method: string; estimatedValue?: number; estimatedUnitValue?: number; versionNumber: number; parameters?: Record<string, unknown>; warnings?: string[]; runStatus?: string; professionalReview?: { decision: string; inputFingerprint: string; outputFingerprint: string } }>;
     valuationMethod?: string;
     modality?: import('../types/domain.ts').JobModality;
     findingsCount?: number;
