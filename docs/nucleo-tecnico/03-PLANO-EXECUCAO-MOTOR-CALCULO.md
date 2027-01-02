@@ -1,6 +1,6 @@
 # Fase 3 — Plano Mestre de Execução do Motor de Cálculo
 
-**Status de execução em 02/01/2027:** legado removido dos arquivos executáveis e novos fluxos comparativo, OLS auxiliar e evolutivo em integração com persistência determinística e revisão profissional separada. Homologação integrada e métodos 3.4–3.6 permanecem pendentes. Nenhuma conformidade normativa automática é declarada.
+**Status de execução em 02/01/2027:** motor legado removido fisicamente; comparativo, OLS auxiliar, evolutivo, involutivo, renda e custo encaminhados exclusivamente pelos serviços determinísticos novos, com persistência única e revisão profissional separada. Quality Gate, emissão humana explícita e proteção de PDF estão implementados. A migration `20270102024500_calculation_professional_reviews.sql` está preparada, mas ainda não aplicada; round-trip Supabase, homologação local e benchmarks independentes permanecem pendentes. Nenhuma conformidade normativa automática é declarada.
 **Repositório:** `Tokenizaa/LaudoImob`, branch `main`.
 
 ## Objetivo
@@ -20,20 +20,29 @@ Construir um único motor matemático ativo, versionado, explicável e reproduz�
 | Onda | Entrega | Evidência exigida | Estado auditado |
 |---|---|---|---|
 | 3.0 — Contratos e baseline | Contrato canônico, fingerprints, persistência determinística, constraints e imutabilidade Supabase. | CI e smoke transacional com rollback; sem E2E autenticado declarado. | Concluída conforme registro anterior; não revalidada nesta entrega. |
-| 3.1 — Comparativo por fatores | Tratamento por fatores, estudos versionados, revisão profissional e validação das exclusões. | Fonte ABNT primária/licenciada, dados reais, validação independente e E2E autenticado. | Implementação parcial; pendências documentadas permanecem. |
-| 3.2 — Inferência estatística | OLS por QR, diagnósticos, significância, pressupostos, intervalos e extrapolação. | Referências independentes, comparação com software estatístico e revisão profissional. | Código e testes presentes; validação independente/homologação não declaradas. |
-| 3.3 — Evolutivo | Terreno, custos, componentes, depreciação e comercialização. | Casos independentes de referência, parcelas auditáveis, validação profissional e integração de persistência. | Implementação inicial nesta revisão; critérios de encerramento ainda não cumpridos. |
-| 3.4 — Involutivo | Motor residual descontado por fluxos explícitos, taxa/período e fontes identificadas. | Fluxos independentes reconciliados, cenários, sensibilidade, validação normativa e homologação profissional. | Núcleo aritmético inicial implementado; validação independente e normativa pendentes. |
-| 3.5 — Renda | Capitalização direta e FCD com renda líquida, taxa, períodos e valor terminal explícitos. | Casos independentes, reconciliação de taxas/períodos e validação normativa. | Núcleo aritmético inicial implementado; validação independente e normativa pendentes. |
-| 3.6 — Custo | Comparação direta de referências e quantificação de composições, custos indiretos e BDI explícitos. | Benchmarks independentes, compatibilidade de escopo/unidades, composições e validação normativa. | Núcleos aritméticos iniciais implementados; validação independente e normativa pendentes. |
-| 3.7 — Persistência e memória | Persistência única obrigatória, recuperação, imutabilidade, proveniência e reconstrução histórica. | Round-trip autenticado e reprodução de snapshot. | Contrato determinístico existente; integração completa pendente. |
-| 3.8 — Interface e revisão | Workspace operacional para executar, revisar e consultar cálculos. | Fluxos completos por papel e rastreabilidade visual. | Não iniciada. |
-| 3.9 — Quality Gate | Testes integrados, segurança, revisão profissional e aceite. | CI, E2E autenticado, evidência de emissão e checklist normativo. | Não iniciada. |
+| 3.1 — Comparativo por fatores | Tratamento por fatores, estudos versionados, revisão profissional e validação das exclusões. | Fonte ABNT primária/licenciada, dados reais, validação independente e E2E autenticado. | Serviço integrado à porta única e persistência; validação independente e E2E pendentes. |
+| 3.2 — Inferência estatística | OLS por QR, diagnósticos, significância, pressupostos, intervalos e extrapolação. | Referências independentes, comparação com software estatístico e revisão profissional. | Serviço integrado à porta única e persistência; validação independente pendente. |
+| 3.3 — Evolutivo | Terreno, custos, componentes, depreciação e comercialização. | Casos independentes de referência, parcelas auditáveis, validação profissional e integração de persistência. | Serviço integrado à porta única e persistência; benchmark independente e validação normativa pendentes. |
+| 3.4 — Involutivo | Motor residual descontado por fluxos explícitos, taxa/período e fontes identificadas. | Fluxos independentes reconciliados, cenários, sensibilidade, validação normativa e homologação profissional. | Núcleo determinístico integrado à porta única e persistência; benchmark e validação normativa pendentes. |
+| 3.5 — Renda | Capitalização direta e FCD com renda líquida, taxa, períodos e valor terminal explícitos. | Casos independentes, reconciliação de taxas/períodos e validação normativa. | Núcleo determinístico integrado à porta única e persistência; benchmark e validação normativa pendentes. |
+| 3.6 — Custo | Comparação direta de referências e quantificação de composições, custos indiretos e BDI explícitos. | Benchmarks independentes, compatibilidade de escopo/unidades, composições e validação normativa. | Núcleos determinísticos integrados à porta única e persistência; benchmark e validação normativa pendentes. |
+| 3.7 — Persistência e memória | Persistência única obrigatória, recuperação, imutabilidade, proveniência e reconstrução histórica. | Round-trip autenticado e reprodução de snapshot. | Todos os serviços usam `saveDeterministicCalculation`; migration de revisão/trigger pendente de aplicação local e round-trip. |
+| 3.8 — Interface e revisão | Workspace operacional para executar, revisar e consultar cálculos. | Fluxos completos por papel e rastreabilidade visual. | Revisão via serviço/agente e ledger append-only implementados; workspace visual dedicado e E2E por papel pendentes. |
+| 3.9 — Quality Gate | Testes integrados, segurança, revisão profissional e aceite. | CI, E2E autenticado, evidência de emissão e checklist normativo. | Gate ligado ao agente, emissão e PDF; triggers SQL preparados; aplicação da migration e homologação E2E pendentes. |
 
-## Desmobilização do legado — execução obrigatória transversal\n\n- `runAuthorizedAgentTool` não executa métodos do motor legado; comparativo, OLS auxiliar e evolutivo são encaminhados exclusivamente aos novos serviços determinísticos, com entradas explícitas e persistência única. Métodos não integrados permanecem bloqueados.
-- Toda memória nova nasce `pending_review`; a aprovação profissional é registrada em `calculation_reviews`, livro append-only separado da memória imutável, e deve corresponder aos fingerprints atuais.
-- Emissão de laudo exige snapshot íntegro, revisão profissional aprovada e fingerprints coincidentes; para comparativo, as amostras, hashes, exclusões e aplicações de fatores devem continuar idênticas às utilizadas no cálculo.\n- A função legada `saveCalculation` foi removida; o único caminho de persistência ativa é `saveDeterministicCalculation` com snapshot, fingerprints e etapas verificáveis.\n- Registros antigos permanecem históricos e não podem ser reinterpretados como resultados do motor ativo.\n- Nenhum método ausente pode recorrer a implementação antiga; deve falhar fechado.\n- A remoção física dos módulos legados e a auditoria integral de referências são gates obrigatórios antes de declarar a desmobilização concluída.
-- A homologação local final deve validar round-trip Supabase, revisão, Quality Gate e emissão; não é substituída por CI.\n\n## Fases 3.4–3.6 — motores financeiros e de custo iniciais
+## Desmobilização do legado — L1–L6
+
+- **L1 — Remoção física:** `src/engine/valuationEngine.ts` e `src/__tests__/valuationEngine.test.ts` foram removidos da árvore executável. Não há coexistência nem fallback.
+- **L2 — Agentes e serviços:** `calculateValuation` encaminha comparativo, regressão auxiliar, evolutivo, involutivo, renda e custo somente aos novos serviços. Cada serviço exige decisão metodológica confirmada, entradas explícitas, fontes e confirmação profissional das premissas.
+- **L3 — Persistência única:** todos os serviços gravam exclusivamente por `saveDeterministicCalculation`. A antiga `saveCalculation` está desativada. Revisões ficam em `calculation_reviews`, livro separado, append-only e vinculado a profissional cadastrado, conta autenticada e fingerprints.
+- **L4 — Núcleos novos:** comparativo, OLS auxiliar, evolutivo, involutivo, renda, quantificação de custo e comparação direta de custo têm implementações novas. Onde faltam fonte normativa ou benchmark independente, o resultado continua pendente de revisão e não declara conformidade.
+- **L5 — Prova arquitetural:** `legacyEngineDecommission.test.ts` percorre `src/` e falha diante de imports/referências aos símbolos e APIs legados. CI valida TypeScript, testes e build.
+- **L6 — Fluxo integrado:** o Quality Gate lê trabalho, imóvel, cliente, amostras, cálculos, revisões e documentos persistidos; a emissão exige confirmação expressa enviada fora dos argumentos do modelo; o PDF oficial exige versão emitida e revisão vigente. Triggers protegem `reports` e `report_versions` contra bypass.
+- Registros antigos permanecem históricos e inertes; não são lidos pelo novo motor, migrados ou recalculados automaticamente.
+- A migration `20270102024500_calculation_professional_reviews.sql` está preparada após a última versão aplicada no Supabase, mas não foi aplicada. A aplicação, testes RLS/triggers e round-trip serão feitos na homologação local.
+- A homologação local final deve validar migrations, round-trip Supabase, revisão profissional, Quality Gate, emissão e PDF; CI não substitui esses testes.
+
+## Fases 3.4–3.6 — motores financeiros e de custo iniciais
 
 Arquivo: `src/engine/explicitFinancialEngines.ts`.
 
@@ -49,7 +58,7 @@ Arquivo: `src/engine/explicitFinancialEngines.ts`.
 
 Arquivo: `src/engine/evolutiveCalculationEngine.ts`.
 
-- Núcleo puro e determinístico, separado do legado `valuationEngine.ts`.
+- Núcleo puro e determinístico exclusivo; o arquivo legado foi removido da árvore executável.
 - Valor do terreno, custo de reprodução novo por componente, depreciação explícita por componente e fator de comercialização informado.
 - Fontes obrigatórias para valor do terreno, custo, depreciação e fator de comercialização.
 - Memória estruturada por etapa, com expressões, valores, unidades, regras e referências.
@@ -57,7 +66,7 @@ Arquivo: `src/engine/evolutiveCalculationEngine.ts`.
 - Sem tabela de depreciação embutida, faixa fixa de comercialização, parâmetro presumido ou aprovação automática.
 - Resultado permanece `pending_professional_review`.
 
-**Limitações e pendências:** esta primeira implementação não define tabelas normativas, taxas, fatores de custo, Ross-Heidecke, vida útil, custos indiretos ou regras de composição sem fonte validada. Ainda requer benchmark independente, revisão profissional, integração autenticada com persistência 3.0, testes de round-trip, validação de casos reais e verificação da documentação normativa licenciada. Não habilitar para emissão até cumprir esses gates.
+**Limitações e pendências:** esta primeira implementação não define tabelas normativas, taxas, fatores de custo, Ross-Heidecke, vida útil, custos indiretos ou regras de composição sem fonte validada. Ainda requer benchmark independente, revisão profissional, testes de round-trip autenticado, validação de casos reais e verificação da documentação normativa licenciada. Não habilitar para emissão até cumprir esses gates.
 
 ## Governança normativa
 A série ABNT NBR 14653 deve ser aplicada conforme objeto, finalidade e tipologia. A edição vigente, erratas, emendas e texto licenciado devem ser confirmados no catálogo oficial da ABNT antes de implementar regras de fundamentação, precisão ou conformidade. Manuais SPU, publicações IBAPE e artigos acadêmicos são complementares, não substitutivos.
