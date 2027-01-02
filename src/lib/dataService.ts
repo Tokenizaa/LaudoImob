@@ -1218,53 +1218,17 @@ export async function saveCalculation(
   data: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'>,
   methodologyDecisionId?: string,
 ): Promise<string> {
-  const user = await requireUser();
-  const resolvedMethodologyDecisionId = await requireLatestConfirmedMethodologyDecisionId({
-    organizationId: orgId,
-    jobId,
-    method: data.method,
-    decisionId: methodologyDecisionId,
-  });
-  const id = makeId('calc');
-  try {
-    const client = getSupabaseClient();
-    if (data.warnings?.length) throw new Error('A memória de cálculo contém alertas técnicos não resolvidos. Corrija as entradas antes de registrar.');
-    if (!Number.isFinite(data.estimatedValue) || (data.estimatedValue ?? 0) <= 0) throw new Error('O valor calculado precisa ser positivo e válido antes de registrar.');
-    const row = camelToRow(data as Record<string, unknown>, { dropKeys: new Set(['id']) });
-    const { error } = await client.from('calculations').insert({
-      id,
-      organization_id: orgId,
-      job_id: jobId,
-      ...row,
-      created_by: user.id,
-      methodology_decision_id: resolvedMethodologyDecisionId,
-    });
-    if (error) throw error;
-    if (typeof data.estimatedValue === 'number' && data.estimatedValue > 0) {
-      await client
-        .from('jobs')
-        .update({ estimated_value: data.estimatedValue, valuation_method: data.method })
-        .eq('id', jobId)
-        .eq('organization_id', orgId);
-    }
-    await logAudit(
-      orgId,
-      'create',
-      'calculation',
-      id,
-      `Memória de cálculo v${data.versionNumber} (${data.modelName}) registrada.`,
-    );
-    return id;
-  } catch (err) {
-    handleSupabaseError(err, OperationType.CREATE, `calculations/${id}`);
-  }
+  void orgId;
+  void jobId;
+  void data;
+  void methodologyDecisionId;
+  throw new Error('Gravação legada desativada. Novas memórias devem usar exclusivamente saveDeterministicCalculation com snapshot, fingerprint e etapas verificáveis.');
 }
 
 
 /**
  * Persists a deterministic calculation run as an immutable version.
- * Legacy saveCalculation remains available for historical compatibility; new engine
- * integrations must use this API so the complete provenance envelope is stored.
+ * This is the only supported persistence path for active calculations.
  */
 export async function saveDeterministicCalculation(
   orgId: string,

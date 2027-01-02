@@ -4,7 +4,7 @@
 **Repositório:** `Tokenizaa/LaudoImob`, branch `main`.
 
 ## Objetivo
-Construir motores matemáticos versionados, explicáveis e reproduzíveis, sem substituir o motor legado às cegas. Cada execução deve preservar entradas, fontes, premissas, decisões humanas, versões e memória estruturada.
+Construir um único motor matemático ativo, versionado, explicável e reproduzível. O motor legado é passado histórico, sem dependências, execução, fallback ou gravações. Cada execução deve preservar entradas, fontes, premissas, decisões humanas, versões e memória estruturada.
 
 ## Princípios
 1. Determinismo matemático sem I/O, relógio, rede ou IA no núcleo puro.
@@ -14,7 +14,7 @@ Construir motores matemáticos versionados, explicáveis e reproduzíveis, sem s
 5. Critérios normativos somente com fonte primária verificada e matriz versionada.
 6. IA sugere e explica; não altera fórmulas, amostras ou decisões profissionais.
 7. Exclusões e revisões são humanas, identificadas e justificadas.
-8. Motor legado e novo núcleo permanecem distintos.
+8. O novo núcleo determinístico é a única arquitetura ativa; o legado não participa de nenhum fluxo executável.
 
 ## Ondas
 | Onda | Entrega | Evidência exigida | Estado auditado |
@@ -26,11 +26,11 @@ Construir motores matemáticos versionados, explicáveis e reproduzíveis, sem s
 | 3.4 — Involutivo | Aproveitamento eficiente e fluxo de caixa periódico. | Fluxos reconciliados, cenários e sensibilidade. | Não iniciada. |
 | 3.5 — Renda | Capitalização direta e FCD. | Casos independentes e reconciliação de taxas/períodos. | Não iniciada. |
 | 3.6 — Custo | Comparação direta e quantificação de custo. | Composições, fontes, unidades e memórias testadas. | Não iniciada. |
-| 3.7 — Persistência e memória | Consolidar gravação, recuperação, imutabilidade, proveniência e reconstrução histórica. | Round-trip autenticado e reprodução de snapshot. | Não iniciada como onda própria; contratos transversais 3.0 existentes. |
+| 3.7 — Persistência e memória | Persistência única obrigatória, recuperação, imutabilidade, proveniência e reconstrução histórica. | Round-trip autenticado e reprodução de snapshot. | Contrato determinístico existente; integração completa pendente. |
 | 3.8 — Interface e revisão | Workspace operacional para executar, revisar e consultar cálculos. | Fluxos completos por papel e rastreabilidade visual. | Não iniciada. |
 | 3.9 — Quality Gate | Testes integrados, segurança, revisão profissional e aceite. | CI, E2E autenticado, evidência de emissão e checklist normativo. | Não iniciada. |
 
-## Fase 3.3 — implementação inicial do evolutivo
+## Desmobilização do legado — execução obrigatória transversal\n\n- `runAuthorizedAgentTool` não executa métodos do motor legado; cálculo e revisão ficam bloqueados até a integração validada do novo núcleo.\n- `saveCalculation` falha explicitamente e não grava. Novas execuções devem usar `saveDeterministicCalculation`.\n- Registros antigos permanecem históricos e não podem ser reinterpretados como resultados do motor ativo.\n- Nenhum método ausente pode recorrer a implementação antiga; deve falhar fechado.\n- A remoção física dos módulos legados e a auditoria integral de referências são gates obrigatórios antes de declarar a desmobilização concluída.\n\n## Fase 3.3 — implementação inicial do evolutivo
 
 Arquivo: `src/engine/evolutiveCalculationEngine.ts`.
 

@@ -11,16 +11,7 @@ import {
   isCompatiblePropertyCategory,
   normalizeAndScoreCandidate,
 } from '../engine/marketResearchEngine.ts';
-import {
-  classifyPrecision,
-  isDemoMarketSample,
-  computeInputHash,
-  runCapitalizacaoRenda,
-  runEvolutivo,
-  runFactorHomogenization,
-  runInvolutivo,
-  runMultipleLinearRegression,
-} from '../engine/valuationEngine.ts';
+
 import type {
   AgentToolId,
   MarketPriceNature,
@@ -65,6 +56,10 @@ export interface AgentToolExecutionResult {
   data: Record<string, unknown>;
   sources: string[];
   limitations: string[];
+}
+
+function isDemoSample(sample: Pick<MarketSample, 'isDemo' | 'source'>): boolean {
+  return Boolean(sample.isDemo) || sample.source.trim().toUpperCase().startsWith('[DEMO]');
 }
 
 export function classifyPriceNature(input: {
@@ -339,7 +334,7 @@ export async function runAuthorizedAgentTool(
         jobs: ctx.job ? [ctx.job] : [],
         researchRuns: [],
         researchCandidates: cands,
-        samplesCount: samples.filter((s) => !s.excluded && !isDemoMarketSample(s)).length,
+        samplesCount: samples.filter((s) => !s.excluded && !isDemoSample(s)).length,
         hasCalculation: calcs.length > 0,
         reports: ctx.report ? [ctx.report] : [],
       });
@@ -423,152 +418,24 @@ export async function runAuthorizedAgentTool(
     }
 
     case 'calculateValuation': {
-      if (ctx.methodologyDecisionVerified !== true) {
-        return {
-          toolId, ok: false,
-          summary: 'Cálculo bloqueado: não existe decisão metodológica profissional confirmada, compatível e vigente para este trabalho.',
-          data: { blocked: true, reason: 'METHODOLOGY_DECISION_REQUIRED' },
-          sources: ['public.methodology_decisions', 'public.methodology_decision_events'],
-          limitations: ['Confirme a metodologia com o responsável técnico e reavalie se a decisão tiver sido invalidada.'],
-        };
-      }
-      const method = (typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod) || 'comparativo_direto';
-      if (!['comparativo_direto', 'evolutivo', 'involutivo', 'capitalizacao_renda'].includes(method)) {
-        return {
-          toolId, ok: false,
-          summary: 'Cálculo bloqueado: o Motor de Cálculo ainda não implementa este método. Nenhum método alternativo será executado em substituição.',
-          data: { blocked: true, reason: 'METHOD_ENGINE_NOT_IMPLEMENTED', requestedMethod: method },
-          sources: ['src/engine/valuationEngine.ts'],
-          limitations: ['Os métodos de custo permanecem cadastrados no catálogo, mas dependem da implementação específica no Módulo 3.'],
-        };
-      }
-      const targetArea = prop?.privateArea || prop?.usefulArea || prop?.builtArea || prop?.landArea || 0;
-      const validSamples = samples.filter((s) => !s.excluded && !isDemoMarketSample(s) && s.totalPrice > 0 && s.area > 0);
-
-      if (method === 'evolutivo' && args.evolutivoInput && typeof args.evolutivoInput === 'object') {
-        const result = runEvolutivo(args.evolutivoInput as Parameters<typeof runEvolutivo>[0]);
-        const inputHash = computeInputHash(args.evolutivoInput);
-        return {
-          toolId,
-          ok: true,
-          summary: `Método Evolutivo calculado pelo motor oficial (hash ${inputHash}).`,
-          data: { method: 'evolutivo', inputHash, result },
-          sources: ['src/engine/valuationEngine.ts (runEvolutivo)'],
-          limitations: ['Resultado depende de validação humana das premissas e custo unitário.'],
-        };
-      }
-      if (method === 'involutivo' && args.involutivoInput && typeof args.involutivoInput === 'object') {
-        const result = runInvolutivo(args.involutivoInput as Parameters<typeof runInvolutivo>[0]);
-        const inputHash = computeInputHash(args.involutivoInput);
-        return {
-          toolId,
-          ok: true,
-          summary: `Método Involutivo calculado pelo motor oficial (hash ${inputHash}).`,
-          data: { method: 'involutivo', inputHash, result },
-          sources: ['src/engine/valuationEngine.ts (runInvolutivo)'],
-          limitations: ['Requer aprovação humana de BDI, despesas e taxa de comercialização.'],
-        };
-      }
-      if (method === 'capitalizacao_renda' && args.capitalizacaoInput && typeof args.capitalizacaoInput === 'object') {
-        const result = runCapitalizacaoRenda(args.capitalizacaoInput as Parameters<typeof runCapitalizacaoRenda>[0]);
-        const inputHash = computeInputHash(args.capitalizacaoInput);
-        return {
-          toolId,
-          ok: true,
-          summary: `Capitalização da Renda calculada pelo motor oficial (hash ${inputHash}).`,
-          data: { method: 'capitalizacao_renda', inputHash, result },
-          sources: ['src/engine/valuationEngine.ts (runCapitalizacaoRenda)'],
-          limitations: ['Requer validação humana da taxa de capitalização e vacância.'],
-        };
-      }
-
-      if (validSamples.length < 3 || targetArea <= 0) {
-        return {
-          toolId,
-          ok: false,
-          summary: `Dados insuficientes para cálculo comparativo: ${validSamples.length} amostra(s) válida(s) e área-alvo ${targetArea} m².`,
-          data: { validSamplesCount: validSamples.length, targetArea },
-          sources: ['src/engine/valuationEngine.ts'],
-          limitations: ['São necessárias ao menos 3 amostras válidas (não excluídas, com preço e área) e área-alvo > 0.'],
-        };
-      }
-
-      const useRegression = args.useRegression === true && validSamples.length >= 6;
-      const calcResult = useRegression
-        ? runMultipleLinearRegression(validSamples, {
-            area: targetArea,
-            locationIndex: typeof args.locationIndex === 'number' ? args.locationIndex : 3,
-            ageYears: prop?.apparentAge ?? 10,
-          })
-        : runFactorHomogenization(validSamples, targetArea);
-      const inputHash = computeInputHash({
-        method: useRegression ? 'regressao_linear_multipla' : 'homogeneizacao_fatores',
-        targetArea,
-        sampleIds: validSamples.map((s) => s.id),
-      });
-
       return {
         toolId,
-        ok: true,
-        summary: `Cálculo oficial concluído (${useRegression ? 'Regressão Linear' : 'Homogeneização por Fatores'}) com ${validSamples.length} amostra(s) (hash ${inputHash}).`,
-        data: { method: 'comparativo_direto', inputHash, result: calcResult },
-        sources: ['src/engine/valuationEngine.ts'],
-        limitations: [
-          ...(calcResult.warnings ?? []),
-          'Resultado classificado como cálculo preliminar até aprovação formal do responsável técnico humano.',
-        ],
+        ok: false,
+        summary: 'Cálculo bloqueado: o motor legado foi desativado. O método só poderá executar após integração comprovada ao núcleo determinístico exclusivo.',
+        data: { blocked: true, reason: 'ACTIVE_ENGINE_INTEGRATION_REQUIRED', requestedMethod: typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null },
+        sources: ['src/engine/calculationCore.ts'],
+        limitations: ['Nenhum fallback para o legado é permitido. Nenhum cálculo ou gravação foi realizado.'],
       };
     }
 
     case 'reviewCalculation': {
-      const latest = calcs[0];
-      if (!latest) {
-        return {
-          toolId,
-          ok: false,
-          summary: 'Nenhuma memória de cálculo persistida encontrada para revisão.',
-          data: { calculationCount: 0 },
-          sources: [],
-          limitations: ['Execute ou registre um cálculo antes de solicitar revisão estatística.'],
-        };
-      }
-      const issues: string[] = [];
-      if (latest.minInterval80 && latest.maxInterval80 && latest.estimatedValue) {
-        const ampPct = ((latest.maxInterval80 - latest.minInterval80) / latest.estimatedValue) * 100;
-        const precision = classifyPrecision(ampPct);
-        if (ampPct > 40) {
-          issues.push(`Amplitude do intervalo (80%) elevada: ${ampPct.toFixed(1)}% (${precision}).`);
-        }
-        return {
-          toolId,
-          ok: true,
-          summary: `Revisão do cálculo v${latest.versionNumber}: amplitude ${ampPct.toFixed(1)}% (${precision}).`,
-          data: {
-            versionNumber: latest.versionNumber,
-            method: latest.method,
-            estimatedValue: latest.estimatedValue,
-            amplitudePct: Number(ampPct.toFixed(2)),
-            precision,
-            rSquared: latest.rSquared,
-            warnings: latest.warnings ?? [],
-            issues,
-          },
-          sources: [`Cálculo v${latest.versionNumber}`, 'src/engine/valuationEngine.ts'],
-          limitations: issues,
-        };
-      }
       return {
         toolId,
-        ok: true,
-        summary: `Revisão estrutural do cálculo v${latest.versionNumber} concluída (sem intervalo de confiança registrado).`,
-        data: {
-          versionNumber: latest.versionNumber,
-          method: latest.method,
-          estimatedValue: latest.estimatedValue,
-          warnings: latest.warnings ?? [],
-        },
-        sources: [`Cálculo v${latest.versionNumber}`],
-        limitations: ['Intervalo de confiança 80% não disponível nesta versão de cálculo.'],
+        ok: false,
+        summary: 'Revisão bloqueada: memórias históricas do motor legado não são reclassificadas pelo fluxo ativo.',
+        data: { blocked: true, reason: 'HISTORICAL_CALCULATION_NOT_REVIEWABLE_BY_ACTIVE_ENGINE' },
+        sources: ['src/engine/calculationCore.ts'],
+        limitations: ['A revisão será habilitada apenas para memórias produzidas e verificadas pelo novo motor determinístico.'],
       };
     }
 
@@ -655,7 +522,7 @@ export async function runAuthorizedAgentTool(
         imovel: prop ? `${prop.code || prop.id} — ${prop.title} (${prop.city}/${prop.state})` : 'Não informado',
         documentos: docs.length,
         evidencias: evs.length,
-        amostrasValidas: samples.filter((s) => !s.excluded && !isDemoMarketSample(s)).length,
+        amostrasValidas: samples.filter((s) => !s.excluded && !isDemoSample(s)).length,
         calculosRegistrados: calcs.length,
         achadosVistoria: findings.length,
         fotosVistoria: photos.length,
@@ -686,7 +553,7 @@ export async function runAuthorizedAgentTool(
       if (unlinkedCands.length > 0) {
         contradictions.push(`${unlinkedCands.length} candidato(s) sem identificação completa de fonte ou data.`);
       }
-      const demoSamples = samples.filter(isDemoMarketSample);
+      const demoSamples = samples.filter(isDemoSample);
       if (demoSamples.length > 0) {
         contradictions.push(`${demoSamples.length} amostra(s) marcada(s) como [DEMO] não podem compor laudo real.`);
       }
