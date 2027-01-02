@@ -60,6 +60,9 @@ export async function indexDocumentFile(
   const existingId = await documentExistsBySha256(file.sha256);
   if (existingId) {
     const existing = await getKnowledgeDocument(existingId);
+    if (existing?.status_processamento === 'revisao_licenca') {
+      return { chunksIndexed: 0, skippedDuplicate: true };
+    }
     if (existing?.status_processamento === 'indexado') {
       const persistedChunks = await listKnowledgeChunksByDocument(existingId);
       // Embeddings são opcionais: chunks existentes já tornam o documento pesquisável.
