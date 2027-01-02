@@ -739,7 +739,7 @@ export function mergeChavesNaMaoIndividualEvidence(
     } else {
       fieldEvidence[field] = {
         source: 'individual_page',
-        path: 'JSON-LD/metadados da página individual',
+        path: CHAVES_PAGE_FIELD_PATHS[field] || 'HTML/JSON-LD da página individual',
         observedAt,
         status: 'missing',
       };
