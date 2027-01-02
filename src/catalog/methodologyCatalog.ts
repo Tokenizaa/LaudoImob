@@ -169,15 +169,6 @@ export const AUXILIARY_TECHNIQUES: readonly AuxiliaryTechniqueDefinition[] = [
   { id: 'payback', label: 'Payback', purpose: 'economic_feasibility', description: 'Indicador auxiliar de análise econômica.' },
 ];
 
-/** Compatibilidade explícita: o tipo legado continua intacto e os métodos de custo não são forçados nele. */
-export const LEGACY_VALUATION_METHOD_COMPATIBILITY = {
-  comparativo_direto: 'comparativo_direto',
-  evolutivo: 'evolutivo',
-  involutivo: 'involutivo',
-  capitalizacao_renda: 'capitalizacao_renda',
-} as const;
-
-export const LEGACY_VALUATION_METHOD_IDS = Object.keys(LEGACY_VALUATION_METHOD_COMPATIBILITY);
 export const COST_METHOD_IDS: readonly MethodologyId[] = ['comparacao_direta_custo', 'quantificacao_custo'];
 
 export interface MethodologyContext {

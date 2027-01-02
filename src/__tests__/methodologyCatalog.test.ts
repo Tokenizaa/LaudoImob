@@ -3,7 +3,6 @@ import {
   AUXILIARY_TECHNIQUES,
   CRITERION_LIFECYCLE_TRANSITIONS,
   ECONOMIC_FEASIBILITY_TECHNIQUES,
-  LEGACY_VALUATION_METHOD_COMPATIBILITY,
   METHOD_APPLICABILITY_MATRIX,
   METHODOLOGY_CATALOG,
   METHODOLOGY_CATALOG_VERSION,
@@ -104,13 +103,8 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     expect(METHODOLOGY_CATALOG.some((item) => item.id === ('fluxo_caixa_descontado' as never))).toBe(false);
   });
 
-  it('maps legacy valuation methods without changing the legacy union or forcing cost methods into it', () => {
-    expect(Object.keys(LEGACY_VALUATION_METHOD_COMPATIBILITY).sort()).toEqual([
-      'capitalizacao_renda',
-      'comparativo_direto',
-      'evolutivo',
-      'involutivo',
-    ]);
+  it('uses the new active catalog without a legacy compatibility registry', () => {
+    expect(METHODOLOGY_CATALOG_VERSION).toBe('methodology-catalog/1.3.0');
     expect(METHODOLOGY_CATALOG.filter((item) => item.objective === 'identify_cost').map((item) => item.id)).toEqual([
       'comparacao_direta_custo',
       'quantificacao_custo',
