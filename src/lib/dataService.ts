@@ -1230,7 +1230,7 @@ export async function listCalculations(orgId: string, jobId: string): Promise<Ca
         ...row,
         professionalReview: review ? {
           id: String(review.id),
-          decision: fingerprintMatches ? String(review.decision) : 'stale',
+          decision: (fingerprintMatches ? String(review.decision) : 'stale') as NonNullable<CalculationRecord['professionalReview']>['decision'],
           rationale: String(review.rationale ?? ''),
           reviewerName: String(review.reviewer_name ?? ''),
           reviewerCouncil: String(review.reviewer_council ?? ''),
