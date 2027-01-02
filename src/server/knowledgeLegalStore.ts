@@ -635,7 +635,7 @@ export async function searchKnowledgeLegalChunksByVector(opts: {
     p_document_id: opts.sourceId ?? null,
   });
   if (error) throw new Error(`Falha na busca vetorial jurídica: ${error.message}`);
-  return (data ?? []).map((row) => {
+  return (data ?? []).map((row: Record<string, unknown>) => {
     const mapped = rowToCamel<KnowledgeLegalChunk & { document?: unknown; similarity?: number }>(row as Record<string, unknown>);
     return {
       ...mapped,
