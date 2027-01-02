@@ -120,3 +120,33 @@ A branch `main` recebeu alterações adicionais após o marco de 22h55. O HEAD d
 A documentação e os ADRs foram criados e a linha de código evoluiu com correções e reforço de segurança durante a mesma janela. A fotografia de 22h55 continua preservada como histórico; esta atualização passa a ser o estado mais recente observado. **A regularização documental está instituída, mas o aceite técnico/produção permanece aberto** até CI verde no HEAD estável, migrations aplicadas, deploy READY no mesmo SHA e E2E autenticado.
 
 Não executar pesquisa imobiliária real nesta etapa. A revisão de fontes, persistência e bloqueios permanece pré-requisito.
+
+
+---
+
+## Atualização extraordinária — regularização da Biblioteca de Conhecimento — 2027-01-02
+
+A auditoria confirmou que o projeto Supabase oficial é `feokrnmcqfgumlhqdaov`. O estado encontrado em produção não correspondia à arquitetura PGVector informada pelo responsável: a extensão `vector` não estava instalada, as colunas de embedding eram JSONB, a recuperação técnica/jurídica forçava `disableEmbeddings: true`, o worker dependia de um provider local configurado com URL da Render e o cron não estava ativo.
+
+### Correções aplicadas
+
+- Instalada a extensão PGVector 0.8.2 no schema `extensions`.
+- Criadas colunas `embedding_vector vector(384)` nas tabelas técnica e jurídica, com índices HNSW.
+- Criadas RPCs de busca vetorial para as duas bibliotecas, filtrando documentos por `status_processamento = 'indexado'`.
+- Atualizados os stores, os fluxos de ingestão, o worker e a recuperação para o modelo canônico `intfloat/multilingual-e5-small` (384 dimensões).
+- Worker ajustado para lotes de 16 e persistência dos vetores tipados no Supabase.
+- Cron global `laudoimob-global-knowledge-embeddings` re-registrado e verificado ativo, com execução a cada minuto e autenticação por Supabase Vault.
+- Removidos os arquivos do serviço local de embeddings da Render do repositório.
+- Variáveis antigas `EMBEDDING_SERVICE_URL` e `EMBEDDING_SERVICE_SECRET` foram retiradas do ambiente Vercel de produção; permanecem restritas ao ambiente development por limitação da operação de edição disponível (a exclusão definitiva ainda não foi possível).
+- Quatro documentos com licença pendente foram movidos para `revisao_licenca`, preservando seus 697 fragmentos.
+
+### Testes e bloqueios encontrados
+
+- A extensão, as colunas vetoriais e ambas as RPCs foram verificadas no banco; as RPCs responderam sem erro com vetor de teste de 384 dimensões.
+- O primeiro disparo do worker revelou falha anterior no bootstrap global do Express: imports ESM sem extensão para `calculationCore`. Foram corrigidos os imports em `comparativeFactorEngine`, `evolutiveCalculationEngine`, `explicitFinancialEngines` e `statisticalRegressionEngine`.
+- O worker ainda não completou o primeiro lote: o deployment em produção consultado continuou retornando `API_ROUTE_NOT_FOUND` porque a falha de bootstrap ainda estava presente no deployment anterior à última correção.
+- A Vercel bloqueou novos builds por limite de builds da conta. O deploy READY anterior contém correções parciais, mas não inclui os últimos ajustes de imports e tipagem.
+- CI executada até o SHA `7249d29` falhou em TypeScript por parâmetros `row` implicitamente `any`; as anotações foram corrigidas em commits posteriores. A execução da CI para o SHA subsequente ainda precisa ser concluída e verificada.
+- O backfill dos embeddings existentes permanece pendente; nenhum vetor foi contabilizado como persistido na última consulta.
+
+**Estado:** infraestrutura PGVector e cron restaurados; integração de código aplicada na `main`; aceite operacional da Fase 1 ainda aberto até CI verde, deploy com bootstrap saudável, execução efetiva do worker, backfill e consultas semânticas reais. Não declarar encerramento definitivo antes dessas evidências.
