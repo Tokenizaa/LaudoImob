@@ -98,6 +98,7 @@ import {
   listDadosGovOrganizations,
   getDadosGovOrganization,
 } from './src/server/dadosGovApi.ts';
+import { discoverDadosGovDatasets } from './src/server/dadosGovCatalog.ts';
 
 dotenv.config();
 
@@ -317,6 +318,7 @@ const KNOWN_API_METHODS: Readonly<Record<string, ReadonlyArray<string>>> = {
   '/api/market/auto-search/status': ['POST'],
   '/api/integrations/dados-gov/status': ['GET'],
   '/api/integrations/dados-gov/datasets': ['GET'],
+  '/api/integrations/dados-gov/catalog': ['GET'],
   '/api/integrations/dados-gov/datasets/:id': ['GET'],
   '/api/integrations/dados-gov/datasets/:id/tags': ['GET'],
   '/api/integrations/dados-gov/organizations': ['GET'],
@@ -1066,6 +1068,13 @@ export async function createApp(options: CreateAppOptions = {}) {
   app.get('/api/integrations/dados-gov/status', marketSearchAuth, async (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'private, no-store');
     res.json(getDadosGovIntegrationStatus());
+  });
+
+  app.get('/api/integrations/dados-gov/catalog', marketSearchAuth, async (req: Request, res: Response) => {
+    const rawQuery = typeof req.query.query === 'string' ? req.query.query : 'ITBI,IPTU,valor venal';
+    const terms = rawQuery.split(',').map((term) => term.trim()).filter(Boolean).slice(0, 8);
+    res.setHeader('Cache-Control', 'private, no-store');
+    await respondDadosGov(res, () => discoverDadosGovDatasets(terms));
   });
 
   app.get('/api/integrations/dados-gov/datasets', marketSearchAuth, async (req: Request, res: Response) => {
