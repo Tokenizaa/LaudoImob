@@ -505,7 +505,7 @@ export async function searchKnowledgeChunksByVector(opts: {
     p_document_id: opts.sourceId ?? null,
   });
   if (error) throw new Error(`Falha na busca vetorial técnica: ${error.message}`);
-  return (data ?? []).map((row) => {
+  return (data ?? []).map((row: Record<string, unknown>) => {
     const mapped = rowToCamel<KnowledgeChunk & { document?: unknown; similarity?: number }>(row as Record<string, unknown>);
     return {
       ...mapped,
