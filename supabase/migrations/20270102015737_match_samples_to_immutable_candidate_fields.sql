@@ -1,0 +1,2 @@
+-- The final immutable candidate/sample field comparison is defined in 20270102015647_restrict_research_evidence_writes_to_validated_rpcs.sql.
+-- This migration is intentionally idempotent and documents the additional verification gate.
