@@ -954,7 +954,7 @@ export async function saveSample(
   if (data.transactionType === 'transacao' && data.factorOffer !== undefined && Math.abs(data.factorOffer - 1) > 1e-9) {
     throw new Error('Transações realizadas não podem receber fator de oferta diferente de 1,00.');
   }
-  const user = await requireUser();
+  await requireUser();
   const id = existingId || makeId('smp');
   const unitPrice = data.totalPrice / data.area;
   try {
@@ -963,52 +963,14 @@ export async function saveSample(
       dateKeys: DATE_COLUMNS,
       dropKeys: new Set(['id']),
     });
-    if (existingId) {
-      const { error } = await client
-        .from('market_samples')
-        .update(row)
-        .eq('id', id)
-        .eq('organization_id', orgId)
-        .eq('job_id', jobId);
-      if (error) throw error;
-    } else if (data.sourceCandidateId) {
-      const { data: existing, error: lookupError } = await client
-        .from('market_samples')
-        .select('id')
-        .eq('organization_id', orgId)
-        .eq('job_id', jobId)
-        .eq('source_candidate_id', data.sourceCandidateId)
-        .maybeSingle();
-      if (lookupError) throw lookupError;
-      if (existing?.id) {
-        const { error } = await client
-          .from('market_samples')
-          .update(row)
-          .eq('id', existing.id)
-          .eq('organization_id', orgId)
-          .eq('job_id', jobId);
-        if (error) throw error;
-        return existing.id;
-      }
-      const { error } = await client.from('market_samples').insert({
-        id,
-        organization_id: orgId,
-        job_id: jobId,
-        created_by: user.id,
-        ...row,
-      });
-      if (error) throw error;
-    } else {
-      const { error } = await client.from('market_samples').insert({
-        id,
-        organization_id: orgId,
-        job_id: jobId,
-        created_by: user.id,
-        ...row,
-      });
-      if (error) throw error;
-    }
-    return id;
+    const { data: savedId, error } = await client.rpc('save_market_sample_from_approved_candidate', {
+      p_org_id: orgId,
+      p_job_id: jobId,
+      p_sample: { ...row, id },
+    });
+    if (error) throw error;
+    if (typeof savedId !== 'string' || !savedId) throw new Error('O banco não confirmou a incorporação da amostra.');
+    return savedId;
   } catch (err) {
     handleSupabaseError(err, OperationType.WRITE, `market_samples/${id}`);
   }
@@ -1021,7 +983,7 @@ export async function saveSamplesBatch(
 ): Promise<string[]> {
   if (samples.length === 0) return [];
   if (samples.length > 500) throw new Error('Importe no máximo 500 amostras por lote.');
-  const user = await requireUser();
+  await requireUser();
   const rows = samples.map((sample) => {
     if (!Number.isFinite(sample.totalPrice) || sample.totalPrice <= 0 || !Number.isFinite(sample.area) || sample.area <= 0) {
       throw new Error('O lote contém preço ou área inválidos; nenhuma amostra foi gravada.');
@@ -1037,13 +999,9 @@ export async function saveSamplesBatch(
     if (sample.transactionType === 'transacao' && sample.factorOffer !== undefined && Math.abs(sample.factorOffer - 1) > 1e-9) {
       throw new Error(`A transação ${sample.code} não pode receber fator de oferta diferente de 1,00.`);
     }
-    const id = makeId('smp');
     const unitPrice = sample.totalPrice / sample.area;
     return {
-      id,
-      organization_id: orgId,
-      job_id: jobId,
-      created_by: user.id,
+      id: makeId('smp'),
       ...camelToRow({ ...sample, unitPrice } as Record<string, unknown>, {
         dateKeys: DATE_COLUMNS,
         dropKeys: new Set(['id']),
@@ -1053,9 +1011,16 @@ export async function saveSamplesBatch(
 
   try {
     const client = getSupabaseClient();
-    const { data, error } = await client.from('market_samples').insert(rows).select('id');
+    const { data, error } = await client.rpc('save_market_samples_from_approved_candidates', {
+      p_org_id: orgId,
+      p_job_id: jobId,
+      p_samples: rows,
+    });
     if (error) throw error;
-    return (data ?? []).map((row: { id: string }) => row.id);
+    if (!Array.isArray(data) || data.length !== rows.length) {
+      throw new Error('O banco não confirmou a incorporação integral do lote de amostras.');
+    }
+    return data as string[];
   } catch (err) {
     handleSupabaseError(err, OperationType.WRITE, 'market_samples/batch');
   }
