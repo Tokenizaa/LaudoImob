@@ -1,0 +1,90 @@
+# Estado atual auditado — marco de 01/01/2027
+
+**Data/hora local do marco:** 01/01/2027, aproximadamente 22h55 (America/Sao_Paulo).  
+**Repositório:** `Tokenizaa/LaudoImob`  
+**Branch canônica:** `main`  
+**Commit de código que encerra a janela auditada:** `36e53c8167a382bbe44ecccbd5791519083ed145`  
+**Commit de bootstrap documental/governança:** `317a2d11beeb226b8f081a5978411682d07969ac`  
+**Natureza:** fotografia documental; não equivale a homologação de produção.
+
+## 1. Janela recente de implementação
+
+A consulta ao histórico do GitHub encontrou a seguinte sequência em 01/01/2027, entre aproximadamente 22h52 e 22h55 (horário local). Os horários do GitHub estão em UTC (02/01/2027, 01h52–01h55).
+
+| Commit | Mudança registrada |
+|---|---|
+| `1a8b3d5` | Persistir resultados de pesquisa no servidor de forma atômica |
+| `8b5568d` | Remover persistência autoritativa no navegador |
+| `27ddf64` | Direcionar gravações de amostras para RPC de candidato aprovado |
+| `d9b2c36` | Bloquear cálculos sem proveniência aprovada |
+| `4addc8a` | Adicionar persistência atômica e gates de amostras aprovadas |
+| `bd1b623` | Definir defaults da RPC para campos opcionais |
+| `cb91b82` | Testar gate de proveniência de evidências |
+| `1c69aea` | Tornar aprovação do revisor e incorporação de amostra atômicas |
+| `b3773ba` | Manter persistência do cliente apenas para apresentação |
+| `36e53c8` | Recuperar pesquisas concluídas do PostgreSQL após cold starts |
+
+A branch `main` foi identificada como branch padrão e única branch retornada pela consulta de branches no instante da auditoria. Isso é uma observação daquele instante, não uma garantia permanente de que nenhuma branch será criada depois.
+
+## 2. O que o código recente indica
+
+- Resultados de pesquisa passam a ter persistência server-side, em vez de depender da sessão do navegador.
+- O status de uma execução pode ser recuperado do PostgreSQL quando o cache em memória não está disponível.
+- A incorporação de amostras está sendo centralizada em uma RPC transacional que verifica escopo organizacional, trabalho, candidato de origem, natureza do dado, tipo de área, snapshot/hash e estado de revisão.
+- O motor de cálculo recebeu bloqueio para evidências sem proveniência aprovada.
+- Imovelweb foi removido dos provedores ativos no marco anterior; parser legado mantido para fixtures não significa fonte habilitada.
+
+Esses itens descrevem o conteúdo dos commits revisados. Não significam, isoladamente, que o fluxo inteiro foi executado em sessão autenticada ou que todas as alterações de banco foram aplicadas em produção.
+
+## 3. Situação de validação
+
+| Item | Situação neste marco |
+|---|---|
+| Branch padrão | `main`, verificada |
+| Branches listadas | somente `main`, na consulta realizada |
+| Commits recentes | identificados e revisados parcialmente |
+| CI dos commits mais recentes | **não verificada neste registro** |
+| Migration/RPC no Supabase de produção | **não verificada neste registro** |
+| Deploy Vercel no SHA `36e53c8` | **não verificado neste registro** |
+| Health check após esses commits | **não verificado neste registro** |
+| E2E autenticado da pesquisa após as mudanças | **não verificado neste registro** |
+| Pesquisa imobiliária real | não executada nesta etapa de documentação |
+| Amostras reais aprovadas | não presumir; verificar no banco antes de qualquer cálculo |
+
+A última evidência histórica encontrada no plano de fechamento era CI verde (run `53229520899`) e deploy Vercel READY no commit `8a037251...`, anterior aos commits acima. Essa evidência não pode ser atribuída ao SHA `36e53c8`.
+
+## 4. Dívida documental observada
+
+1. O README da raiz descrevia um aplicativo genérico do AI Studio e não apresentava a arquitetura atual do LaudoImob.
+2. O índice do núcleo técnico continha estados antigos de módulos e da pesquisa.
+3. O plano de fechamento da pesquisa ainda descrevia uma meta fixa de 3–10 candidatos, default 5. Isso foi supersedido pelo ADR-0004: a meta é definida pelo operador e não há teto universal de cinco ou dez.
+4. Não havia registro central de ADRs e processo obrigatório de decisão arquitetural nos caminhos verificados.
+5. Documentos históricos misturavam planos, evidências de execução e estado atual.
+
+## 5. Decisões de governança instituídas
+
+Foram criados:
+
+- [Governança técnica e arquitetural](GOVERNANCA.md)
+- [Índice oficial](INDICE.md)
+- [Registro de ADRs](adr/README.md)
+- ADR-0001 — `main` como linha canônica.
+- ADR-0002 — Supabase/Postgres e isolamento organizacional.
+- ADR-0003 — pipeline único, persistência e proveniência.
+- ADR-0004 — meta de pesquisa definida pelo operador.
+- ADR-0005 — fontes autorizadas e bloqueios fail-closed.
+
+Esses ADRs registram decisões aceitas e regras a cumprir. A existência do documento não prova conformidade de todos os caminhos de código; cada critério precisa ser verificado.
+
+## 6. Pendências imediatas de regularização
+
+1. Verificar CI, migrations/RPC, deploy e health check associados ao SHA de código mais recente.
+2. Auditar se todos os caminhos de escrita de `market_samples` passam pelo gate transacional e se o motor bloqueia todas as amostras inválidas.
+3. Atualizar o plano de fechamento da pesquisa para remover a faixa fixa 3–10/default 5 e alinhar o estado de 1.2, 1.3 e 1.4 aos commits, sem marcar itens como concluídos antes de prova operacional.
+4. Atualizar o índice do núcleo técnico com estados reais e data de auditoria.
+5. Executar testes autenticados e verificar isolamento por organização quando o ambiente permitir.
+6. Manter a pesquisa real suspensa até a revisão de integração, fontes, persistência e bloqueios solicitada pelo responsável do produto.
+
+## 7. Regra para atualizar este marco
+
+Não sobrescrever esta fotografia como se fosse histórico mutável. Em uma nova auditoria, criar novo registro de estado datado ou adicionar uma seção de atualização com timestamp, SHA, evidências e diferenças. Nunca transportar status verde de um SHA para outro sem evidência.
