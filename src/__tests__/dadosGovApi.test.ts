@@ -100,6 +100,16 @@ describe('dadosGovApi — integração REST oficial', () => {
     }
   });
 
+  it('classifica limitação upstream e timeout sem expor corpo ou segredo', async () => {
+    const rateLimited = vi.fn().mockResolvedValue(new Response('private body', { status: 429 }));
+    vi.stubGlobal('fetch', rateLimited);
+    await expect(listDadosGovDatasets()).rejects.toMatchObject({ status: 429, code: 'DADOS_GOV_RATE_LIMITED' });
+
+    const timeout = vi.fn().mockRejectedValue(Object.assign(new Error('aborted'), { name: 'AbortError' }));
+    vi.stubGlobal('fetch', timeout);
+    await expect(listDadosGovDatasets()).rejects.toMatchObject({ status: 504, code: 'DADOS_GOV_TIMEOUT' });
+  });
+
   it('rejeita paginação inválida antes de chamar a API', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
