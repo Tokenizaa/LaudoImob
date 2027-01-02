@@ -208,7 +208,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
     unitValue: sample.transactionType === 'oferta'
       ? (() => {
           if (!Number.isFinite(sample.factorOffer) || (sample.factorOffer ?? 0) <= 0 || !sample.factorOfferJustification?.trim() || !sample.factorOfferSourceReferenceId?.trim()) throw new Error(`Oferta ${sample.code} exige fator de oferta, justificativa e fonte explícitos.`);
-          return sample.totalPrice / sample.area * sample.factorOffer;
+          return sample.totalPrice / sample.area * (sample.factorOffer ?? 0);
         })()
       : (() => {
           if (sample.factorOffer !== undefined && Math.abs(sample.factorOffer - 1) > 1e-9) throw new Error(`Transação ${sample.code} não pode receber fator de oferta diferente de 1,00.`);

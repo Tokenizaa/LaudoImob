@@ -199,7 +199,7 @@ export async function getConfirmedFactorStudy(
 
 function requireSampleInput(sample: MarketSample, study: FactorStudyDefinition, subjectAreaType: Exclude<MarketAreaType, 'nao_identificada'>): FactorEngineInput['samples'][number] {
   if (sample.factorStudyId !== study.id) throw new Error(`Amostra ${sample.code} não está vinculada ao estudo de fatores selecionado.`);
-  if (!sample.areaType || sample.areaType !== subjectAreaType || sample.areaType === 'nao_identificada') throw new Error(`Amostra ${sample.code} usa tipo de área diferente ou não identificado; áreas útil, privativa, construída e total não podem ser misturadas.`);
+  if (!sample.areaType || sample.areaType !== subjectAreaType) throw new Error(`Amostra ${sample.code} usa tipo de área diferente ou não identificado; áreas útil, privativa, construída e total não podem ser misturadas.`);
   if (!sample.transactionType || !sample.collectionDate || !sample.propertyCategory || !sample.propertyType || !sample.regionCode) {
     throw new Error(`Amostra ${sample.code} não possui natureza, data, tipologia ou região completos.`);
   }
