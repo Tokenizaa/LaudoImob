@@ -241,7 +241,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
     });
   });
 
-  it('respects the most specific robots Allow/Disallow rule including query strings', async () => {
+  it('respects the most specific robots Allow/Disallow rule including query strings and case sensitivity', async () => {
     const robots = [
       'User-agent: *',
       'Disallow: /*?*',
@@ -255,6 +255,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
       expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/listings?q=apartamento'))).toBe(false);
       expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/private/public/'))).toBe(true);
       expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/private/'))).toBe(false);
+      expect(await robotsAllows(new URL('https://www.chavesnamao.com.br/Private/'))).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -296,6 +297,23 @@ describe('portalCollectors — utilitários de extração pura', () => {
       parkingSpaces: 1,
       externalId: '49385026',
     });
+  });
+
+  it('uses an explicitly labelled area type from the Chaves na Mão search result and keeps absent labels unknown', () => {
+    const markdown = [
+      '## Apartamento com 77,00m² privativos à venda no Passo da Areia',
+      '- URL: https://www.chavesnamao.com.br/imovel/apartamento-a-venda-rs-porto-alegre-passo-da-areia-RS890000/id-29960269/',
+      '- Preço: R$ 890.000',
+      '- Local: Passo da Areia, Porto Alegre/RS',
+      '- Tipo: Apartamento, venda',
+      '- Características: 2 quartos · 2 banheiros · 2 vagas · 77 m²',
+    ].join('\\n');
+    const [listing] = parseChavesNaMaoSearchMarkdown(markdown, {
+      propertyCategory: 'urbano', propertyType: 'Apartamento', city: 'Porto Alegre', state: 'RS',
+      radiusKm: 5, minSamples: 6, transactionFilter: 'todos',
+    });
+    expect(listing?.areaType).toBe('privativa');
+    expect(listing?.limitations).toContain('indicação textual explícita');
   });
 
   it('collects public portal listings through Firecrawl HTTP without launching a browser', async () => {
