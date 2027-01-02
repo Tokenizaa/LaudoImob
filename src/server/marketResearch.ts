@@ -29,7 +29,7 @@ async function queryCkanCatalogDiscovery(
     criteria.city,
   ]);
   const dictionaryCatalog = await persistKnownItbiDictionaries();
-  const count = result.datasets.length + dictionaryCatalog.datasets;
+  const count = result.datasets.length;
   const failures = result.providers.filter((provider) => provider.status === 'erro').length;
   const status: MarketProviderExecutionResult['status'] =
     count > 0 ? 'sucesso' : failures === result.providers.length ? 'erro' : 'vazio';
