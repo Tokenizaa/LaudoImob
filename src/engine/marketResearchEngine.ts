@@ -642,9 +642,9 @@ export function candidateToMarketSampleInput(
     snapshotSha256: candidate.snapshotSha256,
     sourceCandidateId: candidate.id,
     images: candidate.images ?? [],
-    sourceSnapshot: {
-      candidateId: candidate.id,
-      searchId: candidate.searchId,
+    // Preserve the exact immutable snapshot whose SHA-256 is stored on the candidate.
+    sourceSnapshot: candidate.sourceSnapshot,
+    searchId: candidate.searchId,
       providerId: candidate.providerId,
       sourceName: candidate.sourceName,
       externalId: candidate.externalId,
