@@ -5,7 +5,7 @@
  * 1. Extração de texto por formato (PDF/DOCX/HTML/TXT)
  * 2. Fragmentação semântica jurídica (artigo, parágrafo, inciso, alínea)
  * 3. Classificação de temas e ramos do direito
- * 4. Geração de embeddings via NVIDIA NIM quando credencial disponível
+ * 4. Geração de embeddings via NVIDIA NIM apenas com licença explicitamente aprovada e credencial disponível
  * 5. Persistência de trechos em knowledge_legal_chunks
  *
  * Reutiliza extractDocument de knowledgeProcessor.ts e
