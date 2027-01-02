@@ -31,6 +31,7 @@ import {
 } from './knowledgeLegalStore.ts';
 import type { CrawledFile, KnowledgeSource } from '../types/knowledge.ts';
 import type { KnowledgeLegalDocument } from '../types/knowledgeLegal.ts';
+import { isKnowledgeLicenseExplicitlyApproved } from './knowledgeLicense.ts';
 
 const EMBED_BATCH = 16;
 const EMBED_TIMEOUT_MS = 60_000;
@@ -524,14 +525,30 @@ export async function indexLegalDocumentFile(
     mime_type: file.mimeType,
     paginas: extracted.paginas,
     condicoes_uso: source.licenca ?? undefined,
-    status_processamento: 'indexado',
+    status_processamento: licenseStatus,
   });
   const documentId = documentRow.id;
+  const licenseApproved = isKnowledgeLicenseExplicitlyApproved(source.licenca);
+  const licenseStatus = licenseApproved ? 'indexado' : 'revisao_licenca';
 
   // 5. Embeddings (opcional)
-  const apiKey = process.env.KNOWLEDGE_ENABLE_EMBEDDINGS === 'true' ? apiKeyFromEnv() : undefined;
+  const apiKey = licenseApproved && process.env.KNOWLEDGE_ENABLE_EMBEDDINGS === 'true' ? apiKeyFromEnv() : undefined;
   let embeddingModel: string | null = null;
   let vectors: number[][] | null = null;
+
+  if (!licenseApproved) {
+    await recordLegalProcessingHistory({
+      execution_id: executionId,
+      source_id: source.id,
+      document_id: documentId,
+      operacao: 'validacao',
+      resultado: 'aviso',
+      erro: 'Condições de uso/licença não comprovadas; documento retido em revisão e não enviado ao provedor de embeddings.',
+      tentativas: 0,
+      tempo_processamento_ms: Date.now() - t0,
+      metadados: { chunks: chunks.length, condicoesUso: source.licenca ?? null },
+    });
+  }
 
   if (apiKey && chunks.length > 0) {
     try {
@@ -615,7 +632,7 @@ export async function indexLegalDocumentFile(
   await replaceLegalDocumentChunks(documentId, chunkInputs);
 
   await updateLegalDocumentProcessing(documentId, {
-    status_processamento: 'indexado',
+    status_processamento: licenseStatus,
     paginas: extracted.paginas,
     indexado_em: new Date().toISOString(),
   });
