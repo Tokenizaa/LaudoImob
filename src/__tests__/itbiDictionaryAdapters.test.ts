@@ -16,7 +16,7 @@ describe('ITBI dictionary adapters', () => {
     expect(interpreted.taxBaseValue).toBe(650000);
     expect(interpreted.declaredPrice).toBeUndefined();
     expect(interpreted.eligibleForComparable).toBe(false);
-    expect(interpreted.exclusionReasons.join(' ')).toContain('não é preço declarado');
+    expect(interpreted.exclusionReasons.join(' ')).toContain('não pode ser usado como preço de transação');
   });
 
   it('keeps Belo Horizonte declared price separate from tax base and acquired area', () => {
