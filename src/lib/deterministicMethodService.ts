@@ -154,7 +154,7 @@ export function parseEvolutiveCalculationArguments(args: Record<string, unknown>
 }
 
 export interface ExecuteStatisticalRegressionInput {
-  organizationId: string; jobId: string; sampleIds: string[];
+  organizationId: string; jobId: string; sampleIds: string[]; subjectAreaType: 'privativa'|'util'|'construida'|'terreno';
   observations: Array<{ sampleId: string; predictors: Record<string, number> }>;
   subjectPredictors: Record<string, number>; subjectArea: number;
   confidenceLevel: 0.8 | 0.9 | 0.95; referenceDate: string;
