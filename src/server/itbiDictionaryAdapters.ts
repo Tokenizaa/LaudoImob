@@ -297,6 +297,15 @@ export async function persistKnownItbiDictionaries(): Promise<{
         comparabilityPolicy: adapter.comparablePolicy,
       };
       const metadataHash = createHash('sha256').update(JSON.stringify(sourceMetadata)).digest('hex');
+      const { data: existingDataset } = await db.from('market_data_datasets')
+        .select('id,metadata_sha256,license_review_status')
+        .eq('catalog_provider', 'municipal_ckan')
+        .eq('external_dataset_id', adapter.datasetId)
+        .maybeSingle();
+      const sameDatasetMetadata = existingDataset?.metadata_sha256 === metadataHash;
+      const licenseReviewStatus = sameDatasetMetadata
+        ? existingDataset.license_review_status
+        : 'unknown';
       const { data: dataset, error: datasetError } = await db.from('market_data_datasets').upsert({
         catalog_provider: 'municipal_ckan',
         external_dataset_id: adapter.datasetId,
@@ -304,7 +313,7 @@ export async function persistKnownItbiDictionaries(): Promise<{
         publisher: record.publisher,
         description: record.description,
         landing_url: record.landingUrl,
-        license_review_status: 'unknown',
+        license_review_status: licenseReviewStatus,
         data_nature: 'outra_referencia',
         topic_tags: ['ITBI', 'transações imobiliárias'],
         metadata_sha256: metadataHash,
@@ -336,6 +345,12 @@ export async function persistKnownItbiDictionaries(): Promise<{
         comparabilityPolicy: adapter.comparablePolicy,
       };
       const mappingHash = createHash('sha256').update(JSON.stringify(mappingPayload)).digest('hex');
+      const { data: existingDictionary } = await db.from('market_data_dictionary_versions')
+        .select('mapping_sha256,review_status,reviewed_by,reviewed_at')
+        .eq('dataset_id', dataset.id)
+        .eq('version', adapter.dictionaryVersion)
+        .maybeSingle();
+      const sameDictionaryMapping = existingDictionary?.mapping_sha256 === mappingHash;
       const { error: dictionaryError } = await db.from('market_data_dictionary_versions').upsert({
         dataset_id: dataset.id,
         resource_id: dictionaryResourceId || null,
@@ -346,7 +361,9 @@ export async function persistKnownItbiDictionaries(): Promise<{
         field_mapping: adapter.fieldMapping,
         semantic_rules: adapter.semanticRules,
         comparability_policy: adapter.comparablePolicy,
-        review_status: 'pending',
+        review_status: sameDictionaryMapping ? existingDictionary.review_status : 'pending',
+        reviewed_by: sameDictionaryMapping ? existingDictionary.reviewed_by : null,
+        reviewed_at: sameDictionaryMapping ? existingDictionary.reviewed_at : null,
       }, { onConflict: 'dataset_id,version' });
       if (dictionaryError) throw new Error(dictionaryError.message);
       dictionaryCount++;
