@@ -3,7 +3,6 @@ import {
   buildRelaxationSteps,
   deduplicateCandidates,
   normalizeAndScoreCandidate,
-  normalizeText,
   summarizeCandidatesCounts,
   type RawMarketListing,
 } from '../engine/marketResearchEngine.ts';
@@ -17,144 +16,32 @@ import type {
 import { findIbgeMunicipality } from './geocodeService.ts';
 import { collectNationalMarketEvidence } from './nationalMarketCollectors.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
-import {
-  getDadosGovDataset,
-  isDadosGovApiConfigured,
-  listDadosGovDatasets,
-} from './dadosGovApi.ts';
+import { isDadosGovApiConfigured } from './dadosGovApi.ts';
+import { discoverDadosGovDatasets } from './dadosGovCatalog.ts';
 export { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 
 const DEFAULT_TIMEOUT_MS = 9_000;
 const USER_AGENT = 'BaseTecnica/1.0 (pesquisa-publica-gratuita)';
 
-/** Catálogo nacional genérico para descoberta de conjuntos públicos. */
-const PUBLIC_CKAN_CATALOGS = [
-  {
-    providerId: 'dados_gov_br_ckan',
-    name: 'Portal Brasileiro de Dados Abertos',
-    portalBase: 'https://dados.gov.br/dados/api/publico/conjuntos-dados',
-    scope: 'nacional',
-  },
-] as const;
-
-/**
- * Bloqueia SSRF: exige HTTPS, rejeita IPs privados/loopback/metadata
- * e verifica allowlist de hosts quando informada.
- */
-
-async function fetchJsonWithTimeout(
-  url: URL,
-  init: RequestInit = {},
-  timeoutMs = DEFAULT_TIMEOUT_MS,
-): Promise<unknown> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url.toString(), {
-      ...init,
-      headers: {
-        Accept: 'application/json',
-        'User-Agent': USER_AGENT,
-        ...(init.headers || {}),
-      },
-      redirect: 'error',
-      signal: controller.signal,
-    });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function classifyCatalogDatasetNature(title: string, notes: string): RawMarketListing['dataNature'] {
-  const txt = normalizeText(`${title} ${notes}`);
-  // A catalog entry describing ITBI is metadata, not an individual recorded transaction.
-  if (/(itbi|transacao|transmissao imobiliaria|escritura)/.test(txt)) return 'outra_referencia';
-  if (/(iptu|valor venal|planta generica|cadastro imobiliario|cadastro tecnico)/.test(txt)) {
-    return 'cadastro_imobiliario';
-  }
-  if (/(indice|estatistica|censo|ibge|media|historico de precos|fipezap|sidra)/.test(txt)) {
-    return 'estatistica_agregada';
-  }
-  return 'outra_referencia';
-}
-
 async function queryCkanCatalogDiscovery(
-  catalog: (typeof PUBLIC_CKAN_CATALOGS)[number],
   criteria: MarketSearchCriteria,
-): Promise<{ status: MarketProviderExecutionResult['status']; listings: RawMarketListing[]; message?: string }> {
-  // O contrato atual do Portal não é CKAN package_search: usa nomeConjuntoDados e pagina.
-  // Consultamos termos separados para ampliar a descoberta sem inventar filtros não documentados.
-  const searchTerms = ['ITBI', 'IPTU', 'valor venal', criteria.city].filter(Boolean);
-  const searchResults = await Promise.all(
-    searchTerms.map((query) => listDadosGovDatasets({ query, page: 1, openDataOnly: true })),
-  );
-  const unique = new Map<string, (typeof searchResults)[number][number]>();
-  for (const results of searchResults) {
-    for (const item of results) {
-      const id = typeof item.id === 'string' ? item.id.trim() : '';
-      if (id && !unique.has(id)) unique.set(id, item);
-    }
-  }
-
-  const discovered = [...unique.values()].slice(0, 10);
-  if (discovered.length === 0) {
-    return {
-      status: 'vazio',
-      listings: [],
-      message: `Nenhum conjunto aberto localizado em ${catalog.name} para os termos imobiliários de ${criteria.city}/${criteria.state}.`,
-    };
-  }
-
-  const details = await Promise.allSettled(
-    discovered.map((item) => getDadosGovDataset(String(item.id))),
-  );
-  const listings: RawMarketListing[] = [];
-  details.forEach((detailResult, index) => {
-    if (detailResult.status !== 'fulfilled') return;
-    const item = discovered[index];
-    const detail = detailResult.value;
-    const title = String(detail.titulo || item.title || item.nome || 'Conjunto de dados aberto').trim();
-    const notes = String(detail.descricao || '').replace(/<[^>]+>/g, '').trim();
-    const dataNature = classifyCatalogDatasetNature(title, notes);
-    const resources = Array.isArray(detail.recursos) ? detail.recursos : [];
-    const resourceSummary = resources.slice(0, 8).map((resource) => {
-      const name = String(resource.titulo || resource.title || resource.nomeArquivo || 'Recurso');
-      const format = String(resource.formato || resource.format || 'formato não informado');
-      const link = String(resource.link || resource.url || '');
-      return [name, format, link].filter(Boolean).join(' · ');
-    }).join('\n');
-    const description = [
-      notes,
-      resourceSummary ? `Recursos catalogados:\n${resourceSummary}` : '',
-    ].filter(Boolean).join('\n\n');
-
-    listings.push({
-      providerId: catalog.providerId,
-      sourceName: `${catalog.name}${detail.organizacao || item.nomeOrganizacao ? ` · ${detail.organizacao || item.nomeOrganizacao}` : ''}`,
-      externalId: String(detail.id || item.id),
-      listingUrl: `${catalog.portalBase}/${encodeURIComponent(String(detail.id || item.id))}`,
-      title: title.slice(0, 220),
-      description: (description || 'Conjunto de dados público descoberto no catálogo oficial.').slice(0, 1800),
-      propertyCategory: criteria.propertyCategory,
-      transactionType: 'referencia',
-      dataNature,
-      usageTerms: String(detail.licenca || 'Licença não informada nos metadados; verificar as condições do conjunto original.'),
-      confidenceLevel: 'informativa',
-      limitations: 'Registro de catálogo e metadados, não é anúncio individual nem transação unitária pronta para regressão. Os recursos precisam ser inspecionados, baixados e validados antes de qualquer uso no cálculo.',
-      city: criteria.city,
-      state: criteria.state,
-      publishedAt: String(item.ultimaAlteracaoMetadados || detail.dataUltimaAtualizacaoMetadados || '').slice(0, 10) || undefined,
-    });
-  });
-
+): Promise<{ status: MarketProviderExecutionResult['status']; count: number; message: string; warnings: string[] }> {
+  const result = await discoverDadosGovDatasets([
+    'ITBI',
+    'IPTU',
+    'valor venal',
+    'transmissão de bens imóveis',
+    criteria.city,
+  ]);
+  const count = result.datasets.length;
+  const failures = result.providers.filter((provider) => provider.status === 'erro').length;
+  const status: MarketProviderExecutionResult['status'] =
+    count > 0 ? 'sucesso' : failures === result.providers.length ? 'erro' : 'vazio';
   return {
-    status: listings.length > 0 ? 'sucesso' : 'vazio',
-    listings,
-    message: `${listings.length} conjunto(s) oficial(is) detalhado(s) em ${catalog.name}; ${discovered.length} resultado(s) de catálogo selecionado(s). Metadados não são tratados como amostras de mercado.`,
+    status,
+    count,
+    message: `${count} dataset(s) e ${result.persisted.resources} recurso(s) catalogados; fontes REST e CKAN consultadas separadamente. Metadados não são candidatos nem amostras.`,
+    warnings: result.warnings,
   };
 }
 
@@ -188,14 +75,14 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       kind: 'catalogo_descoberta',
       dataNature: 'outra_referencia',
       transactionType: 'misto',
-      configured: isDadosGovApiConfigured(),
-      coverageNote: 'Consulta à API REST oficial somente quando a chave exigida estiver configurada; metadados não equivalem a registros individualizados.',
-      accessStatus: isDadosGovApiConfigured() ? 'authenticated_api' : 'credentials_required',
+      configured: true,
+      coverageNote: 'Catálogo consultado por API REST autenticada quando a chave está configurada e por endpoint CKAN público; datasets e recursos são armazenados separadamente de observações imobiliárias.',
+      accessStatus: isDadosGovApiConfigured() ? 'authenticated_api' : 'partial',
       reuseStatus: 'dataset_license_review',
       requiresContract: false,
-      envVarsRequired: ['DADOS_GOV_API_KEY'],
-      limitations: 'A API exige chave de perfil Consumidor ou Gestor. A descoberta retorna metadados e recursos; arquivos e dados precisam ser inspecionados separadamente. Não fornece preços imobiliários individuais por padrão.',
-      usageTerms: 'Portal oficial do Governo Federal; verificar a licença de cada conjunto e de cada recurso.',
+      envVarsRequired: [],
+      limitations: 'A API REST exige DADOS_GOV_API_KEY (perfil Consumidor ou Gestor); CKAN público é consultado separadamente. Descoberta de metadados não equivale à leitura do recurso, e dataset/resource nunca é comparável individual.',
+      usageTerms: 'Portal oficial do Governo Federal; verificar licença e termos de cada conjunto e recurso antes de baixar ou reutilizar conteúdo.',
     },
     {
       providerId: 'itbi_nacional_aberto',
@@ -348,39 +235,34 @@ export async function executeMarketSearch(
     });
   }
 
-  // 3. Descoberta dinâmica gratuita em catálogos públicos nacionais e municipais (CKAN package_search)
-  const catalogsToQuery = PUBLIC_CKAN_CATALOGS;
-
-  await Promise.all(
-    catalogsToQuery.map(async (cat) => {
-      const t0 = Date.now();
-      try {
-        const res = await queryCkanCatalogDiscovery(cat, startingCriteria);
-        providersQueried.push({
-          providerId: cat.providerId,
-          name: cat.name,
-          kind: 'catalogo_descoberta',
-          dataNature: 'outra_referencia',
-          status: res.status,
-          returnedCount: res.listings.length,
-          message: res.message,
-          elapsedMs: Date.now() - t0,
-        });
-        rawCollected.push(...res.listings);
-      } catch (err) {
-        providersQueried.push({
-          providerId: cat.providerId,
-          name: cat.name,
-          kind: 'catalogo_descoberta',
-          dataNature: 'outra_referencia',
-          status: 'erro',
-          returnedCount: 0,
-          message: err instanceof Error ? `Catálogo indisponível: ${err.message}` : 'Falha temporária no catálogo.',
-          elapsedMs: Date.now() - t0,
-        });
-      }
-    }),
-  );
+  // 3. Catálogo Dados.gov unificado: dataset/resource permanecem em seu próprio domínio.
+  // Metadados de catálogo jamais entram na lista de candidatos individuais.
+  const catalogStarted = Date.now();
+  try {
+    const catalog = await queryCkanCatalogDiscovery(startingCriteria);
+    providersQueried.push({
+      providerId: 'dados_gov_br_ckan',
+      name: 'Portal Brasileiro de Dados Abertos (REST + CKAN)',
+      kind: 'catalogo_descoberta',
+      dataNature: 'outra_referencia',
+      status: catalog.status,
+      returnedCount: catalog.count,
+      message: catalog.message,
+      elapsedMs: Date.now() - catalogStarted,
+    });
+    warnings.push(...catalog.warnings);
+  } catch (err) {
+    providersQueried.push({
+      providerId: 'dados_gov_br_ckan',
+      name: 'Portal Brasileiro de Dados Abertos (REST + CKAN)',
+      kind: 'catalogo_descoberta',
+      dataNature: 'outra_referencia',
+      status: 'erro',
+      returnedCount: 0,
+      message: err instanceof Error ? `Catálogo indisponível: ${err.message.slice(0, 220)}` : 'Falha temporária no catálogo.',
+      elapsedMs: Date.now() - catalogStarted,
+    });
+  }
 
   let normalized = deduplicateCandidates(
     rawCollected.map((r) => normalizeAndScoreCandidate(r, startingCriteria, searchId, executedAtIso)),
