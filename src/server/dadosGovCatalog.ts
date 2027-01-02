@@ -179,6 +179,28 @@ function classifyDatasetNature(title: string, description = '', tags: string[] =
   return 'outra_referencia';
 }
 
+async function allSettledLimited<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<PromiseSettledResult<R>[]> {
+  const results = new Array<PromiseSettledResult<R>>(items.length);
+  let nextIndex = 0;
+  const workers = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(Array.from({ length: workers }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      try {
+        results[index] = { status: 'fulfilled', value: await mapper(items[index]) };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  }));
+  return results;
+}
+
 function normalizeText(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
@@ -323,11 +345,11 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
   const providers: DadosGovCatalogSearchResult['providers'] = [];
   const warnings: string[] = [];
 
-  const restResults = await Promise.allSettled(queries.map(async (query) => {
+  const restResults = await allSettledLimited(queries, 3, async (query) => {
     const first = await listDadosGovDatasets({ query, page: 1, openDataOnly: true });
     const second = await listDadosGovDatasets({ query, page: 2, openDataOnly: true });
     return [...first, ...second];
-  }));
+  });
   const restItems = new Map<string, DadosGovDatasetListItem>();
   restResults.forEach((result) => {
     if (result.status === 'fulfilled') result.value.forEach((item) => {
@@ -337,7 +359,7 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
   });
   if (restItems.size) {
     const selected = [...restItems.values()].slice(0, MAX_DATASETS);
-    const details = await Promise.allSettled(selected.map((item) => getDadosGovDataset(String(item.id))));
+    const details = await allSettledLimited(selected, 4, (item) => getDadosGovDataset(String(item.id)));
     details.forEach((detail, index) => {
       if (detail.status !== 'fulfilled') {
         warnings.push(`Não foi possível detalhar o dataset REST ${selected[index].id || ''}.`);
@@ -354,7 +376,7 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
     message: `${restItems.size} dataset(s) descoberto(s) pela API REST oficial.`,
   });
 
-  const ckanResults = await Promise.allSettled(queries.map(searchCkan));
+  const ckanResults = await allSettledLimited(queries, 3, searchCkan);
   const ckanItems = new Map<string, Record<string, unknown>>();
   ckanResults.forEach((result) => {
     if (result.status === 'fulfilled') result.value.forEach((item) => {
@@ -363,7 +385,7 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
     });
   });
   const ckanSelected = [...ckanItems.values()].slice(0, MAX_DATASETS);
-  const ckanDetails = await Promise.allSettled(ckanSelected.map((item) => showCkan(String(item.id))));
+  const ckanDetails = await allSettledLimited(ckanSelected, 4, (item) => showCkan(String(item.id)));
   ckanDetails.forEach((detail, index) => {
     const normalized = normalizeCkanDataset(ckanSelected[index], detail.status === 'fulfilled' ? detail.value : undefined);
     if (normalized) datasets.set(`${normalized.catalogProvider}:${normalized.externalId}`, normalized);
