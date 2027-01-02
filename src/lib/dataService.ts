@@ -1739,6 +1739,22 @@ export async function storeIssuedReportPdf(
 ): Promise<string> {
   const user = await requireUser();
   const client = getSupabaseClient();
+  const [versions, calculations] = await Promise.all([
+    listReportVersions(orgId, jobId, reportId),
+    listCalculations(orgId, jobId),
+  ]);
+  const issuedVersion = versions.find((version) => version.versionNumber === versionNumber);
+  if (!issuedVersion || !['emitido', 'retificado'].includes(issuedVersion.status)) {
+    throw new Error('PDF oficial bloqueado: não existe versão emitida/retificada correspondente no registro persistido.');
+  }
+  const latestCalculation = [...calculations].sort((a,b)=>b.versionNumber-a.versionNumber)[0];
+  if (!latestCalculation || latestCalculation.runStatus !== 'pending_review'
+    || latestCalculation.professionalReview?.decision !== 'approved'
+    || latestCalculation.professionalReview.inputFingerprint !== latestCalculation.inputFingerprint
+    || latestCalculation.professionalReview.outputFingerprint !== latestCalculation.outputFingerprint
+    || Boolean(latestCalculation.warnings?.length)) {
+    throw new Error('PDF oficial bloqueado: a memória de cálculo mais recente não possui revisão profissional vigente, fingerprints coincidentes e alertas resolvidos.');
+  }
   const documentId = makeId('report_pdf');
   const fileName = `laudo_${reportId}_v${versionNumber}.pdf`;
   const file = new File([blob], fileName, { type: 'application/pdf' });
