@@ -950,9 +950,8 @@ export async function runProjectNextBatch(params: {
     client.from('agents').select('*').eq('organization_id', params.orgId).limit(100),
   ]);
 
-  const allTasks = (tasksRes.data ?? []).map((r) => rowToCamel<AgentTaskRecord>(r as Record<string, unknown>));
+  const tasks = (tasksRes.data ?? []).map((r) => rowToCamel<AgentTaskRecord>(r as Record<string, unknown>));
   const confirmationTaskId = typeof params.confirmations?.taskId === 'string' ? params.confirmations.taskId : '';
-  const tasks = confirmationTaskId ? allTasks.filter((task) => task.taskId === confirmationTaskId) : allTasks;
   const agentsMap = new Map(
     (agentsRes.data ?? []).map((r) => {
       const a = rowToCamel<AgentRecord>(r as Record<string, unknown>);
@@ -988,7 +987,8 @@ export async function runProjectNextBatch(params: {
     if (t) t.status = 'failed';
   }
 
-  const runnable = findRunnableTasks(tasks, maxConcurrency);
+  const runnable = findRunnableTasks(tasks, maxConcurrency)
+    .filter((task) => !confirmationTaskId || task.taskId === confirmationTaskId);
   if (runnable.length === 0) {
     const projectStatus = await syncProjectLifecycleStatus(params.orgId, params.projectId);
     return { executed: 0, succeeded: 0, waitingApproval: 0, failed: 0, projectStatus };
