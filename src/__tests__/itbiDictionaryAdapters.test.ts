@@ -47,6 +47,8 @@ describe('ITBI dictionary adapters', () => {
     expect(rows[0].declaredPrice).toBe(720000);
     expect(rows[0].taxBaseValue).toBe(760000);
     expect(rows[0].eligibleForComparable).toBe(false);
+    expect(rows[0].sourceRowNumber).toBe(2);
+    expect(rows[0].sourceRowSha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('does not infer price or area when source fields are absent', () => {
