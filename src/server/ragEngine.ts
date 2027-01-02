@@ -6,7 +6,17 @@ import type {
 } from '../types/domain.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearch.ts';
 
-export const DEFAULT_NVIDIA_EMBED_MODEL = 'intfloat/multilingual-e5-small';
+export const DEFAULT_NVIDIA_EMBED_MODEL = 'nvidia/nemotron-3.5-embed-1b';
+export const DEFAULT_NVIDIA_EMBED_DIMENSIONS = 384;
+
+/** The database schema is fixed at 384 dimensions; reject model drift until a versioned migration exists. */
+export function getKnowledgeEmbeddingModel(): string {
+  const configured = process.env.KNOWLEDGE_EMBED_MODEL?.trim();
+  if (configured && configured !== DEFAULT_NVIDIA_EMBED_MODEL) {
+    throw new Error(`KNOWLEDGE_EMBED_MODEL must remain ${DEFAULT_NVIDIA_EMBED_MODEL} while PGVector uses ${DEFAULT_NVIDIA_EMBED_DIMENSIONS} dimensions.`);
+  }
+  return DEFAULT_NVIDIA_EMBED_MODEL;
+}
 export const DEFAULT_NVIDIA_RERANK_MODEL = 'nvidia/nemotron-3.5-rerank-8b';
 export const DEFAULT_NVIDIA_EMBED_URL = 'https://integrate.api.nvidia.com/v1/embeddings';
 export const DEFAULT_NVIDIA_RERANK_URL =
@@ -140,7 +150,7 @@ export function buildRagTextForRecord(rec: RagInputRecord): string {
 }
 
 /**
- * Geração de embeddings do modelo canônico `intfloat/multilingual-e5-small` via NVIDIA NIM; a persistência e a busca vetorial das bibliotecas são realizadas pelo Supabase PGVector.
+ * Geração de embeddings do modelo canônico `nvidia/nemotron-3.5-embed-1b` (384 dimensões) via NVIDIA NIM; a persistência e a busca vetorial são realizadas pelo Supabase PGVector.
  */
 export async function embedTextsWithNvidia(params: {
   texts: string[];
@@ -150,7 +160,7 @@ export async function embedTextsWithNvidia(params: {
   endpointUrl?: string;
   timeoutMs?: number;
 }): Promise<{ model: string; vectors: number[][] }> {
-  const model = params.model || DEFAULT_NVIDIA_EMBED_MODEL;
+  const model = params.model || getKnowledgeEmbeddingModel();
   const url = validateSafeOutboundHttpsUrl(params.endpointUrl || DEFAULT_NVIDIA_EMBED_URL);
   if (!url) throw new Error('Endpoint de embeddings NVIDIA bloqueado por validação SSRF.');
 
@@ -169,6 +179,7 @@ export async function embedTextsWithNvidia(params: {
         model,
         input: params.texts.map((text) => text.slice(0, 2000)),
         ...(model === 'baai/bge-m3' ? {} : { input_type: params.inputType }),
+        ...(model === DEFAULT_NVIDIA_EMBED_MODEL ? { dimensions: DEFAULT_NVIDIA_EMBED_DIMENSIONS } : {}),
         encoding_format: 'float',
         truncate: 'END',
       }),
@@ -243,6 +254,7 @@ export async function embedTextsWithNvidia(params: {
     const dimensions = vectors[0]?.length ?? 0;
     if (
       dimensions === 0 ||
+      (model === DEFAULT_NVIDIA_EMBED_MODEL && dimensions !== DEFAULT_NVIDIA_EMBED_DIMENSIONS) ||
       vectors.some((vector) =>
         vector.length !== dimensions ||
         vector.some((value) => !Number.isFinite(value)),
@@ -257,9 +269,6 @@ export async function embedTextsWithNvidia(params: {
 }
 
 /**
- * Embeddings locais multilíngues via serviço FastEmbed (E5-small, 384 dimensões).
- * O serviço aplica os prefixos query:/passage: exigidos pelo modelo.
- */
 /**
  * Reclassificação cross-encoder via NVIDIA NIM (`nvidia/nemotron-3.5-rerank-8b`).
  */
@@ -407,7 +416,11 @@ export async function retrieveGroundedEvidence(
 
   // Compatibilidade para fluxos não-PGVector; Biblioteca Técnica/Jurídica recebe scores prontos do Supabase.
   const apiKey = options.nvidiaApiKey ?? process.env.NVIDIA_API_KEY?.trim();
-  const embedModelName = options.nvidiaEmbedModel ?? process.env.NVIDIA_EMBED_MODEL?.trim() ?? DEFAULT_NVIDIA_EMBED_MODEL;
+  const canonicalEmbedModel = getKnowledgeEmbeddingModel();
+  const embedModelName = options.nvidiaEmbedModel?.trim() || canonicalEmbedModel;
+  if (embedModelName !== canonicalEmbedModel) {
+    throw new Error(`Modelo de consulta incompatível com o índice PGVector: esperado ${canonicalEmbedModel}.`);
+  }
   const hasPrecomputedVectorScores = eligible.some((rec) => typeof rec.vectorSimilarity === 'number');
   let vectorScores: Array<number | undefined> | null = hasPrecomputedVectorScores
     ? eligible.map((rec) => typeof rec.vectorSimilarity === 'number' ? rec.vectorSimilarity : undefined)
