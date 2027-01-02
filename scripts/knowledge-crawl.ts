@@ -21,7 +21,6 @@ import {
   listKnowledgeSources,
   setSourceLastCollection,
   upsertKnowledgeDocument,
-  updateDocumentProcessing,
 } from '../src/server/knowledgeStore.ts';
 import { crawlSource } from '../src/server/knowledgeCrawler.ts';
 import { indexDocumentFile } from '../src/server/knowledgeIndex.ts';
@@ -52,7 +51,7 @@ async function processDocument(
     return { chunksIndexed: 0, skippedDuplicate: true };
   }
 
-  const { document } = await upsertKnowledgeDocument({
+  await upsertKnowledgeDocument({
     source_id: source.id,
     titulo: file.fileName,
     descricao: `Coletado automaticamente de ${source.nome} (${source.instituicao}).`,
@@ -68,11 +67,6 @@ async function processDocument(
   });
 
   const { chunksIndexed } = await indexDocumentFile(file, source, executionId);
-  await updateDocumentProcessing(document.id, {
-    status_processamento: 'indexado',
-    paginas: 0,
-    indexado_em: new Date().toISOString(),
-  });
   return { chunksIndexed };
 }
 
