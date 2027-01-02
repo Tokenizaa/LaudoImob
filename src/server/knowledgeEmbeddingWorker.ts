@@ -186,7 +186,7 @@ export async function handleKnowledgeEmbeddingWorker(req: Request, res: Response
       status: technicalPending + legalPending === 0 ? 'complete' : 'processing',
       processed,
       remaining: { technical: technicalPending, legal: legalPending, total: technicalPending + legalPending },
-      model: process.env.NVIDIA_EMBED_MODEL?.trim() || DEFAULT_NVIDIA_EMBED_MODEL,
+      model: getKnowledgeEmbeddingModel(),
     });
   } catch (error) {
     failure = error instanceof Error ? error.message : 'Falha desconhecida no worker de embeddings.';
