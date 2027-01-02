@@ -23,7 +23,7 @@ A conclusão não será declarada por compilação isolada. Exige testes automat
 7. Cada campo extraído deve preservar valor original, valor normalizado, fonte/caminho, data, confiança/estado de validação e limitações.
 8. Amostras aprovadas devem apontar para candidato oficial, snapshot/hash e decisão de revisor. Nenhum caminho genérico de importação pode contornar isso.
 9. A pesquisa deve persistir pelo backend e ser idempotente; o navegador não é responsável por concluir a gravação.
-10. A meta configurável de 3–10 representa candidatos válidos para revisão, nunca uma quantidade garantida de amostras aprovadas.
+10. A quantidade-alvo de comparáveis válidos para revisão é definida pelo operador por trabalho; não há teto universal de cinco ou dez. A pesquisa itera até alcançar essa meta ou documentar o esgotamento das fontes permitidas. A meta não garante amostras aprovadas.
 
 ---
 
@@ -114,12 +114,13 @@ A conclusão não será declarada por compilação isolada. Exige testes automat
 - Manter relações de duplicidade e evidências da decisão.
 - Critério: fixtures de cross-post, URL repetida, mesmo endereço com unidades diferentes e anúncio relistado.
 
-### 3.2 Consolidar limites e execução de 3–10 candidatos
-- Persistir meta por trabalho técnico, inteiro entre 3 e 10, default 5.
+### 3.2 Consolidar pesquisa iterativa orientada à meta do operador
+- Persistir a quantidade-alvo definida pelo operador por trabalho técnico; não impor teto universal nem default fixo de cinco/dez.
 - Contabilizar candidatos válidos para revisão, não URLs, datasets, registros agregados ou duplicados.
-- Aplicar limites de páginas, requests, tempo, bytes, concorrência e orçamento por fonte.
-- Encerrar ao atingir meta ou esgotar fontes; nunca relaxar validação para atingir quantidade.
-- Critério: testes de limites, esgotamento, reexecução e meta não atingida.
+- Continuar iterando consultas, páginas e fontes habilitadas; ampliar a abrangência mercadológica de forma justificada e registrada.
+- Encerrar somente ao atingir a meta ou esgotar as fontes/consultas/abrangências permitidas, documentando progresso, limites e motivo da meta não atingida.
+- Aplicar limites de requests, tempo, bytes, concorrência e orçamento por fonte; nunca relaxar validação para atingir quantidade.
+- Critério: testes com meta acima de dez, esgotamento, reexecução, duplicidade e meta não atingida.
 
 ### 3.3 Histórico, snapshots e auditoria por fonte
 - Preservar snapshots append-only, hash, horário de coleta, data de referência, versão do parser, termos/licença, warnings e alterações.
@@ -218,3 +219,39 @@ Não iniciar pesquisa imobiliária real nesta regularização documental. Antes 
 A última CI/deploy historicamente registrada no texto anterior pertence ao SHA `8a03725...`, não aos commits `1a8b3d5`–`36e53c8`. O estado de CI, migrations aplicadas, Vercel e health check para `36e53c8` deve ser consultado e registrado separadamente. Não transportar a evidência verde anterior para um SHA posterior.
 
 Consulte também [Governança](GOVERNANCA.md), [Estado atual auditado](ESTADO_ATUAL_2027-01-01.md) e [ADR-0004](adr/ADR-0004-meta-de-pesquisa-definida-pelo-operador.md).
+
+---
+
+## Aditivo de execução e validação — 2027-01-02
+
+### Implementação consolidada da Etapa 1
+
+A implementação dos cinco itens está presente na branch main e as migrations correspondentes foram aplicadas no Supabase de produção.
+
+| Item | Implementação atual | Homologação |
+|---|---|---|
+| 1.1 | Pipeline nacional anexa snapshot, hash e proveniência ao candidato | Implementação confirmada; contrato integrado coberto pela CI pendente |
+| 1.2 | RPC de persistência executada exclusivamente pelo service role; execução, candidatos e observações gravados em transação; status recuperável do PostgreSQL após cold start | Aplicação e privilégios verificados; teste autenticado ponta a ponta pendente |
+| 1.3 | RPC de incorporação atômica; trigger valida candidato, aprovação, snapshot/hash, campos de origem e relação com o trabalho; gravações diretas foram revogadas | Migrations aplicadas; teste positivo/negativo autenticado pendente |
+| 1.4 | Motor determinístico falha fechado quando amostras ativas não têm candidato, snapshot/hash e tipo de área | Testes de regressão adicionados; CI pendente |
+| 1.5 | Imovelweb permanece fora dos coletores ativos enquanto blocked_without_bypass | Implementação e testes anteriores mantidos |
+
+### Controles verificados no Supabase
+
+- Persistência de pesquisas, candidatos e observações restrita ao RPC server-only.
+- Usuários autenticados não possuem INSERT/UPDATE/DELETE direto nas tabelas de execução/candidatos/observações.
+- Usuários autenticados não possuem INSERT/DELETE direto em market_samples; atualização permitida apenas com trigger de integridade.
+- RPC de revisão e RPC de incorporação exigem permissões organizacionais.
+- O trigger impede alteração dos campos extraídos em relação ao candidato e exige que o trabalho pertença ao imóvel do candidato.
+- O RPC de incorporação grava a decisão e a amostra na mesma transação.
+- Nenhum registro foi criado durante a implementação: property_research_runs, property_research_candidates, property_research_candidate_observations e market_samples continuam com zero linhas.
+
+### Evidência de release desta rodada
+
+- Código em main: commit 435b35b5084d0cfbc3d7a88567702d654dd7e81b.
+- Vercel Production: deployment dpl_FzBw4rbe7CfnBDDTeB35MXSfRcbA, estado READY, mesmo SHA da main.
+- /api/health/ready: HTTP 200.
+- CI para o SHA 435b35b: workflow 53233688361 aguardando execução; workflow anterior permaneceu in_progress sem disponibilizar etapas/logs. Não declarar CI verde até obter conclusão explícita.
+- Testes autenticados com servidor local ainda precisam validar pesquisa → persistência → leitura após cold start → revisão → incorporação → cálculo.
+
+**Estado:** implementação da Etapa 1 concluída; gate de homologação ainda aberto por CI e E2E autenticado. Nenhuma pesquisa imobiliária real foi iniciada. Etapas 2 e 3 continuam pendentes.
