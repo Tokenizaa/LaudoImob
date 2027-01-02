@@ -58,10 +58,20 @@ export interface DownloadedPublicDatasetResource {
 export async function downloadDadosGovResource(params: {
   url: string;
   maxBytes?: number;
+  resourceId?: string;
 }): Promise<DownloadedPublicDatasetResource> {
   const maxBytes = Math.max(1024, Math.min(10 * 1024 * 1024, params.maxBytes ?? 5 * 1024 * 1024));
+  const persistDownloadState = async (patch: Record<string, unknown>) => {
+    if (!params.resourceId || !isSupabaseAdminConfigured()) return;
+    const { error } = await getSupabaseAdminClient().from('market_data_resources')
+      .update(patch).eq('id', params.resourceId);
+    if (error) throw new Error('Não foi possível registrar o estado do recurso: ' + error.message);
+  };
   const safeUrl = await validateSafeOutboundHttpsUrlResolved(params.url);
-  if (!safeUrl) throw new Error('URL do recurso bloqueada pela política HTTPS/DNS.');
+  if (!safeUrl) {
+    await persistDownloadState({ download_status: 'blocked', last_download_error: 'URL bloqueada pela política HTTPS/DNS.' });
+    throw new Error('URL do recurso bloqueada pela política HTTPS/DNS.');
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
@@ -96,17 +106,32 @@ export async function downloadDadosGovResource(params: {
       bytes.set(chunk, offset);
       offset += chunk.byteLength;
     }
+    const downloadedAt = new Date().toISOString();
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    await persistDownloadState({
+      download_status: 'downloaded',
+      content_sha256: sha256,
+      downloaded_at: downloadedAt,
+      last_download_error: null,
+    });
     return {
       url: safeUrl.toString(),
       contentType: response.headers.get('content-type') || 'application/octet-stream',
       byteLength,
-      sha256: createHash('sha256').update(bytes).digest('hex'),
+      sha256,
       bytes,
-      downloadedAt: new Date().toISOString(),
+      downloadedAt,
     };
   } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') throw new Error('Download do recurso excedeu o tempo limite.');
-    throw error;
+    const message = error instanceof Error && error.name === 'AbortError'
+      ? 'Download do recurso excedeu o tempo limite.'
+      : error instanceof Error ? error.message.slice(0, 500) : 'Falha no download do recurso.';
+    try {
+      await persistDownloadState({ download_status: 'failed', last_download_error: message });
+    } catch {
+      // Preserve the original download failure; the caller receives the state-write issue on a retry.
+    }
+    throw new Error(message);
   } finally {
     clearTimeout(timer);
   }
