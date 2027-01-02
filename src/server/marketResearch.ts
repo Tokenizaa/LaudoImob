@@ -204,11 +204,6 @@ export async function executeMarketSearch(
     expansionRounds++;
     appliedSteps.push(currentStep.adjustmentLabel);
 
-    // Cada rodada registra todos os provedores consultados (não apenas providers[0]).
-    // O provedor resumo abaixo é apenas um atalho de metadata; o histórico completo
-    // virá do bloco de coleta após este comentário.
-    lastProvisionalProvider = undefined;
-
     // Aplica os critérios desta etapa especificamente.
     // As mutações são sobre os critérios atuais, mas os índices das stages
     // foram "frozen" no momento do buildRelaxationSteps() acima, então não há
@@ -252,10 +247,6 @@ export async function executeMarketSearch(
           message: `Ampliacao rodada #${expansionRounds}: provedor ${prov.name || prov.providerId}.`,
         });
       }
-      // Resumo do provedor principal para metadado (primeiro da rodada)
-      if (rodadaProvedores.length > 0) {
-        lastProvisionalProvider = { providerId: rodadaProvedores[0].providerId, name: rodadaProvedores[0].name };
-      }
       warnings.push(
         `Rodada de ampliacao #${expansionRounds}: ${rodadaProvedores.length} provedor(es) consultados, ${publicEvidence.listings.length} novo(s) anúncio(s)/transaçãO(ões) coletados.`,
       );
@@ -263,10 +254,6 @@ export async function executeMarketSearch(
       warnings.push(
         `Falha na coleta da rodada #${expansionRounds}: ${err instanceof Error ? err.message.slice(0, 200) : 'erro desconhecido'}`,
       );
-      // Mesmo em falha, tenta registrar um provedor de resumo se houver info
-      if (err instanceof Error && err.message.includes('provedor')) {
-        lastProvisionalProvider = { providerId: 'unknown', name: 'Falha na coleta' };
-      }
     }
 
     // Re-normaliza o conjunto completo após esta rodada, preservando deduplicacao
