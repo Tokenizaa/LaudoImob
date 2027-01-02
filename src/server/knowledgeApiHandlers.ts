@@ -25,7 +25,6 @@ import {
   listProcessingHistory,
   recordProcessingHistory,
   setSourceLastCollection,
-  updateDocumentProcessing,
   updateKnowledgeSource,
   upsertKnowledgeDocument,
   type ListDocumentFilters,
@@ -343,11 +342,6 @@ export async function handleKnowledgeCrawlRun(
         });
 
         const { chunksIndexed } = await indexDocumentFile(file, src, executionId);
-        await updateDocumentProcessing(document.id, {
-          status_processamento: 'indexado',
-          paginas: 0,
-          indexado_em: new Date().toISOString(),
-        });
         return { chunksIndexed };
       },
     );
