@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { runAuthorizedAgentTool } from '../server/agentTools';
 
 describe('desmobilização do motor legado', () => {
-  it('blocks every valuation method until the exclusive deterministic engine is integrated', async () => {
+  it('blocks methods when explicit financial inputs and sources are absent', async () => {
     for (const method of ['involutivo', 'capitalizacao_renda', 'quantificacao_custo', 'comparacao_direta_custo']) {
       const result = await runAuthorizedAgentTool('calculateValuation', { methodologyDecisionVerified: true }, { method });
       expect(result.ok).toBe(false);
-      expect(result.data).toMatchObject({ blocked: true, reason: 'METHOD_ENGINE_NOT_INTEGRATED', requestedMethod: method });
-      expect(result.limitations.join(' ')).toContain('nunca recorrem ao legado');
+      expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_FINANCIAL_INPUT_REQUIRED', requestedMethod: method });
+      expect(result.limitations.join(' ')).toContain('Nenhuma taxa, custo, receita');
     }
   });
 
