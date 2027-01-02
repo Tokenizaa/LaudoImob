@@ -406,27 +406,57 @@ export async function parseAndRecordItbiResource(params: {
   resourceId: string;
   content: string;
 }): Promise<ItbiRecordInterpretation[]> {
-  const records = parseItbiDelimitedResource(params.datasetKey, params.content);
-  if (isSupabaseAdminConfigured()) {
+  if (!isSupabaseAdminConfigured()) throw new Error('Parsing de recursos oficiais exige Supabase server-side configurado.');
+  const db = getSupabaseAdminClient();
+  const { data: resource, error: resourceError } = await db.from('market_data_resources')
+    .select('download_status,content_sha256,format,resource_metadata')
+    .eq('id', params.resourceId)
+    .maybeSingle();
+  if (resourceError || !resource) throw new Error(resourceError?.message || 'Recurso de dados não encontrado no catálogo.');
+  if (resource.download_status !== 'downloaded' || !resource.content_sha256) {
+    throw new Error('O recurso precisa concluir o download e registrar seu SHA-256 antes do parsing.');
+  }
+  if (String(resource.format || '').toLowerCase() !== 'csv') {
+    throw new Error('O adaptador ITBI atual aceita somente recursos CSV.');
+  }
+  const resourceMetadata = resource.resource_metadata && typeof resource.resource_metadata === 'object'
+    ? resource.resource_metadata as Record<string, unknown>
+    : {};
+  if (resourceMetadata.datasetKey !== params.datasetKey || resourceMetadata.kind !== 'data_resource') {
+    throw new Error('O recurso não pertence ao adaptador/dataset ITBI solicitado.');
+  }
+
+  try {
+    const records = parseItbiDelimitedResource(params.datasetKey, params.content);
+    const parsedAt = new Date().toISOString();
     const summary = {
       parser: 'itbi_dictionary_adapter',
       datasetKey: params.datasetKey,
       dictionaryVersion: ITBI_DICTIONARY_ADAPTERS[params.datasetKey].dictionaryVersion,
+      resourceSha256: resource.content_sha256,
       recordCount: records.length,
       eligibleForComparable: records.filter((record) => record.eligibleForComparable).length,
       excludedForComparability: records.filter((record) => !record.eligibleForComparable).length,
       missingDeclaredPrice: records.filter((record) => !record.declaredPrice).length,
       missingTransactionDate: records.filter((record) => !record.transactionDate).length,
-      parsedAt: new Date().toISOString(),
+      parsedAt,
     };
-    const { error } = await getSupabaseAdminClient().from('market_data_resources').update({
+    const { error } = await db.from('market_data_resources').update({
       parse_status: 'parsed',
-      parsed_at: summary.parsedAt,
+      parsed_at: parsedAt,
       parse_summary: summary,
     }).eq('id', params.resourceId);
     if (error) throw new Error('Não foi possível registrar o parsing do recurso ITBI: ' + error.message);
+    return records;
+  } catch (error) {
+    const message = error instanceof Error ? error.message.slice(0, 500) : 'Falha no parsing ITBI.';
+    await db.from('market_data_resources').update({
+      parse_status: 'failed',
+      parsed_at: new Date().toISOString(),
+      parse_summary: { datasetKey: params.datasetKey, error: message },
+    }).eq('id', params.resourceId);
+    throw error;
   }
-  return records;
 }
 
 export function getItbiDictionaryAdapter(datasetKey: ItbiDatasetKey): ItbiDictionaryAdapter {
