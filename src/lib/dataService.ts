@@ -52,7 +52,7 @@ import type {
 } from '../types/domain.ts';
 import { camelToRow, rowToCamel, timestampToMillis } from './dbMappers.ts';
 import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from './demoPropertyClient.ts';
-import { computeSha256Hex, removeOriginalFile, uploadOriginalFile, resolveBucketForKind, sanitizeFileName } from './fileStorage.ts';
+import { computeSha256Hex, removeOriginalFile, uploadOriginalFile, resolveBucketForKind, sanitizeFileName, validateFileForBucket } from './fileStorage.ts';
 import { evaluateMemberChange } from './governance.ts';
 import { hasPermission } from './rbac.ts';
 import {
@@ -1784,16 +1784,18 @@ export async function storeIssuedReportPdf(
   const fileName = `laudo_${reportId}_v${versionNumber}.pdf`;
   const safeName = sanitizeFileName(fileName);
   const storageBucket = resolveBucketForKind('reports');
+  const file = new File([blob], fileName, { type: 'application/pdf' });
+  const { mimeType } = validateFileForBucket(file, storageBucket);
   const storagePath = `organizations/${orgId}/properties/${propertyId || 'jobs'}/reports/${reportId}_v${versionNumber}_${safeName}`;
-  const sha256 = await computeSha256Hex(blob);
+  const sha256 = await computeSha256Hex(file);
   if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('SHA-256 inválido para o PDF oficial.');
-  const { error: uploadError } = await client.storage.from(storageBucket).upload(storagePath, blob, {
-    contentType: 'application/pdf', upsert: false,
+  const { error: uploadError } = await client.storage.from(storageBucket).upload(storagePath, file, {
+    contentType: mimeType, upsert: false,
   });
   if (uploadError) throw new Error(`Não foi possível enviar o PDF oficial ao Supabase Storage: ${uploadError.message}`);
   const stored = {
     storageBackend: 'supabase_storage' as const, storageBucket, storagePath,
-    originalFileName: fileName, mimeType: 'application/pdf', fileSizeBytes: blob.size, sha256,
+    originalFileName: fileName, mimeType, fileSizeBytes: file.size, sha256,
   };
   try {
     const inputSnapshot = {
