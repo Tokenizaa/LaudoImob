@@ -10,7 +10,7 @@ import {
   fingerprintCalculationInput,
   fingerprintCalculationOutput,
   type CalculationStep,
-} from './calculationCore';
+} from './calculationCore.js';
 
 export interface EvolutiveCostComponentInput {
   id: string;
