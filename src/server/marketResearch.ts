@@ -26,9 +26,6 @@ async function queryCkanCatalogDiscovery(
 ): Promise<{ status: MarketProviderExecutionResult['status']; count: number; message: string; warnings: string[] }> {
   const result = await discoverDadosGovDatasets([
     'ITBI',
-    'IPTU',
-    'valor venal',
-    'transmissão de bens imóveis',
     criteria.city,
   ]);
   const dictionaryCatalog = await persistKnownItbiDictionaries();
