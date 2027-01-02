@@ -183,7 +183,7 @@ function normalizeRestDataset(item: DadosGovDatasetListItem, detail?: DadosGovDa
     title,
     publisher,
     description,
-    landingUrl: `https://dados.gov.br/dados/api/publico/conjuntos-dados/${encodeURIComponent(id)}`,
+    landingUrl: `https://dados.gov.br/dados/conjuntos-dados/${encodeURIComponent(id)}`,
     licenseLabel: text(detail?.licenca, 240),
     temporalCoverageStart: dateOnly(detail?.coberturaTemporalInicio),
     temporalCoverageEnd: dateOnly(detail?.coberturaTemporalFim),
@@ -191,7 +191,7 @@ function normalizeRestDataset(item: DadosGovDatasetListItem, detail?: DadosGovDa
     dataNature: classifyDatasetNature(title, description, tags),
     topicTags: tags,
     sourceUpdatedAt: dateOnly(item.ultimaAlteracaoMetadados || item.ultimaAtualizacaoDados),
-    metadata: { listItem: item, detail: detail || null },
+    metadata: { apiDetailUrl: `https://dados.gov.br/dados/api/publico/conjuntos-dados/${encodeURIComponent(id)}`, listItem: item, detail: detail || null },
     resources,
   };
 }
@@ -269,7 +269,7 @@ function normalizeCkanDataset(raw: Record<string, unknown>, detail?: Record<stri
     title,
     publisher,
     description,
-    landingUrl: text(source.url, 1800) || `https://dados.gov.br/api/3/action/package_show?id=${encodeURIComponent(id)}`,
+    landingUrl: text(source.url, 1800) || `https://dados.gov.br/dataset/${encodeURIComponent(id)}`,
     licenseLabel: text(source.license_title, 240),
     licenseUrl: text(source.license_url, 1800),
     temporalCoverageStart: dateOnly(asRecord(source.extras).temporal_coverage_start),
@@ -278,7 +278,7 @@ function normalizeCkanDataset(raw: Record<string, unknown>, detail?: Record<stri
     dataNature: classifyDatasetNature(title, description, tags),
     topicTags: tags,
     sourceUpdatedAt: dateOnly(source.metadata_modified || source.revision_timestamp),
-    metadata: { searchResult: raw, detail: detail || null },
+    metadata: { apiDetailUrl: `https://dados.gov.br/api/3/action/package_show?id=${encodeURIComponent(id)}`, searchResult: raw, detail: detail || null },
     resources,
   };
 }
