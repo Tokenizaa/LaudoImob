@@ -198,8 +198,16 @@ async function ckanRequest<T>(action: string, params: Record<string, string>): P
 }
 
 async function searchCkan(query: string): Promise<Record<string, unknown>[]> {
-  const result = await ckanRequest<Record<string, unknown>>('package_search', { q: query, rows: String(MAX_CKAN_ROWS), start: '0' });
-  return asArray(result.results).map(asRecord);
+  const first = await ckanRequest<Record<string, unknown>>('package_search', { q: query, rows: String(MAX_CKAN_ROWS), start: '0' });
+  const firstRows = asArray(first.results).map(asRecord);
+  const total = typeof first.count === 'number' ? first.count : firstRows.length;
+  if (firstRows.length < MAX_CKAN_ROWS || total <= firstRows.length) return firstRows;
+  const second = await ckanRequest<Record<string, unknown>>('package_search', {
+    q: query,
+    rows: String(MAX_CKAN_ROWS),
+    start: String(MAX_CKAN_ROWS),
+  });
+  return [...firstRows, ...asArray(second.results).map(asRecord)];
 }
 
 async function showCkan(id: string): Promise<Record<string, unknown>> {
@@ -260,7 +268,11 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
   const providers: DadosGovCatalogSearchResult['providers'] = [];
   const warnings: string[] = [];
 
-  const restResults = await Promise.allSettled(queries.map((query) => listDadosGovDatasets({ query, page: 1, openDataOnly: true })));
+  const restResults = await Promise.allSettled(queries.map(async (query) => {
+    const first = await listDadosGovDatasets({ query, page: 1, openDataOnly: true });
+    const second = await listDadosGovDatasets({ query, page: 2, openDataOnly: true });
+    return [...first, ...second];
+  }));
   const restItems = new Map<string, DadosGovDatasetListItem>();
   restResults.forEach((result) => {
     if (result.status === 'fulfilled') result.value.forEach((item) => {
