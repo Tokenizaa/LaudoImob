@@ -37,10 +37,11 @@ describe('desmobilização do motor legado', () => {
       for (const entry of readdirSync(directory, { withFileTypes: true })) {
         const fullPath = join(directory, entry.name);
         if (entry.isDirectory()) walk(fullPath);
-        else if (/\\.(ts|tsx)$/.test(entry.name) && !fullPath.endsWith('legacyEngineDecommission.test.ts')) files.push(fullPath);
+        else if (/\.(ts|tsx)$/.test(entry.name) && !fullPath.endsWith('legacyEngineDecommission.test.ts')) files.push(fullPath);
       }
     };
     walk(sourceRoot);
+    expect(files.length).toBeGreaterThan(0);
     const violations = files.flatMap((file) => {
       const content = readFileSync(file, 'utf8');
       return forbidden.filter((symbol) => content.includes(symbol)).map((symbol) => `${relative(sourceRoot, file)}: ${symbol}`);
