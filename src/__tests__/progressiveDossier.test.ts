@@ -142,6 +142,7 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
       factorOffer: 1,
       totalPrice: 500000,
       area: 100,
+      areaType: 'privativa',
       createdBy: 'u1',
     };
     const duplicated = validateReportReadinessForEmission({
@@ -161,6 +162,12 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
         { ...realSample, id: 'r3', externalId: 'tx-3', providerId: 'fonte-a', totalPrice: 520000 },
       ],
       hasSavedCalculation: true,
+      calculations: [{
+        id: 'calc-reviewed', method: 'comparativo_direto', versionNumber: 1,
+        parameters: { subjectArea: 100, subjectAreaType: 'privativa' },
+        runStatus: 'pending_review',
+        professionalReview: { decision: 'approved', inputFingerprint: `sha256:${'a'.repeat(64)}`, outputFingerprint: `sha256:${'b'.repeat(64)}` },
+      }],
       valuationMethod: 'comparativo_direto',
       referenceDate: '2026-12-27', clientName: 'Cliente A', objective: 'Estimar o valor de mercado', purpose: 'Garantia bancária', responsibleName: 'Engenheiro Responsável', responsibleCouncil: 'CREA 12345', artRrtNumber: 'ART-12345',
     });
@@ -302,6 +309,12 @@ describe('progressive onboarding & adaptive dossier intelligence', () => {
         { id: 's2', title: 'Conclusão', content: 'O resultado decorre do método comparativo e das amostras registradas na memória de cálculo.' },
       ],
       templateSections,
+      calculations: [{
+        id: 'calc-reviewed', method: 'comparativo_direto', versionNumber: 1,
+        parameters: { subjectArea: 100, subjectAreaType: 'privativa' },
+        runStatus: 'pending_review',
+        professionalReview: { decision: 'approved', inputFingerprint: `sha256:${'a'.repeat(64)}`, outputFingerprint: `sha256:${'b'.repeat(64)}` },
+      }],
       referenceDate: '2026-12-27', clientName: 'Cliente A', objective: 'Estimar o valor de mercado', purpose: 'Garantia bancária', responsibleName: 'Engenheiro Responsável', responsibleCouncil: 'CREA 12345', artRrtNumber: 'ART-12345',
     });
     expect(authored.ready).toBe(true);
