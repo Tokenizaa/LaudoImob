@@ -203,6 +203,7 @@ export interface KnowledgeChunkCreateInput {
   conteudo_estruturado?: Record<string, unknown>;
   metadados?: Record<string, unknown>;
   embedding?: number[] | null;
+  embedding_vector?: string | null;
   embedding_model?: string | null;
 }
 
