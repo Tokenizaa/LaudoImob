@@ -770,7 +770,7 @@ export async function runAuthorizedAgentTool(
           loadFileBlob: (params) => loadOriginalFileBlob(params as Parameters<typeof loadOriginalFileBlob>[0], ctx.executionContext?.client),
         });
         const pdfBlob = pdf.output('blob') as Blob;
-        const latestCalculation = calcs[calcs.length - 1];
+        const latestCalculation = [...calcs].sort((left, right) => right.versionNumber - left.versionNumber)[0];
         documentId = await storeIssuedReportPdf(ctx.organizationId, ctx.job.id, ctx.property.id, ctx.report.id, versionNumber, pdfBlob,
           { issuedBy: 'responsible_professional_confirmation', professionalReason: reason, calculationId: latestCalculation?.id, inputFingerprint: latestCalculation?.inputFingerprint, outputFingerprint: latestCalculation?.outputFingerprint },
           ctx.executionContext);
