@@ -155,10 +155,20 @@ A conclusão não será declarada por compilação isolada. Exige testes automat
 
 | Etapa | Estado |
 |---|---|
-| 1 — Integridade e barreiras | Em execução — Imovelweb bloqueado no coletor; demais itens pendentes |
+| 1 — Integridade e barreiras | Em execução — 1.1 já presente no endpoint; 1.5 corrigido e implantado; persistência server-side e gates de amostra/cálculo pendentes |
 | 2 — Fontes e interpretação | Não iniciada |
 | 3 — Qualidade e produção | Não iniciada |
 
 **Auditoria prévia (revalidada no HEAD `9bd51db`):** o endpoint principal já chama `executeNationalMarketSearch()`, que anexa `sourceSnapshot` e `snapshotSha256` à resposta. Isso corrige a ausência de snapshot no retorno, mas não comprova persistência no servidor. O endpoint ainda mantém estado em memória e não grava a execução/candidatos/observações no banco. Permanecem as lacunas de aprovação obrigatória antes de `market_samples` e de validação de procedência no motor. O catálogo declarava Imovelweb como bloqueado, mas o coletor ainda o incluía. Essa última divergência foi corrigida nesta rodada: Imovelweb saiu da lista de coletores ativos, o catálogo passou a `configured: false` e o teste de regressão foi atualizado. O banco consultado estava sem execuções/candidatos/amostras nas tabelas verificadas.
+
+## Diário de execução — 2027-01-01
+
+- Revalidação do endpoint: `server.ts` já importa `executeNationalMarketSearch()` como pipeline oficial; `src/server/nationalMarketResearch.ts` anexa `sourceSnapshot` e `snapshotSha256` aos candidatos retornados. Isso confirma o snapshot no payload, mas ainda não resolve a persistência server-side.
+- Correção executada: `src/server/portalCollectors.ts` mantém o parser legado do Imovelweb para fixtures, mas o exclui de `ACTIVE_PROVIDERS`; portanto não é consultado em runtime enquanto permanecer `blocked_without_bypass`.
+- Catálogo corrigido: Imovelweb agora retorna `configured: false`, preservando `accessStatus: blocked_without_bypass`.
+- Testes de regressão atualizados: a coleta pública deve retornar somente Chaves na Mão e QuintoAndar; a busca por transações não deve incluir Imovelweb.
+- CI final: workflow `53229520899` aprovado — TypeScript, 46 arquivos de teste, 415 testes e build de produção.
+- Deploy Vercel: `READY`, target `production`, branch `main`, commit `8a0372510423c69ff8026f1031210debbd871835`.
+- Commits da correção: `62c5718`, `98aeed7`, `9bd51db`, `dadd785`, `8a03725` (todos em `main`).
 
 **Proibição durante a execução:** não iniciar pesquisas reais, não chamar coletores externos para obter anúncios, não gravar amostras de teste em `market_samples` e não declarar produção homologada antes do gate final.
