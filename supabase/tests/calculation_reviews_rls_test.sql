@@ -1,6 +1,6 @@
 begin;
 
-select plan(10);
+select plan(13);
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'public.calculation_reviews'::regclass),
@@ -52,6 +52,32 @@ select ok(
       and not tgisinternal
   ),
   'review ledger rejects update and delete mutations'
+);
+
+select ok(
+  exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.report_versions'::regclass
+      and tgname = 'trg_require_current_calculation_snapshot_before_issue'
+      and not tgisinternal
+  ),
+  'issued report versions are guarded by the current calculation review'
+);
+select ok(
+  exists (
+    select 1 from pg_trigger
+    where tgrelid = 'public.reports'::regclass
+      and tgname = 'trg_require_current_calculation_snapshot_before_issue'
+      and not tgisinternal
+  ),
+  'report status cannot bypass the calculation review gate'
+);
+select ok(
+  position('quantificacao_custo' in (
+    select pg_get_constraintdef(oid) from pg_constraint
+    where conrelid = 'public.jobs'::regclass and conname = 'jobs_valuation_method_check'
+  )) > 0,
+  'job method constraint includes the active cost methods'
 );
 
 select * from finish();
