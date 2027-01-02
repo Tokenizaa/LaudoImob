@@ -223,7 +223,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
   it('blocks professional eligibility without loaded primary norms', () => {
     const result = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence);
     expect(result.pendingEvidence).toEqual([]);
-    expect(result.decisionStatus).toBe('eligible_with_conditions');
+    expect(result.decisionStatus).toBe('insufficient_evidence');
     expect(result.reasons.some((reason) => reason.includes('Fonte normativa técnica primária pendente'))).toBe(true);
   });
 
