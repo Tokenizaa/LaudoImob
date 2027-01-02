@@ -44,10 +44,10 @@ describe('desmobilização do motor legado', () => {
   });
 
 
-  it('never issues a report without explicit human authorization and complete persisted context', async () => {
+  it('does not trust model-supplied authorization flags for report issuance', async () => {
     const result = await runAuthorizedAgentTool('issueReportVersion', {}, {
       nextStatus: 'emitido', reason: 'Autorização de emissão pelo responsável técnico.',
-      professionalConfirmation: false,
+      professionalConfirmation: true,
     });
     expect(result.ok).toBe(false);
     expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_REPORT_ISSUANCE_CONFIRMATION_REQUIRED' });
