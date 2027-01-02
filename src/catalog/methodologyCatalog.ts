@@ -320,6 +320,7 @@ export interface CatalogSourceReference {
   scope: string;
   effectiveFrom?: string;
   effectiveTo?: string;
+  publishedAt?: string;
   verificationStatus: SourceVerificationStatus;
   licenseStatus: SourceLicenseStatus;
   documentId?: string;
@@ -452,7 +453,7 @@ export function validateCriterionForApproval(criterion: ApplicabilityCriterion):
     if (criterion.kind === 'legal_regulatory') {
       if (source.authority !== 'primary_legal') reasons.push(`Fonte ${source.sourceId}: critério jurídico-regulatório exige fonte jurídica primária.`);
       if (!source.clauseOrItem?.trim()) reasons.push(`Fonte ${source.sourceId}: artigo, dispositivo ou item jurídico não identificado.`);
-      if (!source.effectiveFrom?.trim()) reasons.push(`Fonte ${source.sourceId}: início de vigência ou publicação não identificado.`);
+      if (!source.effectiveFrom?.trim() && !source.publishedAt?.trim()) reasons.push(`Fonte ${source.sourceId}: início de vigência ou data de publicação não identificados.`);
       if (!source.verifiedAt?.trim()) reasons.push(`Fonte ${source.sourceId}: data da verificação jurídica ausente.`);
     }
   }
@@ -538,12 +539,13 @@ function hasText(value: unknown): boolean {
 }
 
 function isSourceEffectiveOnDate(source: CatalogSourceReference, referenceDate?: string | null): boolean {
-  if (!source.effectiveFrom && !source.effectiveTo) return true;
+  const startsAt = source.effectiveFrom ?? source.publishedAt;
+  if (!startsAt && !source.effectiveTo) return true;
   if (!referenceDate) return false;
   const referenceTimestamp = Date.parse(referenceDate);
-  const effectiveFrom = source.effectiveFrom ? Date.parse(source.effectiveFrom) : Number.NEGATIVE_INFINITY;
+  const effectiveFrom = startsAt ? Date.parse(startsAt) : Number.NEGATIVE_INFINITY;
   const effectiveTo = source.effectiveTo ? Date.parse(source.effectiveTo) : Number.POSITIVE_INFINITY;
-  const validFrom = !source.effectiveFrom || Number.isFinite(effectiveFrom);
+  const validFrom = !startsAt || Number.isFinite(effectiveFrom);
   const validTo = !source.effectiveTo || Number.isFinite(effectiveTo);
   return Number.isFinite(referenceTimestamp) && validFrom && validTo
     && effectiveFrom <= referenceTimestamp && effectiveTo >= referenceTimestamp;

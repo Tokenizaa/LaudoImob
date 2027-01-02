@@ -238,7 +238,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
         publisher: 'Diário Oficial de teste',
         authority: 'primary_legal',
         clauseOrItem: 'art. 1º',
-        effectiveFrom: '2026-01-01',
+        publishedAt: '2026-01-01',
         scope: 'escopo jurídico sintético',
         documentId: 'legal-document-test',
         excerptId: 'legal-excerpt-test',
@@ -261,7 +261,7 @@ describe('methodology catalog — subphases 2.1 to 2.4', () => {
     const outOfDateLegal = evaluateMethodologyCandidate('comparativo_direto', completeContext, completeEvidence, [{
       ...legalCriterion,
       criterionId: 'future-legal-criterion',
-      sources: [{ ...legalCriterion.sources[0], effectiveFrom: '2027-01-01' }],
+      sources: [{ ...legalCriterion.sources[0], publishedAt: '2027-01-01' }],
     }]);
     expect(outOfDateLegal.criteriaEvaluations[0].status).toBe('pending_source');
     expect(outOfDateLegal.sourceComposition).toBe('none');
