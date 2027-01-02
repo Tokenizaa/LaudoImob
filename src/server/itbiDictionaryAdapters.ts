@@ -380,6 +380,34 @@ export async function persistKnownItbiDictionaries(): Promise<{
   }
 }
 
+export async function parseAndRecordItbiResource(params: {
+  datasetKey: ItbiDatasetKey;
+  resourceId: string;
+  content: string;
+}): Promise<ItbiRecordInterpretation[]> {
+  const records = parseItbiDelimitedResource(params.datasetKey, params.content);
+  if (isSupabaseAdminConfigured()) {
+    const summary = {
+      parser: 'itbi_dictionary_adapter',
+      datasetKey: params.datasetKey,
+      dictionaryVersion: ITBI_DICTIONARY_ADAPTERS[params.datasetKey].dictionaryVersion,
+      recordCount: records.length,
+      eligibleForComparable: records.filter((record) => record.eligibleForComparable).length,
+      excludedForComparability: records.filter((record) => !record.eligibleForComparable).length,
+      missingDeclaredPrice: records.filter((record) => !record.declaredPrice).length,
+      missingTransactionDate: records.filter((record) => !record.transactionDate).length,
+      parsedAt: new Date().toISOString(),
+    };
+    const { error } = await getSupabaseAdminClient().from('market_data_resources').update({
+      parse_status: 'parsed',
+      parsed_at: summary.parsedAt,
+      parse_summary: summary,
+    }).eq('id', params.resourceId);
+    if (error) throw new Error('Não foi possível registrar o parsing do recurso ITBI: ' + error.message);
+  }
+  return records;
+}
+
 export function getItbiDictionaryAdapter(datasetKey: ItbiDatasetKey): ItbiDictionaryAdapter {
   return ITBI_DICTIONARY_ADAPTERS[datasetKey];
 }
