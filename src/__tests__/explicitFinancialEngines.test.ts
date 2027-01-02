@@ -65,7 +65,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
 
   it('bloqueia ausência de fonte, custo negativo e menos de três referências',()=>{
     expect(()=>runDirectIncomeCapitalizationEngine({netOperatingIncome:source(100,''),capitalizationRate:source(0.1,'rate'),incomePeriod:'year'})).toThrow(/fonte/i);
-    expect(()=>runCostQuantificationEngine({components:[{id:'x',description:'X',quantity:1,unit:'m2',unitCost:source(100,'c')}],indirectCosts:source(-1,'i'),bdiFactor:source(1,'b')})).toThrow(/não negativo/i);
-    expect(()=>runDirectCostComparisonEngine({references:[],quantity:1,centralTendency:'median'})).toThrow(/três referências/i);
+    expect(()=>runCostQuantificationEngine({components:[{id:'x',description:'X',quantity:1,quantitySourceRef:'q',unit:'m2',unitCost:source(100,'c')}],indirectCosts:source(-1,'i'),bdiFactor:source(1,'b')})).toThrow(/não negativo/i);
+    expect(()=>runDirectCostComparisonEngine({references:[],quantity:1,quantityUnit:'m2',quantitySourceRef:'q',centralTendency:'median'})).toThrow(/três referências/i);
   });
 });
