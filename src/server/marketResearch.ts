@@ -263,7 +263,7 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       kind: 'portais_imobiliarios',
       dataNature: 'anuncio',
       transactionType: 'oferta',
-      configured: true,
+      configured: false,
       coverageNote: 'A listagem pública pode ser descoberta, mas a coleta de páginas individuais deve permanecer bloqueada quando exigir mecanismo anti-bot.',
       accessStatus: 'blocked_without_bypass',
       reuseStatus: 'source_terms_review',
