@@ -266,10 +266,10 @@ export async function indexDocumentFile(
       document_id: documentId,
       operacao: 'embedding',
       resultado: 'aviso',
-      erro: 'NVIDIA_API_KEY não configurada; documento ficará disponível apenas para busca lexical até a geração dos vetores.',
+      erro: 'KNOWLEDGE_ENABLE_EMBEDDINGS está desativado ou NVIDIA_API_KEY não configurada; documento ficará disponível apenas para busca lexical até a geração dos vetores.',
       tentativas: 0,
       tempo_processamento_ms: Date.now() - t0,
-      metadados: { chunks: chunks.length, motivo: 'chave_nvidia_ausente' },
+      metadados: { chunks: chunks.length, motivo: 'embedding_desativado_ou_chave_ausente' },
     });
   }
 
