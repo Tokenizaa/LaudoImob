@@ -183,3 +183,14 @@ A extensão PGVector 0.8.2, colunas tipadas, índices HNSW e RPCs técnicas/jur�
 O cron laudoimob-global-knowledge-embeddings está ativo a cada minuto e os três segredos necessários existem no Vault. Os registros recentes de net._http_response mostram, porém, HTTP 404 API_ROUTE_NOT_FOUND com bootstrap: minimal_fallback em todas as chamadas. O deployment READY publicado continua no SHA 905b36200c6c25ea064eccbde5b46568a8d35e8e, enquanto a main está no SHA 831d94d7b7e9c17f85087fd8e6dc671b689c7383. A CI deste último SHA concluiu com sucesso (TypeScript, testes unitários e build de produção). O check Vercel segue em falha por build-rate-limit, sem deployment correspondente ao SHA atual.
 
 **Conclusão:** as pendências de código e consistência documental encontradas nesta revisão foram corrigidas e passaram pela CI. O Módulo 1 ainda não pode receber aceite de produção: falta publicar o bootstrap corrigido, comprovar a primeira execução do worker, processar os 14.292 fragmentos elegíveis e testar buscas semânticas reais técnica e jurídica. Os 1.295 fragmentos em revisão e 6 duplicados devem permanecer fora da fila de embeddings até regularização individual.
+---
+
+## Correção do provedor de embeddings — 2027-01-02
+
+O primeiro disparo do worker após o deployment 73b59cc deixou de cair no fallback de bootstrap e passou a executar o handler, mas retornou HTTP 500. O estado interno registrou HTTP 404 da chamada NVIDIA. A investigação da documentação oficial confirmou que intfloat/multilingual-e5-small não é um modelo servido pelo endpoint NVIDIA NIM; o 404 era causado pelo identificador desconhecido, não por PGVector ou pelo worker.
+
+O código da main foi atualizado para nvidia/nemotron-3.5-embed-1b. O endpoint oficial aceita dimensions=384 (dimensão solicitada explicitamente, com normalização da saída reduzida), mantém suporte a passage/query e lista português entre os idiomas de avaliação. A coluna vector(384), os índices HNSW e as RPCs permanecem compatíveis, sem alteração destrutiva no banco.
+
+Para evitar que a variável antiga NVIDIA_EMBED_MODEL, ainda presente no ambiente de produção e não editável pela integração Vercel nesta sessão (HTTP 403), volte a selecionar o modelo inválido, os fluxos passaram a usar KNOWLEDGE_EMBED_MODEL e o fallback canônico em código. A variável antiga deixou de ser lida. O arquivo .env.example foi atualizado.
+
+**Estado:** modelo corrigido no código, ainda aguardando deployment. O último deployment READY observado é 73b59cc; a main avançou depois dele. Os registros do worker mostram que o endpoint já alcança o handler, mas nenhum embedding foi persistido. A CI da revisão anterior passou; a nova CI após a troca do modelo precisa ser confirmada. O backfill dos 14.292 fragmentos elegíveis e as buscas semânticas reais continuam pendentes.
