@@ -58,11 +58,11 @@ create or replace function public.reject_calculation_review_mutation()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $review$
 begin
   raise exception 'Professional calculation reviews are append-only.';
 end;
-$$;
+$review$;
 
 drop trigger if exists trg_calculation_reviews_append_only on public.calculation_reviews;
 create trigger trg_calculation_reviews_append_only
@@ -210,7 +210,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $responsible$
 declare
   v_job public.jobs;
   v_professional public.professionals;
@@ -234,7 +234,7 @@ begin
   end if;
   return new;
 end;
-$;
+$responsible$;
 
 revoke all on function public.require_linked_responsible_professional_before_issue() from public, anon, authenticated;
 
