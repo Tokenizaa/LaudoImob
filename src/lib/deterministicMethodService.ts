@@ -302,7 +302,7 @@ function collectFinancialSources(value: unknown, path = 'premissa', output: Calc
 }
 
 export async function executeExplicitFinancialMethod(input: {
-  organizationId:string; jobId:string; referenceDate:string; methodologyDecisionId?:string;
+  organizationId:string; jobId:string; referenceDate:string; methodologyDecisionId?:string; area?:number; quantity?:number;
 } & ExplicitFinancialMethodInput) {
   const client=getSupabaseClient();
   const {data:auth,error:authError}=await client.auth.getUser();
@@ -331,6 +331,7 @@ export async function executeExplicitFinancialMethod(input: {
   else if(input.method==='quantificacao_custo'){result=runCostQuantificationEngine(input.input);technique='quantificacao_composicoes';}
   else if(input.method==='comparacao_direta_custo'){result=runDirectCostComparisonEngine(input.input);technique='comparacao_referencias_custo';}
   else throw new Error('Método ou tratamento explícito não suportado.');
+  if(result.status!=='calculated'||result.estimate===null)throw new Error('Motor financeiro não produziu resultado calculado válido.');
   const refs=new Map<string,CalculationInputReference>();
   const add=(ref:CalculationInputReference)=>{
     const old=refs.get(ref.id);if(old&&old.sourceLabel!==ref.sourceLabel)throw new Error(`Referência de fonte ambígua: ${ref.id}`);
@@ -359,7 +360,7 @@ export async function executeExplicitFinancialMethod(input: {
     estimatedValue:result.estimate,estimatedUnitValue:unitValue,
     parameters:{technique,area:input.area??null,quantity:'quantity' in input?input.quantity??null:null},
     results:result as unknown as Record<string,unknown>,warnings:result.warnings,runStatus:'pending_review',
-    referenceDate:input.referenceDate,engineId:result.engineVersion,engineVersion:result.engineVersion,
+    referenceDate:input.referenceDate,engineId:'explicit-financial-engine',engineVersion:result.engineVersion,
     modelId:technique,modelVersion:result.engineVersion,methodologyCatalogVersion:decision.catalog_version,
   };
   const persisted=await saveDeterministicCalculation(input.organizationId,input.jobId,calculation,snapshot,steps,decisionId);

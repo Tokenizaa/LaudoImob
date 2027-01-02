@@ -31,7 +31,7 @@ describe('motores financeiros determinísticos explícitos',()=>{
 
   it('desconta fluxos e valor terminal sem taxa padrão',()=>{
     const result=runDiscountedIncomeCashFlowEngine({
-      cashFlows:[{id:'y1',period:1,netOperatingIncome:source(100,'flow-1)}],
+      cashFlows:[{id:'y1',period:1,netOperatingIncome:source(100,'flow-1')}],
       discountRate:source(0.1,'discount','ratio'),
       terminalValue:source(121,'terminal'),
       periodUnit:'year',

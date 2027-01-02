@@ -1073,6 +1073,8 @@ export const METHOD_LABELS: Record<ValuationMethod, string> = {
   evolutivo: 'Método Evolutivo',
   involutivo: 'Método Involutivo',
   capitalizacao_renda: 'Capitalização da Renda',
+  comparacao_direta_custo: 'Comparação Direta de Custo',
+  quantificacao_custo: 'Quantificação de Custo',
 };
 
 export const DOCUMENT_CATEGORY_LABELS: Record<PropertyDocumentCategory, string> = {
