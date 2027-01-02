@@ -60,7 +60,7 @@ export async function downloadDadosGovResource(params: {
   maxBytes?: number;
   resourceId?: string;
 }): Promise<DownloadedPublicDatasetResource> {
-  const maxBytes = Math.max(1024, Math.min(10 * 1024 * 1024, params.maxBytes ?? 5 * 1024 * 1024));
+  const maxBytes = Math.max(1024, Math.min(50 * 1024 * 1024, params.maxBytes ?? 25 * 1024 * 1024));
   const persistDownloadState = async (patch: Record<string, unknown>) => {
     if (!params.resourceId || !isSupabaseAdminConfigured()) return;
     const { error } = await getSupabaseAdminClient().from('market_data_resources')
@@ -73,7 +73,7 @@ export async function downloadDadosGovResource(params: {
     throw new Error('URL do recurso bloqueada pela política HTTPS/DNS.');
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15_000);
+  const timer = setTimeout(() => controller.abort(), 30_000);
   try {
     const response = await fetch(safeUrl.toString(), {
       headers: { Accept: '*/*', 'User-Agent': USER_AGENT },
