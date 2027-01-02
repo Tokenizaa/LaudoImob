@@ -513,7 +513,8 @@ export async function runAuthorizedAgentTool(
           ? args.subjectPredictors as Record<string, number> : {};
         const sampleIds = Array.isArray(args.sampleIds) ? args.sampleIds.filter((id): id is string => typeof id === 'string') : [];
         if (!organizationId || !jobId || !observations.length || !sampleIds.length
-          || !ctx.explicitRegressionSpecConfirmed || typeof args.subjectArea !== 'number' || typeof args.subjectAreaType !== 'string') {
+          || !ctx.explicitRegressionSpecConfirmed || typeof args.subjectArea !== 'number' || typeof args.subjectAreaType !== 'string'
+          || ![0.8, 0.9, 0.95].includes(Number(args.confidenceLevel))) {
           return {
             toolId, ok: false,
             summary: 'Regressão não executada: exige amostras e variáveis explícitas, área adotada e confirmação profissional da especificação do modelo.',
@@ -529,7 +530,7 @@ export async function runAuthorizedAgentTool(
           observations: observations as Array<{ sampleId: string; predictors: Record<string, number> }>,
           subjectPredictors, subjectArea: args.subjectArea,
           subjectAreaType: args.subjectAreaType as 'privativa' | 'util' | 'construida' | 'terreno',
-          confidenceLevel: args.confidenceLevel === 0.9 || args.confidenceLevel === 0.95 ? args.confidenceLevel : 0.8,
+          confidenceLevel: args.confidenceLevel as 0.8 | 0.9 | 0.95,
           referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
           professionalConfirmation: true, predictorsRationale: ctx.explicitCalculationReason!,
           methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,

@@ -336,7 +336,7 @@ export async function executeExplicitFinancialMethod(input: {
   const actorId=executionContext?.userId ?? await authenticatedUserId(client);
   if(input.professionalConfirmation!==true||input.premisesRationale.trim().length<20)throw new Error('Confirmação profissional expressa e justificativa das premissas são obrigatórias.');
   const decisionId=await requireLatestConfirmedMethodologyDecisionId({
-    organizationId:input.organizationId,jobId:input.jobId,method:input.method,decisionId:input.methodologyDecisionId,
+    organizationId:input.organizationId,jobId:input.jobId,method:input.method,decisionId:input.methodologyDecisionId,client,
   });
   const [jobs,properties,previous]=await Promise.all([
     listJobs(input.organizationId,client),listProperties(input.organizationId,client),listCalculations(input.organizationId,input.jobId,client),

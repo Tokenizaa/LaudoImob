@@ -483,6 +483,7 @@ export async function executeComparativeFactorCalculation(
     snapshot,
     steps,
     methodologyDecisionId,
+    executionContext,
   );
   return {
     calculationId: persisted.id,
