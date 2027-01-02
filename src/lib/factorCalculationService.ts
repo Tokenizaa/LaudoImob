@@ -25,6 +25,7 @@ import {
   isDemoSample,
 } from './dataService.ts';
 import { getSupabaseClient } from './supabase.ts';
+import type { DataExecutionContext } from './dataService.ts';
 
 export interface ExecuteComparativeFactorCalculationInput {
   organizationId: string;
@@ -50,8 +51,8 @@ export interface ExecuteComparativeFactorCalculationResult {
   result: ReturnType<typeof runComparativeFactorEngine>;
 }
 
-async function authenticatedUserId(): Promise<string> {
-  const client = getSupabaseClient();
+async function authenticatedUserId(clientOverride?: import('@supabase/supabase-js').SupabaseClient): Promise<string> {
+  const client = clientOverride ?? getSupabaseClient();
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) throw new Error('Usuário não autenticado.');
   return data.user.id;
@@ -249,8 +250,10 @@ function requireSampleInput(sample: MarketSample, study: FactorStudyDefinition, 
 
 export async function executeComparativeFactorCalculation(
   input: ExecuteComparativeFactorCalculationInput,
+  executionContext?: DataExecutionContext,
 ): Promise<ExecuteComparativeFactorCalculationResult> {
-  const userId = await authenticatedUserId();
+  const client = executionContext?.client ?? getSupabaseClient();
+  const userId = executionContext?.userId ?? await authenticatedUserId(client);
   if (input.professionalConfirmation !== true || input.premisesRationale.trim().length < 20) throw new Error('Confirmação profissional expressa da seleção de amostras, área e premissas é obrigatória.');
   if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) throw new Error('Informe explicitamente a área adotada para o imóvel avaliando.');
   if (!['privativa','util','construida','terreno'].includes(input.subjectAreaType)) throw new Error('Tipo de área adotada não suportado ou não identificado.');
@@ -261,10 +264,10 @@ export async function executeComparativeFactorCalculation(
   }
 
   const [jobs, properties, allSamples, previousCalculations] = await Promise.all([
-    listJobs(input.organizationId),
-    listProperties(input.organizationId),
-    listSamples(input.organizationId, input.jobId),
-    listCalculations(input.organizationId, input.jobId),
+    listJobs(input.organizationId, client),
+    listProperties(input.organizationId, client),
+    listSamples(input.organizationId, input.jobId, client),
+    listCalculations(input.organizationId, input.jobId, client),
   ]);
   const job = jobs.find((item) => item.id === input.jobId);
   if (!job?.propertyId) throw new Error('O trabalho técnico não possui imóvel avaliando vinculado.');
@@ -313,12 +316,12 @@ export async function executeComparativeFactorCalculation(
     throw new Error(`Execução não persistida: status ${result.status}. ${detail}`);
   }
 
-  const client = getSupabaseClient();
   const methodologyDecisionId = await requireLatestConfirmedMethodologyDecisionId({
     organizationId: input.organizationId,
     jobId: input.jobId,
     method: 'comparativo_direto',
     decisionId: input.methodologyDecisionId,
+    client,
   });
   const { data: decision, error: decisionError } = await client
     .from('methodology_decisions')

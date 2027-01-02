@@ -10,6 +10,7 @@ import {
 import type { CalculationRecord } from '../types/domain.ts';
 import { isDemoSample, listCalculations, listJobs, listProperties, listSamples, saveDeterministicCalculation } from './dataService.ts';
 import { getSupabaseClient } from './supabase.ts';
+import type { DataExecutionContext } from './dataService.ts';
 
 export interface ExecuteEvolutiveCalculationInput {
   organizationId: string;
@@ -27,18 +28,18 @@ export interface ExecuteEvolutiveCalculationInput {
   premisesRationale: string;
 }
 
-export async function executeEvolutiveCalculation(input: ExecuteEvolutiveCalculationInput) {
-  const client = getSupabaseClient();
-  const { data: auth, error: authError } = await client.auth.getUser();
-  if (authError || !auth.user) throw new Error('Usuário não autenticado.');
+export async function executeEvolutiveCalculation(input: ExecuteEvolutiveCalculationInput, executionContext?: DataExecutionContext) {
+  const client = executionContext?.client ?? getSupabaseClient();
+  const actorId = executionContext?.userId ?? await authenticatedUserId(client);
   if (input.professionalConfirmation !== true || input.premisesRationale.trim().length < 20) throw new Error('Confirmação profissional expressa e justificativa das premissas evolutivas são obrigatórias.');
   if (!input.organizationId.trim() || !input.jobId.trim()) throw new Error('Empresa e trabalho técnico são obrigatórios.');
   const decisionId = await requireLatestConfirmedMethodologyDecisionId({
     organizationId: input.organizationId, jobId: input.jobId, method: 'evolutivo',
     decisionId: input.methodologyDecisionId,
+    client,
   });
   const [jobs, properties, previous] = await Promise.all([
-    listJobs(input.organizationId), listProperties(input.organizationId), listCalculations(input.organizationId, input.jobId),
+    listJobs(input.organizationId, client), listProperties(input.organizationId, client), listCalculations(input.organizationId, input.jobId, client),
   ]);
   const job = jobs.find((item) => item.id === input.jobId);
   if (!job?.propertyId) throw new Error('Trabalho técnico sem imóvel avaliando vinculado.');
@@ -86,7 +87,7 @@ export async function executeEvolutiveCalculation(input: ExecuteEvolutiveCalcula
     decidedAt: decision.confirmed_at ?? new Date().toISOString(),
   }, {
     id: 'evolutive-input-confirmation', decision: 'confirm_evolutive_inputs_and_premises',
-    reason: input.premisesRationale, actorId: auth.user.id, decidedAt: new Date().toISOString(),
+    reason: input.premisesRationale, actorId, decidedAt: new Date().toISOString(),
   }];
   const snapshot: CalculationSnapshot = {
     contractVersion: CALCULATION_CONTRACT_VERSION,
@@ -124,7 +125,7 @@ export async function executeEvolutiveCalculation(input: ExecuteEvolutiveCalcula
     methodologyCatalogVersion: decision.catalog_version,
   };
   const persisted = await saveDeterministicCalculation(
-    input.organizationId, input.jobId, calculation, snapshot, result.steps, decisionId,
+    input.organizationId, input.jobId, calculation, snapshot, result.steps, decisionId, executionContext,
   );
   return { ...persisted, result };
 }
@@ -170,10 +171,9 @@ export interface ExecuteStatisticalRegressionInput {
   methodologyDecisionId?: string;
 }
 
-export async function executeStatisticalRegressionCalculation(input: ExecuteStatisticalRegressionInput) {
-  const client = getSupabaseClient();
-  const { data: auth, error: authError } = await client.auth.getUser();
-  if (authError || !auth.user) throw new Error('Usuário não autenticado.');
+export async function executeStatisticalRegressionCalculation(input: ExecuteStatisticalRegressionInput, executionContext?: DataExecutionContext) {
+  const client = executionContext?.client ?? getSupabaseClient();
+  const actorId = executionContext?.userId ?? await authenticatedUserId(client);
   if (input.professionalConfirmation !== true || input.predictorsRationale.trim().length < 20) {
     throw new Error('Confirmação profissional expressa e justificativa das variáveis são obrigatórias.');
   }
@@ -183,10 +183,11 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
   const decisionId = await requireLatestConfirmedMethodologyDecisionId({
     organizationId: input.organizationId, jobId: input.jobId, method: 'comparativo_direto',
     decisionId: input.methodologyDecisionId,
+    client,
   });
   const [jobs, properties, samples, previous] = await Promise.all([
-    listJobs(input.organizationId), listProperties(input.organizationId),
-    listSamples(input.organizationId, input.jobId), listCalculations(input.organizationId, input.jobId),
+    listJobs(input.organizationId, client), listProperties(input.organizationId, client),
+    listSamples(input.organizationId, input.jobId, client), listCalculations(input.organizationId, input.jobId, client),
   ]);
   const job = jobs.find((item) => item.id === input.jobId);
   if (!job?.propertyId || job.referenceDate !== input.referenceDate) throw new Error('Trabalho sem imóvel ou data de referência divergente.');
@@ -278,7 +279,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
       { id: decisionId, decision: 'confirm_comparative_method', reason: decision.rationale,
         actorId: decision.confirmed_by, decidedAt: decision.confirmed_at ?? new Date().toISOString() },
       { id: 'regression-predictor-specification', decision: 'confirm_predictor_variables',
-        reason: input.predictorsRationale, actorId: auth.user.id, decidedAt: new Date().toISOString() },
+        reason: input.predictorsRationale, actorId, decidedAt: new Date().toISOString() },
     ],
   };
   const warnings = result.warnings.map((warning) => warning.message);
@@ -297,7 +298,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
     engineVersion: STATISTICAL_ENGINE_VERSION, modelId: 'inferencia_estatistica_ols',
     modelVersion: STATISTICAL_ENGINE_VERSION, methodologyCatalogVersion: decision.catalog_version,
   };
-  const persisted = await saveDeterministicCalculation(input.organizationId, input.jobId, calculation, snapshot, steps, decisionId);
+  const persisted = await saveDeterministicCalculation(input.organizationId, input.jobId, calculation, snapshot, steps, decisionId, executionContext);
   return { ...persisted, result };
 }
 
@@ -324,16 +325,15 @@ function collectFinancialSources(value: unknown, path = 'premissa', output: Calc
 
 export async function executeExplicitFinancialMethod(input: {
   organizationId:string; jobId:string; referenceDate:string; methodologyDecisionId?:string; professionalConfirmation:boolean; premisesRationale:string; area?:number; quantity?:number;
-} & ExplicitFinancialMethodInput) {
-  const client=getSupabaseClient();
-  const {data:auth,error:authError}=await client.auth.getUser();
-  if(authError||!auth.user)throw new Error('Usuário não autenticado.');
+} & ExplicitFinancialMethodInput, executionContext?: DataExecutionContext) {
+  const client=executionContext?.client ?? getSupabaseClient();
+  const actorId=executionContext?.userId ?? await authenticatedUserId(client);
   if(input.professionalConfirmation!==true||input.premisesRationale.trim().length<20)throw new Error('Confirmação profissional expressa e justificativa das premissas são obrigatórias.');
   const decisionId=await requireLatestConfirmedMethodologyDecisionId({
     organizationId:input.organizationId,jobId:input.jobId,method:input.method,decisionId:input.methodologyDecisionId,
   });
   const [jobs,properties,previous]=await Promise.all([
-    listJobs(input.organizationId),listProperties(input.organizationId),listCalculations(input.organizationId,input.jobId),
+    listJobs(input.organizationId,client),listProperties(input.organizationId,client),listCalculations(input.organizationId,input.jobId,client),
   ]);
   const job=jobs.find(item=>item.id===input.jobId);
   if(!job?.propertyId||job.referenceDate!==input.referenceDate)throw new Error('Trabalho sem imóvel ou com data de referência divergente.');
@@ -370,7 +370,7 @@ export async function executeExplicitFinancialMethod(input: {
     methodId:input.method,methodologyCatalogVersion:decision.catalog_version,referenceDate:input.referenceDate,
     input:{methodInput:input.input,propertySnapshot:property,technique,area:input.area??null,quantity:'quantity' in input?input.quantity??null:null},
     references:[...refs.values()].sort((x,y)=>x.id.localeCompare(y.id)),
-    humanDecisions:[{id:decisionId,decision:'confirm_methodology',reason:decision.rationale,actorId:decision.confirmed_by,decidedAt:decision.confirmed_at??new Date().toISOString()},{id:'explicit-financial-premises-confirmation',decision:'confirm_explicit_financial_premises',reason:input.premisesRationale,actorId:auth.user.id,decidedAt:new Date().toISOString()}],
+    humanDecisions:[{id:decisionId,decision:'confirm_methodology',reason:decision.rationale,actorId:decision.confirmed_by,decidedAt:decision.confirmed_at??new Date().toISOString()},{id:'explicit-financial-premises-confirmation',decision:'confirm_explicit_financial_premises',reason:input.premisesRationale,actorId,decidedAt:new Date().toISOString()}],
   };
   // Each formula step must resolve only to references included in this snapshot.
   for(const calculationStep of steps)if([...calculationStep.inputRefs,...calculationStep.sourceRefs].some(id=>!referenceIds.includes(id)))throw new Error('A memória financeira contém referência não cadastrada no snapshot.');
@@ -385,7 +385,7 @@ export async function executeExplicitFinancialMethod(input: {
     referenceDate:input.referenceDate,engineId:'explicit-financial-engine',engineVersion:result.engineVersion,
     modelId:technique,modelVersion:result.engineVersion,methodologyCatalogVersion:decision.catalog_version,
   };
-  const persisted=await saveDeterministicCalculation(input.organizationId,input.jobId,calculation,snapshot,steps,decisionId);
+  const persisted=await saveDeterministicCalculation(input.organizationId,input.jobId,calculation,snapshot,steps,decisionId,executionContext);
   return {...persisted,result,technique};
 }
 
