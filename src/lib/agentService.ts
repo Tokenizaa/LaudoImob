@@ -1219,6 +1219,10 @@ export async function resolveAgentApproval(params: {
   const uid = await requireUid();
   const client = getSupabaseClient();
   const nowIso = new Date().toISOString();
+  const resumesToolExecution = ['official_premises', 'final_calculation', 'report_emission'].includes(params.approval.actionType);
+  if (params.decision === 'approved' && resumesToolExecution && (params.decisionNote?.trim().length ?? 0) < 20) {
+    throw new Error('A aprovação desta etapa exige justificativa técnica com pelo menos 20 caracteres.');
+  }
 
   try {
     const { error } = await client
@@ -1235,15 +1239,18 @@ export async function resolveAgentApproval(params: {
     if (error) throw error;
 
     if (params.approval.taskId) {
-      await client
+      const { error: taskError } = await client
         .from('agent_tasks')
         .update({
           approval_status: params.decision,
-          status: params.decision === 'approved' ? 'completed' : 'failed',
-          ...(params.decision === 'approved' ? { completed_at_iso: nowIso } : {}),
+          status: params.decision === 'approved' ? (resumesToolExecution ? 'queued' : 'completed') : 'failed',
+          ...(params.decision === 'approved'
+            ? (resumesToolExecution ? { completed_at_iso: null } : { completed_at_iso: nowIso })
+            : { completed_at_iso: nowIso }),
         })
         .eq('organization_id', params.orgId)
         .eq('task_id', params.approval.taskId);
+      if (taskError) throw taskError;
     }
 
     await recordAgentEvent(params.orgId, {
