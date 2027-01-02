@@ -322,13 +322,13 @@ export async function executeComparativeFactorCalculation(
   });
   const { data: decision, error: decisionError } = await client
     .from('methodology_decisions')
-    .select('catalog_version')
+    .select('id,catalog_version,rationale,confirmed_by,confirmed_at')
     .eq('id', methodologyDecisionId)
     .eq('organization_id', input.organizationId)
     .eq('job_id', input.jobId)
     .maybeSingle();
   if (decisionError) throw decisionError;
-  if (!decision?.catalog_version) throw new Error('Versão do catálogo metodológico não encontrada na decisão confirmada.');
+  if (!decision?.catalog_version || !decision.rationale || !decision.confirmed_by) throw new Error('Decisão metodológica profissional sem versão, autoria ou justificativa íntegra.');
 
   const referencesById = new Map<string, CalculationInputReference>();
   const addReference = (reference: CalculationInputReference) => {
@@ -369,7 +369,7 @@ export async function executeComparativeFactorCalculation(
   const referenceIds = [...referencesById.keys()].sort();
   const executedAt = new Date().toISOString();
   const humanDecisions: CalculationSnapshot['humanDecisions'] = [
-    { id: decisionId, decision: 'confirm_comparative_methodology', reason: decision.rationale, actorId: decision.confirmed_by, decidedAt: decision.confirmed_at ?? executedAt },
+    { id: methodologyDecisionId, decision: 'confirm_comparative_methodology', reason: decision.rationale, actorId: decision.confirmed_by, decidedAt: decision.confirmed_at ?? executedAt },
     { id: 'comparative-input-confirmation', decision: 'confirm_selected_samples_area_and_region', reason: input.premisesRationale, actorId: userId, decidedAt: executedAt },
     ...(input.outlierCriterion ? [{ id: 'outlier-criterion', decision: 'select_outlier_criterion', reason: `Método ${input.outlierCriterion.method} v${input.outlierCriterion.version}; distribuição ${input.outlierCriterion.distribution}; normalidade aceita: ${input.outlierCriterion.acceptedNormality ? 'sim' : 'não'}. ${input.outlierCriterion.justification}`, actorId: input.outlierCriterion.actorId, decidedAt: executedAt }] : []),
     ...(input.approvedExclusions ?? []).map((entry) => ({
