@@ -1932,9 +1932,9 @@ export async function issueReportVersion(
 ): Promise<number> {
   try {
     const client = getSupabaseClient();
-    const [jobs, properties, clients, samples, calculations] = await Promise.all([
+    const [jobs, properties, clients, samples, calculations, findings, photos] = await Promise.all([
       listJobs(orgId), listProperties(orgId), listClients(orgId),
-      listSamples(orgId, jobId), listCalculations(orgId, jobId),
+      listSamples(orgId, jobId), listCalculations(orgId, jobId), listFindings(orgId, jobId), listPhotos(orgId, jobId),
     ]);
     const job = jobs.find((item) => item.id === jobId);
     const property = job?.propertyId ? properties.find((item) => item.id === job.propertyId) : undefined;

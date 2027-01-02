@@ -741,6 +741,8 @@ export async function handleAgentsExecuteTask(
   let authoritativeJob: AgentToolContextSnapshot['job'];
   let authoritativeProperty: AgentToolContextSnapshot['property'];
   let authoritativeReport: AgentToolContextSnapshot['report'];
+  let authoritativeFindings: AgentToolContextSnapshot['findings'] = [];
+  let authoritativePhotos: AgentToolContextSnapshot['photos'] = [];
   let clientSnapshot: AgentToolContextSnapshot['client'];
   let authoritativeTemplateSections: AgentToolContextSnapshot['templateSections'];
   try {
@@ -769,6 +771,12 @@ export async function handleAgentsExecuteTask(
         }
       }
     }
+    const [findingsResult, photosResult] = contextJobId ? await Promise.all([
+      admin.from('inspection_findings').select('*').eq('organization_id', orgId).eq('job_id', contextJobId),
+      admin.from('job_photos').select('*').eq('organization_id', orgId).eq('job_id', contextJobId),
+    ]) : [{ data: [], error: null }, { data: [], error: null }];
+    if (!findingsResult.error) authoritativeFindings = (findingsResult.data ?? []).map((row) => rowToCamel<Record<string, unknown>>(row as Record<string, unknown>) as unknown as NonNullable<AgentToolContextSnapshot['findings']>[number]);
+    if (!photosResult.error) authoritativePhotos = (photosResult.data ?? []).map((row) => rowToCamel<Record<string, unknown>>(row as Record<string, unknown>) as unknown as NonNullable<AgentToolContextSnapshot['photos']>[number]);
     const requestedReportId = isPlainObject(ctxRaw.report) && typeof ctxRaw.report.id === 'string' ? ctxRaw.report.id : '';
     if (requestedReportId) {
       const { data: reportRow, error: reportError } = await admin.from('reports').select('*')
@@ -789,6 +797,8 @@ export async function handleAgentsExecuteTask(
     authoritativeJob = undefined;
     authoritativeProperty = undefined;
     authoritativeReport = undefined;
+    authoritativeFindings = [];
+    authoritativePhotos = [];
     clientSnapshot = undefined;
     authoritativeTemplateSections = undefined;
   }
@@ -809,6 +819,8 @@ export async function handleAgentsExecuteTask(
     findings: Array.isArray(ctxRaw.findings) ? (ctxRaw.findings as AgentToolContextSnapshot['findings']) : [],
     photos: Array.isArray(ctxRaw.photos) ? (ctxRaw.photos as AgentToolContextSnapshot['photos']) : [],
     report: authoritativeReport,
+    findings: authoritativeFindings,
+    photos: authoritativePhotos,
     hasInspectionRecord: Boolean(ctxRaw.hasInspectionRecord),
   };
 
