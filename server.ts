@@ -62,7 +62,7 @@ import {
   type VerifiedUserAuthContext,
 } from './src/server/aiSecurity.ts';
 import { lookupAndGeocodeBrazilianAddress } from './src/server/geocodeService.ts';
-import { createSupabaseUserClient, getSupabaseAdminClient, verifySupabaseAccessToken } from './src/server/supabaseAdmin.ts';
+import { createSupabaseUserClient, getSupabaseAdminClient, isSupabaseServerConfigured, verifySupabaseAccessToken } from './src/server/supabaseAdmin.ts';
 import {
   executeNationalMarketSearch as executeMarketSearch,
 } from './src/server/nationalMarketResearch.ts';
@@ -1243,6 +1243,15 @@ export async function createApp(options: CreateAppOptions = {}) {
 
       // Vercel instances are ephemeral: recover completed runs from PostgreSQL
       // rather than treating a cold instance as a lost research execution.
+      // Unit/integration harnesses without Supabase configured retain the legacy 404 behavior.
+      if (!isSupabaseServerConfigured()) {
+        res.status(404).json({
+          code: 'AUTO_SEARCH_RUN_NOT_FOUND',
+          status: 'falha_temporaria',
+          runId,
+        });
+        return;
+      }
       const accessToken = extractBearerToken(req.headers.authorization);
       if (!accessToken) {
         res.status(401).json({ error: 'Sessão não autenticada.' });
