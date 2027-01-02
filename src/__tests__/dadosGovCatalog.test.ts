@@ -48,6 +48,8 @@ describe('Dados.gov unified REST + CKAN catalog', () => {
     expect(result.datasets.map((dataset) => dataset.catalogProvider).sort()).toEqual(['dados_gov_ckan', 'dados_gov_rest']);
     expect(result.datasets.every((dataset) => dataset.dataNature === 'outra_referencia')).toBe(true);
     expect(result.datasets.every((dataset) => dataset.resources.length === 1)).toBe(true);
+    expect(result.datasets.find((dataset) => dataset.catalogProvider === 'dados_gov_rest')?.licenseLabel).toBe('CC-BY');
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('pagina=2'))).toBe(true);
     expect(result.persisted).toEqual({ datasets: 0, resources: 0 });
     expect(result.warnings.join(' ')).toContain('não persistido');
   });
