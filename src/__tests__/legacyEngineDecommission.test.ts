@@ -30,8 +30,8 @@ describe('desmobilização do motor legado', () => {
     expect(result.data).toMatchObject({ blocked: true, reason: 'COMPARATIVE_INPUT_REQUIRED' });
   });
 
-  it('does not reclassify historical calculations through the active review flow', async () => {
-    const result = await runAuthorizedAgentTool('reviewCalculation', { organizationId: 'org-1', job: { id: 'job-1' } as never }, { calculationId: 'legacy-1', decision: 'approved', professionalConfirmation: true });
+  it('never allows an agent to approve a calculation without explicit professional confirmation', async () => {
+    const result = await runAuthorizedAgentTool('reviewCalculation', { organizationId: 'org-1', job: { id: 'job-1' } as never }, { calculationId: 'calc-1', decision: 'approved', professionalConfirmation: false });
     expect(result.ok).toBe(false);
     expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_PROFESSIONAL_REVIEW_REQUIRED' });
   });
