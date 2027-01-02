@@ -1,4 +1,5 @@
 import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodologyDecision.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { NATIVE_TEMPLATES } from '../data/nativeTemplates.ts';
 import { reconcilePersistedResearchCandidate } from '../engine/marketResearchEngine.ts';
 import { fingerprintCalculationInput, fingerprintCalculationOutput, type CalculationSnapshot, type CalculationStep } from '../engine/calculationCore.ts';
@@ -92,8 +93,12 @@ function demoScopedId(orgId: string, baseId: string): string {
   return `${orgId}_${baseId}`;
 }
 
-async function requireUser(): Promise<{ id: string; email: string; displayName: string }> {
-  const client = getSupabaseClient();
+export interface DataExecutionContext { client: SupabaseClient; userId: string; userEmail?: string; displayName?: string }
+
+function dataClient(client?: SupabaseClient): SupabaseClient { return client ?? getSupabaseClient(); }
+
+async function requireUser(clientOverride?: SupabaseClient): Promise<{ id: string; email: string; displayName: string }> {
+  const client = dataClient(clientOverride);
   const { data, error } = await client.auth.getUser();
   if (error || !data.user) {
     throw new Error('Usuário não autenticado.');
@@ -154,10 +159,11 @@ export async function logAudit(
   entityType: string,
   entityId: string,
   summary: string,
+  executionContext?: DataExecutionContext,
 ): Promise<void> {
   try {
-    const user = await requireUser();
-    const client = getSupabaseClient();
+    const user = executionContext ? { id: executionContext.userId, email: executionContext.userEmail ?? '', displayName: executionContext.displayName ?? '' } : await requireUser(executionContext?.client);
+    const client = dataClient(executionContext?.client);
     const logId = makeId('log');
     const { error } = await client.from('audit_logs').insert({
       id: logId,
@@ -601,9 +607,9 @@ export async function listOrganizationInvitations(orgId: string): Promise<Organi
 // PROFESSIONALS
 // ============================================================================
 
-export async function listProfessionals(orgId: string): Promise<Professional[]> {
+export async function listProfessionals(orgId: string, clientOverride?: SupabaseClient): Promise<Professional[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('professionals')
       .select('*')
@@ -676,9 +682,9 @@ export async function deleteProfessional(orgId: string, profId: string): Promise
 // CLIENTS
 // ============================================================================
 
-export async function listClients(orgId: string): Promise<Client[]> {
+export async function listClients(orgId: string, clientOverride?: SupabaseClient): Promise<Client[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('clients')
       .select('*')
@@ -742,9 +748,9 @@ export async function deleteClient(orgId: string, clientId: string): Promise<voi
 // PROPERTIES
 // ============================================================================
 
-export async function listProperties(orgId: string): Promise<Property[]> {
+export async function listProperties(orgId: string, clientOverride?: SupabaseClient): Promise<Property[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('properties')
       .select('*')
@@ -823,9 +829,9 @@ export async function deleteProperty(orgId: string, propertyId: string): Promise
 // TECHNICAL JOBS
 // ============================================================================
 
-export async function listJobs(orgId: string): Promise<TechnicalJob[]> {
+export async function listJobs(orgId: string, clientOverride?: SupabaseClient): Promise<TechnicalJob[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('jobs')
       .select('*')
@@ -918,9 +924,9 @@ export async function updateJobPatch(
 // MARKET SAMPLES
 // ============================================================================
 
-export async function listSamples(orgId: string, jobId: string): Promise<MarketSample[]> {
+export async function listSamples(orgId: string, jobId: string, clientOverride?: SupabaseClient): Promise<MarketSample[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('market_samples')
       .select('*')
@@ -1196,9 +1202,9 @@ export async function updateMarketCandidateReview(
 // CALCULATIONS (IMMUTABLE VERSIONS)
 // ============================================================================
 
-export async function listCalculations(orgId: string, jobId: string): Promise<CalculationRecord[]> {
+export async function listCalculations(orgId: string, jobId: string, clientOverride?: SupabaseClient): Promise<CalculationRecord[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('calculations')
       .select('*')
@@ -1259,9 +1265,11 @@ export async function reviewDeterministicCalculation(
     reviewerRegistration: string;
     professionalConfirmation: boolean;
   },
+  executionContext?: DataExecutionContext,
 ): Promise<string> {
-  const user = await requireUser();
-  const [jobs, professionals] = await Promise.all([listJobs(orgId), listProfessionals(orgId)]);
+  const client = dataClient(executionContext?.client);
+  const user = executionContext ? { id: executionContext.userId } : await requireUser(client);
+  const [jobs, professionals] = await Promise.all([listJobs(orgId, client), listProfessionals(orgId, client)]);
   const job = jobs.find((item) => item.id === jobId);
   const reviewer = professionals.find((item) => item.linkedUid === user.id
     && item.name.trim().toLocaleLowerCase('pt-BR') === input.reviewerName.trim().toLocaleLowerCase('pt-BR')
@@ -1273,7 +1281,7 @@ export async function reviewDeterministicCalculation(
   if (input.reviewerName.trim().length < 3 || input.reviewerCouncil.trim().length < 2 || input.reviewerRegistration.trim().length < 2) {
     throw new Error('Nome, conselho e registro do revisor são obrigatórios.');
   }
-  const client = getSupabaseClient();
+  // Request-scoped RLS client for server agent calls.
   const { data: calculation, error } = await client.from('calculations')
     .select('id,method,run_status,input_fingerprint,output_fingerprint,input_snapshot')
     .eq('id', calculationId).eq('organization_id', orgId).eq('job_id', jobId).maybeSingle();
@@ -1298,7 +1306,7 @@ export async function reviewDeterministicCalculation(
   });
   if (insertError) throw insertError;
   await logAudit(orgId, 'create', 'calculation_review', id,
-    `Revisão profissional ${input.decision} registrada para cálculo ${calculationId}.`);
+    `Revisão profissional ${input.decision} registrada para cálculo ${calculationId}.`, executionContext);
   return id;
 }
 
@@ -1313,13 +1321,16 @@ export async function saveDeterministicCalculation(
   snapshot: CalculationSnapshot,
   steps: CalculationStep[],
   methodologyDecisionId?: string,
+  executionContext?: DataExecutionContext,
 ): Promise<{ id: string; inputFingerprint: string; outputFingerprint: string }> {
-  const user = await requireUser();
+  const client = dataClient(executionContext?.client);
+  const user = executionContext ? { id: executionContext.userId } : await requireUser(client);
   const resolvedMethodologyDecisionId = await requireLatestConfirmedMethodologyDecisionId({
     organizationId: orgId,
     jobId,
     method: data.method,
     decisionId: methodologyDecisionId,
+    client,
   });
 
   if (data.runStatus && data.runStatus !== 'pending_review') throw new Error('Novas memórias devem iniciar exclusivamente como pendentes de revisão profissional.');
@@ -1385,7 +1396,7 @@ export async function saveDeterministicCalculation(
   const executedAt = new Date().toISOString();
 
   try {
-    const client = getSupabaseClient();
+    // Request-scoped RLS client for server execution; default browser client for UI execution.
     const { data: decision, error: decisionError } = await client
       .from('methodology_decisions')
       .select('catalog_version,method_id,organization_id,job_id,decision_status')
@@ -1439,6 +1450,7 @@ export async function saveDeterministicCalculation(
       'calculation',
       id,
       `Memória determinística v${data.versionNumber} (${data.modelName}) registrada; SHA-256 ${inputFingerprint}.`,
+      executionContext,
     );
     return { id, inputFingerprint, outputFingerprint };
   } catch (err) {
@@ -1504,9 +1516,9 @@ export async function saveInspection(
   }
 }
 
-export async function listFindings(orgId: string, jobId: string): Promise<InspectionFinding[]> {
+export async function listFindings(orgId: string, jobId: string, clientOverride?: SupabaseClient): Promise<InspectionFinding[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('inspection_findings')
       .select('*')
@@ -1575,9 +1587,9 @@ export async function deleteFinding(orgId: string, jobId: string, findingId: str
   }
 }
 
-export async function listPhotos(orgId: string, jobId: string): Promise<JobPhoto[]> {
+export async function listPhotos(orgId: string, jobId: string, clientOverride?: SupabaseClient): Promise<JobPhoto[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('job_photos')
       .select('*')

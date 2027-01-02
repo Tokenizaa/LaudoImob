@@ -7,6 +7,7 @@ import {
   type MethodologyId,
 } from './methodologyCatalog.ts';
 import { getSupabaseClient } from '../lib/supabase.ts';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 async function requireDecisionActor(): Promise<{ id: string }> {
   const { data, error } = await getSupabaseClient().auth.getUser();
@@ -111,11 +112,12 @@ export async function requireLatestConfirmedMethodologyDecisionId(input: {
   jobId: string;
   method: string;
   decisionId?: string;
+  client?: SupabaseClient;
 }): Promise<string> {
   if (!input.organizationId.trim() || !input.jobId.trim() || !input.method.trim()) {
     throw new Error('Empresa, trabalho e método são obrigatórios para localizar a decisão metodológica.');
   }
-  const client = getSupabaseClient();
+  const client = input.client ?? getSupabaseClient();
   const { data: decision, error } = await client.from('methodology_decisions')
     .select('id,method_id,catalog_version,decision_status,candidate_status')
     .eq('organization_id', input.organizationId)
