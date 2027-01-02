@@ -108,6 +108,20 @@ A primeira tarefa é inventariar documentos, arquivos, versões, metadados, frag
 A biblioteca não escolhe método, não executa cálculo, não compõe o laudo final e não declara conformidade. Ela fornece fontes e evidências para os demais módulos.
 
 
-## Estado da regularização PGVector — 2027-01-02
+## Estado consolidado da implementação — 2027-01-02
 
-A extensão `vector` foi instalada no schema `extensions` do projeto Supabase oficial (`feokrnmcqfgumlhqdaov`). As tabelas técnicas e jurídicas receberam `embedding_vector vector(384)`, índices HNSW e RPCs de busca semântica com filtros de elegibilidade. O worker foi ajustado para persistir vetores tipados e o código de recuperação passou a consultar as RPCs PGVector. A remoção do provedor Render também foi iniciada. O backfill do acervo existente, a validação de busca real e a homologação de CI/deploy permanecem necessários antes de declarar a regularização concluída.
+A arquitetura do Módulo 1 está consolidada conforme [ADR-0006](../adr/ADR-0006-biblioteca-conhecimento-pgvector-embeddings.md). O Supabase oficial (`feokrnmcqfgumlhqdaov`) é a única persistência vetorial; PGVector 0.8.2, colunas `extensions.vector(384)`, índices HNSW e RPCs técnica/jurídica foram aplicados e verificados. O código ativo usa NVIDIA NIM com `nvidia/nemotron-3.5-embed-1b`, solicita 384 dimensões, persiste vetores tipados e mantém FTS/`pg_trgm` como recuperação complementar e fallback lexical.
+
+Os stores, indexadores, worker, reindexação jurídica, crawlers/API e consultas foram revisados para preservar o mesmo modelo e a política de licença fail-closed. Vetores fora de 384 dimensões são rejeitados antes de substituir fragmentos. Documentos com licença ausente, vaga, pendente ou restritiva permanecem em `revisao_licenca` e não podem ser promovidos automaticamente nem enviados ao provedor. Documentos e fragmentos são preservados para auditoria.
+
+A CI #1621 passou no SHA `8eb7301b4391db9aceab6076e4cd467014e12b00`: TypeScript, 55 arquivos de teste / 460 testes e build de produção. Consultas lexicais técnica e jurídica foram verificadas diretamente no banco com URL, hash e localização.
+
+### Gate de ativação operacional em produção
+
+O deployment de produção observado ainda está no SHA `73b59ccf6afcd49552de93bd69e2c072bce0b967`, anterior ao código aprovado. O check Vercel da `main` está bloqueado por `build-rate-limit`; portanto, não há evidência de que o worker atualizado tenha executado em produção. No último inventário, os 15.593 fragmentos estavam sem embeddings persistidos: 14.292 elegíveis, 1.295 em revisão de licença e 6 duplicados excluídos da fila. O cron global permanece configurado, mas não se deve contabilizar backfill iniciado até a primeira execução bem-sucedida.
+
+A conclusão arquitetural e de implementação do Módulo 1 está formalizada. A ativação vetorial integral em produção permanece como gate operacional objetivo, não como motivo para reabrir ou redesenhar o módulo. Quando a Vercel permitir a publicação do SHA aprovado, executar: (1) confirmar deployment/SHA; (2) testar chamada NVIDIA real e worker; (3) processar os 14.292 fragmentos elegíveis em lotes idempotentes; (4) verificar contagens e modelo/dimensão persistidos nas duas bibliotecas; (5) validar buscas semânticas técnica e jurídica combinadas com FTS, proveniência e filtros; (6) confirmar exclusão dos itens em revisão e duplicados.
+
+O endpoint hospedado do Nemotron 3.5 Embed 1B é Preview API sob os termos aplicáveis da NVIDIA. Limites, condições comerciais e disponibilidade/SLA devem ser confirmados antes de compromisso operacional; se necessário, escolher implantação estável/self-hosted mantendo o contrato 384D. Não reintroduzir Render/FastEmbed, não alterar a dimensão sem ADR e migration, e não remover documentos, fragmentos ou histórico para acelerar o backfill.
+
+**Status documental:** implementação arquitetural do Módulo 1 concluída e aceita conforme ADR-0006. **Status de produção:** ativação vetorial/backfill pendentes de publicação Vercel e validação operacional. A fase não será reaberta; o gate será executado como operação de ativação da solução já implementada.
