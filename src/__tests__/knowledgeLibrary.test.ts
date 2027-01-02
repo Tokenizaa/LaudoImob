@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { isKnowledgeLicenseExplicitlyApproved } from '../server/knowledgeLicense.ts';
 import {
   chunkExtractedDocument,
   classifyThemes,
@@ -20,6 +21,23 @@ function makeRecord(content: string, title = 'Doc'): RagInputRecord {
     isDemo: false,
   };
 }
+
+describe('Elegibilidade de licença da Biblioteca de Conhecimento', () => {
+  it('aceita domínio público e licenças Creative Commons permissivas explícitas', () => {
+    expect(isKnowledgeLicenseExplicitlyApproved('Domínio público / governo')).toBe(true);
+    expect(isKnowledgeLicenseExplicitlyApproved('CC BY 4.0')).toBe(true);
+    expect(isKnowledgeLicenseExplicitlyApproved('CC BY-SA 4.0')).toBe(true);
+    expect(isKnowledgeLicenseExplicitlyApproved('Creative Commons Attribution 4.0 International')).toBe(true);
+  });
+
+  it('mantém em revisão licenças ausentes, vagas ou com restrições incompatíveis', () => {
+    expect(isKnowledgeLicenseExplicitlyApproved(null)).toBe(false);
+    expect(isKnowledgeLicenseExplicitlyApproved('Conteúdo da entidade técnica')).toBe(false);
+    expect(isKnowledgeLicenseExplicitlyApproved('Verificar licença de cada documento')).toBe(false);
+    expect(isKnowledgeLicenseExplicitlyApproved('CC BY-NC-SA 4.0')).toBe(false);
+    expect(isKnowledgeLicenseExplicitlyApproved('CC BY-ND 4.0')).toBe(false);
+  });
+});
 
 describe('Biblioteca Documental — processamento de documentos', () => {
   it('extrai TXT preservando conteudo', async () => {
