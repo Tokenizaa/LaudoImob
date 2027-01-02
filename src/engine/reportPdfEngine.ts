@@ -34,6 +34,7 @@ export interface PdfBuildPayload {
   documents?: PropertyDocument[];
   templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
   issued?: boolean;
+  loadFileBlob?: (params: { storageBackend: string; storageBucket?: string; storagePath?: string }) => Promise<Blob>;
 }
 
 function stablePdfFileId(seed: string): string {
@@ -501,7 +502,7 @@ export async function generateTechnicalReportPdf(payload: PdfBuildPayload): Prom
         // Nova foto com arquivo no Storage: carrega o binario e converte para data URL.
         if (p.storagePath && p.storageBackend !== 'metadata_only') {
           try {
-            const blob = await loadOriginalFileBlob({
+            const blob = await (payload.loadFileBlob ?? loadOriginalFileBlob)({
               storageBackend: p.storageBackend,
               storagePath: p.storagePath,
             });

@@ -52,7 +52,7 @@ import type {
 } from '../types/domain.ts';
 import { camelToRow, rowToCamel, timestampToMillis } from './dbMappers.ts';
 import { buildRealDemoPropertyProvenance, fetchRandomRealDemoProperty } from './demoPropertyClient.ts';
-import { computeSha256Hex, removeOriginalFile, uploadOriginalFile } from './fileStorage.ts';
+import { computeSha256Hex, removeOriginalFile, uploadOriginalFile, resolveBucketForKind, sanitizeFileName } from './fileStorage.ts';
 import { evaluateMemberChange } from './governance.ts';
 import { hasPermission } from './rbac.ts';
 import {
@@ -1748,12 +1748,13 @@ export async function storeIssuedReportPdf(
   versionNumber: number,
   blob: Blob,
   generationMetadata: Record<string, unknown> = {},
+  executionContext?: DataExecutionContext,
 ): Promise<string> {
-  const user = await requireUser();
-  const client = getSupabaseClient();
+  const client = dataClient(executionContext?.client);
+  const user = executionContext ? { id: executionContext.userId, email: executionContext.userEmail ?? '', displayName: executionContext.displayName ?? '' } : await requireUser(client);
   const [versions, calculations] = await Promise.all([
-    listReportVersions(orgId, jobId, reportId),
-    listCalculations(orgId, jobId),
+    listReportVersions(orgId, jobId, reportId, client),
+    listCalculations(orgId, jobId, client),
   ]);
   const issuedVersion = versions.find((version) => version.versionNumber === versionNumber);
   if (!issuedVersion || !['emitido', 'retificado'].includes(issuedVersion.status)) {
@@ -1780,22 +1781,19 @@ export async function storeIssuedReportPdf(
   }
   const documentId = makeId('report_pdf');
   const fileName = `laudo_${reportId}_v${versionNumber}.pdf`;
-  const file = new File([blob], fileName, { type: 'application/pdf' });
-  const stored = await uploadOriginalFile({
-    orgId,
-    propertyId: propertyId || 'jobs',
-    kind: 'reports',
-    itemId: `${reportId}_v${versionNumber}`,
-    file,
+  const safeName = sanitizeFileName(fileName);
+  const storageBucket = resolveBucketForKind('reports');
+  const storagePath = `organizations/${orgId}/properties/${propertyId || 'jobs'}/reports/${reportId}_v${versionNumber}_${safeName}`;
+  const sha256 = await computeSha256Hex(blob);
+  if (!/^[a-f0-9]{64}$/.test(sha256)) throw new Error('SHA-256 inválido para o PDF oficial.');
+  const { error: uploadError } = await client.storage.from(storageBucket).upload(storagePath, blob, {
+    contentType: 'application/pdf', upsert: false,
   });
-  if (stored.storageBackend !== 'supabase_storage') {
-    await removeOriginalFile({
-      storageBackend: stored.storageBackend,
-      storageBucket: stored.storageBucket,
-      storagePath: stored.storagePath,
-    });
-    throw new Error('O PDF não foi armazenado no Storage compartilhado. A emissão está registrada, mas o arquivo precisa ser reenviado após restabelecer o Storage.');
-  }
+  if (uploadError) throw new Error(`Não foi possível enviar o PDF oficial ao Supabase Storage: ${uploadError.message}`);
+  const stored = {
+    storageBackend: 'supabase_storage' as const, storageBucket, storagePath,
+    originalFileName: fileName, mimeType: 'application/pdf', fileSizeBytes: blob.size, sha256,
+  };
   try {
     const inputSnapshot = {
       engineVersion: 'laudoimob-report-engine/2.1.0',
@@ -1843,16 +1841,12 @@ export async function storeIssuedReportPdf(
       is_demo: false,
     });
     if (error) throw error;
-    await logAudit(orgId, 'issue_pdf', 'report', reportId, `PDF original da versão v${versionNumber} armazenado no dossiê.`);
+    await logAudit(orgId, 'issue_pdf', 'report', reportId, `PDF original da versão v${versionNumber} armazenado no dossiê.`, executionContext);
     return documentId;
   } catch (error) {
     await client.from('report_files').delete().eq('organization_id', orgId).eq('report_id', reportId).eq('report_version', versionNumber);
     await client.from('documents').delete().eq('id', documentId).eq('organization_id', orgId);
-    await removeOriginalFile({
-      storageBackend: stored.storageBackend,
-      storageBucket: stored.storageBucket,
-      storagePath: stored.storagePath,
-    });
+    await client.storage.from(storageBucket).remove([storagePath]);
     throw error;
   }
 }
@@ -1876,8 +1870,8 @@ export async function discardPendingIssuedReportPdf(orgId: string, documentId: s
   }
 }
 
-export async function finalizeIssuedReportPdf(orgId: string, documentId: string, reportId: string, versionNumber: number): Promise<void> {
-  const client = getSupabaseClient();
+export async function finalizeIssuedReportPdf(orgId: string, documentId: string, reportId: string, versionNumber: number, executionContext?: DataExecutionContext): Promise<void> {
+  const client = dataClient(executionContext?.client);
   const { error } = await client
     .from('documents')
     .update({
@@ -1951,12 +1945,14 @@ export async function issueReportVersion(
     responsibleCouncil?: string;
     artRrtNumber?: string;
   },
+  executionContext?: DataExecutionContext,
 ): Promise<number> {
+  const client = dataClient(executionContext?.client);
   try {
     const client = getSupabaseClient();
     const [jobs, properties, clients, samples, calculations, findings, photos] = await Promise.all([
-      listJobs(orgId), listProperties(orgId), listClients(orgId),
-      listSamples(orgId, jobId), listCalculations(orgId, jobId), listFindings(orgId, jobId), listPhotos(orgId, jobId),
+      listJobs(orgId, client), listProperties(orgId, client), listClients(orgId, client),
+      listSamples(orgId, jobId, client), listCalculations(orgId, jobId, client), listFindings(orgId, jobId, client), listPhotos(orgId, jobId, client),
     ]);
     const job = jobs.find((item) => item.id === jobId);
     const property = job?.propertyId ? properties.find((item) => item.id === job.propertyId) : undefined;
@@ -2003,7 +1999,6 @@ export async function issueReportVersion(
 
 
   try {
-    const client = getSupabaseClient();
     const { data, error } = await client.rpc('issue_report_version_atomic', {
       p_org_id: orgId,
       p_job_id: jobId,
@@ -2022,9 +2017,10 @@ export async function listReportVersions(
   orgId: string,
   jobId: string,
   reportId: string,
+  clientOverride?: SupabaseClient,
 ): Promise<ReportVersion[]> {
   try {
-    const client = getSupabaseClient();
+    const client = dataClient(clientOverride);
     const { data, error } = await client
       .from('report_versions')
       .select('*')
