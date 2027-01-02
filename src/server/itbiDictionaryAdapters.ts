@@ -304,7 +304,7 @@ export async function persistKnownItbiDictionaries(): Promise<{
         .maybeSingle();
       const sameDatasetMetadata = existingDataset?.metadata_sha256 === metadataHash;
       const licenseReviewStatus = sameDatasetMetadata
-        ? existingDataset.license_review_status
+        ? existingDataset?.license_review_status
         : 'unknown';
       const { data: dataset, error: datasetError } = await db.from('market_data_datasets').upsert({
         catalog_provider: 'municipal_ckan',
@@ -361,9 +361,9 @@ export async function persistKnownItbiDictionaries(): Promise<{
         field_mapping: adapter.fieldMapping,
         semantic_rules: adapter.semanticRules,
         comparability_policy: adapter.comparablePolicy,
-        review_status: sameDictionaryMapping ? existingDictionary.review_status : 'pending',
-        reviewed_by: sameDictionaryMapping ? existingDictionary.reviewed_by : null,
-        reviewed_at: sameDictionaryMapping ? existingDictionary.reviewed_at : null,
+        review_status: sameDictionaryMapping ? existingDictionary?.review_status || 'pending' : 'pending',
+        reviewed_by: sameDictionaryMapping ? existingDictionary?.reviewed_by ?? null : null,
+        reviewed_at: sameDictionaryMapping ? existingDictionary?.reviewed_at ?? null : null,
       }, { onConflict: 'dataset_id,version' });
       if (dictionaryError) throw new Error(dictionaryError.message);
       dictionaryCount++;
