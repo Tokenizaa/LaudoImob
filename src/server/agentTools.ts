@@ -30,7 +30,7 @@ import type {
 } from '../types/domain.ts';
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
-import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments } from '../lib/deterministicMethodService.ts';
+import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments, executeStatisticalRegressionCalculation } from '../lib/deterministicMethodService.ts';
 import { reviewDeterministicCalculation } from '../lib/dataService.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
@@ -422,7 +422,7 @@ export async function runAuthorizedAgentTool(
     }
 
     case 'calculateValuation': {
-      const requestedMethod = typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null;
+      const requestedMethod = typeof args.requestedTechnique === 'string' ? args.requestedTechnique : typeof args.method === 'string' ? args.method : ctx.job?.valuationMethod ?? null;
       if (!ctx.methodologyDecisionVerified) {
         return {
           toolId, ok: false,
@@ -430,6 +430,45 @@ export async function runAuthorizedAgentTool(
           data: { blocked: true, reason: 'METHODOLOGY_DECISION_REQUIRED', requestedMethod },
           sources: ['src/catalog/methodologyDecision.ts'],
           limitations: ['Confirme a decisão metodológica antes de qualquer execução. Nenhum cálculo ou gravação foi realizado.'],
+        };
+      }
+      if (requestedMethod === 'regressao_linear_multipla') {
+        const organizationId = ctx.organizationId;
+        const jobId = ctx.job?.id;
+        const observations = Array.isArray(args.observations) ? args.observations : [];
+        const subjectPredictors = args.subjectPredictors && typeof args.subjectPredictors === 'object' && !Array.isArray(args.subjectPredictors)
+          ? args.subjectPredictors as Record<string, number> : {};
+        const sampleIds = Array.isArray(args.sampleIds) ? args.sampleIds.filter((id): id is string => typeof id === 'string') : [];
+        if (!organizationId || !jobId || !observations.length || !sampleIds.length
+          || args.professionalConfirmation !== true || args.predictorsReviewed !== true
+          || typeof args.predictorsRationale !== 'string' || typeof args.subjectArea !== 'number') {
+          return {
+            toolId, ok: false,
+            summary: 'Regressão não executada: exige amostras e variáveis explícitas, área adotada e confirmação profissional da especificação do modelo.',
+            data: { blocked: true, reason: 'REGRESSION_INPUT_AND_REVIEW_REQUIRED', requestedMethod },
+            sources: ['src/engine/statisticalRegressionEngine.ts'],
+            limitations: ['OLS é técnica estatística subordinada ao método comparativo, não método avaliatório autônomo. Nenhum preditor ou valor é inferido.'],
+          };
+        }
+        const execution = await executeStatisticalRegressionCalculation({
+          organizationId, jobId, sampleIds,
+          observations: observations as Array<{ sampleId: string; predictors: Record<string, number> }>,
+          subjectPredictors, subjectArea: args.subjectArea,
+          confidenceLevel: args.confidenceLevel === 0.9 || args.confidenceLevel === 0.95 ? args.confidenceLevel : 0.8,
+          referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
+          professionalConfirmation: true, predictorsRationale: args.predictorsRationale,
+          methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
+        });
+        return {
+          toolId, ok: true,
+          summary: `Regressão OLS executada e persistida como tratamento estatístico do método comparativo; valor estimado R$ ${(execution.result.estimate! * args.subjectArea).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; pendente de revisão.`,
+          data: { calculationId: execution.id, inputFingerprint: execution.inputFingerprint, outputFingerprint: execution.outputFingerprint,
+            engineId: 'statistical-regression-engine', engineVersion: execution.result.engineVersion,
+            runStatus: 'pending_review', estimateUnitValue: execution.result.estimate,
+            diagnostics: execution.result.diagnostics, coefficients: execution.result.coefficients,
+            residuals: execution.result.residuals, warnings: execution.result.warnings },
+          sources: ['src/engine/statisticalRegressionEngine.ts', 'src/lib/deterministicMethodService.ts', 'Supabase:calculations'],
+          limitations: ['Requer revisão profissional da especificação, diagnósticos e extrapolações antes de emissão.'],
         };
       }
       if (requestedMethod === 'evolutivo') {

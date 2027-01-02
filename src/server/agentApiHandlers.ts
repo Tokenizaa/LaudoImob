@@ -605,6 +605,7 @@ export async function handleAgentsExecuteTask(
   if (toolsPlanned.includes('calculateValuation')) {
     const jobId = isPlainObject(ctxRaw.job) && typeof ctxRaw.job.id === 'string' ? ctxRaw.job.id : '';
     const requestedMethod = typeof input.method === 'string' ? input.method.trim() : '';
+    const methodologyMethod = requestedMethod === 'regressao_linear_multipla' ? 'comparativo_direto' : requestedMethod;
     const requestedDecisionId = typeof input.methodologyDecisionId === 'string'
       ? input.methodologyDecisionId.trim()
       : '';
@@ -625,7 +626,7 @@ export async function handleAgentsExecuteTask(
 
         const decisionMatches = !decisionError && latestDecision
           && (!requestedDecisionId || requestedDecisionId === latestDecision.id)
-          && (!requestedMethod || requestedMethod === latestDecision.method_id)
+          && (!methodologyMethod || methodologyMethod === latestDecision.method_id)
           && ['eligible', 'eligible_with_conditions'].includes(latestDecision.candidate_status);
 
         if (decisionMatches && latestDecision) {
@@ -652,6 +653,7 @@ export async function handleAgentsExecuteTask(
             toolInput = {
               ...input,
               method: latestDecision.method_id,
+              requestedTechnique: requestedMethod === 'regressao_linear_multipla' ? requestedMethod : undefined,
               methodologyDecisionId: latestDecision.id,
             };
           }

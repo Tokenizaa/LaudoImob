@@ -1,11 +1,13 @@
 import { requireLatestConfirmedMethodologyDecisionId } from '../catalog/methodologyDecision.ts';
 import { runEvolutiveCalculation, type EvolutiveCalculationInput } from '../engine/evolutiveCalculationEngine.ts';
+import { runStatisticalRegressionEngine, STATISTICAL_ENGINE_VERSION } from '../engine/statisticalRegressionEngine.ts';
+import type { MarketSample } from '../types/domain.ts';
 import {
   CALCULATION_CONTRACT_VERSION, CANONICALIZATION_VERSION, HASH_ALGORITHM,
   fingerprintCalculationInput, type CalculationInputReference, type CalculationSnapshot,
 } from '../engine/calculationCore.ts';
 import type { CalculationRecord } from '../types/domain.ts';
-import { listCalculations, listJobs, listProperties, saveDeterministicCalculation } from './dataService.ts';
+import { isDemoSample, listCalculations, listJobs, listProperties, listSamples, saveDeterministicCalculation } from './dataService.ts';
 import { getSupabaseClient } from './supabase.ts';
 
 export interface ExecuteEvolutiveCalculationInput {
@@ -148,4 +150,131 @@ export function parseEvolutiveCalculationArguments(args: Record<string, unknown>
     commercializationFactor: args.commercializationFactor, commercializationSourceRef: args.commercializationSourceRef,
     valuationArea: args.valuationArea, valuationAreaUnit: args.valuationAreaUnit, referenceDate: args.referenceDate,
   };
+}
+
+export interface ExecuteStatisticalRegressionInput {
+  organizationId: string; jobId: string; sampleIds: string[];
+  observations: Array<{ sampleId: string; predictors: Record<string, number> }>;
+  subjectPredictors: Record<string, number>; subjectArea: number;
+  confidenceLevel: 0.8 | 0.9 | 0.95; referenceDate: string;
+  professionalConfirmation: boolean; predictorsRationale: string;
+  methodologyDecisionId?: string;
+}
+
+export async function executeStatisticalRegressionCalculation(input: ExecuteStatisticalRegressionInput) {
+  const client = getSupabaseClient();
+  const { data: auth, error: authError } = await client.auth.getUser();
+  if (authError || !auth.user) throw new Error('Usuário não autenticado.');
+  if (input.professionalConfirmation !== true || input.predictorsRationale.trim().length < 20) {
+    throw new Error('Confirmação profissional expressa e justificativa das variáveis são obrigatórias.');
+  }
+  if (!Number.isFinite(input.subjectArea) || input.subjectArea <= 0) throw new Error('Área adotada deve ser positiva e explícita.');
+  if (!input.sampleIds.length || new Set(input.sampleIds).size !== input.sampleIds.length
+    || input.observations.length !== input.sampleIds.length) throw new Error('Amostras e observações devem ter correspondência única, sem duplicidade.');
+  const decisionId = await requireLatestConfirmedMethodologyDecisionId({
+    organizationId: input.organizationId, jobId: input.jobId, method: 'comparativo_direto',
+    decisionId: input.methodologyDecisionId,
+  });
+  const [jobs, properties, samples, previous] = await Promise.all([
+    listJobs(input.organizationId), listProperties(input.organizationId),
+    listSamples(input.organizationId, input.jobId), listCalculations(input.organizationId, input.jobId),
+  ]);
+  const job = jobs.find((item) => item.id === input.jobId);
+  if (!job?.propertyId || job.referenceDate !== input.referenceDate) throw new Error('Trabalho sem imóvel ou data de referência divergente.');
+  const property = properties.find((item) => item.id === job.propertyId);
+  if (!property || property.isDemo) throw new Error('Regressão exige imóvel real vinculado ao trabalho.');
+  const selected = input.sampleIds.map((id) => {
+    const sample = samples.find((item) => item.id === id);
+    if (!sample || isDemoSample(sample) || sample.excluded || !sample.snapshotSha256) {
+      throw new Error(`Amostra ${id} ausente, demonstrativa, excluída ou sem snapshot de origem íntegro.`);
+    }
+    return sample;
+  });
+  const names = Object.keys(input.subjectPredictors).sort();
+  if (!names.length || selected.some((sample, index) =>
+    input.observations[index].sampleId !== sample.id
+    || Object.keys(input.observations[index].predictors).sort().join('|') !== names.join('|')
+    || names.some((name) => !Number.isFinite(input.observations[index].predictors[name]))
+  )) throw new Error('Todas as amostras devem possuir exatamente as variáveis independentes declaradas, com valores finitos.');
+  if (names.some((name) => !Number.isFinite(input.subjectPredictors[name]))) throw new Error('Variáveis do imóvel avaliando incompletas ou inválidas.');
+  const observations = selected.map((sample, index) => ({
+    id: sample.id, code: sample.code,
+    unitValue: sample.totalPrice / sample.area,
+    predictors: input.observations[index].predictors,
+    sourceReferenceIds: [`market-sample:${sample.id}`],
+  }));
+  const result = runStatisticalRegressionEngine({
+    observations, subjectPredictors: input.subjectPredictors, confidenceLevel: input.confidenceLevel,
+  });
+  if (result.status !== 'calculated' || result.estimate === null || !result.diagnostics) {
+    throw new Error(`Regressão bloqueada pelo motor determinístico: ${result.warnings.map((warning) => warning.message).join(' ')}`);
+  }
+  const { data: decision, error: decisionError } = await client.from('methodology_decisions')
+    .select('id,catalog_version,rationale,confirmed_by,confirmed_at')
+    .eq('id', decisionId).eq('organization_id', input.organizationId).eq('job_id', input.jobId).maybeSingle();
+  if (decisionError) throw decisionError;
+  if (!decision?.catalog_version || !decision.confirmed_by) throw new Error('Decisão metodológica profissional sem autoria ou versão publicada.');
+  const references = [
+    { id: `property:${property.id}`, kind: 'property' as const, sourceLabel: property.title, verificationStatus: 'declared' as const },
+    { id: `methodology-decision:${decisionId}`, kind: 'methodology_decision' as const, sourceLabel: 'Decisão metodológica comparativa confirmada', verificationStatus: 'verified' as const },
+    ...selected.map((sample) => ({
+      id: `market-sample:${sample.id}`, kind: 'market_sample' as const,
+      sha256: sample.snapshotSha256, sourceLabel: `${sample.code} — ${sample.source}`,
+      verificationStatus: 'declared' as const, capturedAt: sample.collectionDate, unit: 'R$/m²',
+    })),
+  ];
+  const referenceIds = references.map((reference) => reference.id);
+  const steps = [
+    ...result.coefficients.map((coefficient, index) => ({
+      stepId: `ols-coefficient-${index + 1}`, sequence: index + 1,
+      operation: 'ordinary_least_squares_coefficient',
+      expression: 'Coeficiente estimado por mínimos quadrados ordinários com decomposição QR de Householder.',
+      inputRefs: referenceIds, inputValues: [{ name: coefficient.name, value: coefficient.estimate, unit: 'coeficiente' }],
+      result: coefficient.estimate, resultUnit: 'coeficiente',
+      ruleId: `${STATISTICAL_ENGINE_VERSION}:coefficient-${index + 1}`, sourceRefs: referenceIds,
+    })),
+    {
+      stepId: 'ols-prediction', sequence: result.coefficients.length + 1,
+      operation: 'predict_unit_value', expression: 'ŷ = β₀ + Σ(βᵢ × xᵢ)',
+      inputRefs: referenceIds,
+      inputValues: [{ name: 'área adotada', value: input.subjectArea, unit: 'm²' }],
+      result: result.estimate, resultUnit: 'BRL/m²',
+      ruleId: `${STATISTICAL_ENGINE_VERSION}:prediction`, sourceRefs: referenceIds,
+    },
+  ];
+  const snapshot: CalculationSnapshot = {
+    contractVersion: CALCULATION_CONTRACT_VERSION, canonicalizationVersion: CANONICALIZATION_VERSION,
+    hashAlgorithm: HASH_ALGORITHM, engineId: 'statistical-regression-engine',
+    engineVersion: STATISTICAL_ENGINE_VERSION, modelId: 'inferencia_estatistica_ols',
+    modelVersion: STATISTICAL_ENGINE_VERSION, methodId: 'comparativo_direto',
+    methodologyCatalogVersion: decision.catalog_version, referenceDate: input.referenceDate,
+    input: {
+      observations, subjectPredictors: input.subjectPredictors, subjectArea: input.subjectArea,
+      confidenceLevel: input.confidenceLevel, selectedSampleSnapshots: selected, propertySnapshot: property,
+    },
+    references, humanDecisions: [
+      { id: decisionId, decision: 'confirm_comparative_method', reason: decision.rationale,
+        actorId: decision.confirmed_by, decidedAt: decision.confirmed_at ?? new Date().toISOString() },
+      { id: 'regression-predictor-specification', decision: 'confirm_predictor_variables',
+        reason: input.predictorsRationale, actorId: auth.user.id, decidedAt: new Date().toISOString() },
+    ],
+  };
+  const warnings = result.warnings.map((warning) => warning.message);
+  const versionNumber = Math.max(0, ...previous.map((row) => row.versionNumber)) + 1;
+  const calculation: Omit<CalculationRecord, 'id' | 'createdBy' | 'createdAt'> = {
+    versionNumber, methodologyDecisionId: decisionId, method: 'comparativo_direto',
+    modelName: 'Inferência estatística — regressão linear múltipla OLS',
+    summary: `Regressão OLS com ${observations.length} observações, ${names.length} variáveis independentes e R² ${result.diagnostics.rSquared.toFixed(4)}.`,
+    estimatedValue: result.estimate * input.subjectArea, estimatedUnitValue: result.estimate,
+    minInterval80: result.confidenceInterval?.level === 0.8 ? result.confidenceInterval.min * input.subjectArea : undefined,
+    maxInterval80: result.confidenceInterval?.level === 0.8 ? result.confidenceInterval.max * input.subjectArea : undefined,
+    rSquared: result.diagnostics.rSquared, adjustedRSquared: result.diagnostics.adjustedRSquared,
+    stdError: result.diagnostics.residualStandardError, parameters: { predictorNames: names, confidenceLevel: input.confidenceLevel, sampleIds: input.sampleIds },
+    results: result as unknown as Record<string, unknown>, warnings, runStatus: 'pending_review',
+    referenceDate: input.referenceDate, engineId: 'statistical-regression-engine',
+    engineVersion: STATISTICAL_ENGINE_VERSION, modelId: 'inferencia_estatistica_ols',
+    modelVersion: STATISTICAL_ENGINE_VERSION, methodologyCatalogVersion: decision.catalog_version,
+  };
+  const persisted = await saveDeterministicCalculation(input.organizationId, input.jobId, calculation, snapshot, steps, decisionId);
+  return { ...persisted, result };
 }

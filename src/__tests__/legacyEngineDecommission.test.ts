@@ -3,7 +3,7 @@ import { runAuthorizedAgentTool } from '../server/agentTools';
 
 describe('desmobilização do motor legado', () => {
   it('blocks every valuation method until the exclusive deterministic engine is integrated', async () => {
-    for (const method of ['regressao_linear_multipla', 'involutivo', 'capitalizacao_renda', 'quantificacao_custo', 'comparacao_direta_custo']) {
+    for (const method of ['involutivo', 'capitalizacao_renda', 'quantificacao_custo', 'comparacao_direta_custo']) {
       const result = await runAuthorizedAgentTool('calculateValuation', { methodologyDecisionVerified: true }, { method });
       expect(result.ok).toBe(false);
       expect(result.data).toMatchObject({ blocked: true, reason: 'METHOD_ENGINE_NOT_INTEGRATED', requestedMethod: method });
