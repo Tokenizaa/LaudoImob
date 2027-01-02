@@ -322,8 +322,23 @@ as $responsible$
 declare
   v_job public.jobs;
   v_professional public.professionals;
+  v_report public.reports;
+  v_report_id text;
+  v_responsible_name text;
+  v_responsible_council text;
 begin
   if new.status not in ('emitido', 'retificado') then return new; end if;
+  if tg_table_name = 'reports' then
+    v_report_id := to_jsonb(new)->>'id';
+    v_responsible_name := to_jsonb(new)->>'responsible_name';
+    v_responsible_council := to_jsonb(new)->>'responsible_council';
+  else
+    v_report_id := to_jsonb(new)->>'report_id';
+    select * into v_report from public.reports
+      where id = v_report_id and organization_id = new.organization_id;
+    v_responsible_name := v_report.responsible_name;
+    v_responsible_council := v_report.responsible_council;
+  end if;
   select * into v_job from public.jobs
     where id = new.job_id and organization_id = new.organization_id;
   if v_job.id is null or v_job.responsible_prof_id is null then
@@ -336,6 +351,14 @@ begin
       and deleted_at is null;
   if v_professional.id is null then
     raise exception 'Somente o profissional responsável vinculado à conta autenticada pode emitir ou retificar este laudo.';
+  end if;
+  if nullif(btrim(v_responsible_name), '') is null or nullif(btrim(v_professional.name), '') is null
+    or position(lower(btrim(v_professional.name)) in lower(btrim(v_responsible_name))) = 0 then
+    raise exception 'O nome do responsável no laudo deve corresponder ao profissional responsável cadastrado.';
+  end if;
+  if nullif(btrim(v_responsible_council), '') is null or nullif(btrim(v_professional.council_type), '') is null
+    or position(lower(btrim(v_professional.council_type)) in lower(btrim(v_responsible_council))) = 0 then
+    raise exception 'O conselho profissional informado no laudo deve corresponder ao cadastro do responsável.';
   end if;
   if tg_table_name = 'report_versions' and (to_jsonb(new)->>'issued_by') is distinct from auth.uid()::text then
     raise exception 'O emissor da versão deve corresponder ao profissional responsável autenticado.';
