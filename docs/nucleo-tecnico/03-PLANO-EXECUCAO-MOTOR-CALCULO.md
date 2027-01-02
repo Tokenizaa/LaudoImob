@@ -98,3 +98,14 @@ A meta de comparáveis é configurada pelo operador. A pesquisa amplia a busca d
 - CI GitHub Actions #1531: TypeScript, 54 arquivos de teste / 453 testes e build de produção aprovados no commit e556697fe05b4f1b307d1377681387558c951921. Nenhuma dependência foi criada em Vercel para esta rodada.
 - Estado do banco: migrations 20270102024500, 20270102084500 e 20270102085000 aplicadas; catálogo 1.3.1 publicado, ledger append-only e gates SQL ativos.
 - Critério restante para aceite operacional: sincronização local da main e execução autenticada de cálculo → revisão → Quality Gate → emissão/PDF com round-trip do snapshot. O CI verde e a aplicação remota das migrations não substituem essa etapa.
+
+## Revalidação após correção da CI — 2027-01-02
+
+- Commit de referência: `3e371f9e3961a5ca2bebc39f66339a3171f594e0` (`main`).
+- GitHub Actions #1543: **sucesso** — TypeScript, 54 arquivos de teste / 455 testes e build de produção aprovados.
+- As três falhas da execução #1541 eram expectativas incompatíveis com o bloqueio fail-closed já implementado: os métodos financeiro/custo inativos agora são negados antes de validar premissas ou confirmação humana. Os testes foram corrigidos para afirmar esse contrato; nenhuma proteção foi removida.
+- Supabase: migrations `20270102084145`, `20270102084844` e `20270102085521` confirmadas no histórico remoto; catálogo `methodology-catalog/1.3.1` publicado, com comparativo direto e evolutivo ativos e involutivo, renda e custo bloqueados. RLS habilitado em `calculations`, `calculation_reviews` e `valuation_factor_studies`; políticas presentes; snapshots de cálculo imutáveis e ledger de revisão append-only confirmados por triggers.
+- Na consulta remota desta rodada, `calculations`, `calculation_reviews`, `valuation_factor_studies`, `market_samples` e `property_research_runs` estavam vazias. Portanto, não foi possível comprovar round-trip de uma execução real, revisão ou amostra aprovada sem criar dados de teste em produção. Nenhum dado foi inserido ou alterado.
+- O CI comprova testes automatizados, não benchmark normativo independente. As fontes primárias ABNT licenciadas e casos de referência independentes necessários para validar 3.1–3.6 não foram localizados na Biblioteca do usuário durante esta rodada.
+- **Estado de aceite permanece aberto:** 3.1–3.3 têm motores e testes automatizados, mas ainda requerem benchmark independente, revisão profissional e E2E autenticado; 3.4–3.6 continuam bloqueados até receberem fontes primárias, modelos completos e benchmarks; 3.7–3.9 têm infraestrutura e gates SQL aplicados, mas faltam round-trip autenticado e homologação E2E por papel. Não declarar a Fase 3 concluída enquanto esses critérios não forem demonstrados.
+- A verificação de status também registrou falha do check Vercel por limite de builds da conta. Deploy e validação de produção não foram executados nesta rodada, conforme a decisão de adiar Vercel e sincronização local até o fechamento técnico.
