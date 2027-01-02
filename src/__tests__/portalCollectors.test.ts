@@ -307,7 +307,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
       '- Local: Passo da Areia, Porto Alegre/RS',
       '- Tipo: Apartamento, venda',
       '- Características: 2 quartos · 2 banheiros · 2 vagas · 77 m²',
-    ].join('\\n');
+    ].join('\n');
     const [listing] = parseChavesNaMaoSearchMarkdown(markdown, {
       propertyCategory: 'urbano', propertyType: 'Apartamento', city: 'Porto Alegre', state: 'RS',
       radiusKm: 5, minSamples: 6, transactionFilter: 'todos',
