@@ -30,7 +30,7 @@ import type {
 } from '../types/domain.ts';
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
-import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments, executeStatisticalRegressionCalculation } from '../lib/deterministicMethodService.ts';
+import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments, executeStatisticalRegressionCalculation, executeExplicitFinancialMethod, parseExplicitFinancialArguments } from '../lib/deterministicMethodService.ts';
 import { reviewDeterministicCalculation } from '../lib/dataService.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
@@ -430,6 +430,36 @@ export async function runAuthorizedAgentTool(
           data: { blocked: true, reason: 'METHODOLOGY_DECISION_REQUIRED', requestedMethod },
           sources: ['src/catalog/methodologyDecision.ts'],
           limitations: ['Confirme a decisão metodológica antes de qualquer execução. Nenhum cálculo ou gravação foi realizado.'],
+        };
+      }
+      if (requestedMethod === 'involutivo' || requestedMethod === 'capitalizacao_renda'
+        || requestedMethod === 'quantificacao_custo' || requestedMethod === 'comparacao_direta_custo') {
+        const organizationId = ctx.organizationId;
+        const jobId = ctx.job?.id;
+        const parsed = parseExplicitFinancialArguments(requestedMethod, args);
+        if (!organizationId || !jobId || !parsed) {
+          return {
+            toolId, ok: false,
+            summary: `Método ${requestedMethod} bloqueado: faltam premissas financeiras, quantidades, taxas, períodos ou fontes explícitas.`,
+            data: { blocked: true, reason: 'EXPLICIT_FINANCIAL_INPUT_REQUIRED', requestedMethod },
+            sources: ['src/engine/explicitFinancialEngines.ts', 'src/lib/deterministicMethodService.ts'],
+            limitations: ['Nenhuma taxa, custo, receita, fator, período ou fonte é presumido. Nenhum cálculo ou gravação foi realizado.'],
+          };
+        }
+        const execution = await executeExplicitFinancialMethod({
+          ...parsed, organizationId, jobId,
+          referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
+          methodologyDecisionId: typeof args.methodologyDecisionId === 'string' ? args.methodologyDecisionId : undefined,
+        });
+        return {
+          toolId, ok: true,
+          summary: `Cálculo ${requestedMethod} executado e persistido; valor estimado R$ ${execution.result.estimate?.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}; pendente de revisão profissional.`,
+          data: { calculationId: execution.id, inputFingerprint: execution.inputFingerprint, outputFingerprint: execution.outputFingerprint,
+            engineId: execution.result.engineVersion, engineVersion: execution.result.engineVersion,
+            technique: execution.technique, runStatus: 'pending_review', estimate: execution.result.estimate,
+            steps: execution.result.steps, details: execution.result.details },
+          sources: ['src/engine/explicitFinancialEngines.ts', 'src/lib/deterministicMethodService.ts', 'Supabase:calculations'],
+          limitations: ['Cálculo aritmético rastreável sujeito à revisão profissional e à conferência da fundamentação normativa aplicável.'],
         };
       }
       if (requestedMethod === 'regressao_linear_multipla') {
