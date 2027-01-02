@@ -920,6 +920,52 @@ async function syncProjectLifecycleStatus(
   return status;
 }
 
+function buildApprovedTaskConfirmations(
+  task: AgentTaskRecord,
+  approval: AgentApproval,
+  reportStatus?: string,
+): Record<string, unknown> | undefined {
+  const reason = approval.decisionNote?.trim() ?? '';
+  if (reason.length < 20 || task.taskId !== approval.taskId) return undefined;
+  const planned = new Set(task.toolsPlanned ?? []);
+  const confirmations: Record<string, unknown> = { taskId: task.taskId };
+  if (approval.actionType === 'official_premises' && planned.has('calculateValuation')) {
+    confirmations.calculateValuation = true;
+    confirmations.calculateValuationReason = reason;
+    confirmations.regressionSpecification = true;
+    return confirmations;
+  }
+  if (approval.actionType === 'final_calculation') {
+    if (planned.has('reviewCalculation')) {
+      confirmations.reviewCalculation = true;
+      confirmations.reviewCalculationDecision = 'approved';
+      confirmations.reviewCalculationReason = reason;
+      return confirmations;
+    }
+    if (planned.has('calculateValuation')) {
+      confirmations.calculateValuation = true;
+      confirmations.calculateValuationReason = reason;
+      confirmations.regressionSpecification = true;
+      return confirmations;
+    }
+  }
+  if (approval.actionType === 'report_emission' && planned.has('issueReportVersion')) {
+    if (reportStatus === 'rascunho' || reportStatus === 'em_revisao') {
+      confirmations.issueReportVersion = true;
+      confirmations.issueReportVersionStatus = 'emitido';
+      confirmations.issueReportVersionReason = reason;
+      return confirmations;
+    }
+    if (reportStatus === 'emitido' || reportStatus === 'retificado') {
+      confirmations.issueReportVersion = true;
+      confirmations.issueReportVersionStatus = 'retificado';
+      confirmations.issueReportVersionReason = reason;
+      return confirmations;
+    }
+  }
+  return undefined;
+}
+
 export async function runProjectNextBatch(params: {
   orgId: string;
   projectId: string;
@@ -940,7 +986,7 @@ export async function runProjectNextBatch(params: {
 
   await recoverExpiredAgentLeases(params.orgId, params.projectId);
 
-  const [tasksRes, agentsRes] = await Promise.all([
+  const [tasksRes, agentsRes, approvalsRes] = await Promise.all([
     client
       .from('agent_tasks')
       .select('*')
@@ -948,10 +994,26 @@ export async function runProjectNextBatch(params: {
       .eq('project_id', params.projectId)
       .limit(100),
     client.from('agents').select('*').eq('organization_id', params.orgId).limit(100),
+    client.from('agent_approvals').select('task_id,action_type,decision_note,decided_at_iso')
+      .eq('organization_id', params.orgId).eq('project_id', params.projectId)
+      .eq('status', 'approved').not('task_id', 'is', null)
+      .order('decided_at_iso', { ascending: false }).limit(100),
   ]);
+  if (tasksRes.error) throw tasksRes.error;
+  if (agentsRes.error) throw agentsRes.error;
+  if (approvalsRes.error) throw approvalsRes.error;
 
   const tasks = (tasksRes.data ?? []).map((r) => rowToCamel<AgentTaskRecord>(r as Record<string, unknown>));
   const confirmationTaskId = typeof params.confirmations?.taskId === 'string' ? params.confirmations.taskId : '';
+  const approvedApprovals = (approvalsRes.data ?? []).map((row) => rowToCamel<AgentApproval>(row as Record<string, unknown>));
+  const approvedConfirmationsByTaskId = new Map<string, Record<string, unknown>>();
+  for (const task of tasks) {
+    if (task.status !== 'queued' || task.approvalStatus !== 'approved') continue;
+    const approval = approvedApprovals.find((item) => item.taskId === task.taskId);
+    if (!approval) continue;
+    const confirmations = buildApprovedTaskConfirmations(task, approval, params.propertyContext.report?.status);
+    if (confirmations) approvedConfirmationsByTaskId.set(task.taskId, confirmations);
+  }
   const agentsMap = new Map(
     (agentsRes.data ?? []).map((r) => {
       const a = rowToCamel<AgentRecord>(r as Record<string, unknown>);
@@ -1024,7 +1086,9 @@ export async function runProjectNextBatch(params: {
           task: leased,
           agent: agentsMap.get(leased.agentId),
           context: params.propertyContext,
-          confirmations: params.confirmations,
+          confirmations: params.confirmations?.taskId === leased.taskId
+            ? params.confirmations
+            : approvedConfirmationsByTaskId.get(leased.taskId),
         });
         const durationMs = Date.now() - t0;
 
