@@ -1031,13 +1031,16 @@ export async function deleteSample(orgId: string, jobId: string, sampleId: strin
     const client = getSupabaseClient();
     const { error } = await client
       .from('market_samples')
-      .delete()
+      .update({
+        excluded: true,
+        exclusion_reason: 'Excluída pelo operador; registro preservado para rastreabilidade.',
+      })
       .eq('id', sampleId)
       .eq('organization_id', orgId)
       .eq('job_id', jobId);
     if (error) throw error;
   } catch (err) {
-    handleSupabaseError(err, OperationType.DELETE, `market_samples/${sampleId}`);
+    handleSupabaseError(err, OperationType.UPDATE, `market_samples/${sampleId}`);
   }
 }
 
@@ -3117,20 +3120,18 @@ export async function updatePropertyResearchCandidateReview(
     incorporatedSampleId?: string;
   },
 ): Promise<void> {
+  if (patch.reviewStatus === 'incorporado') {
+    throw new Error('A incorporação deve ocorrer junto à gravação transacional da amostra aprovada.');
+  }
   try {
     const client = getSupabaseClient();
-    const { error } = await client
-      .from('property_research_candidates')
-      .update(
-        camelToRow({
-          reviewStatus: patch.reviewStatus,
-          exclusionReason: patch.exclusionReason?.slice(0, 300),
-          incorporatedSampleId: patch.incorporatedSampleId,
-        }),
-      )
-      .eq('id', candidateId)
-      .eq('organization_id', orgId)
-      .eq('property_id', propertyId);
+    const { error } = await client.rpc('review_property_research_candidate', {
+      p_org_id: orgId,
+      p_property_id: propertyId,
+      p_candidate_id: candidateId,
+      p_review_status: patch.reviewStatus,
+      p_exclusion_reason: patch.exclusionReason?.slice(0, 300) || null,
+    });
     if (error) throw error;
   } catch (err) {
     handleSupabaseError(err, OperationType.UPDATE, `property_research_candidates/${candidateId}`);
