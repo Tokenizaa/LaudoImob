@@ -32,7 +32,8 @@ create policy calculation_reviews_insert_authorized
     and exists (
       select 1 from public.professionals p
       where p.organization_id = calculation_reviews.organization_id
-        and p.linked_uid = (select auth.uid())
+        and p.linked_user_id = (select auth.uid())
+        and p.deleted_at is null
         and lower(trim(p.name)) = lower(trim(calculation_reviews.reviewer_name))
         and p.council_type = calculation_reviews.reviewer_council
         and trim(p.registration_number) = trim(calculation_reviews.reviewer_registration)
