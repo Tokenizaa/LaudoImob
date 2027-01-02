@@ -111,6 +111,13 @@ export const ITBI_DICTIONARY_ADAPTERS: Record<ItbiDatasetKey, ItbiDictionaryAdap
   },
 };
 
+function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
+  if (Array.isArray(value)) return `[${value.map((entry) => stableStringify(entry)).join(',')}]`;
+  const record = value as Record<string, unknown>;
+  return `{${Object.keys(record).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`;
+}
+
 function normalizedKey(value: string): string {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -296,7 +303,7 @@ export async function persistKnownItbiDictionaries(): Promise<{
         semanticRules: adapter.semanticRules,
         comparabilityPolicy: adapter.comparablePolicy,
       };
-      const metadataHash = createHash('sha256').update(JSON.stringify(sourceMetadata)).digest('hex');
+      const metadataHash = createHash('sha256').update(stableStringify(sourceMetadata)).digest('hex');
       const { data: existingDataset } = await db.from('market_data_datasets')
         .select('id,metadata_sha256,license_review_status')
         .eq('catalog_provider', 'municipal_ckan')
@@ -331,7 +338,7 @@ export async function persistKnownItbiDictionaries(): Promise<{
           .eq('dataset_id', dataset.id)
           .eq('download_url', resource.url)
           .maybeSingle();
-        const sameResourceMetadata = JSON.stringify(existingResource?.resource_metadata ?? null) === JSON.stringify(resourceMetadata);
+        const sameResourceMetadata = stableStringify(existingResource?.resource_metadata ?? null) === stableStringify(resourceMetadata);
         const { data: savedResource, error: resourceError } = await db.from('market_data_resources').upsert({
           dataset_id: dataset.id,
           external_resource_id: resource.id,
@@ -358,7 +365,7 @@ export async function persistKnownItbiDictionaries(): Promise<{
         semanticRules: adapter.semanticRules,
         comparabilityPolicy: adapter.comparablePolicy,
       };
-      const mappingHash = createHash('sha256').update(JSON.stringify(mappingPayload)).digest('hex');
+      const mappingHash = createHash('sha256').update(stableStringify(mappingPayload)).digest('hex');
       const { data: existingDictionary } = await db.from('market_data_dictionary_versions')
         .select('mapping_sha256,source_sha256,review_status,reviewed_by,reviewed_at')
         .eq('dataset_id', dataset.id)
