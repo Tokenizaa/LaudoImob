@@ -920,7 +920,7 @@ async function syncProjectLifecycleStatus(
   return status;
 }
 
-function buildApprovedTaskConfirmations(
+export function buildApprovedTaskConfirmations(
   task: AgentTaskRecord,
   approval: AgentApproval,
   reportStatus?: string,
