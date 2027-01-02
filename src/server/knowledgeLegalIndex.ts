@@ -589,7 +589,7 @@ export async function indexLegalDocumentFile(
           vector.some((value) => !Number.isFinite(value)),
         )
       ) {
-        throw new Error('A NVIDIA retornou vetores jurídicos inválidos; eram esperadas ${DEFAULT_NVIDIA_EMBED_DIMENSIONS} dimensões.');
+        throw new Error(`A NVIDIA retornou vetores jurídicos inválidos; eram esperadas ${DEFAULT_NVIDIA_EMBED_DIMENSIONS} dimensões.`);
       }
       vectors = result.vectors;
       embeddingModel = result.model;
@@ -719,7 +719,7 @@ async function embedTextsInBatches(
       vector.some((value) => !Number.isFinite(value)),
     )
   ) {
-    throw new Error('Lotes de embeddings jurídicos retornaram quantidade inconsistente ou dimensão diferente de ${DEFAULT_NVIDIA_EMBED_DIMENSIONS}.');
+    throw new Error(`Lotes de embeddings jurídicos retornaram quantidade inconsistente ou dimensão diferente de ${DEFAULT_NVIDIA_EMBED_DIMENSIONS}.`);
   }
   return { model, vectors: allVectors };
 }
