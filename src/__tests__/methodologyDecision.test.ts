@@ -95,8 +95,19 @@ describe('professional methodology decision', () => {
 
   it('requires the professional to acknowledge the normative caveat', () => {
     expect(validateProfessionalDecision({ ...validInput, normativeBasisAcknowledged: false })).toContain(
-      'O responsável técnico precisa reconhecer a ressalva de revisão normativa antes de confirmar.',
+      'O responsável técnico deve confirmar a revisão da fundamentação técnica primária aprovada antes de confirmar.',
     );
+  });
+
+  it('rejects a forged eligible candidate when the criteria contain no approved primary technical norm', () => {
+    const withoutNorm = evaluateMethodologyCandidate('comparativo_direto', context, evidence, []);
+    const forgedCandidate = { ...withoutNorm, decisionStatus: 'eligible' as const };
+    const errors = validateProfessionalDecision({
+      ...validInput,
+      candidate: forgedCandidate,
+      criteria: [],
+    });
+    expect(errors).toContain('Decisão profissional bloqueada: falta critério normativo aprovado com fonte técnica primária verificada e licenciada.');
   });
 
   it('rejects blocked or insufficient candidates', () => {

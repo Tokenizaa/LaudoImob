@@ -1,5 +1,6 @@
 import {
   createMethodologyCandidateFingerprint,
+  validateCriterionForApproval,
   type ApplicabilityCriterion,
   type MethodologyCandidate,
   type MethodologyContext,
@@ -59,7 +60,14 @@ export function validateProfessionalDecision(input: ProfessionalDecisionInput): 
       errors.push('Fingerprint não corresponde ao contexto, evidências e critérios apresentados para decisão.');
     }
   }
-  if (input.normativeBasisAcknowledged !== true) errors.push('O responsável técnico precisa reconhecer a ressalva de revisão normativa antes de confirmar.');
+  if (input.normativeBasisAcknowledged !== true) errors.push('O responsável técnico deve confirmar a revisão da fundamentação técnica primária aprovada antes de confirmar.');
+  const hasApprovedPrimaryNormativeCriterion = input.criteria.some((criterion) =>
+    criterion.kind === 'normative'
+    && criterion.lifecycle === 'approved'
+    && validateCriterionForApproval(criterion).canApprove
+    && criterion.sources.some((source) => source.authority === 'primary_normative'),
+  );
+  if (!hasApprovedPrimaryNormativeCriterion) errors.push('Decisão profissional bloqueada: falta critério normativo aprovado com fonte técnica primária verificada e licenciada.');
   if (input.candidate.missingContext.length || input.candidate.missingEvidence.length
     || input.candidate.unknownEvidence.length || input.candidate.unverifiedEvidence.length
     || input.candidate.conflictingEvidence.length || input.candidate.pendingEvidence.length
