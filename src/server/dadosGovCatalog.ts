@@ -11,6 +11,7 @@ import { validateSafeOutboundHttpsUrl, validateSafeOutboundHttpsUrlResolved } fr
 
 const CKAN_ACTION_BASE = 'https://dados.gov.br/api/3/action';
 const MAX_DATASETS = 12;
+const MAX_DETAILS_PER_PROVIDER = 6;
 const MAX_RESOURCES_PER_DATASET = 40;
 const MAX_CKAN_ROWS = 50;
 const USER_AGENT = 'LaudoImob/2.0 (+https://laudoimob.vercel.app)';
@@ -370,13 +371,15 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
   });
   if (restItems.size) {
     const selected = [...restItems.values()].slice(0, MAX_DATASETS);
-    const details = await allSettledLimited(selected, 4, (item) => getDadosGovDataset(String(item.id)));
+    const detailedItems = selected.slice(0, MAX_DETAILS_PER_PROVIDER);
+    const details = await allSettledLimited(detailedItems, 4, (item) => getDadosGovDataset(String(item.id)));
+    const detailById = new Map<string, DadosGovDataset>();
     details.forEach((detail, index) => {
-      if (detail.status !== 'fulfilled') {
-        warnings.push(`Não foi possível detalhar o dataset REST ${selected[index].id || ''}.`);
-        return;
-      }
-      const normalized = normalizeRestDataset(selected[index], detail.value);
+      if (detail.status === 'fulfilled') detailById.set(String(detailedItems[index].id), detail.value);
+      else warnings.push(`Não foi possível detalhar o dataset REST ${detailedItems[index].id || ''}; metadados resumidos preservados.`);
+    });
+    selected.forEach((item) => {
+      const normalized = normalizeRestDataset(item, detailById.get(String(item.id)));
       if (normalized) datasets.set(`${normalized.catalogProvider}:${normalized.externalId}`, normalized);
     });
   }
@@ -396,9 +399,17 @@ export async function discoverDadosGovDatasets(terms: string[]): Promise<DadosGo
     });
   });
   const ckanSelected = [...ckanItems.values()].slice(0, MAX_DATASETS);
-  const ckanDetails = await allSettledLimited(ckanSelected, 4, (item) => showCkan(String(item.id)));
+  const ckanDetailItems = ckanSelected
+    .filter((item) => asArray(item.resources).length === 0)
+    .slice(0, MAX_DETAILS_PER_PROVIDER);
+  const ckanDetails = await allSettledLimited(ckanDetailItems, 4, (item) => showCkan(String(item.id)));
+  const ckanDetailById = new Map<string, Record<string, unknown>>();
   ckanDetails.forEach((detail, index) => {
-    const normalized = normalizeCkanDataset(ckanSelected[index], detail.status === 'fulfilled' ? detail.value : undefined);
+    if (detail.status === 'fulfilled') ckanDetailById.set(String(ckanDetailItems[index].id), detail.value);
+    else warnings.push(`Não foi possível detalhar o dataset CKAN ${ckanDetailItems[index].id || ''}; metadados resumidos preservados.`);
+  });
+  ckanSelected.forEach((item) => {
+    const normalized = normalizeCkanDataset(item, ckanDetailById.get(String(item.id)));
     if (normalized) datasets.set(`${normalized.catalogProvider}:${normalized.externalId}`, normalized);
   });
   providers.push({
