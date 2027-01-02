@@ -471,7 +471,7 @@ export async function runAuthorizedAgentTool(
         const sampleIds = Array.isArray(args.sampleIds) ? args.sampleIds.filter((id): id is string => typeof id === 'string') : [];
         if (!organizationId || !jobId || !observations.length || !sampleIds.length
           || args.professionalConfirmation !== true || args.predictorsReviewed !== true
-          || typeof args.predictorsRationale !== 'string' || typeof args.subjectArea !== 'number') {
+          || typeof args.predictorsRationale !== 'string' || typeof args.subjectArea !== 'number' || typeof args.subjectAreaType !== 'string') {
           return {
             toolId, ok: false,
             summary: 'Regressão não executada: exige amostras e variáveis explícitas, área adotada e confirmação profissional da especificação do modelo.',
@@ -484,6 +484,7 @@ export async function runAuthorizedAgentTool(
           organizationId, jobId, sampleIds,
           observations: observations as Array<{ sampleId: string; predictors: Record<string, number> }>,
           subjectPredictors, subjectArea: args.subjectArea,
+          subjectAreaType: args.subjectAreaType as 'privativa' | 'util' | 'construida' | 'terreno',
           confidenceLevel: args.confidenceLevel === 0.9 || args.confidenceLevel === 0.95 ? args.confidenceLevel : 0.8,
           referenceDate: typeof args.referenceDate === 'string' ? args.referenceDate : ctx.job?.referenceDate ?? '',
           professionalConfirmation: true, predictorsRationale: args.predictorsRationale,
