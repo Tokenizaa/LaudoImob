@@ -258,7 +258,14 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
       property, samples, methodologyDecisionVerified: true,
     }, { method: 'quantificacao_custo' });
     expect(unsupportedCost.ok).toBe(false);
-    expect(unsupportedCost.data.reason).toBe('EXPLICIT_FINANCIAL_INPUT_REQUIRED');
+    expect(unsupportedCost.data).toMatchObject({
+      blocked: true,
+      reason: 'METHOD_ENGINE_NOT_ACTIVE',
+      requestedMethod: 'quantificacao_custo',
+      engineId: 'explicit-financial-engine',
+    });
+    expect(unsupportedCost.limitations.join(' ')).toContain('Nenhuma operação matemática, consulta de dados ou gravação');
+    expect(unsupportedCost.limitations.join(' ')).toContain('Não existe fallback para o legado');
   });
 
   it('enforces NVIDIA NIM only with zero Gemini fallback', async () => {
