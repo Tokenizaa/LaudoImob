@@ -391,6 +391,17 @@ export async function indexLegalDocumentFile(
   if (existingId) {
     const existing = await getKnowledgeLegalDocument(existingId);
     if (existing?.status_processamento === 'revisao_licenca') {
+      await recordLegalProcessingHistory({
+        execution_id: executionId,
+        source_id: source.id,
+        document_id: existingId,
+        operacao: 'validacao',
+        resultado: 'aviso',
+        erro: 'Documento mantido em revisão de licença; a ingestão automática não pode promovê-lo.',
+        tentativas: 1,
+        tempo_processamento_ms: Date.now() - t0,
+        metadados: { motivo: 'revisao_licenca' },
+      });
       return { chunksIndexed: 0, skippedDuplicate: true };
     }
     if (existing?.status_processamento === 'indexado') {
@@ -561,11 +572,11 @@ export async function indexLegalDocumentFile(
         result.vectors.length !== chunks.length ||
         result.vectors.some((vector) =>
           !Array.isArray(vector) ||
-          vector.length === 0 ||
+          vector.length !== 384 ||
           vector.some((value) => !Number.isFinite(value)),
         )
       ) {
-        throw new Error('A NVIDIA retornou vetores jurídicos incompletos ou inválidos.');
+        throw new Error('A NVIDIA retornou vetores jurídicos inválidos; eram esperadas 384 dimensões.');
       }
       vectors = result.vectors;
       embeddingModel = result.model;
@@ -689,13 +700,13 @@ async function embedTextsInBatches(
   const dimensions = allVectors[0]?.length ?? 0;
   if (
     allVectors.length !== texts.length ||
-    dimensions === 0 ||
+    dimensions !== 384 ||
     allVectors.some((vector) =>
       vector.length !== dimensions ||
       vector.some((value) => !Number.isFinite(value)),
     )
   ) {
-    throw new Error('Lotes de embeddings jurídicos retornaram quantidade ou dimensão inconsistente.');
+    throw new Error('Lotes de embeddings jurídicos retornaram quantidade inconsistente ou dimensão diferente de 384.');
   }
   return { model, vectors: allVectors };
 }
