@@ -75,19 +75,19 @@ describe('executeMarketSearch public-source orchestration', () => {
       allowControlledRelaxation: true,
     });
 
-    // Coleta inicial + rodadas de ampliacao até esgotar limite ou atingir meta
-    // O numero exato de chamadas depende da logica de expansao e deduplicacao.
-    expect(collectEvidenceMock).toHaveBeenCalledTimes(6);
+    // Coleta inicial + ampliacao progressiva (etapas de raio e area).
+    // Com o mock de 1 candidato por chamada e deduplicacao, esperamos 2 coleta(s).
+    expect(collectEvidenceMock).toHaveBeenCalledTimes(2);
     expect(collectEvidenceMock).toHaveBeenCalledWith(expect.objectContaining({
       city: 'Porto Alegre',
       state: 'RS',
       propertyType: 'Apartamento',
     }));
     expect(result.providersQueried.some((provider) => provider.providerId === 'quintoandar')).toBe(true);
-        // Verificou-se ampliacao progressiva: adjustmentsApplied tem conteudo
+    // Verificou-se ampliacao progressiva: adjustmentsApplied tem conteudo
     expect(result.adjustmentsApplied).toBeDefined();
     expect(result.adjustmentsApplied.length).toBeGreaterThan(0);
-    // Status final valido
+    // Status final valido (parcial ou concluida dependendo da meta e acumulacao)
     expect([ 'parcial', 'concluida' ].includes(result.lifecycleStatus)).toBe(true);
   });
 });

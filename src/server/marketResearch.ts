@@ -286,75 +286,77 @@ export async function executeMarketSearch(
   );
   counts = summarizeCandidatesCounts(normalized);
 
-  // Ampliação progressiva controlada com acumulação de resultados.
-  // Repete coleta com raio alargado até alcançar minSamples ou esgotar etapas.
-  // Cada rodada acumula candidatos (rawCollected), que são normalizados e
-  // deduplicados conjuntamente no final. Não há aprovação automática de amostras.
+  // Ampliação progressiva controlada com acumulacao estruturada por etapas.
+  // Cada iteracao aplica uma etapa distinta da sequencia definida por buildRelaxationSteps():
+  //   Etapa 1: so expansao de raio (radial).
+  //   Etapa 2: expansao de raio + flexibilizacao de faixa de area + janela temporal.
+  // Nao ha repeticao de mesma etapa; o loop encerra quando a meta e atingida,
+  // as etapas se esgotam ou o limite de seguranca e atingido.
+  const maxExpansionRounds = buildRelaxationSteps(startingCriteria).length;
   let expansionRounds = 0;
-  const maxExpansionRounds = 5; // limite determinístico contra loops infinitos
+  let stepIndex = 0;
+  const appliedSteps: string[] = [];
 
   while (
     counts.valid < startingCriteria.minSamples &&
     expansionRounds < maxExpansionRounds &&
-    startingCriteria.allowControlledRelaxation
+    startingCriteria.allowControlledRelaxation &&
+    stepIndex < buildRelaxationSteps(startingCriteria).length
   ) {
     const steps = buildRelaxationSteps(startingCriteria);
     if (steps.length === 0) {
-      // Nenhuma etapa disponível; registra esgotamento e interrompe
+      // Nenhuma etapa disponivel; registra esgotamento e interrompe
       warnings.push(
-        'Ampliação controlada esgotada: nenhuma etapa adicional planejada para este contexto de pesquisa.',
+        'Ampliacao controlada esgotada: nenhuma etapa adicional planejada para este contexto de pesquisa.',
       );
       break;
     }
 
-    const firstStep = steps[0];
+    const currentStep = steps[stepIndex];
+    stepIndex++;
     expansionRounds++;
+    appliedSteps.push(currentStep.adjustmentLabel);
 
-    // Aplica apenas o ajuste de raio (primeira etapa da sequência planejada)
-    // conforme definido por computeProgressiveRadiusPlan.
-    if (firstStep.adjustmentLabel.includes('Raio ampliado')) {
-      const currentRadius = startingCriteria.radiusKm ?? 0;
-      const nextRadius =
-        startingCriteria.propertyCategory === 'rural'
-          ? Math.max(currentRadius, 50)
-          : Math.max(currentRadius, 5);
-      startingCriteria.radiusKm = nextRadius;
-    } else if (
-      firstStep.adjustmentLabel.includes('Raio ampliado para') &&
-      firstStep.adjustmentLabel.includes('faixa de área')
-    ) {
-      // Segunda etapa: faixa de área flexibilizada + janela temporal
-      const target = startingCriteria.targetArea;
-      if (target && target > 0) {
-        startingCriteria.radiusKm = Math.max(
-          startingCriteria.radiusKm ?? 0,
-          startingCriteria.propertyCategory === 'rural' ? 80 : 10,
-        );
-        startingCriteria.minArea = Math.max(10, Math.round(target * 0.6));
-        startingCriteria.maxArea = Math.round(target * 1.4);
-        startingCriteria.maxAgeMonths = Math.max(
-          startingCriteria.maxAgeMonths ?? 12,
-          24,
-        );
-      }
-    } else if (firstStep.adjustmentLabel.includes('janela temporal')) {
-      // Terceira etapa: janela temporal ampliada
-      startingCriteria.maxAgeMonths = Math.max(
-        startingCriteria.maxAgeMonths ?? 12,
-        24,
-      );
+    // Aplica os criterios desta etapa especificamente,
+    // nao utiliza correspondencias textuais ambiguitas sobre o label.
+    const { criteria: stepCriteria } = currentStep;
+
+    // Atualiza o raio se a etapa o modificar
+    if (stepCriteria.radiusKm !== undefined && stepCriteria.radiusKm !== startingCriteria.radiusKm) {
+      startingCriteria.radiusKm = stepCriteria.radiusKm;
     }
 
-    // Re-colhe fontes nacionais/portais com o novo raio/critérios.
-    // Os resultados são acumulados em rawCollected (já existente acima), preservando
-    // candidatos de rodadas anteriores. Não re-colhe IBGE/CKAN que já foram
-    // contabilizados; foca nas fontes de portais/ITBI que podem variar com o raio.
+    // Atualiza faixa de area se a etapa o modificar
+    if (stepCriteria.minArea !== undefined) {
+      startingCriteria.minArea = stepCriteria.minArea;
+    }
+    if (stepCriteria.maxArea !== undefined) {
+      startingCriteria.maxArea = stepCriteria.maxArea;
+    }
+    if (stepCriteria.maxAgeMonths !== undefined) {
+      startingCriteria.maxAgeMonths = stepCriteria.maxAgeMonths;
+    }
+
+    // Re-colhe fontes nacionais/portais com os novos critérios desta etapa.
+    // Os resultados sao acumulados em rawCollected (já existente acima), preservando
+    // candidatos de rodadas anteriores. Não re-colhe IBGE/CKAN que ja foram contabilizados;
+    // foca nas fontes de portais/ITBI que podem variar com os novos critérios.
     try {
       const publicEvidence = await collectNationalMarketEvidence(startingCriteria);
       rawCollected.push(...publicEvidence.listings);
-      // providersQueried já inclui resultados anteriores; evita re-contar idênticos.
+      // Registra o provedor e status desta rodada no histórico
+      providersQueried.push({
+        providerId: publicEvidence.providers[0]?.providerId || 'unknown',
+        name: publicEvidence.providers[0]?.name || 'Unknown',
+        kind: publicEvidence.providers[0]?.kind || 'portais_imobiliarios',
+        dataNature: publicEvidence.providers[0]?.dataNature || 'anuncio',
+        status: publicEvidence.providers[0]?.status || 'unknown',
+        returnedCount: publicEvidence.providers[0]?.returnedCount || 0,
+        elapsedMs: publicEvidence.providers[0]?.elapsedMs || 0,
+        message: `Ampliacao rodada #${expansionRounds}: ${publicEvidence.providers.length} provedor(es).`,
+      });
       warnings.push(
-        `Rodada de ampliação #${expansionRounds}: ${publicEvidence.providers.length} provedor(es) consultados, ${publicEvidence.listings.length} novo(s) anúncio(s)/transaçãO(ões) coletados.`,
+        `Rodada de ampliacao #${expansionRounds}: ${publicEvidence.providers.length} provedor(es) consultados, ${publicEvidence.listings.length} novo(s) anúncio(s)/transaçãO(ões) coletados.`,
       );
     } catch (err) {
       warnings.push(
@@ -362,29 +364,47 @@ export async function executeMarketSearch(
       );
     }
 
-    // Re-normaliza o conjunto completo após esta rodada, preservando deduplicação
+    // Re-normaliza o conjunto completo após esta rodada, preservando deduplicacao
     // entre todos os candidatos coletados (rodadas anteriores + esta).
     normalized = deduplicateCandidates(
       rawCollected.map((r) => normalizeAndScoreCandidate(r, startingCriteria, searchId, executedAtIso)),
     );
     counts = summarizeCandidatesCounts(normalized);
 
-    // Se já atingiu a meta, interrompe o loop
+    // Se ja atingiu a meta, interrompe o loop
     if (counts.valid >= startingCriteria.minSamples) {
       break;
     }
+
+    // Avanca para a proxima etapa na proxima iteracao
+    stepIndex %= steps.length;
   }
 
-  // Registra o número de rodadas de ampliação no campo de ajustes, se aplicável
+  // Registra o numero de rodadas de ampliacao e o motivo do encerramento no campo de ajustes
   if (expansionRounds > 0) {
     if (counts.valid >= startingCriteria.minSamples) {
       adjustmentsApplied.push(
-        `Ampliação progressiva completada em ${expansionRounds} rodada(ens) — meta de ${startingCriteria.minSamples} amostra(s) válida(s) atingida.`,
+        `Ampliacao progressiva completada em ${expansionRounds} rodada(ens) — meta de ${startingCriteria.minSamples} amostra(s) válida(s) atingida. Etapas aplicadas: ${appliedSteps.join(', ')}.`,
       );
     } else {
-      adjustmentsApplied.push(
-        `Ampliação progressiva encerrada após ${expansionRounds} rodada(ens) — fontes esgotadas ou limite máximo atingido. Validas: ${counts.valid} de ${startingCriteria.minSamples}.`,
-      );
+      // Diferencia: etapas esgotadas vs limite de seguranca vs falha de provedores
+      const stepsAvailable = buildRelaxationSteps(startingCriteria).length;
+      if (stepIndex >= stepsAvailable) {
+        // Etapas esgotadas — ja nao ha mais etapas planejadas
+        adjustmentsApplied.push(
+          `Ampliacao progressiva encerrada após ${expansionRounds} rodada(ens) — etapas de expansao planejadas esgotadas. Etapas aplicadas: ${appliedSteps.join(', ')}. Validas: ${counts.valid} de ${startingCriteria.minSamples}.`,
+        );
+      } else if (expansionRounds >= maxExpansionRounds + 1) {
+        // Limite de seguranca atingido
+        adjustmentsApplied.push(
+          `Ampliacao progressiva encerrada após ${expansionRounds} rodada(ens) — limite de seguranca (${maxExpansionRounds} rodadas) atingido. Etapas aplicadas: ${appliedSteps.join(', ')}. Validas: ${counts.valid} de ${startingCriteria.minSamples}.`,
+        );
+      } else {
+        // Falha de provedores ou outros
+        adjustmentsApplied.push(
+          `Ampliacao progressiva encerrada após ${expansionRounds} rodada(ens) — falha de provedores ou dados insuficientes. Etapas aplicadas: ${appliedSteps.join(', ')}. Validas: ${counts.valid} de ${startingCriteria.minSamples}.`,
+        );
+      }
     }
   }
 
