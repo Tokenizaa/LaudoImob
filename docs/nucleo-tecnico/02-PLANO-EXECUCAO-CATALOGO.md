@@ -3,7 +3,7 @@
 **Roadmap:** Núcleo Técnico do LaudoImob (cinco módulos)  
 **Módulo:** 2 de 5 — Catálogo Metodológico  
 **Estado:** implementação existente em revisão de conformidade; aceite pendente. Ausência de fonte normativa primária aprovada bloqueia decisão profissional e cálculo; análise exploratória permanece permitida.  
-**Versão do contrato:** `methodology-catalog/1.2.0`  
+**Versão do contrato:** `methodology-catalog/1.3.2`  
 **Repositório:** `Tokenizaa/LaudoImob`
 
 > Este documento trata exclusivamente do Módulo 2 do Núcleo Técnico (Biblioteca → Catálogo → Cálculo → Documental → Quality Gate). Não é a Fase 2 do roadmap de reconstrução da aplicação em `docs/architecture/PHASE_2_EXECUTION_PLAN.md`.

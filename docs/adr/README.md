@@ -11,7 +11,8 @@ ADRs são decisões versionadas, não tarefas nem relatórios de progresso. Cada
 | [ADR-0003](ADR-0003-pipeline-unico-e-proveniencia-de-pesquisa.md) | Pipeline único, evidência e aprovação de amostras | Aceito | 2027-01-01 |
 | [ADR-0004](ADR-0004-meta-de-pesquisa-definida-pelo-operador.md) | Meta de pesquisa definida pelo operador | Aceito | 2027-01-01 |
 | [ADR-0005](ADR-0005-governanca-de-fontes-e-bloqueios.md) | Fontes autorizadas e bloqueios fail-closed | Aceito | 2027-01-01 |
-| [ADR-0006](ADR-0006-biblioteca-conhecimento-pgvector-embeddings.md) | Biblioteca: PGVector, embeddings NVIDIA e recuperação híbrida | Aceito | 2027-01-02 |\n| [ADR-0007](ADR-0007-fundamentacao-metodologica-tecnica-juridica.md) | Fundamentação metodológica técnica/jurídica e gate normativo fail-closed | Aceito | 2027-01-02 |
+| [ADR-0006](ADR-0006-biblioteca-conhecimento-pgvector-embeddings.md) | Biblioteca: PGVector, embeddings NVIDIA e recuperação híbrida | Aceito | 2027-01-02 |
+| [ADR-0007](ADR-0007-fundamentacao-metodologica-tecnica-juridica.md) | Fundamentação metodológica técnica/jurídica e gate normativo fail-closed | Aceito | 2027-01-02 |
 
 ## Regras
 
