@@ -1,4 +1,4 @@
-import { fingerprintCalculationInput, fingerprintCalculationOutput, type CalculationStep } from './calculationCore';
+import { fingerprintCalculationInput, fingerprintCalculationOutput, type CalculationStep } from './calculationCore.js';
 
 export interface FinancialSourceValue { value: number; sourceRef: string; label: string; unit: string }
 export interface ResidualCashFlowInput {
