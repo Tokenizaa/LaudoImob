@@ -189,7 +189,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
   if (!Number.isFinite(propertyArea) || Math.abs((propertyArea ?? 0) - input.subjectArea) > 1e-6) throw new Error('Área e tipo de área do paradigma devem corresponder ao cadastro do imóvel.');
   const selected = input.sampleIds.map((id) => {
     const sample = samples.find((item) => item.id === id);
-    if (!sample || isDemoSample(sample) || sample.excluded || !sample.snapshotSha256 || sample.areaType !== input.subjectAreaType) {
+    if (!sample || isDemoSample(sample) || sample.excluded || !sample.snapshotSha256 || sample.areaType !== input.subjectAreaType || !sample.transactionType) {
       throw new Error(`Amostra ${id} ausente, demonstrativa, excluída ou sem snapshot de origem íntegro.`);
     }
     return sample;
@@ -201,7 +201,9 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
     || names.some((name) => !Number.isFinite(input.observations[index].predictors[name]))
   )) throw new Error('Todas as amostras devem possuir exatamente as variáveis independentes declaradas, com valores finitos.');
   if (names.some((name) => !Number.isFinite(input.subjectPredictors[name]))) throw new Error('Variáveis do imóvel avaliando incompletas ou inválidas.');
-  const observations = selected.map((sample, index) => ({
+  const observations = selected.map((sample, index) => {
+    if (!Number.isFinite(sample.totalPrice) || sample.totalPrice <= 0 || !Number.isFinite(sample.area) || sample.area <= 0) throw new Error(`Amostra ${sample.code} possui preço ou área inválidos.`);
+    return {
     id: sample.id, code: sample.code,
     unitValue: sample.transactionType === 'oferta'
       ? (() => {
@@ -214,7 +216,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
         })(),
     predictors: input.observations[index].predictors,
     sourceReferenceIds: [`market-sample:${sample.id}`, ...(sample.transactionType === 'oferta' && sample.factorOfferSourceReferenceId ? [sample.factorOfferSourceReferenceId] : [])],
-  }));
+  }; });
   const result = runStatisticalRegressionEngine({
     observations, subjectPredictors: input.subjectPredictors, confidenceLevel: input.confidenceLevel,
   });
@@ -281,7 +283,7 @@ export async function executeStatisticalRegressionCalculation(input: ExecuteStat
     minInterval80: result.confidenceInterval?.level === 0.8 ? result.confidenceInterval.min * input.subjectArea : undefined,
     maxInterval80: result.confidenceInterval?.level === 0.8 ? result.confidenceInterval.max * input.subjectArea : undefined,
     rSquared: result.diagnostics.rSquared, adjustedRSquared: result.diagnostics.adjustedRSquared,
-    stdError: result.diagnostics.residualStandardError, parameters: { predictorNames: names, confidenceLevel: input.confidenceLevel, sampleIds: input.sampleIds },
+    stdError: result.diagnostics.residualStandardError, parameters: { predictorNames: names, confidenceLevel: input.confidenceLevel, sampleIds: input.sampleIds, subjectArea: input.subjectArea, subjectAreaType: input.subjectAreaType },
     results: result as unknown as Record<string, unknown>, warnings, runStatus: 'pending_review',
     referenceDate: input.referenceDate, engineId: 'statistical-regression-engine',
     engineVersion: STATISTICAL_ENGINE_VERSION, modelId: 'inferencia_estatistica_ols',
