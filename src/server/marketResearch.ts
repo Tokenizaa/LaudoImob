@@ -18,6 +18,7 @@ import { collectNationalMarketEvidence } from './nationalMarketCollectors.ts';
 import { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 import { isDadosGovApiConfigured } from './dadosGovApi.ts';
 import { discoverDadosGovDatasets } from './dadosGovCatalog.ts';
+import { persistKnownItbiDictionaries } from './itbiDictionaryAdapters.ts';
 export { validateSafeOutboundHttpsUrl } from './marketResearchSafety.ts';
 
 const DEFAULT_TIMEOUT_MS = 9_000;
@@ -33,15 +34,19 @@ async function queryCkanCatalogDiscovery(
     'transmissão de bens imóveis',
     criteria.city,
   ]);
-  const count = result.datasets.length;
+  const dictionaryCatalog = await persistKnownItbiDictionaries();
+  const count = result.datasets.length + dictionaryCatalog.datasets;
   const failures = result.providers.filter((provider) => provider.status === 'erro').length;
   const status: MarketProviderExecutionResult['status'] =
     count > 0 ? 'sucesso' : failures === result.providers.length ? 'erro' : 'vazio';
+  const warnings = [...result.warnings];
+  if (!dictionaryCatalog.available) warnings.push('Dicionários municipais ITBI identificados, mas não persistidos: Supabase service role indisponível.');
+  if (dictionaryCatalog.error) warnings.push('Falha ao persistir dicionários ITBI: ' + dictionaryCatalog.error.slice(0, 180));
   return {
     status,
     count,
-    message: `${count} dataset(s) e ${result.persisted.resources} recurso(s) catalogados; fontes REST e CKAN consultadas separadamente. Metadados não são candidatos nem amostras.`,
-    warnings: result.warnings,
+    message: `${result.datasets.length} dataset(s) descoberto(s) via REST/CKAN, ${result.persisted.resources} recurso(s) de catálogo persistidos e ${dictionaryCatalog.dictionaries} dicionário(s) municipal(is) versionado(s). Metadados/dicionários não são candidatos nem amostras.`,
+    warnings,
   };
 }
 
