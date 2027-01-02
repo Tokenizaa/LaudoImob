@@ -367,7 +367,7 @@ describe('marketResearch server provider orchestration (free national open data)
 
 
 
-  it('marks the official catalog API as unconfigured when its server key is absent', () => {
+  it('keeps CKAN catalog discovery available when the REST API key is absent', () => {
     delete process.env.DADOS_GOV_API_KEY;
     const portal = listMarketProviderStatuses().find((status) => status.providerId === 'dados_gov_br_ckan');
     expect(portal).toMatchObject({
