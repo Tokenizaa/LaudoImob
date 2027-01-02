@@ -192,6 +192,38 @@ comment on table public.calculation_reviews is
 revoke all on function public.reject_calculation_review_mutation() from public, anon, authenticated;
 revoke all on function public.require_current_calculation_snapshot_before_issue() from public, anon, authenticated;
 
+-- Only the atomic RPC may create version-ledger entries; the report row cannot advance without its matching version.
+revoke insert, update, delete on public.report_versions from anon, authenticated;
+grant select on public.report_versions to authenticated;
+
+create or replace function public.require_report_version_ledger_before_report_status_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $report_ledger$
+declare
+  v_version public.report_versions;
+begin
+  if new.status not in ('emitido', 'retificado') then return new; end if;
+  if tg_op = 'UPDATE' and new.status = old.status and new.active_version = old.active_version then return new; end if;
+  select * into v_version from public.report_versions
+    where organization_id = new.organization_id and job_id = new.job_id
+      and report_id = new.id and version_number = new.active_version and status = new.status
+    limit 1;
+  if v_version.id is null or v_version.issued_by is distinct from auth.uid() then
+    raise exception 'O status do laudo só pode avançar pela RPC atômica com versão correspondente emitida pelo profissional autenticado.';
+  end if;
+  return new;
+end;
+$report_ledger$;
+
+revoke all on function public.require_report_version_ledger_before_report_status_update() from public, anon, authenticated;
+drop trigger if exists trg_require_report_version_ledger_before_report_status_update on public.reports;
+create trigger trg_require_report_version_ledger_before_report_status_update
+  before insert or update of status, active_version on public.reports
+  for each row execute function public.require_report_version_ledger_before_report_status_update();
+
 -- The same gate protects both the version ledger and the report's visible status.
 drop trigger if exists trg_require_current_calculation_snapshot_before_issue on public.report_versions;
 create trigger trg_require_current_calculation_snapshot_before_issue
