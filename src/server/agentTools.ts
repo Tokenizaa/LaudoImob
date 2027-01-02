@@ -57,6 +57,9 @@ export interface AgentToolContextSnapshot {
   organization?: Organization;
   client?: Client;
   templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
+  explicitReportIssuanceConfirmed?: boolean;
+  explicitReportIssuanceReason?: string;
+  explicitReportIssuanceStatus?: 'emitido' | 'retificado';
 }
 
 export interface AgentToolExecutionResult {
@@ -691,10 +694,10 @@ export async function runAuthorizedAgentTool(
     }
 
     case 'issueReportVersion': {
-      const nextStatus = args.nextStatus;
-      const reason = typeof args.reason === 'string' ? args.reason.trim() : '';
+      const nextStatus = ctx.explicitReportIssuanceStatus;
+      const reason = ctx.explicitReportIssuanceReason?.trim() ?? '';
       if (!ctx.organizationId || !ctx.organization || !ctx.job || !ctx.report || !ctx.property || !ctx.client
-        || args.professionalConfirmation !== true || reason.length < 20
+        || ctx.explicitReportIssuanceConfirmed !== true || reason.length < 20
         || (nextStatus !== 'emitido' && nextStatus !== 'retificado')) {
         return {
           toolId, ok: false,

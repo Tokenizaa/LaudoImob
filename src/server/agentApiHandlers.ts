@@ -803,8 +803,14 @@ export async function handleAgentsExecuteTask(
     authoritativeTemplateSections = undefined;
   }
 
+  const confirmations = isPlainObject(body.confirmations) ? body.confirmations : {};
+  const explicitReportIssuanceStatus = confirmations.issueReportVersionStatus === 'emitido' || confirmations.issueReportVersionStatus === 'retificado'
+    ? confirmations.issueReportVersionStatus : undefined;
   const contextSnapshot: AgentToolContextSnapshot = {
     organizationId: orgId,
+    explicitReportIssuanceConfirmed: confirmations.issueReportVersion === true,
+    explicitReportIssuanceReason: typeof confirmations.issueReportVersionReason === 'string' ? confirmations.issueReportVersionReason : undefined,
+    explicitReportIssuanceStatus,
     organization: authoritativeOrganization,
     client: clientSnapshot,
     templateSections: authoritativeTemplateSections,
