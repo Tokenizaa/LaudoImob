@@ -51,6 +51,8 @@ export interface AgentToolContextSnapshot {
   hasInspectionRecord?: boolean;
   methodologyDecisionVerified?: boolean;
   organizationId?: string;
+  client?: { name: string };
+  templateSections?: Array<{ id: string; content: string; title: string; required?: boolean }>;
 }
 
 export interface AgentToolExecutionResult {
@@ -637,27 +639,31 @@ export async function runAuthorizedAgentTool(
       if (!ctx.job || !ctx.report) {
         return {
           toolId,
-          ok: true,
-          summary: `Catálogo normativo consultado (${NORMATIVE_REFERENCES.length} referência(s)). Trabalho/laudo não vinculados para checagem de emissão.`,
-          data: {
-            normativeReferences: NORMATIVE_REFERENCES.map((n) => ({
-              code: n.code,
-              title: n.title,
-              edition: n.edition,
-              scope: n.scope,
-            })),
-          },
-          sources: ['src/data/normativeReferences.ts'],
-          limitations: [
-            'Não há acesso direto à íntegra licenciada das normas ABNT. O responsável técnico deve conferir as edições vigentes diretamente na fonte oficial.',
-          ],
+          ok: false,
+          summary: `Quality Gate não executado: trabalho técnico e laudo precisam estar vinculados (${NORMATIVE_REFERENCES.length} referências normativas disponíveis para consulta).`,
+          data: { blocked: true, reason: 'REPORT_CONTEXT_REQUIRED', normativeReferences: NORMATIVE_REFERENCES.map((n) => ({ code: n.code, edition: n.edition })) },
+          sources: ['src/engine/dossierIntelligence.ts', 'src/data/normativeReferences.ts'],
+          limitations: ['Sem contexto completo de trabalho/laudo, nenhuma conclusão de prontidão ou emissão é permitida.'],
         };
       }
       const readiness = validateReportReadinessForEmission({
         property: prop,
         samples,
+        calculations: calcs,
         hasSavedCalculation: calcs.length > 0,
         valuationMethod: ctx.job.valuationMethod,
+        modality: ctx.job.modality,
+        findingsCount: findings.length,
+        photoCount: photos.length,
+        sections: (ctx.report.sections ?? []).map((section) => ({ id: section.id, title: section.title, content: section.content })),
+        templateSections: ctx.templateSections,
+        referenceDate: ctx.job.referenceDate,
+        clientName: ctx.client?.name,
+        objective: ctx.job.objective,
+        purpose: ctx.job.purpose,
+        responsibleName: ctx.report.responsibleName,
+        responsibleCouncil: ctx.report.responsibleCouncil,
+        artRrtNumber: ctx.report.artRrtNumber ?? ctx.job.artRrtNumber,
       });
       return {
         toolId,

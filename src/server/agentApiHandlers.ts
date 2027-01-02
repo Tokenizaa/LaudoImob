@@ -664,8 +664,24 @@ export async function handleAgentsExecuteTask(
     }
   }
 
+  let clientSnapshot: { name: string } | undefined = isPlainObject(ctxRaw.client) && typeof ctxRaw.client.name === 'string'
+    ? { name: ctxRaw.client.name }
+    : undefined;
+  if (!clientSnapshot && isPlainObject(ctxRaw.job) && typeof ctxRaw.job.clientId === 'string') {
+    try {
+      const admin = getSupabaseAdminClient();
+      const { data: clientRow } = await admin.from('clients').select('name')
+        .eq('organization_id', orgId).eq('id', ctxRaw.job.clientId).maybeSingle();
+      if (typeof clientRow?.name === 'string') clientSnapshot = { name: clientRow.name };
+    } catch {
+      clientSnapshot = undefined;
+    }
+  }
+
   const contextSnapshot: AgentToolContextSnapshot = {
     organizationId: orgId,
+    client: clientSnapshot,
+    templateSections: Array.isArray(ctxRaw.templateSections) ? (ctxRaw.templateSections as AgentToolContextSnapshot['templateSections']) : undefined,
     methodologyDecisionVerified,
     property: isPlainObject(ctxRaw.property) ? (ctxRaw.property as unknown as AgentToolContextSnapshot['property']) : undefined,
     job: isPlainObject(ctxRaw.job) ? (ctxRaw.job as unknown as AgentToolContextSnapshot['job']) : undefined,
