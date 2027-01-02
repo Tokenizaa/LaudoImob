@@ -155,10 +155,10 @@ A conclusão não será declarada por compilação isolada. Exige testes automat
 
 | Etapa | Estado |
 |---|---|
-| 1 — Integridade e barreiras | Não iniciada |
+| 1 — Integridade e barreiras | Em execução — Imovelweb bloqueado no coletor; demais itens pendentes |
 | 2 — Fontes e interpretação | Não iniciada |
 | 3 — Qualidade e produção | Não iniciada |
 
-**Auditoria prévia:** identificou divergência entre catálogo e execução de provedores, caminho principal sem garantia de snapshot, persistência dependente do cliente e ausência de exigência universal de candidato aprovado para criação de amostras/cálculo. O banco consultado estava sem execuções/candidatos/amostras nas tabelas verificadas.
+**Auditoria prévia (revalidada no HEAD `9bd51db`):** o endpoint principal já chama `executeNationalMarketSearch()`, que anexa `sourceSnapshot` e `snapshotSha256` à resposta. Isso corrige a ausência de snapshot no retorno, mas não comprova persistência no servidor. O endpoint ainda mantém estado em memória e não grava a execução/candidatos/observações no banco. Permanecem as lacunas de aprovação obrigatória antes de `market_samples` e de validação de procedência no motor. O catálogo declarava Imovelweb como bloqueado, mas o coletor ainda o incluía. Essa última divergência foi corrigida nesta rodada: Imovelweb saiu da lista de coletores ativos, o catálogo passou a `configured: false` e o teste de regressão foi atualizado. O banco consultado estava sem execuções/candidatos/amostras nas tabelas verificadas.
 
 **Proibição durante a execução:** não iniciar pesquisas reais, não chamar coletores externos para obter anúncios, não gravar amostras de teste em `market_samples` e não declarar produção homologada antes do gate final.
