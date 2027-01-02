@@ -1753,13 +1753,19 @@ export async function storeIssuedReportPdf(
 ): Promise<string> {
   const client = dataClient(executionContext?.client);
   const user = await requireUser(client, executionContext ? { id: executionContext.userId, email: executionContext.userEmail, displayName: executionContext.displayName } : undefined);
-  const [versions, calculations] = await Promise.all([
+  const [versions, calculations, reportResult] = await Promise.all([
     listReportVersions(orgId, jobId, reportId, client),
     listCalculations(orgId, jobId, client),
+    client.from('reports').select('status,active_version').eq('organization_id', orgId).eq('job_id', jobId).eq('id', reportId).maybeSingle(),
   ]);
-  const issuedVersion = versions.find((version) => version.versionNumber === versionNumber);
-  if (!issuedVersion || !['emitido', 'retificado'].includes(issuedVersion.status)) {
-    throw new Error('PDF oficial bloqueado: não existe versão emitida/retificada correspondente no registro persistido.');
+  if (reportResult.error) throw reportResult.error;
+  if (!reportResult.data) throw new Error('Laudo não encontrado para preparar o PDF oficial.');
+  const reportStatus = String(reportResult.data.status ?? '');
+  const expectedVersion = ['emitido', 'retificado'].includes(reportStatus)
+    ? Number(reportResult.data.active_version ?? 0) + 1
+    : 1;
+  if (versionNumber !== expectedVersion || versions.some((version) => version.versionNumber === versionNumber)) {
+    throw new Error('A versão do PDF não corresponde à próxima versão disponível do laudo.');
   }
   const latestCalculation = [...calculations].sort((a,b)=>b.versionNumber-a.versionNumber)[0];
   if (!latestCalculation || latestCalculation.runStatus !== 'pending_review'
@@ -1854,8 +1860,39 @@ export async function storeIssuedReportPdf(
   }
 }
 
-export async function discardPendingIssuedReportPdf(orgId: string, documentId: string, reportId: string, versionNumber: number): Promise<void> {
-  const client = getSupabaseClient();
+export async function getPendingIssuedReportPdf(
+  orgId: string,
+  jobId: string,
+  reportId: string,
+  executionContext?: DataExecutionContext,
+): Promise<{ documentId: string; versionNumber: number } | null> {
+  const client = dataClient(executionContext?.client);
+  const { data: pendingDocument, error } = await client.from('documents').select('id,version_number')
+    .eq('organization_id', orgId).eq('job_id', jobId).eq('report_id', reportId)
+    .eq('category', 'laudo_parecer').eq('conference_status', 'pendente')
+    .order('version_number', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  if (!pendingDocument || typeof pendingDocument.id !== 'string') return null;
+  const versionNumber = Number(pendingDocument.version_number);
+  if (!Number.isInteger(versionNumber) || versionNumber < 1) return null;
+  const [versions, files] = await Promise.all([
+    listReportVersions(orgId, jobId, reportId, client),
+    client.from('report_files').select('id').eq('organization_id', orgId)
+      .eq('report_id', reportId).eq('report_version', versionNumber).eq('format', 'pdf').limit(1),
+  ]);
+  const version = versions.find((item) => item.versionNumber === versionNumber);
+  if (!version || !['emitido', 'retificado'].includes(version.status) || files.error || !files.data?.length) return null;
+  return { documentId: pendingDocument.id, versionNumber };
+}
+
+export async function discardPendingIssuedReportPdf(
+  orgId: string,
+  documentId: string,
+  reportId: string,
+  versionNumber: number,
+  executionContext?: DataExecutionContext,
+): Promise<void> {
+  const client = dataClient(executionContext?.client);
   const { data, error } = await client.rpc('discard_unissued_report_pdf_atomic', {
     p_org_id: orgId,
     p_document_id: documentId,
@@ -1865,11 +1902,8 @@ export async function discardPendingIssuedReportPdf(orgId: string, documentId: s
   if (error) handleSupabaseError(error, OperationType.WRITE, 'rpc/discard_unissued_report_pdf_atomic');
   const receipt = Array.isArray(data) ? data[0] : data;
   if (receipt?.storage_path) {
-    await removeOriginalFile({
-      storageBackend: 'supabase_storage',
-      storageBucket: receipt.storage_bucket || 'reports',
-      storagePath: receipt.storage_path,
-    });
+    const { error: removeError } = await client.storage.from(receipt.storage_bucket || 'reports').remove([receipt.storage_path]);
+    if (removeError) throw removeError;
   }
 }
 
