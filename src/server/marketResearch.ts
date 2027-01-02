@@ -384,7 +384,7 @@ export function listMarketProviderStatuses(_city?: string, _state?: string): Mar
       providerId: 'ibge_sidra_agregados',
       name: 'IBGE/SIDRA — estatísticas oficiais agregadas',
       kind: 'estatistica_oficial',
-      dataNature: 'estatistica_oficial',
+      dataNature: 'estatistica_agregada',
       transactionType: 'misto',
       configured: true,
       coverageNote: 'Indicadores agregados por período e geografia para contextualização; não são observações de imóveis individuais.',
