@@ -3,7 +3,7 @@ import {
   computePropertyResearchFingerprint,
   hasSufficientLocationForSearch,
 } from '../engine/dossierIntelligence.ts';
-import { buildSearchCriteriaFromProperty, summarizeCandidatesCounts } from '../engine/marketResearchEngine.ts';
+import { buildSearchCriteriaFromProperty } from '../engine/marketResearchEngine.ts';
 import type {
   GeocodeResult,
   MarketListingCandidate,
@@ -169,7 +169,7 @@ export async function triggerPropertyAutoResearch(params: {
     return { started: false, reason: errMsg };
   }
 
-  await persistCompletedAutoResearch(orgId, property.id, body, fingerprint, triggerReason);
+  await persistCompletedAutoResearch(orgId, property.id, body, fingerprint);
 
   return {
     started: true,
@@ -187,10 +187,8 @@ async function persistCompletedAutoResearch(
   propertyId: string,
   body: AutoSearchResponse,
   fingerprint?: string,
-  triggerReason: PropertyResearchRun['triggerReason'] = 'manual',
 ): Promise<void> {
   const result = body.result;
-  const counts = result?.counts ?? summarizeCandidatesCounts(result?.candidates ?? []);
   // The backend already persisted the complete run, candidates and snapshots atomically.
   // The browser only updates presentation-oriented property state and history below.
   await updatePropertyResearchState(orgId, propertyId, {
@@ -281,7 +279,7 @@ export async function pollPropertyAutoResearch(params: {
 
     const body = (await res.json()) as AutoSearchResponse;
     if (body.status !== 'pesquisando') {
-      await persistCompletedAutoResearch(orgId, propertyId, body, propertyFingerprint, 'manual');
+      await persistCompletedAutoResearch(orgId, propertyId, body, propertyFingerprint);
       onUpdate?.(body.status, true);
       return body;
     }
