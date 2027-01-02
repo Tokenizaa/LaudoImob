@@ -204,6 +204,41 @@ create trigger trg_require_current_calculation_snapshot_before_issue
   for each row execute function public.require_current_calculation_snapshot_before_issue();
 
 
+-- The private Storage object must exist at the exact provenance path before a version can be issued.
+create or replace function public.require_report_pdf_storage_object_before_issue()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $pdf_storage$
+declare
+  v_file public.report_files;
+begin
+  if new.status not in ('emitido', 'retificado') then return new; end if;
+  select * into v_file from public.report_files
+    where organization_id = new.organization_id and report_id = new.report_id
+      and report_version = new.version_number and format = 'pdf'
+    limit 1;
+  if v_file.id is null or v_file.storage_bucket <> 'reports' or v_file.storage_path is null then
+    raise exception 'A emissão exige PDF original no bucket privado de relatórios.';
+  end if;
+  if not exists (
+    select 1 from storage.objects object
+    where object.bucket_id = v_file.storage_bucket and object.name = v_file.storage_path
+      and public.storage_org_id(object.name) = new.organization_id
+  ) then
+    raise exception 'O objeto PDF original não existe no Storage privado da organização.';
+  end if;
+  return new;
+end;
+$pdf_storage$;
+
+revoke all on function public.require_report_pdf_storage_object_before_issue() from public, anon, authenticated;
+drop trigger if exists trg_require_report_pdf_storage_object_before_issue on public.report_versions;
+create trigger trg_require_report_pdf_storage_object_before_issue
+  before insert or update of status on public.report_versions
+  for each row execute function public.require_report_pdf_storage_object_before_issue();
+
 -- Only the registered responsible professional for this job may issue or rectify its report.
 create or replace function public.require_linked_responsible_professional_before_issue()
 returns trigger
