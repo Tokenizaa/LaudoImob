@@ -34,6 +34,7 @@ describe('Elegibilidade de licença da Biblioteca de Conhecimento', () => {
     expect(isKnowledgeLicenseExplicitlyApproved(null)).toBe(false);
     expect(isKnowledgeLicenseExplicitlyApproved('Conteúdo da entidade técnica')).toBe(false);
     expect(isKnowledgeLicenseExplicitlyApproved('Verificar licença de cada documento')).toBe(false);
+    expect(isKnowledgeLicenseExplicitlyApproved('Domínio público - verificar licença individual')).toBe(false);
     expect(isKnowledgeLicenseExplicitlyApproved('CC BY-NC-SA 4.0')).toBe(false);
     expect(isKnowledgeLicenseExplicitlyApproved('CC BY-ND 4.0')).toBe(false);
   });
