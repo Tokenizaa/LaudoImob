@@ -117,6 +117,7 @@ describe('desmobilização do motor legado', () => {
     expect(migration).toContain("v_report_file.generation_metadata->>'calculationId' is distinct from v_calc.id");
     expect(migration).toContain("v_report_file.generation_metadata->>'inputFingerprint' is distinct from v_calc.input_fingerprint");
     expect(migration).toContain("v_report_file.generation_metadata->>'outputFingerprint' is distinct from v_calc.output_fingerprint");
+    expect(migration).toContain("v_report_file.generation_metadata->>'reportUpdatedAt'");
 
   });
 
