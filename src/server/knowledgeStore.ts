@@ -211,7 +211,7 @@ export async function listKnowledgeDocuments(
   }
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => {
+  return (data ?? []).map((row: Record<string, unknown>) => {
     const mapped = rowToCamel<KnowledgeDocument & { knowledge_sources?: unknown }>(
       row as Record<string, unknown>,
     );
