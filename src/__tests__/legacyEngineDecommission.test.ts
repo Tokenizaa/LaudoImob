@@ -74,7 +74,7 @@ describe('desmobilização do motor legado', () => {
 
   it('keeps the server-side issuance trigger fail-closed for missing valuation methods', () => {
     const migration = readFileSync(join(process.cwd(), 'supabase/migrations/20270102024500_calculation_professional_reviews.sql'), 'utf8');
-    expect(migration).toContain("as $\nbegin\n  raise exception 'Professional calculation reviews are append-only.';\nend;\n$;");
+    expect(migration).toContain("as "+'$'+"\nbegin\n  raise exception 'Professional calculation reviews are append-only.';\nend;\n"+'$'+";");
     expect(migration).toContain("if v_job.valuation_method is null then raise exception");
     expect(migration).not.toContain("v_job.valuation_method is null then return new");
   });

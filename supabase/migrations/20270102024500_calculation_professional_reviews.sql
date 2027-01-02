@@ -58,11 +58,11 @@ create or replace function public.reject_calculation_review_mutation()
 returns trigger
 language plpgsql
 set search_path = public
-as $
+as $$
 begin
   raise exception 'Professional calculation reviews are append-only.';
 end;
-$;
+$$;
 
 drop trigger if exists trg_calculation_reviews_append_only on public.calculation_reviews;
 create trigger trg_calculation_reviews_append_only
