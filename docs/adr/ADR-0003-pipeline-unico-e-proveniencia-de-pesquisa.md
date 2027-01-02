@@ -43,3 +43,14 @@ Os commits de 01/01/2027 incluem persistência server-side, RPC de incorporaçã
 - Testes negativos cobrem candidato pendente, rejeitado, demo, duplicado, sem snapshot, área sem tipo e escopo divergente.
 - Cálculo rejeita amostra sem candidato aprovado e proveniência íntegra.
 - A mesma execução pode ser recuperada após cold start.
+
+
+## Aditivo de segurança — persistência server-only (2027-01-01)
+
+A gravação de execuções de pesquisa é uma operação privilegiada. O endpoint deve autenticar o usuário e validar a permissão e o escopo organizacional antes de chamar a RPC usando o cliente administrativo exclusivamente no servidor. A RPC recebe a identidade do ator validada pelo endpoint, estabelece o contexto de autorização necessário para executar as verificações de organização e só pode ser executada por `service_role`.
+
+As roles `public`, `anon` e `authenticated` não devem possuir EXECUTE nessa RPC. Acesso anônimo às tabelas de pesquisa/evidência deve ser revogado. A antiga RPC acessível diretamente por `authenticated` deve ser removida quando substituída pela versão server-only. O segredo `service_role` nunca pode ser exposto ao navegador, agentes cliente ou logs.
+
+**Evidências no histórico da main:** commits `6d293ed` (chamada via cliente administrativo no servidor), `93ff280` (RPC restrita a service_role), `f96cacc` (remoção de grants anon) e `247ee26` (remoção da RPC legada). Esses commits comprovam alterações no repositório; a aplicação das migrations no Supabase e os testes autenticados ainda precisam ser verificados.
+
+**Critérios adicionais:** teste deve provar que chamadas diretas por anon/authenticated falham, que o endpoint exige usuário autenticado com `properties.write`, que a organização é validada antes da gravação e que nenhuma chave administrativa aparece em bundle/browser/logs.
