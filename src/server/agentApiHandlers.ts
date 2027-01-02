@@ -825,7 +825,8 @@ export async function handleAgentsExecuteTask(
   }
 
   const rawConfirmations = isPlainObject(body.confirmations) ? body.confirmations : {};
-  const confirmations = rawConfirmations.taskId === task.taskId ? rawConfirmations : {};
+  const requestTaskId = typeof taskRaw.taskId === 'string' ? taskRaw.taskId : typeof taskRaw.id === 'string' ? taskRaw.id : '';
+  const confirmations = requestTaskId && rawConfirmations.taskId === requestTaskId ? rawConfirmations : {};
   const explicitReportIssuanceStatus = confirmations.issueReportVersionStatus === 'emitido' || confirmations.issueReportVersionStatus === 'retificado'
     ? confirmations.issueReportVersionStatus : undefined;
   let requestExecutionContext: AgentToolContextSnapshot['executionContext'];
