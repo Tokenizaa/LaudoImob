@@ -225,3 +225,66 @@ Os testes SQL de fallback lexical técnico e jurídico retornaram resultados rea
 O último deployment de produção continua no SHA 73b59ccf6afcd49552de93bd69e2c072bce0b967. O código 384D com Nemotron 3.5 Embed 1B está aprovado na CI, mas ainda não publicado; o check Vercel da main continua bloqueado por build-rate-limit. O cron permanece ativo e o deployment antigo continua falhando no modelo anterior. Nenhum backfill foi iniciado.
 
 **Resultado da auditoria:** os defeitos de código, persistência, elegibilidade de licença, reindexação, consultas e documentação encontrados foram corrigidos na main e passaram pela CI. O Módulo 1 ainda não recebe aceite final de produção até deploy atualizado, teste real da API NVIDIA, backfill dos 14.292 fragmentos elegíveis, validação de buscas vetoriais técnica/jurídica e decisão sobre a estabilidade/SLA do endpoint NVIDIA Preview.
+
+---
+
+## Consolidação documental do Módulo 1 — 2027-01-02
+
+Esta seção reconcilia os registros históricos anteriores e passa a ser a referência documental atual do Módulo 1. As atualizações antigas continuam preservadas como fotografias do momento em que foram produzidas; seus status de pendência não devem ser interpretados como estado posterior à consolidação aqui registrada.
+
+### Decisão e documentação
+
+- ADR-0006 — Biblioteca de Conhecimento: embeddings e recuperação vetorial no Supabase — criado e aceito.
+- Governança atualizada para distinguir **implementação arquitetural concluída/aceita** de **ativação operacional em produção**.
+- Documento do Módulo 1 atualizado com arquitetura canônica, critérios de licença, recuperação híbrida, modelo 384D e runbook do gate de ativação.
+- Índice do núcleo técnico atualizado: Módulo 1 não será reaberto por bloqueio externo de publicação; o restante é gate operacional da solução implementada.
+- Índice documental e registro de ADRs atualizados.
+
+### Arquitetura consolidada
+
+- Supabase oficial: `feokrnmcqfgumlhqdaov`.
+- PGVector no schema `extensions`, vetor de 384 dimensões, HNSW e RPCs de busca técnica/jurídica.
+- NVIDIA NIM / `nvidia/nemotron-3.5-embed-1b`, com solicitação explícita de 384 dimensões.
+- Recuperação híbrida PGVector + FTS/`pg_trgm`, com fallback lexical.
+- Worker global em lotes de 16, idempotente e autenticado por segredos no Supabase Vault.
+- Política de licença fail-closed aplicada aos fluxos técnico, jurídico, CLI/API, reindexação e consultas.
+- Render/FastEmbed e identificador E5 incompatível não fazem parte dos caminhos ativos.
+- Não há autorização para reintroduzir serviço paralelo, alterar dimensão ou contornar a política de licença.
+
+### Evidências de implementação
+
+- Migration PGVector e RPCs aplicadas/verificadas no Supabase oficial.
+- Stores persistem `embedding_vector` e metadados do modelo.
+- Indexadores rejeitam vetores fora de 384 dimensões antes de substituir fragmentos.
+- Consultas técnicas e jurídicas usam o helper canônico do modelo.
+- Testes cobrem contrato NVIDIA, dimensão, persistência e política de licença.
+- CI #1621 aprovada no SHA `8eb7301b4391db9aceab6076e4cd467014e12b00`: TypeScript, 55 arquivos de teste / 460 testes e build de produção.
+- Recuperação lexical técnica e jurídica verificada diretamente no banco, com proveniência.
+- A varredura final não encontrou referências ativas a Render/FastEmbed, ao modelo E5 não suportado nem leituras da variável antiga `NVIDIA_EMBED_MODEL`.
+
+### Estado operacional separado
+
+No último inventário de dados documentado:
+- 15.593 fragmentos no total: 1.556 técnicos e 14.037 jurídicos.
+- 14.292 elegíveis para backfill.
+- 1.295 em revisão de licença e seis duplicados fora da fila.
+- Zero embeddings JSONB e zero vetores PGVector persistidos.
+
+O deployment de produção verificado estava no SHA `73b59ccf6afcd49552de93bd69e2c072bce0b967`, anterior ao código aprovado. O check Vercel da branch `main` estava bloqueado por `build-rate-limit`. Portanto, o backfill e a recuperação vetorial em produção não estão comprovados. O cron está configurado, mas não deve ser descrito como processando embeddings até que uma execução bem-sucedida seja observada.
+
+### Gate remanescente — ativação, não reabertura
+
+Quando a Vercel permitir novo build/publicação:
+1. Confirmar deployment READY e SHA correspondente ao código aprovado.
+2. Confirmar chamada real NVIDIA e resposta com dimensão 384.
+3. Disparar/verificar o worker e seu estado persistido.
+4. Processar os 14.292 fragmentos elegíveis, em lotes idempotentes, sem incluir revisão de licença ou duplicados.
+5. Conferir contagens, modelo e dimensão em ambas as bibliotecas.
+6. Executar consultas semânticas reais técnica e jurídica, validar combinação PGVector + FTS, proveniência e filtros.
+7. Registrar a conclusão operacional e a avaliação dos limites/termos/SLA do endpoint Preview.
+
+A estimativa nominal é de aproximadamente 894 lotes a 16 fragmentos por lote, cerca de 14h54 a um lote/minuto, sem considerar falhas, retries ou throttling. O endpoint hospedado do modelo está documentado como Preview API; confirmar termos, limites e estabilidade antes de assumir SLA, ou escolher implantação estável/self-hosted mantendo o contrato 384D.
+
+### SHA documental
+
+Esta consolidação foi aplicada sequencialmente em `main`; o SHA final deve ser obtido da referência remota após a última atualização. A CI de código #1621 refere-se ao SHA `8eb7301b4391db9aceab6076e4cd467014e12b00`; não atribuir esse resultado automaticamente aos commits documentais posteriores. O deployment de produção não foi alterado por esta consolidação documental.
