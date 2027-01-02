@@ -233,6 +233,7 @@ export interface KnowledgeLegalChunk {
   conteudo_estruturado: Record<string, unknown>;
   metadados: Record<string, unknown>;
   embedding?: number[] | null;
+  embeddingVector?: string | null;
   embeddingModel?: string | null;
   criado_em?: string;
 }
