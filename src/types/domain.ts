@@ -38,7 +38,9 @@ export type ValuationMethod =
   | 'comparativo_direto'
   | 'evolutivo'
   | 'involutivo'
-  | 'capitalizacao_renda';
+  | 'capitalizacao_renda'
+  | 'comparacao_direta_custo'
+  | 'quantificacao_custo';
 
 export type SeverityLevel = 'baixa' | 'media' | 'alta' | 'critica';
 export type StatementType = 'constatacao' | 'hipotese';
