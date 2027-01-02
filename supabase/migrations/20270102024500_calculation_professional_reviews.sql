@@ -57,8 +57,8 @@ grant select on public.calculation_reviews to service_role;
 create or replace function public.reject_calculation_review_mutation()
 returns trigger
 language plpgsql
-set search_path = public
-as $$
+set search_path = ''
+as $
 begin
   raise exception 'Professional calculation reviews are append-only.';
 end;
@@ -74,7 +74,7 @@ create or replace function public.require_current_calculation_snapshot_before_is
 returns trigger
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = ''
 as $$
 declare
   v_job public.jobs;
@@ -188,6 +188,9 @@ $$;
 comment on table public.calculation_reviews is
   'Livro append-only de revisão profissional, separado da memória determinística imutável.';
 
+
+revoke all on function public.reject_calculation_review_mutation() from public, anon, authenticated;
+revoke all on function public.require_current_calculation_snapshot_before_issue() from public, anon, authenticated;
 
 -- The same gate protects both the version ledger and the report's visible status.
 drop trigger if exists trg_require_current_calculation_snapshot_before_issue on public.report_versions;
