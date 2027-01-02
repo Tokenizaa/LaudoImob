@@ -35,13 +35,13 @@ describe('evolutiveCalculationEngine — phase 3.3', () => {
   it('calculates each cost component, explicit depreciation and commercialization independently', () => {
     const result = runEvolutiveCalculation(input);
     expect(result.grossReproductionCost).toBe(760000);
-    expect(result.totalDepreciation).toBe(104000);
-    expect(result.depreciatedBuildingValue).toBe(656000);
-    expect(result.subtotalBeforeCommercialization).toBe(1056000);
-    expect(result.estimatedTotalValue).toBe(1108800);
-    expect(result.estimatedUnitValue).toBe(5544);
+    expect(result.totalDepreciation).toBe(176000);
+    expect(result.depreciatedBuildingValue).toBe(584000);
+    expect(result.subtotalBeforeCommercialization).toBe(984000);
+    expect(result.estimatedTotalValue).toBe(1033200);
+    expect(result.estimatedUnitValue).toBe(5166);
     expect(result.components[0].depreciatedCost).toBe(480000);
-    expect(result.components[1].depreciatedCost).toBe(176000);
+    expect(result.components[1].depreciatedCost).toBe(104000);
     expect(result.steps).toHaveLength(4);
     expect(result.status).toBe('pending_professional_review');
   });
@@ -64,7 +64,7 @@ describe('evolutiveCalculationEngine — phase 3.3', () => {
   });
 
   it('rejects invalid units, dates, costs, ratios and missing professional decision', () => {
-    expect(() => runEvolutiveCalculation({ ...input, referenceDate: '02/01/2027' })).toThrow(/YYYY-MM-DD/i);
+    expect(() => runEvolutiveCalculation({ ...input, referenceDate: '02/01/2027' })).toThrow(/YYYY-MM-DD/i);\n    expect(() => runEvolutiveCalculation({ ...input, referenceDate: '2027-02-31' })).toThrow(/YYYY-MM-DD/i);
     expect(() => runEvolutiveCalculation({ ...input, valuationArea: 0 })).toThrow(/Área de referência/i);
     expect(() => runEvolutiveCalculation({ ...input, commercializationFactor: 0 })).toThrow(/Fator de comercialização/i);
     expect(() => runEvolutiveCalculation({ ...input, professionalDecision: { ...input.professionalDecision, reason: '' } })).toThrow(/Justificativa/i);

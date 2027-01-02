@@ -145,7 +145,7 @@ export function runEvolutiveCalculation(input: EvolutiveCalculationInput): Evolu
   const depreciatedBuildingValue = grossReproductionCost - totalDepreciation;
   const subtotalBeforeCommercialization = input.landValue + depreciatedBuildingValue;
   const estimatedTotalValue = subtotalBeforeCommercialization * input.commercializationFactor;
-  const estimatedUnitValue = estimatedTotalValue / input.valuationArea;
+  const estimatedUnitValue = estimatedTotalValue / input.valuationArea;\n  if (![grossReproductionCost, totalDepreciation, depreciatedBuildingValue, subtotalBeforeCommercialization, estimatedTotalValue, estimatedUnitValue].every(Number.isFinite)) {\n    throw new RangeError('Resultado do cálculo excede a faixa numérica suportada.');\n  }
   const steps: CalculationStep[] = [
     {
       stepId: 'land-value', sequence: 1, operation: 'input', expression: 'V_T = valor do terreno informado e revisado',
