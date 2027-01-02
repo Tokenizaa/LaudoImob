@@ -229,7 +229,7 @@ begin
   if v_professional.id is null then
     raise exception 'Somente o profissional responsável vinculado à conta autenticada pode emitir ou retificar este laudo.';
   end if;
-  if tg_table_name = 'report_versions' and new.issued_by is distinct from auth.uid() then
+  if tg_table_name = 'report_versions' and (to_jsonb(new)->>'issued_by') is distinct from auth.uid()::text then
     raise exception 'O emissor da versão deve corresponder ao profissional responsável autenticado.';
   end if;
   return new;
