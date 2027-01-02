@@ -484,6 +484,37 @@ export async function searchKnowledgeChunks(opts: {
   });
 }
 
+/** Busca os melhores trechos técnicos diretamente pelo índice PGVector. */
+export async function searchKnowledgeChunksByVector(opts: {
+  queryEmbedding: number[];
+  limit?: number;
+  tema?: string;
+  metodo?: string;
+  tipoDocumental?: string;
+  instituicao?: string;
+  sourceId?: string;
+}): Promise<Array<KnowledgeChunk & { document: Record<string, unknown>; vectorSimilarity: number }>> {
+  const db = requireAdmin();
+  const { data, error } = await db.rpc('search_knowledge_document_chunks_vector', {
+    p_query_embedding: `[${opts.queryEmbedding.join(',')}]`,
+    p_limit: opts.limit ?? 100,
+    p_tema: opts.tema ?? null,
+    p_metodo: opts.metodo ?? null,
+    p_tipo_documental: opts.tipoDocumental ?? null,
+    p_instituicao: opts.instituicao ?? null,
+    p_document_id: opts.sourceId ?? null,
+  });
+  if (error) throw new Error(`Falha na busca vetorial técnica: ${error.message}`);
+  return (data ?? []).map((row) => {
+    const mapped = rowToCamel<KnowledgeChunk & { document?: unknown; similarity?: number }>(row as Record<string, unknown>);
+    return {
+      ...mapped,
+      document: mapped.document && typeof mapped.document === 'object' ? mapped.document as Record<string, unknown> : {},
+      vectorSimilarity: Number(mapped.similarity ?? 0),
+    };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Histórico e runs
 // ---------------------------------------------------------------------------
