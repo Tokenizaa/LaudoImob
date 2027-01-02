@@ -76,8 +76,12 @@ describe('executeMarketSearch public-source orchestration', () => {
     });
 
     // Coleta inicial + ampliacao progressiva (etapas de raio e area).
-    // Com o mock de 1 candidato por chamada e deduplicacao, esperamos 2 coleta(s).
-    expect(collectEvidenceMock).toHaveBeenCalledTimes(2);
+    // Com o mock de 1 candidato por chamada e deduplicacao, esperamos
+    // 3 chamadas para verificar que as etapas estaveis nao mais ciclham
+    // e o progresso e acumulativo sem o bug do passoIndex %= steps.length.
+    // Com 2 steps estaveis (raio + flexibilizacao), esperamos 3 chamadas:
+    // 1 inicial + 2 rounds de expansao.
+    expect(collectEvidenceMock).toHaveBeenCalledTimes(3);
     expect(collectEvidenceMock).toHaveBeenCalledWith(expect.objectContaining({
       city: 'Porto Alegre',
       state: 'RS',
