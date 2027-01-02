@@ -663,7 +663,7 @@ export function mergeChavesNaMaoIndividualEvidence(
     const searchValue = searchListing[field];
     const detailValue = pageListing?.[field];
     if (hasEvidenceValue(detailValue) && hasEvidenceValue(searchValue) && !sameEvidenceValue(searchValue, detailValue)) {
-      (merged as Record<string, unknown>)[field] = detailValue;
+      (merged as unknown as Record<string, unknown>)[field] = detailValue;
       fieldEvidence[field] = {
         source: 'individual_page',
         path: 'JSON-LD/metadados da página individual',
