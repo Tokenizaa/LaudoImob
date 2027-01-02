@@ -43,8 +43,8 @@ Não presumir vigência pela data de upload. Metadados desconhecidos devem perma
 6. Classificar documento e preencher metadados.
 7. Revisar metadados críticos e autoridade.
 8. Fragmentar preservando página, seção, tabela e contexto.
-9. Gerar embeddings com modelo e versão registrados.
-10. Indexar lexical e vetorialmente.
+9. Gerar embeddings com o modelo canônico `intfloat/multilingual-e5-small` (384 dimensões), registrando modelo e versão.
+10. Persistir os vetores em colunas tipadas `extensions.vector(384)` no Supabase PGVector e manter os índices lexicais PostgreSQL como canal complementar.
 11. Executar testes de recuperação e cobertura.
 12. Publicar no acervo somente após validações.
 
@@ -59,12 +59,13 @@ Falha de extração não pode produzir status de documento plenamente indexado. 
 
 ## Fragmentos e embeddings
 
-Cada fragmento deve apontar para o documento e sua versão, com página/seção, posição, texto original extraído, hash, estratégia de chunking e versão do extrator. Embeddings devem registrar provedor, modelo, dimensão e versão. Trocar modelo exige reindexação controlada, sem apagar a versão anterior até a validação.
+Cada fragmento deve apontar para o documento e sua versão, com página/seção, posição, texto original extraído, hash, estratégia de chunking e versão do extrator. O vetor semântico é persistido no Supabase PostgreSQL usando a extensão PGVector, em `embedding_vector extensions.vector(384)`. O modelo canônico atual é `intfloat/multilingual-e5-small`, com 384 dimensões; geração via NVIDIA NIM e persistência/busca vetorial dentro do Supabase. O worker global processa lotes idempotentes e grava `embedding_vector` e `embedding_model`. Trocar modelo ou dimensão exige migração/reindexação controlada, sem apagar a versão anterior até a validação.
 
 ## Recuperação híbrida
 
 - Busca lexical para termos, números, cláusulas e nomes.
-- Busca vetorial para similaridade semântica.
+- Busca vetorial por similaridade de cosseno no PGVector do Supabase, usando índices HNSW e RPCs filtradas por elegibilidade documental.
+- A busca técnica e jurídica deve consultar PGVector e FTS/`pg_trgm`, combinar candidatos sem duplicação e manter o fallback lexical quando o provedor de embeddings estiver indisponível.
 - Filtros obrigatórios antes/depois da busca: jurisdição, vigência, classe, autoridade e escopo.
 - Reranking para ordenar candidatos, não para alterar autoridade ou vigência.
 - Deduplicação e agrupamento de trechos adjacentes.
@@ -105,3 +106,8 @@ A primeira tarefa é inventariar documentos, arquivos, versões, metadados, frag
 ## Fora de escopo
 
 A biblioteca não escolhe método, não executa cálculo, não compõe o laudo final e não declara conformidade. Ela fornece fontes e evidências para os demais módulos.
+
+
+## Estado da regularização PGVector — 2027-01-02
+
+A extensão `vector` foi instalada no schema `extensions` do projeto Supabase oficial (`feokrnmcqfgumlhqdaov`). As tabelas técnicas e jurídicas receberam `embedding_vector vector(384)`, índices HNSW e RPCs de busca semântica com filtros de elegibilidade. O worker foi ajustado para persistir vetores tipados e o código de recuperação passou a consultar as RPCs PGVector. A remoção do provedor Render também foi iniciada. O backfill do acervo existente, a validação de busca real e a homologação de CI/deploy permanecem necessários antes de declarar a regularização concluída.
