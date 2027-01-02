@@ -360,6 +360,15 @@ async function persistDadosGovCatalog(datasets: PublicDatasetMetadata[]): Promis
   try {
     for (const dataset of datasets) {
       const hash = createHash('sha256').update(JSON.stringify(dataset.metadata)).digest('hex');
+      const { data: existingDataset } = await db.from('market_data_datasets')
+        .select('id,metadata_sha256,license_review_status')
+        .eq('catalog_provider', dataset.catalogProvider)
+        .eq('external_dataset_id', dataset.externalId)
+        .maybeSingle();
+      const sameMetadata = existingDataset?.metadata_sha256 === hash;
+      const licenseReviewStatus = sameMetadata
+        ? existingDataset?.license_review_status || 'unknown'
+        : dataset.licenseLabel ? 'pending' : 'unknown';
       const row = {
         catalog_provider: dataset.catalogProvider,
         external_dataset_id: dataset.externalId,
@@ -369,7 +378,7 @@ async function persistDadosGovCatalog(datasets: PublicDatasetMetadata[]): Promis
         landing_url: dataset.landingUrl,
         license_label: dataset.licenseLabel || null,
         license_url: dataset.licenseUrl || null,
-        license_review_status: dataset.licenseLabel ? 'pending' : 'unknown',
+        license_review_status: licenseReviewStatus,
         temporal_coverage_start: dataset.temporalCoverageStart || null,
         temporal_coverage_end: dataset.temporalCoverageEnd || null,
         spatial_coverage: dataset.spatialCoverage || null,
