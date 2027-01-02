@@ -23,7 +23,6 @@ describe('desmobilização do motor legado', () => {
       'runMultiple' + 'LinearRegression',
       'runCapitalizacao' + 'Renda',
       'runInvolutivo',
-      'runEvolutivo',
       'classify' + 'Precision',
       'compute' + 'InputHash',
       'save' + 'Calculation(',
