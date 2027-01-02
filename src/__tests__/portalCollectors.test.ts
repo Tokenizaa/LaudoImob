@@ -371,7 +371,7 @@ describe('portalCollectors — utilitários de extração pura', () => {
       expect(fetchMock.mock.calls.some(([input]) => String(input).includes('playwright'))).toBe(false);
       const chaves = result.listings.find((listing) => listing.providerId === 'chavesnamao');
       expect(chaves?.fieldEvidence?.totalPrice?.status).toBe('conflict');
-      const normalized = normalizeAndScoreCandidate(chaves!, criteria, 'search_chaves_conflict', new Date().toISOString());
+      const normalized = { ...normalizeAndScoreCandidate(chaves!, criteria, 'search_chaves_conflict', new Date().toISOString()), areaType: 'privativa' as const };
       expect(normalized.reviewStatus).toBe('incompleto');
       expect(() => candidateToMarketSampleInput(normalized, 'A1', {
         factorOffer: 1,
