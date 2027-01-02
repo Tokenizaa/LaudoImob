@@ -124,7 +124,13 @@ Uma entrega só pode ser declarada concluída quando os gates aplicáveis estive
 
 Compilação verde não equivale a aceite funcional. Deploy READY não equivale a fluxo autenticado aprovado.
 
-## 10.1 Aceite e ativação operacional de módulos\n\nO aceite arquitetural/documental e a ativação operacional são estados distintos e devem ser registrados separadamente. Quando código, schema, políticas, testes e documentação de um módulo estiverem concluídos e aprovados, mas uma dependência externa impedir temporariamente a execução em produção (por exemplo, limite de builds, crédito ou indisponibilidade de provedor), registrar o módulo como **implementação concluída/aceita** e manter um **gate operacional de ativação** com passos, métricas e evidências pendentes. Não reabrir a arquitetura nem repetir auditorias já aprovadas apenas por esse bloqueio. Também não declarar a ativação produtiva concluída sem deployment no SHA correto, execução real e validação funcional.\n\nPara a Biblioteca de Conhecimento, o gate de ativação é: deployment do código aprovado; chamada NVIDIA real; execução do worker; backfill apenas dos fragmentos elegíveis; contagens persistidas; consultas semânticas técnica e jurídica com recuperação híbrida, proveniência e filtros de licença. Itens em revisão e duplicados não podem ser processados para satisfazer a meta. Mudanças futuras de modelo, dimensão, provedor, persistência ou política de licença exigem revisão do ADR-0006.\n\n## 11. Como iniciar qualquer nova tarefa
+## 10.1 Aceite e ativação operacional de módulos
+
+O aceite arquitetural/documental e a ativação operacional são estados distintos e devem ser registrados separadamente. Quando código, schema, políticas, testes e documentação de um módulo estiverem concluídos e aprovados, mas uma dependência externa impedir temporariamente a execução em produção (por exemplo, limite de builds, crédito ou indisponibilidade de provedor), registrar o módulo como **implementação concluída/aceita** e manter um **gate operacional de ativação** com passos, métricas e evidências pendentes. Não reabrir a arquitetura nem repetir auditorias já aprovadas apenas por esse bloqueio. Também não declarar a ativação produtiva concluída sem deployment no SHA correto, execução real e validação funcional.
+
+Para a Biblioteca de Conhecimento, o gate de ativação é: deployment do código aprovado; chamada NVIDIA real; execução do worker; backfill apenas dos fragmentos elegíveis; contagens persistidas; consultas semânticas técnica e jurídica com recuperação híbrida, proveniência e filtros de licença. Itens em revisão e duplicados não podem ser processados para satisfazer a meta. Mudanças futuras de modelo, dimensão, provedor, persistência ou política de licença exigem revisão do ADR-0006.
+
+## 11. Como iniciar qualquer nova tarefa
 
 Toda tarefa estrutural começa por uma resposta curta e rastreável:
 
