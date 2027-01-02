@@ -212,7 +212,7 @@ describe('Domain Tool Integration & NVIDIA-Only Guarantee', () => {
     expect(classifyPriceNature({ isUserProvided: true })).toBe('informacao_usuario');
   });
 
-  it('executes real valuationEngine calculation tool and denies missing data honestly', async () => {
+  it('routes active deterministic calculation tool and denies missing data honestly', async () => {
     const property = {
       id: 'prop_1',
       code: 'IMV-01',

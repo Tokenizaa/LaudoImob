@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { runAuthorizedAgentTool } from '../server/agentTools';
 
 describe('desmobilização do motor legado', () => {
@@ -11,6 +13,36 @@ describe('desmobilização do motor legado', () => {
     }
   });
 
+
+
+  it('contains no imports or executable references to the removed legacy motor or persistence API', () => {
+    const sourceRoot = join(process.cwd(), 'src');
+    const forbidden = [
+      'valuation' + 'Engine.ts',
+      'runFactor' + 'Homogenization',
+      'runMultiple' + 'LinearRegression',
+      'runCapitalizacao' + 'Renda',
+      'runInvolutivo',
+      'runEvolutivo',
+      'classify' + 'Precision',
+      'compute' + 'InputHash',
+      'save' + 'Calculation(',
+    ];
+    const files: string[] = [];
+    const walk = (directory: string) => {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const fullPath = join(directory, entry.name);
+        if (entry.isDirectory()) walk(fullPath);
+        else if (/\\.(ts|tsx)$/.test(entry.name) && !fullPath.endsWith('legacyEngineDecommission.test.ts')) files.push(fullPath);
+      }
+    };
+    walk(sourceRoot);
+    const violations = files.flatMap((file) => {
+      const content = readFileSync(file, 'utf8');
+      return forbidden.filter((symbol) => content.includes(symbol)).map((symbol) => `${relative(sourceRoot, file)}: ${symbol}`);
+    });
+    expect(violations).toEqual([]);
+  });
 
   it('requires explicit evolutive premises and never inserts defaults', async () => {
     const result = await runAuthorizedAgentTool('calculateValuation', {
