@@ -1,4 +1,4 @@
-import { fingerprintCalculationInput } from './calculationCore';
+import { fingerprintCalculationInput } from './calculationCore.js';
 
 export const FACTOR_ENGINE_VERSION = 'comparative-factors/2.1.0';
 
