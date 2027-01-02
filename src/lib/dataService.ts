@@ -1761,10 +1761,12 @@ export async function storeIssuedReportPdf(
   if (reportResult.error) throw reportResult.error;
   if (!reportResult.data) throw new Error('Laudo não encontrado para preparar o PDF oficial.');
   const reportStatus = String(reportResult.data.status ?? '');
+  const existingVersion = versions.find((version) => version.versionNumber === versionNumber);
+  const isRetryOfIssuedVersion = Boolean(existingVersion && ['emitido', 'retificado'].includes(existingVersion.status));
   const expectedVersion = ['emitido', 'retificado'].includes(reportStatus)
     ? Number(reportResult.data.active_version ?? 0) + 1
     : 1;
-  if (versionNumber !== expectedVersion || versions.some((version) => version.versionNumber === versionNumber)) {
+  if (!isRetryOfIssuedVersion && versionNumber !== expectedVersion) {
     throw new Error('A versão do PDF não corresponde à próxima versão disponível do laudo.');
   }
   const latestCalculation = [...calculations].sort((a,b)=>b.versionNumber-a.versionNumber)[0];
@@ -1785,6 +1787,9 @@ export async function storeIssuedReportPdf(
     if (existingDocumentError) throw existingDocumentError;
     if (!existingDocument?.id) throw new Error('Existe arquivo PDF sem documento correspondente; reconciliação necessária antes de nova gravação.');
     return String(existingDocument.id);
+  }
+  if (isRetryOfIssuedVersion) {
+    throw new Error('A versão já foi emitida, mas o PDF original não existe; reconciliação administrativa necessária.');
   }
   const documentId = makeId('report_pdf');
   const fileName = `laudo_${reportId}_v${versionNumber}.pdf`;
