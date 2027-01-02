@@ -34,6 +34,7 @@ import {
   upsertKnowledgeDocument,
 } from './knowledgeStore.ts';
 import type { CrawledFile, KnowledgeSource } from '../types/knowledge.ts';
+import { isKnowledgeLicenseExplicitlyApproved } from './knowledgeLicense.ts';
 
 const EMBED_BATCH = 16;
 const EMBED_TIMEOUT_MS = 60_000;
@@ -159,11 +160,14 @@ export async function indexDocumentFile(
     mime_type: file.mimeType,
     paginas: extracted.paginas,
     condicoes_uso: source.licenca ?? undefined,
+    status_processamento: licenseStatus,
   });
   const documentId = documentRow.id;
+  const licenseApproved = isKnowledgeLicenseExplicitlyApproved(source.licenca);
+  const licenseStatus = licenseApproved ? 'indexado' : 'revisao_licenca';
 
   // 5. Embeddings (opcional: depende de NVIDIA_API_KEY real)
-  const apiKey = process.env.KNOWLEDGE_ENABLE_EMBEDDINGS === 'true' ? apiKeyFromEnv() : undefined;
+  const apiKey = licenseApproved && process.env.KNOWLEDGE_ENABLE_EMBEDDINGS === 'true' ? apiKeyFromEnv() : undefined;
   let embeddingModel: string | null = null;
   let vectors: number[][] | null = null;
 
@@ -229,7 +233,19 @@ export async function indexDocumentFile(
     throw new Error('Documento sem conteúdo pesquisável após a extração.');
   }
 
-  if (!apiKey) {
+  if (!licenseApproved) {
+    await recordProcessingHistory({
+      execution_id: executionId,
+      source_id: source.id,
+      document_id: documentId,
+      operacao: 'validacao',
+      resultado: 'aviso',
+      erro: 'Condições de uso/licença não comprovadas; documento retido em revisão e não enviado ao provedor de embeddings.',
+      tentativas: 0,
+      tempo_processamento_ms: Date.now() - t0,
+      metadados: { chunks: chunks.length, condicoesUso: source.licenca ?? null },
+    });
+  } else if (!apiKey) {
     await recordProcessingHistory({
       execution_id: executionId,
       source_id: source.id,
@@ -283,7 +299,7 @@ export async function indexDocumentFile(
   await replaceDocumentChunks(documentId, chunkInputs);
 
   await updateDocumentProcessing(documentId, {
-    status_processamento: 'indexado',
+    status_processamento: licenseStatus,
     paginas: extracted.paginas,
     indexado_em: new Date().toISOString(),
   });
