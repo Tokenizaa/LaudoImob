@@ -9,8 +9,14 @@ describe('desmobilização do motor legado', () => {
     for (const method of ['involutivo', 'capitalizacao_renda', 'quantificacao_custo', 'comparacao_direta_custo']) {
       const result = await runAuthorizedAgentTool('calculateValuation', { methodologyDecisionVerified: true }, { method });
       expect(result.ok).toBe(false);
-      expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_FINANCIAL_INPUT_REQUIRED', requestedMethod: method });
-      expect(result.limitations.join(' ')).toContain('Nenhuma taxa, custo, receita');
+      expect(result.data).toMatchObject({
+        blocked: true,
+        reason: 'METHOD_ENGINE_NOT_ACTIVE',
+        requestedMethod: method,
+        engineId: 'explicit-financial-engine',
+      });
+      expect(result.limitations.join(' ')).toContain('Nenhuma operação matemática, consulta de dados ou gravação');
+      expect(result.limitations.join(' ')).toContain('Não existe fallback para o legado');
     }
   });
 
@@ -169,7 +175,13 @@ describe('desmobilização do motor legado', () => {
       premisesRationale: 'O responsável técnico confirmou todas as premissas apresentadas.',
     });
     expect(result.ok).toBe(false);
-    expect(result.data).toMatchObject({ blocked: true, reason: 'EXPLICIT_HUMAN_CALCULATION_CONFIRMATION_REQUIRED' });
+    expect(result.data).toMatchObject({
+      blocked: true,
+      reason: 'METHOD_ENGINE_NOT_ACTIVE',
+      requestedMethod: 'capitalizacao_renda',
+      engineId: 'explicit-financial-engine',
+    });
+    expect(result.limitations.join(' ')).toContain('Nenhuma operação matemática, consulta de dados ou gravação');
   });
 
   it('does not trust model-supplied authorization flags for report issuance', async () => {
