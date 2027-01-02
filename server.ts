@@ -1233,8 +1233,28 @@ export async function createApp(options: CreateAppOptions = {}) {
         res.status(400).json({ error: 'runId é obrigatório.' });
         return;
       }
-      const run = getAutoSearchRun(runId);
-      if (!run) {
+      const cachedRun = getAutoSearchRun(runId);
+      if (cachedRun) {
+        res.json(cachedRun);
+        return;
+      }
+
+      // Vercel instances are ephemeral: recover completed runs from PostgreSQL
+      // rather than treating a cold instance as a lost research execution.
+      const accessToken = extractBearerToken(req.headers.authorization);
+      if (!accessToken) {
+        res.status(401).json({ error: 'Sessão não autenticada.' });
+        return;
+      }
+      const supabase = createSupabaseUserClient(accessToken);
+      const { data: persistedRun, error: runError } = await supabase
+        .from('property_research_runs')
+        .select('*')
+        .eq('id', runId)
+        .eq('organization_id', authCtx.orgId)
+        .maybeSingle();
+      if (runError) throw runError;
+      if (!persistedRun) {
         res.status(404).json({
           code: 'AUTO_SEARCH_RUN_NOT_FOUND',
           status: 'falha_temporaria',
@@ -1242,7 +1262,40 @@ export async function createApp(options: CreateAppOptions = {}) {
         });
         return;
       }
-      res.json(run);
+      const searchId = runId.replace(/^prun_/, '');
+      const { data: persistedCandidates, error: candidatesError } = await supabase
+        .from('property_research_candidates')
+        .select('*')
+        .eq('organization_id', authCtx.orgId)
+        .eq('property_id', persistedRun.property_id)
+        .eq('search_id', searchId)
+        .order('comparability_score', { ascending: false, nullsFirst: false });
+      if (candidatesError) throw candidatesError;
+      const toCamel = (row: Record<string, unknown>) =>
+        Object.fromEntries(Object.entries(row).map(([key, value]) => [
+          key.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase()),
+          value,
+        ]));
+      const recoveredResult = {
+        searchId,
+        executedAtIso: persistedRun.started_at_iso,
+        criteriaUsed: persistedRun.criteria,
+        adjustmentsApplied: persistedRun.adjustments_applied || [],
+        providersQueried: persistedRun.providers_queried || [],
+        candidates: (persistedCandidates || []).map((candidate) => toCamel(candidate as Record<string, unknown>)),
+        counts: persistedRun.counts,
+        warnings: persistedRun.warnings || [],
+        lifecycleStatus: persistedRun.status,
+        coverageNote: persistedRun.coverage_note || '',
+      };
+      res.json({
+        runId,
+        propertyId: persistedRun.property_id,
+        status: persistedRun.status,
+        startedAtIso: persistedRun.started_at_iso,
+        finishedAtIso: persistedRun.finished_at_iso,
+        result: recoveredResult,
+      });
     } catch (error: unknown) {
       console.error('Erro em /api/market/auto-search/status:', error);
       res.status(500).json({ error: 'Não foi possível consultar o status da pesquisa.' });
