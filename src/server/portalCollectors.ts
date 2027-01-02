@@ -690,7 +690,7 @@ export function mergeChavesNaMaoIndividualEvidence(
         observedAt,
         status: 'observed',
         value: searchValue,
-        ...(pageListing ? { detailValue: undefined } : {}),
+        ...(pageListing ? { detailValue: null } : {}),
       };
     } else {
       fieldEvidence[field] = {
