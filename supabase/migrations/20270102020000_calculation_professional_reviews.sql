@@ -98,6 +98,17 @@ begin
         and current_sample.job_id = new.job_id
       where current_sample.id is null
         or current_sample.snapshot_sha256 is distinct from saved.item->>'snapshotSha256'
+        or current_sample.area_type is distinct from saved.item->>'areaType'
+        or current_sample.transaction_type is distinct from saved.item->>'transactionType'
+        or current_sample.total_price is distinct from (saved.item->>'totalPrice')::numeric
+        or current_sample.area is distinct from (saved.item->>'area')::numeric
+        or current_sample.factor_offer is distinct from (saved.item->>'factorOffer')::numeric
+        or current_sample.factor_offer_justification is distinct from saved.item->>'factorOfferJustification'
+        or current_sample.factor_offer_source_reference_id is distinct from saved.item->>'factorOfferSourceReferenceId'
+        or current_sample.factor_study_id is distinct from saved.item->>'factorStudyId'
+        or current_sample.region_code is distinct from saved.item->>'regionCode'
+        or current_sample.property_category is distinct from saved.item->>'propertyCategory'
+        or current_sample.property_type is distinct from saved.item->>'propertyType'
         or current_sample.excluded is distinct from coalesce((saved.item->>'excluded')::boolean, false)
         or current_sample.factor_applications is distinct from coalesce(saved.item->'factorApplications', '{}'::jsonb)
     ) then
