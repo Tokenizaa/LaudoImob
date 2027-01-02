@@ -181,8 +181,9 @@ export async function getConfirmedFactorStudy(
   organizationId: string,
   jobId: string,
   studyId: string,
+  clientOverride?: import('@supabase/supabase-js').SupabaseClient,
 ): Promise<FactorStudyDefinition> {
-  const client = getSupabaseClient();
+  const client = clientOverride ?? getSupabaseClient();
   const { data, error } = await client
     .from('valuation_factor_studies')
     .select('study_snapshot,snapshot_sha256,status')
@@ -276,7 +277,7 @@ export async function executeComparativeFactorCalculation(
   if (!property.ibgeCode || property.ibgeCode !== input.subjectRegionCode) {
     throw new Error('O código regional informado deve corresponder ao código IBGE registrado no imóvel. Não será inferida região por nome de cidade.');
   }
-  const study = await getConfirmedFactorStudy(input.organizationId, input.jobId, input.factorStudyId);
+  const study = await getConfirmedFactorStudy(input.organizationId, input.jobId, input.factorStudyId, client);
   if (property.category === 'rural') throw new Error('Cálculo comparativo rural bloqueado: a unidade de área rural ainda não está explicitada no contrato ativo (m²/ha).');
   const propertyArea = input.subjectAreaType === 'privativa' ? property.privateArea
     : input.subjectAreaType === 'util' ? property.usefulArea
