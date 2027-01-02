@@ -198,7 +198,7 @@ export async function indexDocumentFile(
           vector.some((value) => !Number.isFinite(value)),
         )
       ) {
-        throw new Error('A NVIDIA retornou vetores inválidos; eram esperadas ${DEFAULT_NVIDIA_EMBED_DIMENSIONS} dimensões e os fragmentos anteriores serão preservados.');
+        throw new Error(`A NVIDIA retornou vetores inválidos; eram esperadas ${DEFAULT_NVIDIA_EMBED_DIMENSIONS} dimensões e os fragmentos anteriores serão preservados.`);
       }
       vectors = result.vectors;
       embeddingModel = result.model;
@@ -413,7 +413,7 @@ async function embedTextsInBatches(
       vector.some((value) => !Number.isFinite(value)),
     )
   ) {
-    throw new Error('Lotes de embeddings retornaram quantidade inconsistente ou dimensão diferente de ${DEFAULT_NVIDIA_EMBED_DIMENSIONS}.');
+    throw new Error(`Lotes de embeddings retornaram quantidade inconsistente ou dimensão diferente de ${DEFAULT_NVIDIA_EMBED_DIMENSIONS}.`);
   }
   return { model, vectors: allVectors };
 }
