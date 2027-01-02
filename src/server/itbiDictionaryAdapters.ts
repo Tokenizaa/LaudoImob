@@ -346,7 +346,7 @@ export async function persistKnownItbiDictionaries(): Promise<{
       };
       const mappingHash = createHash('sha256').update(JSON.stringify(mappingPayload)).digest('hex');
       const { data: existingDictionary } = await db.from('market_data_dictionary_versions')
-        .select('mapping_sha256,review_status,reviewed_by,reviewed_at')
+        .select('mapping_sha256,source_sha256,review_status,reviewed_by,reviewed_at')
         .eq('dataset_id', dataset.id)
         .eq('version', adapter.dictionaryVersion)
         .maybeSingle();
@@ -356,7 +356,7 @@ export async function persistKnownItbiDictionaries(): Promise<{
         resource_id: dictionaryResourceId || null,
         version: adapter.dictionaryVersion,
         source_url: adapter.dictionaryUrl,
-        source_sha256: null,
+        source_sha256: existingDictionary?.source_sha256 ?? null,
         mapping_sha256: mappingHash,
         field_mapping: adapter.fieldMapping,
         semantic_rules: adapter.semanticRules,
