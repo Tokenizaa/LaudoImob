@@ -33,7 +33,7 @@ import type {
 import { lookupAndGeocodeBrazilianAddress } from './geocodeService.ts';
 import { executeComparativeFactorCalculation } from '../lib/factorCalculationService.ts';
 import { executeEvolutiveCalculation, parseEvolutiveCalculationArguments, executeStatisticalRegressionCalculation, executeExplicitFinancialMethod, parseExplicitFinancialArguments } from '../lib/deterministicMethodService.ts';
-import { reviewDeterministicCalculation, issueReportVersion as persistReportIssue, storeIssuedReportPdf } from '../lib/dataService.ts';
+import { reviewDeterministicCalculation, issueReportVersion as persistReportIssue, storeIssuedReportPdf, finalizeIssuedReportPdf, listReportVersions } from '../lib/dataService.ts';
 import { generateTechnicalReportPdf } from '../engine/reportPdfEngine.ts';
 import { executeNationalMarketSearch, listNationalMarketProviderStatuses } from './nationalMarketResearch.ts';
 import { retrieveGroundedEvidence, type RagInputRecord } from './ragEngine.ts';
@@ -707,29 +707,34 @@ export async function runAuthorizedAgentTool(
           limitations: ['A IA nunca emite laudo autonomamente. A confirmação expressa do profissional é obrigatória.'],
         };
       }
-      if (nextStatus === 'emitido' && ctx.report.status !== 'rascunho' && ctx.report.status !== 'em_revisao') {
+      const retryingCurrentVersion = ctx.report.status === nextStatus;
+      if (nextStatus === 'emitido' && !retryingCurrentVersion && ctx.report.status !== 'rascunho' && ctx.report.status !== 'em_revisao') {
         return { toolId, ok: false, summary: 'Transição inválida: somente minuta em rascunho ou revisão pode receber primeira emissão.',
           data: { blocked: true, reason: 'INVALID_REPORT_STATUS_TRANSITION' }, sources: ['src/lib/dataService.ts'],
           limitations: ['Use retificação somente para laudo previamente emitido.'] };
       }
-      if (nextStatus === 'retificado' && ctx.report.status !== 'emitido' && ctx.report.status !== 'retificado') {
+      if (nextStatus === 'retificado' && !retryingCurrentVersion && ctx.report.status !== 'emitido' && ctx.report.status !== 'retificado') {
         return { toolId, ok: false, summary: 'Retificação bloqueada: não existe versão previamente emitida.',
           data: { blocked: true, reason: 'INVALID_REPORT_STATUS_TRANSITION' }, sources: ['src/lib/dataService.ts'],
           limitations: ['A primeira emissão deve ocorrer antes de qualquer retificação.'] };
       }
-      const versionNumber = await persistReportIssue(
-        ctx.organizationId, ctx.job.id, ctx.report, nextStatus, reason,
-        {
-          property: ctx.property, samples, calculations: calcs,
-          hasSavedCalculation: calcs.length > 0, valuationMethod: ctx.job.valuationMethod,
-          modality: ctx.job.modality, findingsCount: findings.length, photoCount: photos.length,
-          sections: (ctx.report.sections ?? []).map((section) => ({ id: section.id, title: section.title, content: section.content })),
-          templateSections: ctx.templateSections, referenceDate: ctx.job.referenceDate,
-          clientName: ctx.client.name, objective: ctx.job.objective, purpose: ctx.job.purpose,
-          responsibleName: ctx.report.responsibleName, responsibleCouncil: ctx.report.responsibleCouncil,
-          artRrtNumber: ctx.report.artRrtNumber ?? ctx.job.artRrtNumber,
-        },
-      );
+      const existingVersions = retryingCurrentVersion ? await listReportVersions(ctx.organizationId, ctx.job.id, ctx.report.id) : [];
+      const versionNumber = retryingCurrentVersion
+        ? [...existingVersions].sort((left,right)=>right.versionNumber-left.versionNumber)[0]?.versionNumber ?? 0
+        : await persistReportIssue(
+            ctx.organizationId, ctx.job.id, ctx.report, nextStatus, reason,
+            {
+              property: ctx.property, samples, calculations: calcs,
+              hasSavedCalculation: calcs.length > 0, valuationMethod: ctx.job.valuationMethod,
+              modality: ctx.job.modality, findingsCount: findings.length, photoCount: photos.length,
+              sections: (ctx.report.sections ?? []).map((section) => ({ id: section.id, title: section.title, content: section.content })),
+              templateSections: ctx.templateSections, referenceDate: ctx.job.referenceDate,
+              clientName: ctx.client.name, objective: ctx.job.objective, purpose: ctx.job.purpose,
+              responsibleName: ctx.report.responsibleName, responsibleCouncil: ctx.report.responsibleCouncil,
+              artRrtNumber: ctx.report.artRrtNumber ?? ctx.job.artRrtNumber,
+            },
+          );
+      if (versionNumber <= 0) return { toolId, ok: false, summary: 'Nenhuma versão emitida existente foi encontrada para repetir o armazenamento do PDF.', data: { blocked: true, reason: 'ISSUED_VERSION_NOT_FOUND' }, sources: ['Supabase:report_versions'], limitations: ['Nenhuma nova emissão foi criada.'] };
       try {
         const issuedReport: TechnicalReport = { ...ctx.report, status: nextStatus as TechnicalReport['status'], activeVersion: versionNumber };
         const pdf = await generateTechnicalReportPdf({
@@ -742,6 +747,7 @@ export async function runAuthorizedAgentTool(
           ctx.organizationId, ctx.job.id, ctx.property.id, ctx.report.id, versionNumber, pdfBlob,
           { issuedBy: 'responsible_professional_confirmation', professionalReason: reason },
         );
+        await finalizeIssuedReportPdf(ctx.organizationId, documentId, ctx.report.id, versionNumber);
         return {
           toolId, ok: true,
           summary: `Laudo ${nextStatus === 'emitido' ? 'emitido' : 'retificado'} na versão ${versionNumber}; PDF oficial armazenado e vinculado ao dossiê.`,
