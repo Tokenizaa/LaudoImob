@@ -760,7 +760,7 @@ export async function handleAgentsExecuteTask(
         if (propertyId) {
           const { data: documentRows, error: documentError } = await admin.from('documents').select('*')
             .eq('organization_id', orgId).eq('property_id', propertyId).is('deleted_at', null).order('created_at', { ascending: false });
-          if (!documentError) authoritativeDocuments = (documentRows ?? []).map((row) => rowToCamel<Record<string, unknown>>(row as Record<string, unknown>) as unknown as NonNullable<AgentToolContextSnapshot['documents']>[number]);
+          if (!documentError) authoritativeDocuments = (documentRows ?? []).map((row) => rowToCamel<Record<string, unknown>>(row as Record<string, unknown>) as unknown as NonNullable<AgentToolContextSnapshot['documents']>[number]).filter((document) => !document.isDemo && document.category !== 'laudo_parecer');
           const { data: propertyRow, error: propertyError } = await admin.from('properties').select('*')
             .eq('organization_id', orgId).eq('id', propertyId).maybeSingle();
           if (!propertyError && propertyRow) {

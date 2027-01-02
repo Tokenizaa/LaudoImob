@@ -1950,6 +1950,7 @@ export async function issueReportVersion(
     const property = job?.propertyId ? properties.find((item) => item.id === job.propertyId) : undefined;
     const customer = job?.clientId ? clients.find((item) => item.id === job.clientId) : undefined;
     if (!job || !property || !customer) throw new Error('Trabalho, imóvel ou contratante não encontrados na base persistida.');
+    if (job.isDemo || property.isDemo || customer.isDemo) throw new Error('Emissão oficial bloqueada: trabalho, imóvel ou contratante está marcado como demonstração.');
     const { data: reportRow, error: reportError } = await client.from('reports').select('*')
       .eq('organization_id', orgId).eq('job_id', jobId).eq('id', report.id).maybeSingle();
     if (reportError) throw reportError;
