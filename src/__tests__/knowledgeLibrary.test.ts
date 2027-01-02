@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   chunkExtractedDocument,
   classifyThemes,
@@ -119,6 +119,24 @@ describe('Biblioteca Documental — processamento de documentos', () => {
       expect(c.sourceName).toBeTruthy();
       expect(c.title).toBeTruthy();
     }
+  });
+
+  it('usa a similaridade pré-calculada pelo Supabase PGVector sem regenerar embeddings', async () => {
+    const embedFn = vi.fn(async () => ({ model: 'intfloat/multilingual-e5-small', vectors: [[1, 0, 0]] }));
+    const records: RagInputRecord[] = [
+      { ...makeRecord('Texto com baixa correspondência lexical.', 'Documento lexical'), vectorSimilarity: 0.22, embeddingModel: 'intfloat/multilingual-e5-small' },
+      { ...makeRecord('Conteúdo técnico sobre avaliação imobiliária.', 'Documento semântico'), id: 'r2', vectorSimilarity: 0.94, embeddingModel: 'intfloat/multilingual-e5-small' },
+    ];
+    const result = await retrieveGroundedEvidence(records, {
+      query: 'metodologia de avaliação imobiliária',
+      topK: 2,
+      nvidiaApiKey: '',
+      embedFn,
+    });
+    expect(embedFn).not.toHaveBeenCalled();
+    expect(result.mode).toBe('semantic_hybrid');
+    expect(result.chunks[0].sourceId).toBe('r2');
+    expect(result.chunks[0].vectorScore).toBe(0.94);
   });
 
   it('retrieveGroundedEvidence filtra demonstracoes DEMO quando solicitado', async () => {
